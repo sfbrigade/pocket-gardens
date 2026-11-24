@@ -186,6 +186,9 @@ const Api = {
     get (id) {
       return instance.get(`/api/people/${id}`);
     },
+    update (id, data) {
+      return instance.patch(`/api/people/${id}`, data).catch(handleError);
+    },
   },
   plots: {
     carers (params, signal) {

@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
+import { profileKey } from '../src/auth-session';
+import { authContext } from '../src/AuthContext';
 import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
 
 function renderPeople (initialEntry) {
@@ -14,6 +16,11 @@ function renderPeople (initialEntry) {
   const user = userEvent.setup();
   let location;
   let navigate;
+
+  window.scrollTo = vi.fn();
+
+  const admin = { id: 'admin', isAdmin: true, emailVerified: true, banned: false };
+  queryClient.setQueryData(profileKey(admin.id), admin);
 
   function TrackNavigation () {
     location = useLocation();
@@ -26,10 +33,12 @@ function renderPeople (initialEntry) {
       <MemoryRouter initialEntries={[initialEntry]}>
         <QueryClientProvider client={queryClient}>
           <MantineProvider>
-            <TrackNavigation />
-            <Routes>
-              <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
-            </Routes>
+            <authContext.Provider value={{ user: admin }}>
+              <TrackNavigation />
+              <Routes>
+                <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
+              </Routes>
+            </authContext.Provider>
           </MantineProvider>
         </QueryClientProvider>
       </MemoryRouter>
@@ -180,6 +189,44 @@ it('returns to the original People search and page after paging through particip
   await view.user.click(screen.getByRole('link', { name: 'Previous' }));
   await screen.findByRole('cell', { name: 'Recent visit' });
   expect(view.path).toBe('/admin/people/alice?page=1');
+  await view.user.click(screen.getByRole('link', { name: 'Back to People' }));
+  await screen.findByRole('link', { name: '3', current: 'page' });
+  expect(view.path).toBe(listPath);
+  expect(screen.getByRole('textbox', { name: 'Search people' }).value).toBe(term);
+  expect(index).toHaveBeenCalledWith(3, term);
+});
+
+it('returns to the original People search and page after editing a Person', async () => {
+  const term = 'Smith';
+  const listPath = '/admin/people?search=Smith&page=3';
+  const person = { ...alice, email: 'alice@example.com' };
+  const updated = { ...person, email: 'alice.updated@example.com' };
+
+  const index = vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [person] });
+  const get = vi.spyOn(Api.people, 'get').mockResolvedValue({ data: person });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+  const update = vi.spyOn(Api.people, 'update').mockImplementation(async () => {
+    get.mockResolvedValue({ data: updated });
+    index.mockResolvedValue({ data: [updated] });
+    return { data: updated };
+  });
+
+  const view = renderPeople(listPath);
+
+  await view.user.click(await screen.findByRole('link', { name: 'View Person' }));
+  await view.user.click(await screen.findByRole('link', { name: 'Edit Person' }));
+  expect(view.path).toBe('/admin/people/alice/edit');
+
+  const email = await screen.findByLabelText('Email');
+  await view.user.clear(email);
+  await view.user.type(email, updated.email);
+  await view.user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+  await screen.findByText(`Email: ${updated.email}`);
+  expect(update).toHaveBeenCalledWith(person.id, { email: updated.email });
+  expect(view.path).toBe('/admin/people/alice');
+  expect(screen.getByRole('link', { name: 'Back to People' }).getAttribute('href')).toBe(listPath);
+
   await view.user.click(screen.getByRole('link', { name: 'Back to People' }));
   await screen.findByRole('link', { name: '3', current: 'page' });
   expect(view.path).toBe(listPath);
