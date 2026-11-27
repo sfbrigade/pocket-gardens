@@ -1,10 +1,10 @@
-import { Alert, Badge, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
-import { canAdministerPlots, canContributeToPlots, plotPermissionLabels, plotStageLabel } from '../plots.js';
+import { canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots.js';
 import PlotStage from './PlotStage';
 
 export default function PlotDetails ({ plot }) {
@@ -18,8 +18,6 @@ export default function PlotDetails ({ plot }) {
   });
   const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
   const facts = [
-    ['Address', plot['Street City Address (for Maps)'] || plot['Street Address']],
-    ['Look for', plot['Location Description']],
     ['Coordinates', Number.isFinite(plot.Latitude) && Number.isFinite(plot.Longitude) ? `${plot.Latitude}, ${plot.Longitude}` : null],
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
     ['Additional permission note', plot.permissionAdditionalNote],
@@ -30,13 +28,14 @@ export default function PlotDetails ({ plot }) {
   ];
   return (
     <Stack gap='md'>
-      <Group>
-        <Badge color='green'>{plotStageLabel(plot.stage)}</Badge>
-        {isStaff && <PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} />}
-      </Group>
+      {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
       {canEdit && (
         <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} variant='light'>Edit garden details</Button></Group>
       )}
+      <Group gap='sm'>
+        <Anchor size='sm' href='https://refuserefusesf.org/pocket-gardens'>About Pocket Gardens</Anchor>
+        <Anchor size='sm' href='https://refuserefusesf.org/volunteer'>Volunteer</Anchor>
+      </Group>
       {plot.Photos?.map((url) => <Image key={url} src={url} alt='Garden reference photo' radius='md' mah={240} fit='cover' />)}
       <Stack gap='xs'>
         {facts.filter(([, value]) => value != null && value !== '').map(([label, value]) => (

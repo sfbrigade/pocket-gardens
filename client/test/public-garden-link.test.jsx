@@ -1,0 +1,99 @@
+import { setSession } from './mock-auth-client';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { createHead, UnheadProvider } from '@unhead/react/client';
+
+import App from '../src/App';
+import Api from '../src/Api';
+import StaticContextProvider from '../src/StaticContextProvider';
+
+vi.mock('../src/Api', () => ({
+  default: {
+    plots: { get: vi.fn(), capabilities: vi.fn() },
+    maintenance: { index: vi.fn(), capabilities: vi.fn() },
+  },
+}));
+vi.mock('../src/Components/GardenMap', () => ({ default: () => <div>Explore map</div> }));
+
+const plot = {
+  id: 'recGarden',
+  stage: 'active',
+  'Pocket Garden Name': 'Oak Street Garden',
+  'Street Address': '100 Oak Street',
+  'Location Description': 'The tree well by the corner',
+  gardenCareNote: 'Water on Mondays',
+  permissionAdditionalNote: 'Permission confirmed with the neighborhood group',
+};
+
+function openGarden (path = '/plots/recGarden') {
+  render(
+    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+      <UnheadProvider head={createHead()}>
+        <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      </UnheadProvider>
+    </StaticContextProvider>
+  );
+  return userEvent.setup();
+}
+
+beforeEach(() => {
+  setSession(null);
+  Api.plots.get.mockReset().mockResolvedValue({ data: plot });
+  Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
+  Api.maintenance.index.mockResolvedValue({ data: [], headers: {} });
+  Api.maintenance.capabilities.mockResolvedValue({ data: {} });
+});
+
+it('opens a signed-out garden deep link in the mobile details drawer', async () => {
+  const matchMedia = window.matchMedia.getMockImplementation();
+  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
+    ...matchMedia(query),
+    matches: query === '(max-width: 48em)',
+  }));
+  openGarden();
+  const garden = within(await screen.findByRole('dialog', { name: 'Garden details' }));
+
+  expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(garden.getByText(plot['Street Address'])).toBeTruthy();
+  expect(garden.getByText(plot['Location Description'])).toBeTruthy();
+  expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
+  expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
+  expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
+  expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
+  expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();
+});
+
+it('keeps an archived garden accessible from a direct link to its updates', async () => {
+  Api.plots.get.mockResolvedValue({ data: { ...plot, stage: 'archived' } });
+  openGarden('/plots/recGarden?tab=updates');
+
+  expect(await screen.findByText('Archived')).toBeTruthy();
+  expect(await screen.findByText('No updates recorded yet.')).toBeTruthy();
+  await waitFor(() => expect(Api.maintenance.capabilities).toHaveBeenCalled());
+  expect(screen.queryByRole('link', { name: 'Add an update' })).toBeNull();
+});
+
+it('offers a way back to the map when a garden link is unavailable', async () => {
+  Api.plots.get.mockRejectedValue({ response: { status: 404 } });
+  const user = openGarden('/plots/missing');
+
+  expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');
+  expect(Api.plots.get).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  await user.click(screen.getByRole('link', { name: 'Back to map' }));
+  expect(screen.getByText('Explore map')).toBeTruthy();
+  expect(screen.queryByText('This garden link is unavailable.')).toBeNull();
+});
+
+it('allows a visitor to retry a temporary garden load failure', async () => {
+  Api.plots.get.mockRejectedValueOnce(new Error('Network error'))
+    .mockRejectedValueOnce({ response: { status: 503 } });
+  const user = openGarden();
+
+  const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 2500 });
+  await user.click(retry);
+  expect(await screen.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
