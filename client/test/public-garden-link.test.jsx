@@ -1,6 +1,6 @@
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -144,4 +144,52 @@ it('keeps the link selectable when native sharing and clipboard access fail', as
   input.focus();
   expect(input.selectionStart).toBe(0);
   expect(input.selectionEnd).toBe(input.value.length);
+});
+
+it('opens a one-garden sign from the public garden page and prints it on request', async () => {
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+  const user = openGarden('/plots/11111111-1111-4111-8111-111111111111?tab=updates');
+  const sign = await screen.findByRole('link', { name: 'Print sign' });
+  expect(sign.getAttribute('href')).toBe('/plots/recGarden/sign');
+  await user.click(sign);
+
+  expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(screen.getByText(plot['Street Address'])).toBeTruthy();
+  expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden');
+  expect(print).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('button', { name: 'Print', exact: true }));
+  expect(print).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {
+  openGarden('/plots/recGarden/sign');
+  const before = await screen.findByRole('img', { name: 'QR code for this garden' });
+  cleanup();
+
+  Api.plots.get.mockResolvedValue({
+    data: { ...plot, 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' },
+  });
+  openGarden('/plots/11111111-1111-4111-8111-111111111111/sign?source=test');
+  const after = await screen.findByRole('img', { name: 'QR code for this garden' });
+  expect(after.outerHTML).toBe(before.outerHTML);
+  expect(screen.getByRole('heading', { level: 1, name: 'Renamed Garden' })).toBeTruthy();
+  expect(screen.getByText('101 Oak Street, San Francisco')).toBeTruthy();
+  expect(screen.queryByText(plot['Street Address'])).toBeNull();
+  cleanup();
+
+  Api.plots.get.mockResolvedValue({ data: { ...plot, id: 'pg_different' } });
+  openGarden('/plots/pg_different/sign');
+  const other = await screen.findByRole('img', { name: 'QR code for this garden' });
+  expect(other.outerHTML).not.toBe(before.outerHTML);
+});
+
+it('shows an unavailable sign without a print action or a QR code', async () => {
+  Api.plots.get.mockRejectedValue({ response: { status: 404 } });
+  openGarden('/plots/missing/sign');
+
+  expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');
+  expect(screen.getByRole('link', { name: 'Back to map' }).getAttribute('href')).toBe('/');
+  expect(screen.queryByRole('button', { name: 'Print', exact: true })).toBeNull();
+  expect(screen.queryByRole('img', { name: 'QR code for this garden' })).toBeNull();
 });

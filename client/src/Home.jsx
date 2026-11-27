@@ -9,11 +9,7 @@ import GardenMap from './Components/GardenMap';
 import PlotDetails from './Plots/PlotDetails';
 import PlotHeader from './Plots/PlotHeader';
 import MaintenanceHistory from './Maintenance/MaintenanceHistory';
-import { plotQueryOptions } from './plots';
-
-function isUnavailableGarden (error) {
-  return [403, 404, 410].includes(error?.response?.status);
-}
+import { isUnavailableGarden, plotQueryOptions } from './plots';
 
 export default function Home () {
   useHead({ title: 'Pocket Gardens' });

@@ -1,10 +1,11 @@
 import { useId, useState } from 'react';
 import { Badge, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Link } from 'react-router';
 import { plotStageLabel } from '../plots';
-import { useStaticContext } from '../StaticContext';
+import { publicPlotPath, usePublicPlotUrl } from './plot-links';
 
 export default function PlotHeader ({ plot }) {
-  const publicOrigin = useStaticContext()?.publicOrigin;
+  const url = usePublicPlotUrl(plot.id);
   const sharePanelId = useId();
   const [shareUrl, setShareUrl] = useState('');
   const [copyMessage, setCopyMessage] = useState('');
@@ -19,7 +20,6 @@ export default function PlotHeader ({ plot }) {
       return;
     }
 
-    const url = new URL(`/plots/${encodeURIComponent(plot.id)}`, publicOrigin || window.location.origin).href;
     if (typeof navigator.share === 'function') {
       try {
         await navigator.share({ title: name, url });
@@ -42,9 +42,12 @@ export default function PlotHeader ({ plot }) {
 
   return (
     <Stack gap='xs' style={{ overflowWrap: 'anywhere' }}>
-      <Group align='flex-start' justify='space-between' wrap='nowrap'>
+      <Group align='flex-start' justify='space-between' gap='xs'>
         <Title order={2}>{name}</Title>
-        <Button variant='light' style={{ flexShrink: 0 }} aria-expanded={!!shareUrl} aria-controls={shareUrl ? sharePanelId : undefined} onClick={shareGarden}>Share</Button>
+        <Group gap='xs'>
+          <Button variant='light' disabled={!url} aria-expanded={!!shareUrl} aria-controls={shareUrl ? sharePanelId : undefined} onClick={shareGarden}>Share</Button>
+          <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} variant='default'>Print sign</Button>
+        </Group>
       </Group>
       {shareUrl && (
         <Stack gap='xs' id={sharePanelId}>

@@ -33,6 +33,10 @@ export function plotQueryOptions (id) {
   };
 }
 
+export function isUnavailableGarden (error) {
+  return [403, 404, 410].includes(error?.response?.status);
+}
+
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
   const detail = {

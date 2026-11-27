@@ -1,0 +1,70 @@
+.garden-sign-page {
+  padding-block: var(--mantine-spacing-lg);
+}
+
+.garden-sign {
+  padding: clamp(1rem, 5vw, 3rem);
+  border: 1px solid var(--mantine-color-gray-3);
+  background: white;
+  color: black;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.garden-sign h1 {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  line-height: 1.15;
+}
+
+.garden-sign-address {
+  margin: 0.75rem 0 0;
+  font-size: 1.25rem;
+}
+
+.garden-sign svg {
+  display: block;
+  width: min(100%, 18rem);
+  height: auto;
+  margin: 1.25rem auto 0;
+}
+
+.garden-sign-caption {
+  margin: 0.5rem 0 0;
+  font-size: 1.125rem;
+}
+
+@media print {
+  .mantine-AppShell-root:has(.garden-sign-page) > :is(.mantine-AppShell-header, .mantine-AppShell-navbar),
+  .garden-sign-actions {
+    display: none;
+  }
+
+  .mantine-AppShell-main:has(.garden-sign-page) {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .garden-sign-page {
+    max-width: none;
+    padding: 0;
+  }
+
+  .garden-sign {
+    padding: 0.5in 0.25in;
+    border: 0;
+    break-inside: avoid;
+  }
+
+  .garden-sign h1 {
+    font-size: 36pt;
+  }
+
+  .garden-sign-address {
+    font-size: 20pt;
+  }
+
+  .garden-sign svg {
+    width: min(100%, 3.25in);
+  }
+}
