@@ -1,4 +1,4 @@
-import { Alert, Badge, Box, Button, Drawer, Group, Loader, Paper, Stack, Tabs, Text, Title } from '@mantine/core';
+import { Alert, Box, Button, Drawer, Group, Loader, Paper, Stack, Tabs } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
@@ -7,8 +7,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import Api from './Api';
 import GardenMap from './Components/GardenMap';
 import PlotDetails from './Plots/PlotDetails';
+import PlotHeader from './Plots/PlotHeader';
 import MaintenanceHistory from './Maintenance/MaintenanceHistory';
-import { plotQueryOptions, plotStageLabel } from './plots';
+import { plotQueryOptions } from './plots';
 
 function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.response?.status);
@@ -36,8 +37,6 @@ export default function Home () {
   });
   const unavailable = isUnavailableGarden(error);
   const plot = unavailable ? undefined : data;
-  const address = plot?.['Street City Address (for Maps)'] || plot?.['Street Address'];
-  const locationDescription = plot?.['Location Description'];
   const panel = (
     <Stack>
       <Group justify='space-between'><Button component={Link} to='/' variant='subtle'>Back to map</Button></Group>
@@ -53,12 +52,7 @@ export default function Home () {
           ))}
       {plot && (
         <>
-          <Stack gap='xs' style={{ overflowWrap: 'anywhere' }}>
-            <Title order={2}>{plot['Pocket Garden Name'] || 'Pocket garden'}</Title>
-            <Badge color={plot.stage === 'archived' ? 'gray' : 'green'}>{plotStageLabel(plot.stage)}</Badge>
-            {address && <Text size='sm'>{address}</Text>}
-            {locationDescription && <Text size='sm' style={{ whiteSpace: 'pre-wrap' }}>{locationDescription}</Text>}
-          </Stack>
+          <PlotHeader key={plot.id} plot={plot} />
           <Tabs keepMounted={false} value={activeTab} onChange={selectTab}>
             <Tabs.List aria-label='Garden details'><Tabs.Tab value='info'>Info</Tabs.Tab><Tabs.Tab value='updates'>Updates</Tabs.Tab></Tabs.List>
             <Tabs.Panel value='info' pt='md'><PlotDetails plot={plot} /></Tabs.Panel>

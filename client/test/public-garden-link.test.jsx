@@ -1,5 +1,5 @@
 import { setSession } from './mock-auth-client';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -26,10 +26,12 @@ const plot = {
   gardenCareNote: 'Water on Mondays',
   permissionAdditionalNote: 'Permission confirmed with the neighborhood group',
 };
+const publicOrigin = 'https://gardens.example.test';
+const gardenUrl = `${publicOrigin}/plots/${plot.id}`;
 
-function openGarden (path = '/plots/recGarden') {
+function openGarden (path = '/plots/recGarden', origin = publicOrigin) {
   render(
-    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+    <StaticContextProvider value={{ authContext: { user: null }, env: {}, publicOrigin: origin }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
       </UnheadProvider>
@@ -39,12 +41,15 @@ function openGarden (path = '/plots/recGarden') {
 }
 
 beforeEach(() => {
+  Object.defineProperty(navigator, 'share', { value: undefined, writable: true, configurable: true });
   setSession(null);
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
   Api.maintenance.index.mockResolvedValue({ data: [], headers: {} });
   Api.maintenance.capabilities.mockResolvedValue({ data: {} });
 });
+
+afterEach(() => { delete navigator.share; });
 
 it('opens a signed-out garden deep link in the mobile details drawer', async () => {
   const matchMedia = window.matchMedia.getMockImplementation();
@@ -96,4 +101,47 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   await user.click(retry);
   expect(await screen.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+it('shares the public garden URL when opened from a UUID alias with a tab and a fragment', async () => {
+  const alias = '11111111-1111-4111-8111-111111111111';
+  navigator.share = vi.fn().mockResolvedValue(undefined);
+  const user = openGarden(`/plots/${alias}?tab=updates#details`);
+
+  await user.click(await screen.findByRole('button', { name: 'Share' }));
+  expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
+  expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
+  expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
+});
+
+it('offers a selectable link and copies it when native sharing is unavailable', async () => {
+  const user = openGarden();
+  const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+  await user.click(await screen.findByRole('button', { name: 'Share' }));
+
+  const input = screen.getByRole('textbox', { name: 'Garden link' });
+  expect(input.value).toBe(gardenUrl);
+  expect(input.readOnly).toBe(true);
+  await user.click(screen.getByRole('button', { name: 'Copy link' }));
+  expect(writeText).toHaveBeenCalledWith(gardenUrl);
+  expect((await screen.findByRole('status')).textContent).toBe('Link copied.');
+});
+
+it('keeps the link selectable when native sharing and clipboard access fail', async () => {
+  navigator.share = vi.fn().mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'))
+    .mockRejectedValueOnce(new DOMException('Unavailable', 'NotAllowedError'));
+  const user = openGarden(undefined, null);
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('Unavailable', 'NotAllowedError'));
+  const share = await screen.findByRole('button', { name: 'Share' });
+  await user.click(share);
+  expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
+
+  await user.click(share);
+  await user.click(await screen.findByRole('button', { name: 'Copy link' }));
+  expect((await screen.findByRole('status')).textContent).toBe('Select and copy the garden link.');
+  const input = screen.getByRole('textbox', { name: 'Garden link' });
+  expect(input.value).toBe(`${window.location.origin}/plots/${plot.id}`);
+  input.focus();
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(input.value.length);
 });
