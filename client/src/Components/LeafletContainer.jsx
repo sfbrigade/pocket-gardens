@@ -250,8 +250,8 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
     <MapContainer
       center={[37.7749, -122.4194]}
       zoom={13}
-      // Picker views can unmount mid-zoom; Leaflet's zoom callback outlives the removed map.
-      zoomAnimation={mode !== 'pick'}
+      // Leaflet's delayed zoom callback can outlive an unmounted map.
+      zoomAnimation={false}
       minZoom={13}
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
