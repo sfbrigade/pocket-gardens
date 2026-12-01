@@ -17,7 +17,6 @@ function readIndexFile () {
 const HTML = readIndexFile();
 
 export default async function (fastify, opts) {
-  const publicOrigin = process.env.BASE_URL ? new URL(process.env.BASE_URL).origin : undefined;
   fastify.register(fastifyStatic, {
     root: path.resolve(__dirname, '../../client/dist/client/assets'),
     prefix: '/assets/',
@@ -35,7 +34,7 @@ export default async function (fastify, opts) {
       if (accept.types(['html'])) {
         try {
           const { render } = await import('../../client/dist/server/entry-server.js');
-          const staticContext = { context: { env: {}, publicOrigin } };
+          const staticContext = { context: { env: {} } };
           Object.keys(process.env).forEach((key) => {
             if (key.startsWith('VITE_')) {
               staticContext.context.env[key] = process.env[key];

@@ -9,6 +9,22 @@ export function plotStageLabel (stage) {
   return plotStageLabels[stage] || 'Stage not recorded';
 }
 
+export function plotDisplayName (plot) {
+  return plot['Pocket Garden Name'] || 'Pocket garden';
+}
+
+export function plotAddress (plot) {
+  return plot['Street City Address (for Maps)'] || plot['Street Address'];
+}
+
+export function publicPlotPath (id) {
+  return `/plots/${encodeURIComponent(id)}`;
+}
+
+export function publicPlotUrl (id) {
+  if (id && typeof window !== 'undefined') return `${window.location.origin}${publicPlotPath(id)}`;
+}
+
 export const plotPermissionLabels = {
   unknown: 'Unknown',
   needed: 'Needed',

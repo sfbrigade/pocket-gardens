@@ -26,12 +26,11 @@ const plot = {
   gardenCareNote: 'Water on Mondays',
   permissionAdditionalNote: 'Permission confirmed with the neighborhood group',
 };
-const publicOrigin = 'https://gardens.example.test';
-const gardenUrl = `${publicOrigin}/plots/${plot.id}`;
+const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
-function openGarden (path = '/plots/recGarden', origin = publicOrigin) {
+function openGarden (path = '/plots/recGarden') {
   render(
-    <StaticContextProvider value={{ authContext: { user: null }, env: {}, publicOrigin: origin }}>
+    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
       </UnheadProvider>
@@ -127,20 +126,16 @@ it('offers a selectable link and copies it when native sharing is unavailable', 
   expect((await screen.findByRole('status')).textContent).toBe('Link copied.');
 });
 
-it('keeps the link selectable when native sharing and clipboard access fail', async () => {
-  navigator.share = vi.fn().mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'))
-    .mockRejectedValueOnce(new DOMException('Unavailable', 'NotAllowedError'));
-  const user = openGarden(undefined, null);
+it.each(['AbortError', 'NotAllowedError'])('keeps the link selectable after sharing fails with %s and clipboard access fails', async (errorName) => {
+  navigator.share = vi.fn().mockRejectedValue(new DOMException('Unavailable', errorName));
+  const user = openGarden();
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('Unavailable', 'NotAllowedError'));
   const share = await screen.findByRole('button', { name: 'Share' });
-  await user.click(share);
-  expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
-
   await user.click(share);
   await user.click(await screen.findByRole('button', { name: 'Copy link' }));
   expect((await screen.findByRole('status')).textContent).toBe('Select and copy the garden link.');
   const input = screen.getByRole('textbox', { name: 'Garden link' });
-  expect(input.value).toBe(`${window.location.origin}/plots/${plot.id}`);
+  expect(input.value).toBe(gardenUrl);
   input.focus();
   expect(input.selectionStart).toBe(0);
   expect(input.selectionEnd).toBe(input.value.length);

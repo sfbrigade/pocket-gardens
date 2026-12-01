@@ -5,8 +5,7 @@ import { useHead } from '@unhead/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useParams } from 'react-router';
 
-import { isUnavailableGarden, plotQueryOptions } from '../plots';
-import { publicPlotPath, usePublicPlotUrl } from './plot-links';
+import { isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
 import './PlotSign.css';
 
 export default function PlotSign () {
@@ -23,9 +22,9 @@ export default function PlotSign () {
   });
   const unavailable = isUnavailableGarden(error);
   const plot = unavailable ? undefined : data;
-  const url = usePublicPlotUrl(plot?.id);
-  const gardenName = plot?.['Pocket Garden Name'] || 'Pocket garden';
-  const address = plot?.['Street City Address (for Maps)'] || plot?.['Street Address'];
+  const url = publicPlotUrl(plot?.id);
+  const gardenName = plot && plotDisplayName(plot);
+  const address = plot && plotAddress(plot);
   const ready = plot && url;
 
   return (
