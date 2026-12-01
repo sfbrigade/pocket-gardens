@@ -30,18 +30,20 @@ export default function PlotSign () {
   return (
     <Container size='sm' className='garden-sign-page'>
       <Stack>
-        <Group className='garden-sign-actions' justify='space-between'>
-          <Button component={Link} variant='subtle' to={unavailable ? '/' : publicPlotPath(plot?.id || plotId)}>
-            {unavailable ? 'Back to map' : 'Back to garden'}
-          </Button>
-          {url && <Button onClick={() => window.print()}>Print</Button>}
-        </Group>
-        <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
+        <Stack className='garden-sign-controls'>
+          <Group justify='space-between'>
+            <Button component={Link} variant='subtle' to={unavailable ? '/' : publicPlotPath(plot?.id || plotId)}>
+              {unavailable ? 'Back to map' : 'Back to garden'}
+            </Button>
+            {url && <Button onClick={() => window.print()}>Print</Button>}
+          </Group>
+          <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
+        </Stack>
         {url && (
           <article className='garden-sign'>
             <h1>{plotDisplayName(plot)}</h1>
             {address && <p className='garden-sign-address'>{address}</p>}
-            <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} boostLevel={false} />
+            <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} />
             <p className='garden-sign-caption'>Scan to view this garden</p>
           </article>
         )}

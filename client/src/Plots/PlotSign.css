@@ -35,12 +35,12 @@
 }
 
 @media print {
-  .mantine-AppShell-root:has(.garden-sign-page) > :is(.mantine-AppShell-header, .mantine-AppShell-navbar),
-  .garden-sign-actions {
+  .mantine-AppShell-root:has(.garden-sign) > :is(.mantine-AppShell-header, .mantine-AppShell-navbar),
+  .garden-sign-page:has(.garden-sign) .garden-sign-controls {
     display: none;
   }
 
-  .mantine-AppShell-main:has(.garden-sign-page) {
+  .mantine-AppShell-main:has(.garden-sign) {
     min-height: 0;
     padding: 0;
   }
@@ -54,6 +54,14 @@
     padding: 0.5in 0.25in;
     border: 0;
     break-inside: avoid;
+  }
+
+  .garden-sign h1,
+  .garden-sign-address {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
   }
 
   .garden-sign h1 {
