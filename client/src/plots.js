@@ -53,6 +53,11 @@ export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.response?.status);
 }
 
+export function isReservedPlotId (id) {
+  // These names resolve to collection endpoints under /api/plots.
+  return id === 'capabilities' || id === 'carers';
+}
+
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
   const detail = {

@@ -69,6 +69,7 @@ function App () {
                           <Route path='/plots/:plotId/sign' element={<PlotSign />} />
                           <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
                           <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
+                          <Route path='/plots/*' element={<Home unavailableLink />} />
                           <Route path='/login' element={<Login />} />
                           <Route path='/auth/verify-email' element={<EmailLink key='verify-email' action='verify-email' />} />
                           <Route path='/auth/magic-link' element={<EmailLink key='magic-link' action='magic-link' />} />

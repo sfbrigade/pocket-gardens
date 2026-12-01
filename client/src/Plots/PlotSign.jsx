@@ -1,11 +1,12 @@
-import { Alert, Button, Container, Group, Loader, Stack } from '@mantine/core';
+import { Button, Container, Group, Stack } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useParams } from 'react-router';
 
-import { isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
+import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
+import PlotLoadStatus from './PlotLoadStatus';
 import './PlotSign.css';
 
 export default function PlotSign () {
@@ -14,18 +15,17 @@ export default function PlotSign () {
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();
+  const invalidLink = isReservedPlotId(plotId);
   const mounted = useMounted();
-  const { data, error, isPending, isError, isFetching, refetch } = useQuery({
+  const plotQuery = useQuery({
     ...plotQueryOptions(plotId),
-    enabled: mounted,
+    enabled: mounted && !invalidLink,
     retry: false,
   });
-  const unavailable = isUnavailableGarden(error);
-  const plot = unavailable ? undefined : data;
+  const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
+  const plot = unavailable ? undefined : plotQuery.data;
   const url = publicPlotUrl(plot?.id);
-  const gardenName = plot && plotDisplayName(plot);
   const address = plot && plotAddress(plot);
-  const ready = plot && url;
 
   return (
     <Container size='sm' className='garden-sign-page'>
@@ -34,19 +34,12 @@ export default function PlotSign () {
           <Button component={Link} variant='subtle' to={unavailable ? '/' : publicPlotPath(plot?.id || plotId)}>
             {unavailable ? 'Back to map' : 'Back to garden'}
           </Button>
-          {ready && <Button onClick={() => window.print()}>Print</Button>}
+          {url && <Button onClick={() => window.print()}>Print</Button>}
         </Group>
-        {isPending && <Loader aria-label='Loading garden details' />}
-        {isError && (unavailable
-          ? <Alert color='red' role='alert'>This garden link is unavailable.</Alert>
-          : (
-            <Alert color='red' role='alert' title='Unable to load garden'>
-              <Button variant='subtle' loading={isFetching} onClick={() => refetch()}>Try again</Button>
-            </Alert>
-            ))}
-        {ready && (
+        <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
+        {url && (
           <article className='garden-sign'>
-            <h1>{gardenName}</h1>
+            <h1>{plotDisplayName(plot)}</h1>
             {address && <p className='garden-sign-address'>{address}</p>}
             <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} boostLevel={false} />
             <p className='garden-sign-caption'>Scan to view this garden</p>

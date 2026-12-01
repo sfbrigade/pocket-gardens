@@ -91,6 +91,22 @@ it('offers a way back to the map when a garden link is unavailable', async () =>
   expect(screen.queryByText('This garden link is unavailable.')).toBeNull();
 });
 
+it.each([
+  '/plots/',
+  '/plots/recGarden/extra',
+  '/plots/capabilities',
+  '/plots/carers',
+  '/plots/capabilities/sign',
+  '/plots/carers/sign',
+])('recovers from an invalid garden path %s', async (path) => {
+  const user = openGarden(path);
+
+  expect(screen.getByRole('alert').textContent).toContain('This garden link is unavailable.');
+  expect(Api.plots.get).not.toHaveBeenCalled();
+  await user.click(screen.getByRole('link', { name: 'Back to map' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('allows a visitor to retry a temporary garden load failure', async () => {
   Api.plots.get.mockRejectedValueOnce(new Error('Network error'))
     .mockRejectedValueOnce({ response: { status: 503 } });
