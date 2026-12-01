@@ -1,15 +1,17 @@
 import { Link, NavLink } from 'react-router';
-import { Alert, Anchor, Avatar, Group, Menu, Stack } from '@mantine/core';
+import { Alert, Anchor, Avatar, Group, Menu, Stack, Text } from '@mantine/core';
 
 import { useAuthContext } from './AuthContext';
+import PocketGardensLinks from './Components/PocketGardensLinks';
 
 export default function NavigationLinks ({ close, mobile = false }) {
   const { user, signOut } = useAuthContext();
   const Layout = mobile ? Stack : Group;
 
   return (
-    <Layout {...(mobile ? { p: 'md', gap: 'md' } : { visibleFrom: 'sm', gap: 'xl' })}>
+    <Layout p={mobile ? 'md' : undefined} gap='md' visibleFrom={mobile ? undefined : 'md'}>
       <Anchor component={NavLink} to='/' onClick={close}>Home</Anchor>
+      <PocketGardensLinks onClick={close} />
       {user
         ? (
           <>
@@ -33,8 +35,8 @@ export default function NavigationLinks ({ close, mobile = false }) {
                   </Menu.Dropdown>
                 </Menu>
                 ))}
-            <Group gap='xs'>
-              <span>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></span>
+            <Group gap='xs' wrap='nowrap'>
+              <Text component='span' display='block' truncate maw='12rem'>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></Text>
               {user.pictureUrl && <Avatar src={user.pictureUrl} />}
             </Group>
             <Anchor component='button' type='button' disabled={signOut.isPending || signOut.isSuccess} onClick={() => signOut.mutate(undefined, { onSuccess: close })}>

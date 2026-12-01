@@ -18,6 +18,7 @@ import NavigationLinks from './NavigationLinks';
 import Home from './Home';
 import PlotForm from './Plots/PlotForm';
 import PlotEditForm from './Plots/PlotEditForm';
+import PlotSign from './Plots/PlotSign';
 import MaintenanceForm from './Maintenance/MaintenanceForm';
 import Login from './Login';
 import EmailLink from './EmailLink';
@@ -45,13 +46,13 @@ function App () {
           <AuthContextProvider>
             <AppShell
               header={{ height: 60 }}
-              navbar={{ width: 300, breakpoint: 'sm', collapsed: { desktop: true, mobile: !opened } }}
+              navbar={{ width: 300, breakpoint: 'md', collapsed: { desktop: true, mobile: !opened } }}
               padding='md'
             >
               <AppShell.Header>
                 <Header opened={opened} close={close} toggle={toggle} />
               </AppShell.Header>
-              <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='sm'>
+              <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='md'>
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
               <AppShell.Main px={0}>
@@ -65,8 +66,10 @@ function App () {
                           <Route path='/plots/new' element={<PlotForm />} />
                           <Route path='/plots/:plotId' element={<Home />} />
                           <Route path='/plots/:plotId/edit' element={<PlotEditForm />} />
+                          <Route path='/plots/:plotId/sign' element={<PlotSign />} />
                           <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
                           <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
+                          <Route path='/plots/*' element={<Home unavailableLink />} />
                           <Route path='/login' element={<Login />} />
                           <Route path='/auth/verify-email' element={<EmailLink key='verify-email' action='verify-email' />} />
                           <Route path='/auth/magic-link' element={<EmailLink key='magic-link' action='magic-link' />} />

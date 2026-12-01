@@ -1,5 +1,6 @@
 import './config.js';
 import path from 'node:path';
+import accepts from 'accepts';
 import AutoLoad from '@fastify/autoload';
 import { fileURLToPath } from 'node:url';
 
@@ -9,6 +10,12 @@ const __dirname = path.dirname(__filename);
 // Pass --options via CLI arguments in command to enable these options.
 export const options = {
   trustProxy: process.env.TRUSTED_PROXIES?.split(',').map(value => value.trim()).filter(Boolean) || false,
+  frameworkErrors (error, request, reply) {
+    if (error.code === 'FST_ERR_BAD_URL' && request.method === 'GET' && request.url.startsWith('/plots/') && accepts(request.raw).types('html')) {
+      return reply.redirect('/plots/');
+    }
+    return reply.send(error);
+  },
   logger: {
     serializers: {
       req (request) {

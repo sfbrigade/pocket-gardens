@@ -11,7 +11,7 @@ function Header ({ opened, close, toggle }) {
           <Title size='xl'>Pocket Gardens</Title>
         </Link>
         <NavigationLinks close={close} />
-        <Burger aria-label={opened ? 'Close navigation' : 'Open navigation'} opened={opened} onClick={toggle} hiddenFrom='sm' size='sm' />
+        <Burger aria-label={opened ? 'Close navigation' : 'Open navigation'} opened={opened} onClick={toggle} hiddenFrom='md' size='sm' />
       </Group>
     </Container>
   );
