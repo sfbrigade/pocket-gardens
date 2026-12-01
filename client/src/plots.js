@@ -67,9 +67,12 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const changes = Object.fromEntries(fields.map((field) => [field, plot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
+  const affectsExplore = affectsMap || ['Street Address', 'Street City Address (for Maps)', 'Latitude', 'Longitude']
+    .some((field) => Object.hasOwn(changes, field));
   const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => queryKey.length === 2 && typeof queryKey[1] === 'object' };
+  const explore = { queryKey: ['plots', 'explore'] };
   // Cancel reads that may have started before the save, including empty caches.
-  await Promise.all([client.cancelQueries(detail), affectsMap && client.cancelQueries(viewports)]);
+  await Promise.all([client.cancelQueries(detail), affectsMap && client.cancelQueries(viewports), affectsExplore && client.cancelQueries(explore)]);
   const current = client.getQueryData(['plot', plot.id]) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? plot;
   client.setQueriesData(detail, (cached) => cached && { ...cached, ...changes });
   for (const id of ids) {
@@ -80,6 +83,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
     client.setQueriesData(viewports, (rows) => rows?.map((row) => row.id === plot.id ? { ...row, ...mapChanges } : row));
     client.invalidateQueries(viewports);
   }
+  if (affectsExplore) client.invalidateQueries(explore);
 }
 
 export function hasCoordinates ({ Latitude, Longitude }) {

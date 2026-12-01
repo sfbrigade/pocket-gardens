@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
+
+const garden = {
+  id: 'recBalboa',
+  'Pocket Garden Name': 'Balboa Garden',
+  'Street Address': '10 Balboa Street',
+  Latitude: 37.775,
+  Longitude: -122.49,
+  stage: 'active',
+};
+
+const unpinned = {
+  id: 'recUnpinned',
+  'Pocket Garden Name': 'Garden without a pin',
+  'Street City Address (for Maps)': '20 Balboa Street, San Francisco',
+};
+
+test('Explore garden results and navigation', async (t) => {
+  const { dom, Api, mount } = await setupPlotTests(t);
+  const plotResponse = (data, next) => ({ data, headers: next ? { 'x-next-offset': '25' } : {} });
+  const resultIds = (view) => [...view.container.querySelectorAll('a[data-explore-result]')].map((element) => element.dataset.exploreResult);
+  const pinIds = (view) => [...view.container.querySelectorAll('img[data-explore-result]')].map((element) => element.dataset.exploreResult);
+  const params = (view) => Object.fromEntries(new URLSearchParams(view.location.search));
+  const search = async (view, text) => {
+    await view.change('Search gardens', text);
+    await view.submit();
+  };
+
+  await t.test('shares global results and paging between views and restores result focus', async (t) => {
+    const next = { ...garden, id: 'recNext', 'Pocket Garden Name': 'Next Garden' };
+    const index = t.mock.method(Api.plots, 'index', async ({ search, offset, north }) => {
+      if (north !== undefined) return plotResponse([]);
+      assert.equal(search, 'Balboa');
+      return offset === 25 ? plotResponse([next]) : plotResponse([garden, unpinned], true);
+    });
+    t.mock.method(Api.plots, 'get', async () => ({ data: next }));
+    const view = await mount(t, { initialEntry: '/', showHome: true, user: null, canCreatePlot: false });
+    await search(view, '  Balboa  ');
+    await waitFor(() => assert.deepEqual(pinIds(view), [garden.id]));
+    assert.match(view.container.textContent, /1 without a map pin/);
+    assert.doesNotMatch(view.container.textContent, /Create a garden/);
+    const searchCalls = () => index.mock.calls.filter(({ arguments: [query] }) => query.search);
+    assert.deepEqual(searchCalls()[0].arguments[0], { search: 'Balboa', offset: 0, pageSize: 25, sort: 'name' });
+
+    await view.click('List');
+    assert.deepEqual(resultIds(view), [garden.id, unpinned.id]);
+    assert.match(view.container.textContent, /20 Balboa Street, San Francisco/);
+    assert.equal(searchCalls().length, 1);
+
+    await view.click('Next');
+    await waitFor(() => assert.deepEqual(resultIds(view), [next.id]));
+    assert.equal(searchCalls()[1].arguments[0].offset, 25);
+    assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
+    const scroll = view.container.querySelector('.explore-list');
+    scroll.scrollTop = 200;
+    await view.click('Next Garden');
+    await waitFor(() => assert.match(view.container.querySelector('aside h2')?.textContent ?? '', /Next Garden/));
+    assert.equal(view.path, '/plots/recNext');
+    assert.equal(view.location.search, '');
+    await view.click('Back to results');
+    assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
+    assert.equal(view.container.querySelector('.explore-list').scrollTop, 200);
+    assert.equal(dom.window.document.activeElement.dataset.exploreResult, next.id);
+
+    await view.click('Map');
+    await waitFor(() => assert.deepEqual(pinIds(view), [next.id]));
+    assert.deepEqual(params(view), { q: 'Balboa', page: '2' });
+    assert.equal(searchCalls().length, 2);
+    await view.click('Clear search');
+    assert.deepEqual(params(view), {});
+    await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
+  });
+
+  await t.test('keeps newer results through obsolete requests, retry, and empty results', async (t) => {
+    const delayed = Promise.withResolvers();
+    let attempts = 0;
+    const index = t.mock.method(Api.plots, 'index', async ({ search }) => {
+      if (!search) return plotResponse([]);
+      if (search === 'old') return delayed.promise;
+      if (search === 'error' && ++attempts === 1) throw new Error('Network failure');
+      return plotResponse(search === 'empty' ? [] : [garden]);
+    });
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await search(view, 'old');
+    await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [params] }) => params.search === 'old')));
+    const signal = index.mock.calls.find(({ arguments: [params] }) => params.search === 'old').arguments[1];
+    await search(view, 'error');
+    assert.equal(signal.aborted, true);
+    await waitFor(() => assert.match(view.container.textContent, /Unable to load gardens/));
+    await view.click('Try again');
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    await interact(() => delayed.resolve(plotResponse([unpinned])));
+    assert.deepEqual(resultIds(view), [garden.id]);
+    await search(view, 'empty');
+    await waitFor(() => assert.match(view.container.textContent, /No gardens match your search/));
+    assert.deepEqual(resultIds(view), []);
+  });
+
+  await t.test('returns from editing to refreshed Explore results', async (t) => {
+    const user = { id: 'editor', isAdmin: true, emailVerified: true, banned: false };
+    let current = garden;
+    t.mock.method(Api.plots, 'index', async () => plotResponse(current === garden ? [garden] : []));
+    t.mock.method(Api.plots, 'get', async () => ({ data: current }));
+    t.mock.method(Api.plots, 'update', async (_id, changes) => {
+      current = { ...garden, ...changes };
+      return { data: current };
+    });
+    const view = await mount(t, { initialEntry: '/?q=Balboa+Garden&view=list', showHome: true, user });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    await view.click('Balboa Garden');
+    await waitFor(() => view.button('Edit garden details'));
+    await view.click('Edit garden details');
+    await waitFor(() => assert.equal(view.field('Garden title').value, 'Balboa Garden'));
+    await view.change('Garden title', 'Renamed Garden');
+    await view.submit();
+    await waitFor(() => assert.match(view.container.textContent, /Garden details saved/));
+    await view.click('Back to results');
+    assert.deepEqual(params(view), { q: 'Balboa Garden', view: 'list' });
+    await waitFor(() => assert.match(view.container.textContent, /No gardens match your search/));
+    assert.deepEqual(resultIds(view), []);
+  });
+});

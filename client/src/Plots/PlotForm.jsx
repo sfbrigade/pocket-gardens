@@ -10,7 +10,8 @@ import { v4 as uuid } from 'uuid';
 
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
-import { canAdministerPlots } from '../plots';
+import { canAdministerPlots, publicPlotPath } from '../plots';
+import { exploreOrigin, returnToExplore } from '../explore';
 import uploadPhoto from '../upload-photo';
 import { isMapPosition } from '../map-location';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
@@ -29,6 +30,9 @@ export default function PlotForm () {
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, false);
   const navigate = useNavigate();
   const location = useLocation();
+  const origin = exploreOrigin(location.state);
+  const backLabel = origin ? 'Back to results' : 'Back to map';
+  const goBack = () => returnToExplore(navigate, origin);
   const queryClient = useQueryClient();
   const { user, isPending: authPending } = useAuthContext();
   const staffAccountId = !authPending && canAdministerPlots(user) ? user.id : null;
@@ -139,7 +143,7 @@ export default function PlotForm () {
   const dirty = !mutation.isSuccess && (hasDraftContent(values) || !!staffPermissionNotes.trim());
 
   function discard () {
-    const finish = () => { hydrated.current = false; removeSaved(); navigate('/'); };
+    const finish = () => { hydrated.current = false; removeSaved(); goBack(); };
     if (!dirty) finish();
     else modals.openConfirmModal({ title: 'Discard this garden draft?', children: <Text>Your unfinished garden will be removed.</Text>, labels: { confirm: 'Discard draft', cancel: 'Keep editing' }, onConfirm: finish });
   }
@@ -167,12 +171,12 @@ export default function PlotForm () {
   const stageLabel = stages.find(({ value }) => value === values.stage)?.label;
   if (capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
   if (capability.isError) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
-  if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={() => navigate('/')}>Back to map</Button></Group></Container>;
+  if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
 
   return (
     <Container size='xl' py='md'>
       {dirty && <DraftRefreshGuard />}
-      <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={() => navigate('/')}>Back to map</Button></Group>
+      <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group>
       {pendingPosition && (
         <Alert color='yellow' title='You have an unfinished garden' role='alert' mb='lg'>
           <Text>The map location ({pendingPosition.latitude.toFixed(5)}, {pendingPosition.longitude.toFixed(5)}) is for a different garden. Keep your existing draft, or discard it and start a new garden at this pin.</Text>
@@ -208,7 +212,7 @@ export default function PlotForm () {
               hydrated.current = false;
               removeSaved();
               form.resetDirty();
-              navigate(`/plots/${data.id}`, { replace: true, state: { created: true } });
+              navigate(publicPlotPath(data.id), { replace: true, state: { created: true, ...(origin && { exploreReturn: origin }) } });
             },
             onError: (errors) => {
               if (form.getValues().submissionId !== draft.submissionId || errors.name === 'AbortError') return;
@@ -230,7 +234,7 @@ export default function PlotForm () {
           <Fieldset disabled={mutation.isPending || !!pendingPosition} variant='unstyled'>
             <Stack gap='lg'>
               {restored && <Alert color='green' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
-              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(`/plots/${mutation.error.plotId}`)}>View saved garden</Button>}</Alert>}
+              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? { replace: true, state: { exploreReturn: origin } } : undefined)}>View saved garden</Button>}</Alert>}
               <Fieldset legend='1 · Garden stage'><Select label='What stage is this garden in?' data={stages} allowDeselect={false} {...form.getInputProps('stage')} /><Text size='sm' c='dimmed' mt='xs'>Potential sites are being considered. Preparing gardens have planned plants. Active gardens are already established.</Text></Fieldset>
               <Fieldset legend='2 · Location and identification'>
                 <Stack>

@@ -1,0 +1,84 @@
+import Api from './Api.js';
+
+export const EXPLORE_PAGE_SIZE = 25;
+export const MAX_SEARCH_LENGTH = 200;
+export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / EXPLORE_PAGE_SIZE) + 1;
+
+export function exploreParams (search) {
+  const params = new URLSearchParams(search);
+  const page = Number(params.get('page'));
+  return {
+    query: (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH).trimEnd(),
+    view: params.get('view') === 'list' ? 'list' : 'map',
+    page: Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
+  };
+}
+
+export function explorePath ({ query, view, page }) {
+  const params = new URLSearchParams();
+  if (query) params.set('q', query);
+  if (view === 'list') params.set('view', 'list');
+  if (page > 1) params.set('page', String(page));
+  return params.size ? `/?${params}` : '/';
+}
+
+export function exploreQueryOptions ({ query, page }) {
+  return {
+    queryKey: ['plots', 'explore', query, page],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await Api.plots.index({
+        search: query || undefined,
+        sort: 'name',
+        offset: (page - 1) * EXPLORE_PAGE_SIZE,
+        pageSize: EXPLORE_PAGE_SIZE,
+      }, signal);
+      return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
+    },
+  };
+}
+
+export function exploreOrigin (state) {
+  const origin = state?.exploreReturn;
+  if (typeof origin?.key !== 'string' || typeof origin.path !== 'string' ||
+    (origin.path !== '/' && !origin.path.startsWith('/?'))) return null;
+  return origin;
+}
+
+export function nestedExploreState (state) {
+  const origin = exploreOrigin(state);
+  if (origin) return { exploreReturn: { ...origin, canPop: false } };
+}
+
+export function returnToExplore (navigate, origin) {
+  if (origin?.canPop) navigate(-1);
+  else if (origin) navigate(origin.path, { replace: true, state: { exploreEntry: origin.key } });
+  else navigate('/');
+}
+
+export function plainLinkClick (event) {
+  return !event.defaultPrevented && event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+}
+
+const snapshotKey = 'pocket-gardens:explore-snapshots:v1';
+
+function exploreSnapshots () {
+  try {
+    return Object.fromEntries(JSON.parse(window.sessionStorage.getItem(snapshotKey)) ?? []);
+  } catch { return {}; }
+}
+
+export function readExploreSnapshot (key) {
+  return exploreSnapshots()[key] ?? {};
+}
+
+export function saveExploreSnapshot (key, patch) {
+  try {
+    const snapshots = new Map(Object.entries(exploreSnapshots()));
+    const next = { ...snapshots.get(key), ...patch };
+    snapshots.delete(key);
+    snapshots.set(key, next);
+    window.sessionStorage.setItem(snapshotKey, JSON.stringify([...snapshots].slice(-30)));
+  } catch { /* Explore works when browser storage is unavailable. */ }
+}

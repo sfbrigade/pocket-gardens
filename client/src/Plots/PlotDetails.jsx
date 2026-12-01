@@ -8,7 +8,7 @@ import PocketGardensLinks from '../Components/PocketGardensLinks';
 import { canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots.js';
 import PlotStage from './PlotStage';
 
-export default function PlotDetails ({ plot }) {
+export default function PlotDetails ({ plot, navigationState }) {
   const { user, isPending } = useAuthContext();
   const isStaff = !isPending && canAdministerPlots(user);
   const access = useQuery({
@@ -31,7 +31,7 @@ export default function PlotDetails ({ plot }) {
     <Stack gap='md'>
       {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
       {canEdit && (
-        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} variant='light'>Edit garden details</Button></Group>
+        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} state={navigationState} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
         <PocketGardensLinks size='sm' />

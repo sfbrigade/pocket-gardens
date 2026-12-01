@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState
 import { Button, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { MapContainer } from 'react-leaflet/MapContainer';
 import { TileLayer } from 'react-leaflet/TileLayer';
 import { Marker } from 'react-leaflet/Marker';
@@ -15,9 +16,14 @@ import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import 'leaflet/dist/leaflet.css';
 
-import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotStageLabel } from '../plots';
+import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel, publicPlotPath } from '../plots';
 import { isMapPosition, SAN_FRANCISCO_BOUNDS } from '../map-location';
 import { readExploreView, saveExploreView } from '../map-view';
+import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
+
+const defaultCenter = [37.7749, -122.4194];
+const defaultZoom = 13;
+const searchMinZoom = 10;
 
 const gardenIcon = new Icon({
   iconUrl: markerIcon,
@@ -31,25 +37,33 @@ const gardenIcon = new Icon({
 
 // A viewport update should only mount/unmount pins entering/leaving the margin.
 // Unchanged pins need no Leaflet position updates or popup/handler updates.
-const PlotMarker = memo(function PlotMarker ({ plot, onSelectPlot, onOpenPopup, onClosePopup }) {
+const PlotMarker = memo(function PlotMarker ({ plot, plotLink, onOpenPopup, onClosePopup }) {
+  const marker = useRef(null);
+  useEffect(() => {
+    const element = marker.current?.getElement();
+    if (element) element.dataset.exploreResult = plot.id;
+  }, [plot.id]);
+
+  const name = plotDisplayName(plot);
   return (
     <Marker
+      ref={marker}
       position={[plot.Latitude, plot.Longitude]}
       icon={gardenIcon}
-      title={plot['Pocket Garden Name'] || 'Pocket garden'}
-      alt={plot['Pocket Garden Name'] || 'Pocket garden'}
-      eventHandlers={{ popupopen: () => onOpenPopup(plot), popupclose: () => onClosePopup(plot.id) }}
+      title={name}
+      alt={name}
+      eventHandlers={{ popupopen: () => onOpenPopup?.(plot), popupclose: () => onClosePopup?.(plot.id) }}
     >
       <Popup>
-        <strong>{plot['Pocket Garden Name'] || 'Pocket garden'}</strong>
+        <strong>{name}</strong>
         <div>Stage: {plotStageLabel(plot.stage)}</div>
-        {onSelectPlot && <Button size='compact-sm' mt='xs' onClick={() => onSelectPlot(plot.id)}>View garden details</Button>}
+        {plotLink && <Button component={Link} to={publicPlotPath(plot.id)} {...plotLink(plot.id)} size='compact-sm' mt='xs'>View garden details</Button>}
       </Popup>
     </Marker>
   );
 });
 
-function PlotMarkers ({ selectedPlot, onSelectPlot }) {
+function PlotMarkers ({ selectedPlot, plotLink }) {
   const [bounds, setBounds] = useState(null);
   const [markerBounds, setMarkerBounds] = useState(null);
   const [openPlot, setOpenPlot] = useState(null);
@@ -109,11 +123,49 @@ function PlotMarkers ({ selectedPlot, onSelectPlot }) {
   return (
     <>
       {visiblePlots.map((plot) => (
-        <PlotMarker key={plot.id} plot={plot} onSelectPlot={onSelectPlot} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
+        <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
       ))}
       <div role='status' aria-live='polite' className='map-status' hidden={!status}>{status}</div>
     </>
   );
+}
+
+function ExploreCamera ({ cameraKey, active, searchPlots }) {
+  const map = useMap();
+  const appliedKey = useRef(null);
+  const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
+  const persistCamera = useCallback(() => {
+    if (!active || appliedKey.current !== cameraKey) return;
+    const center = map.getCenter();
+    saveExploreSnapshot(cameraKey, { camera: { center: [center.lat, center.lng], zoom: map.getZoom() } });
+  }, [active, cameraKey, map]);
+  useMapEvents({ moveend: persistCamera });
+
+  useEffect(() => {
+    map.setMinZoom(minZoom);
+  }, [map, minZoom]);
+
+  useEffect(() => {
+    if (!cameraKey || !active) {
+      appliedKey.current = null;
+      return;
+    }
+    if (appliedKey.current === cameraKey || searchPlots === null) return;
+    appliedKey.current = cameraKey;
+    const saved = readExploreSnapshot(cameraKey).camera;
+    if (Array.isArray(saved?.center) && saved.center.length === 2 && saved.center.every(Number.isFinite) &&
+      Math.abs(saved.center[0]) <= 90 && Math.abs(saved.center[1]) <= 180 &&
+      Number.isFinite(saved.zoom) && saved.zoom >= minZoom && saved.zoom <= 22) {
+      map.setView(saved.center, saved.zoom, { animate: false });
+    } else if (searchPlots?.length) {
+      map.fitBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]), { maxZoom: 17, padding: [24, 24], animate: false });
+    } else if (!searchPlots) {
+      map.setView(defaultCenter, defaultZoom, { animate: false });
+    }
+    if (!searchPlots || searchPlots.length) persistCamera();
+  }, [active, cameraKey, map, minZoom, persistCamera, searchPlots]);
+
+  return null;
 }
 
 function NearbyGardens ({ position }) {
@@ -245,14 +297,14 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   );
 }
 
-function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, onSelectPlot, viewportSize, viewportPlotId }) {
+function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive }) {
   return (
     <MapContainer
-      center={[37.7749, -122.4194]}
-      zoom={13}
+      center={defaultCenter}
+      zoom={defaultZoom}
       // Leaflet's delayed zoom callback can outlive an unmounted map.
       zoomAnimation={false}
-      minZoom={13}
+      minZoom={defaultZoom}
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
       scrollWheelZoom
@@ -262,7 +314,10 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
       />
-      <PlotMarkers selectedPlot={selectedPlot} onSelectPlot={onSelectPlot} />
+      {searchPlots === undefined
+        ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} />
+        : searchPlots?.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} />)}
+      <ExploreCamera cameraKey={cameraKey} active={cameraActive} searchPlots={searchPlots} />
       <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} />
     </MapContainer>
   );

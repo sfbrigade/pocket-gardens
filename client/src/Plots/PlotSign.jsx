@@ -3,9 +3,10 @@ import { useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 
 import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
+import { exploreOrigin, nestedExploreState } from '../explore';
 import PlotLoadStatus from './PlotLoadStatus';
 import './PlotSign.css';
 
@@ -15,6 +16,8 @@ export default function PlotSign () {
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();
+  const { state } = useLocation();
+  const origin = exploreOrigin(state);
   const invalidLink = isReservedPlotId(plotId);
   const mounted = useMounted();
   const plotQuery = useQuery({
@@ -32,8 +35,8 @@ export default function PlotSign () {
       <Stack>
         <Stack className='garden-sign-controls'>
           <Group justify='space-between'>
-            <Button component={Link} variant='subtle' to={unavailable ? '/' : publicPlotPath(plot?.id || plotId)}>
-              {unavailable ? 'Back to map' : 'Back to garden'}
+            <Button component={Link} variant='subtle' to={unavailable ? origin?.path ?? '/' : publicPlotPath(plot?.id || plotId)} state={unavailable ? (origin && { exploreEntry: origin.key }) : nestedExploreState(state)}>
+              {unavailable ? origin ? 'Back to results' : 'Back to map' : 'Back to garden'}
             </Button>
             {url && <Button onClick={() => window.print()}>Print</Button>}
           </Group>

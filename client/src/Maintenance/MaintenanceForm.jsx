@@ -6,6 +6,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { Link, useNavigate, useParams, useLocation } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
+import { nestedExploreState } from '../explore';
 import { plotQueryOptions } from '../plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
@@ -22,6 +23,8 @@ function maintenanceRecordQuery (recordId) {
 
 export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
+  const { state } = useLocation();
+  const navigationState = nestedExploreState(state);
   const { account, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
@@ -34,7 +37,7 @@ export default function MaintenanceForm () {
 
   const gardenId = garden.data.id;
   const allowed = recordId ? capabilities.data.canManage : capabilities.data.canCreate;
-  if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} to={`/plots/${encodeURIComponent(gardenId)}?tab=updates`}>Back to garden</Button></Container>;
+  if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} to={`/plots/${encodeURIComponent(gardenId)}?tab=updates`} state={navigationState}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
 
   const storageKey = draftKey(account, gardenId, recordId);
@@ -42,13 +45,15 @@ export default function MaintenanceForm () {
   const recordUnavailable = !!(recordId && record.isError && record.error.response?.status === 404);
   if (recordId && !record.data) {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} plotId={gardenId} storageKey={storageKey} previousKey={previousKey} />;
-    return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} to={`/plots/${encodeURIComponent(gardenId)}?tab=updates`}>Back to updates</Button></Container>;
+    return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} to={`/plots/${encodeURIComponent(gardenId)}?tab=updates`} state={navigationState}>Back to updates</Button></Container>;
   }
   return <MaintenanceComposer key={storageKey} plotId={gardenId} garden={garden} capabilities={capabilities} recordId={recordId} record={record} recordUnavailable={recordUnavailable} storageKey={storageKey} previousKey={previousKey} />;
 }
 
 function UnavailableMaintenanceUpdate ({ plotId, storageKey, previousKey, currentDraft }) {
   const [draft, setDraft] = useState(() => currentDraft ?? readMaintenanceDraft(storageKey) ?? readMaintenanceDraft(previousKey));
+  const { state } = useLocation();
+  const navigationState = nestedExploreState(state);
   const modalId = useId();
   useEffect(() => () => modals.close(modalId), [modalId]);
 
@@ -85,7 +90,7 @@ function UnavailableMaintenanceUpdate ({ plotId, storageKey, previousKey, curren
             <Button variant='light' color='red' onClick={discard}>Discard local draft</Button>
           </Stack>
         )}
-        <Button component={Link} to={`/plots/${encodeURIComponent(plotId)}?tab=updates`}>Back to updates</Button>
+        <Button component={Link} to={`/plots/${encodeURIComponent(plotId)}?tab=updates`} state={navigationState}>Back to updates</Button>
       </Stack>
     </Container>
   );
@@ -98,6 +103,8 @@ function MaintenanceComposer ({ plotId, garden, capabilities, recordId, record, 
   const draftModalId = useId();
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationState = nestedExploreState(location.state);
+  const updatesPath = `/plots/${encodeURIComponent(plotId)}?tab=updates`;
   const quickRequested = new URLSearchParams(location.search).get('quick') === 'photo';
   const client = useQueryClient();
   const [initialDraft] = useState(() => (
@@ -220,7 +227,7 @@ function MaintenanceComposer ({ plotId, garden, capabilities, recordId, record, 
 
   function cancel () {
     if (saving) return;
-    const goBack = () => navigate(`/plots/${encodeURIComponent(plotId)}?tab=updates`);
+    const goBack = () => navigate(updatesPath, { state: navigationState });
     if (!hasDraftContent) { goBack(); return; }
     modals.openConfirmModal({
       modalId: draftModalId,
@@ -250,10 +257,10 @@ function MaintenanceComposer ({ plotId, garden, capabilities, recordId, record, 
       },
     });
   }
-  if (editing && initialRecord.gardenId !== plotId) return <Container><Alert>This update is no longer available in this garden.</Alert><Button component={Link} to={`/plots/${encodeURIComponent(plotId)}?tab=updates`}>Back to updates</Button></Container>;
+  if (editing && initialRecord.gardenId !== plotId) return <Container><Alert>This update is no longer available in this garden.</Alert><Button component={Link} to={updatesPath} state={navigationState}>Back to updates</Button></Container>;
   if (editing && (deleted || recordUnavailable)) return <UnavailableMaintenanceUpdate plotId={plotId} storageKey={storageKey} previousKey={previousKey} currentDraft={draft} />;
-  if (deleted) return <Container>{refreshGuard}<Alert>This update is no longer available in this garden.</Alert><Button variant='light' onClick={discard}>Discard local draft</Button><Button component={Link} to={`/plots/${encodeURIComponent(plotId)}?tab=updates`}>Back to updates</Button></Container>;
-  if (saved) return <Container size='sm'><Stack><Title order={2}>{editing ? 'Update corrected' : 'Update saved'}</Title><Text>Saved to this garden’s history.</Text>{saved.cleanupPending && <Alert color='yellow'>The edit is saved. Permanent photo erasure is pending and will be retried.</Alert>}<Text>{saved.activity.join(', ')}</Text><Text>{saved.observations.join(', ')}</Text><Text style={{ whiteSpace: 'pre-wrap' }}>{saved.notes}</Text><Text>{saved.photos?.length || 0} photos attached to this update.</Text>{saved.plants?.map((plant) => <Text key={plant.id || plant.plantId}>{plant.name}{plant.quantity == null ? '' : ` × ${plant.quantity}`}</Text>)}<Button component={Link} to={`/plots/${encodeURIComponent(plotId)}?tab=updates`}>Back to updates</Button><Button variant='light' onClick={() => { if (editing) navigate(`/plots/${encodeURIComponent(plotId)}/updates/new`); else replaceDraft(newMaintenanceDraft(today)); }}>Add another update</Button></Stack></Container>;
+  if (deleted) return <Container>{refreshGuard}<Alert>This update is no longer available in this garden.</Alert><Button variant='light' onClick={discard}>Discard local draft</Button><Button component={Link} to={updatesPath} state={navigationState}>Back to updates</Button></Container>;
+  if (saved) return <Container size='sm'><Stack><Title order={2}>{editing ? 'Update corrected' : 'Update saved'}</Title><Text>Saved to this garden’s history.</Text>{saved.cleanupPending && <Alert color='yellow'>The edit is saved. Permanent photo erasure is pending and will be retried.</Alert>}<Text>{saved.activity.join(', ')}</Text><Text>{saved.observations.join(', ')}</Text><Text style={{ whiteSpace: 'pre-wrap' }}>{saved.notes}</Text><Text>{saved.photos?.length || 0} photos attached to this update.</Text>{saved.plants?.map((plant) => <Text key={plant.id || plant.plantId}>{plant.name}{plant.quantity == null ? '' : ` × ${plant.quantity}`}</Text>)}<Button component={Link} to={updatesPath} state={navigationState}>Back to updates</Button><Button variant='light' onClick={() => { if (editing) navigate(`/plots/${encodeURIComponent(plotId)}/updates/new`, { state: navigationState }); else replaceDraft(newMaintenanceDraft(today)); }}>Add another update</Button></Stack></Container>;
   const locked = saving || reloading || !!draft.attempt;
   const paused = !editing && garden.data.stage === 'paused';
   const eligible = editing || ['potential', 'preparing', 'active', 'paused'].includes(garden.data.stage);
@@ -289,7 +296,7 @@ function MaintenanceComposer ({ plotId, garden, capabilities, recordId, record, 
           )}
           {draft.uploadsPending && <Alert color='yellow'>A previous photo upload was interrupted. Reattach unfinished photos or continue without them.</Alert>}
           <MaintenancePhotos key={draft.submissionId} photos={draft.photos} disabled={locked} onUploadStateChange={setUploadState} onChange={(photos) => setFieldValue('photos', photos)} />
-          {quick && <Button variant='subtle' disabled={locked} onClick={() => { setDetailsExpanded(true); navigate(location.pathname, { replace: true }); }}>Add more details</Button>}
+          {quick && <Button variant='subtle' disabled={locked} onClick={() => { setDetailsExpanded(true); navigate(location.pathname, { replace: true, state: location.state }); }}>Add more details</Button>}
           {!quick && <Textarea label='Anything to add?' disabled={locked} {...form.getInputProps('notes')} autosize minRows={3} />}
           {editing && conflicted && <Alert color='yellow'>Your draft has been preserved. <Button type='button' variant='subtle' loading={reloading} onClick={loadLatest}>Load latest update</Button></Alert>}
           {error && <Alert color='red' role='alert'>{error}{draft.attempt && !conflicted && <Text size='sm'>Retry sends the same attempted update. Review garden history if you no longer want to retry.</Text>}</Alert>}
