@@ -50,6 +50,13 @@ beforeEach(() => {
 
 afterEach(() => { delete navigator.share; });
 
+it('offers program information and volunteering from the map entry point', () => {
+  openGarden('/');
+
+  expect(screen.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
+  expect(screen.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
+});
+
 it('opens a signed-out garden deep link in the mobile details drawer', async () => {
   const matchMedia = window.matchMedia.getMockImplementation();
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({

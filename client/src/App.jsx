@@ -46,13 +46,13 @@ function App () {
           <AuthContextProvider>
             <AppShell
               header={{ height: 60 }}
-              navbar={{ width: 300, breakpoint: 'sm', collapsed: { desktop: true, mobile: !opened } }}
+              navbar={{ width: 300, breakpoint: 'md', collapsed: { desktop: true, mobile: !opened } }}
               padding='md'
             >
               <AppShell.Header>
                 <Header opened={opened} close={close} toggle={toggle} />
               </AppShell.Header>
-              <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='sm'>
+              <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='md'>
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
               <AppShell.Main px={0}>

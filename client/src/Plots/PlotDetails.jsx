@@ -1,9 +1,10 @@
-import { Alert, Anchor, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
+import PocketGardensLinks from '../Components/PocketGardensLinks';
 import { canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots.js';
 import PlotStage from './PlotStage';
 
@@ -33,8 +34,7 @@ export default function PlotDetails ({ plot }) {
         <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
-        <Anchor size='sm' href='https://refuserefusesf.org/pocket-gardens'>About Pocket Gardens</Anchor>
-        <Anchor size='sm' href='https://refuserefusesf.org/volunteer'>Volunteer</Anchor>
+        <PocketGardensLinks size='sm' />
       </Group>
       {plot.Photos?.map((url) => <Image key={url} src={url} alt='Garden reference photo' radius='md' mah={240} fit='cover' />)}
       <Stack gap='xs'>
