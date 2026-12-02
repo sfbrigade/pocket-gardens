@@ -24,6 +24,8 @@ import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
 const defaultCenter = [37.7749, -122.4194];
 const defaultZoom = 13;
 const searchMinZoom = 10;
+const searchPaddingTopLeft = [24, 44];
+const searchPaddingBottomRight = [24, 24];
 
 const gardenIcon = new Icon({
   iconUrl: markerIcon,
@@ -138,15 +140,38 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   );
 }
 
+function fitSearchBounds (map, bounds) {
+  map.fitBounds(bounds, { maxZoom: 17, paddingTopLeft: searchPaddingTopLeft, paddingBottomRight: searchPaddingBottomRight, animate: false });
+}
+
+function refitClippedSearch (map, bounds, previousSize) {
+  if (!bounds) return;
+  const size = map.getSize();
+  if (previousSize && size.x >= previousSize.x && size.y >= previousSize.y) return;
+  const visible = latLngBounds(
+    map.containerPointToLatLng(searchPaddingTopLeft),
+    map.containerPointToLatLng(size.subtract(searchPaddingBottomRight))
+  );
+  if (!visible.contains(bounds)) fitSearchBounds(map, bounds);
+}
+
 function ExploreCamera ({ cameraKey, active, searchPlots }) {
   const map = useMap();
   const appliedKey = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
+  const searchBounds = useMemo(() => searchPlots?.length
+    ? latLngBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]))
+    : null, [searchPlots]);
   const persistCamera = useCallback(() => {
     if (!active || appliedKey.current !== cameraKey) return;
-    saveExploreSnapshot(cameraKey, { camera: currentMapView(map) });
+    saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize() } });
   }, [active, cameraKey, map]);
-  useMapEvents({ moveend: persistCamera });
+  useMapEvents({
+    moveend: persistCamera,
+    resize: ({ oldSize }) => {
+      if (active && appliedKey.current === cameraKey) refitClippedSearch(map, searchBounds, oldSize);
+    },
+  });
 
   useEffect(() => {
     map.setMinZoom(minZoom);
@@ -163,13 +188,14 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     const saved = readExploreSnapshot(cameraKey).camera;
     if (isMapView(saved) && saved.zoom >= minZoom) {
       map.setView(saved.center, saved.zoom, { animate: false });
-    } else if (searchPlots?.length) {
-      map.fitBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]), { maxZoom: 17, padding: [24, 24], animate: false });
+      refitClippedSearch(map, searchBounds, saved.size);
+    } else if (searchBounds) {
+      fitSearchBounds(map, searchBounds);
     } else if (!searchPlots) {
       map.setView(defaultCenter, defaultZoom, { animate: false });
     }
     if (!searchPlots || searchPlots.length) persistCamera();
-  }, [active, cameraKey, map, minZoom, persistCamera, searchPlots]);
+  }, [active, cameraKey, map, minZoom, persistCamera, searchBounds, searchPlots]);
 
   return null;
 }

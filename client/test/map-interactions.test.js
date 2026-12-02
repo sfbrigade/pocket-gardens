@@ -70,6 +70,36 @@ test('map viewport interactions', async (t) => {
     assert.equal(dom.window.document.activeElement, findMarker().getElement());
   });
 
+  await t.test('restores a search camera at the same size and refits clipped pins when reopened narrower', async (t) => {
+    dom.window.sessionStorage.clear();
+    let size = point(1200, 650);
+    t.mock.method(Map.prototype, 'getSize', () => size.clone());
+    const gardens = [
+      { id: 'west', Latitude: 37.775, Longitude: -122.49 },
+      { id: 'east', Latitude: 37.777, Longitude: -122.457 },
+    ];
+    t.mock.method(Api.plots, 'index', async () => ({ data: gardens, headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    const waitForPins = () => waitFor(() => assert.equal(view.container.querySelectorAll('img[data-explore-result]').length, 2));
+    await waitForPins();
+    await interact(() => map.setView([37.775, -122.49], 17, { animate: false }));
+    await view.click('List');
+    await view.click('Map');
+    await waitForPins();
+    assert.equal(map.getZoom(), 17);
+
+    await view.click('List');
+    size = point(375, 400);
+    await view.click('Map');
+    await waitForPins();
+    await waitFor(() => {
+      for (const { Latitude, Longitude } of gardens) {
+        const pin = map.latLngToContainerPoint([Latitude, Longitude]);
+        assert.ok(pin.x >= 12 && pin.x <= size.x - 13 && pin.y >= 41 && pin.y <= size.y);
+      }
+    });
+  });
+
   for (const startEvent of ['movestart', 'zoomstart']) {
     await t.test(`pauses pending viewport work during ${startEvent}, including resize`, async (t) => {
       let visible = latLngBounds([[37.77, -122.43], [37.78, -122.42]]);
