@@ -104,6 +104,13 @@ a {
   z-index: 0;
 }
 
+@media (max-width: $mantine-breakpoint-sm) {
+  /* Give open garden popups room on narrow screens where the map controls can cover them. */
+  .explore-map-frame .leaflet-container:has(.leaflet-popup) .garden-map-controls {
+    visibility: hidden;
+  }
+}
+
 .map-status {
   position: absolute;
   bottom: 30px;
