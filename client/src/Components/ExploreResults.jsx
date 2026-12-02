@@ -13,12 +13,6 @@ export function ExploreToolbar ({ query, view, onSearch, onView, createProps }) 
     setInput(query);
   }
 
-  function clear () {
-    setInput('');
-    onSearch('');
-    inputRef.current?.focus();
-  }
-
   return (
     <Box className='explore-toolbar'>
       <form
@@ -36,7 +30,17 @@ export function ExploreToolbar ({ query, view, onSearch, onView, createProps }) 
             className='explore-search-input' onChange={(event) => setInput(event.currentTarget.value)}
           />
           <Button type='submit'>Search</Button>
-          {(input || query) && <Button variant='subtle' onClick={clear}>Clear search</Button>}
+          {(input || query) && (
+            <Button
+              type='button' variant='subtle' onClick={() => {
+                setInput('');
+                onSearch('');
+                inputRef.current?.focus();
+              }}
+            >
+              Clear search
+            </Button>
+          )}
         </Group>
       </form>
       <Group gap='xs' justify='space-between'>

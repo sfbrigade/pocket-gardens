@@ -35,8 +35,6 @@ const gardenIcon = new Icon({
   shadowSize: [41, 41],
 });
 
-// A viewport update should only mount/unmount pins entering/leaving the margin.
-// Unchanged pins need no Leaflet position updates or popup/handler updates.
 const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
   const marker = useRef(null);
   useEffect(() => {
@@ -305,7 +303,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
 
 function cancelZoomOnUnload ({ target: map }) {
   map.once('unload', () => {
-    // Leaflet 1.9.4 leaves wheel and zoom completion work queued on removal (Leaflet #9575).
+    // Prevent Leaflet 1.9.4's delayed zoom callbacks from accessing a removed map pane (Leaflet #9575).
     clearTimeout(map.scrollWheelZoom?._timer);
     map._animatingZoom = false;
   });

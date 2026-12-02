@@ -70,6 +70,9 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(searchCalls().length, 2);
     await view.click('Clear search');
     assert.deepEqual(params(view), {});
+    const searchField = view.field('Search gardens');
+    assert.equal(searchField.value, '');
+    assert.equal(dom.window.document.activeElement, searchField);
     await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
   });
 
