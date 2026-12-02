@@ -1,4 +1,4 @@
-import { Alert, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Divider, Group, Image, List, Menu, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
@@ -19,6 +19,7 @@ export default function PlotDetails ({ plot, navigationState }) {
   });
   const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
   const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude] : null;
+  const destination = coordinates && encodeURIComponent(coordinates.join(','));
   const facts = [
     ['Coordinates', coordinates?.join(', ')],
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
@@ -35,10 +36,16 @@ export default function PlotDetails ({ plot, navigationState }) {
         <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} state={navigationState} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
-        {coordinates && (
-          <Button component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates.join(','))}`} variant='default' size='sm'>
-            Get directions
-          </Button>
+        {destination && (
+          <Menu withinPortal={false} position='bottom-start'>
+            <Menu.Target>
+              <Button variant='default' size='sm'>Get directions</Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`}>Google Maps</Menu.Item>
+              <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`}>Apple Maps</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
         )}
         <PocketGardensLinks size='sm' />
       </Group>
