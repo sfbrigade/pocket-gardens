@@ -78,7 +78,7 @@ export function ExploreResultStatus ({ search, page, results, unmapped, onPage }
   );
 }
 
-export function ExploreGardenList ({ plots, entryKey, active, plotLink }) {
+export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId, restoreFocus }) {
   const list = useRef(null);
   const ready = Boolean(plots);
   useLayoutEffect(() => {
@@ -95,18 +95,19 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink }) {
         <List listStyleType='none' spacing='xs' className='explore-gardens' styles={{ itemWrapper: { display: 'block' }, itemLabel: { display: 'block' } }} aria-label='Gardens'>
           {plots.map((plot) => {
             const link = plotLink(plot.id);
+            const address = plotAddress(plot);
             return (
               <List.Item key={plot.id}>
                 <Paper withBorder p='sm' radius='md'>
                   <Anchor
-                    component={Link} to={publicPlotPath(plot.id)} {...link} data-explore-result={plot.id} fw={650}
+                    ref={plot.id === focusId ? restoreFocus : undefined} component={Link} to={publicPlotPath(plot.id)} {...link} data-explore-result={plot.id} fw={650}
                     onClick={(event) => {
                       if (active && plainLinkClick(event)) saveExploreSnapshot(entryKey, { scrollTop: list.current.scrollTop });
                       link?.onClick?.(event);
                     }}
                   >{plotDisplayName(plot)}
                   </Anchor>
-                  {plotAddress(plot) && <Text size='sm'>{plotAddress(plot)}</Text>}
+                  {address && <Text size='sm'>{address}</Text>}
                   <Text size='sm' c='dimmed'>{plotStageLabel(plot.stage)}</Text>
                   <Text size='xs' c='dimmed'>Garden ID {plot.id}</Text>
                 </Paper>

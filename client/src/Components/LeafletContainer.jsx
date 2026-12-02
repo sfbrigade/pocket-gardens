@@ -37,12 +37,15 @@ const gardenIcon = new Icon({
 
 // A viewport update should only mount/unmount pins entering/leaving the margin.
 // Unchanged pins need no Leaflet position updates or popup/handler updates.
-const PlotMarker = memo(function PlotMarker ({ plot, plotLink, onOpenPopup, onClosePopup }) {
+const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
   const marker = useRef(null);
   useEffect(() => {
     const element = marker.current?.getElement();
-    if (element) element.dataset.exploreResult = plot.id;
-  }, [plot.id]);
+    if (element) {
+      element.dataset.exploreResult = plot.id;
+      restoreFocus?.(element);
+    }
+  }, [plot.id, restoreFocus]);
 
   const name = plotDisplayName(plot);
   return (
@@ -63,7 +66,7 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, onOpenPopup, onCl
   );
 });
 
-function PlotMarkers ({ selectedPlot, plotLink }) {
+function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   const [bounds, setBounds] = useState(null);
   const [markerBounds, setMarkerBounds] = useState(null);
   const [openPlot, setOpenPlot] = useState(null);
@@ -123,7 +126,7 @@ function PlotMarkers ({ selectedPlot, plotLink }) {
   return (
     <>
       {visiblePlots.map((plot) => (
-        <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
+        <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
       ))}
       <div role='status' aria-live='polite' className='map-status' hidden={!status}>{status}</div>
     </>
@@ -297,7 +300,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   );
 }
 
-function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive }) {
+function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive, focusId, restoreFocus }) {
   return (
     <MapContainer
       center={defaultCenter}
@@ -315,8 +318,8 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
         url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
       />
       {searchPlots === undefined
-        ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} />
-        : searchPlots?.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} />)}
+        ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
+        : searchPlots?.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
       <ExploreCamera cameraKey={cameraKey} active={cameraActive} searchPlots={searchPlots} />
       <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} />
     </MapContainer>

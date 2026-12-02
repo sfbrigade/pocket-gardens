@@ -98,6 +98,20 @@ test('Explore garden results and navigation', async (t) => {
     assert.deepEqual(resultIds(view), []);
   });
 
+  await t.test('returns to viewport browsing from an unfiltered list page', async (t) => {
+    const index = t.mock.method(Api.plots, 'index', async () => plotResponse([garden]));
+    const view = await mount(t, { initialEntry: '/?view=list&page=2', showHome: true });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    await view.click('List');
+    assert.deepEqual(params(view), { view: 'list', page: '2' });
+    await view.click('Map');
+    assert.deepEqual(params(view), {});
+    await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
+    await view.navigate(-1);
+    assert.deepEqual(params(view), { view: 'list', page: '2' });
+    assert.deepEqual(resultIds(view), [garden.id]);
+  });
+
   await t.test('returns from editing to refreshed Explore results', async (t) => {
     const user = { id: 'editor', isAdmin: true, emailVerified: true, banned: false };
     let current = garden;

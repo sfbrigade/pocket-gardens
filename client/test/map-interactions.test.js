@@ -15,13 +15,18 @@ test('map viewport interactions', async (t) => {
   // jsdom has no map layout. Supply geographic bounds at the real map seam.
   t.mock.method(Map.prototype, 'getBounds', () => latLngBounds([[37.76, -122.44], [37.80, -122.40]]));
 
-  await t.test('Explore can zoom without leaving an animated transition on unmount', async (t) => {
+  await t.test('Explore can leave the map immediately after zooming', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
     await waitFor(() => assert.ok(view.container.querySelector('.leaflet-container')));
-    assert.equal(map.options.zoomAnimation, false);
-    await view.click('Zoom in');
-    assert.equal(map.getZoom(), 14);
+    const exploreMap = map;
+    await interact(() => {
+      view.button('Zoom in').click();
+      view.button('Create a garden').click();
+    });
+    assert.equal(view.path, '/plots/new');
+    assert.equal(exploreMap.getZoom(), 14);
+    await interact(() => delay(300));
   });
 
   for (const startEvent of ['movestart', 'zoomstart']) {
