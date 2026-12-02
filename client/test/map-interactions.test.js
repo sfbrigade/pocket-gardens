@@ -5,7 +5,7 @@ import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-h
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  const { Browser, Map, Marker, latLngBounds } = await import('leaflet');
+  const { Browser, Map, Marker, latLngBounds, point } = await import('leaflet');
   const initialize = Map.prototype.initialize;
   let map;
   t.mock.method(Map.prototype, 'initialize', function (...args) {
@@ -15,21 +15,42 @@ test('map viewport interactions', async (t) => {
   // jsdom has no map layout. Supply geographic bounds at the real map seam.
   t.mock.method(Map.prototype, 'getBounds', () => latLngBounds([[37.76, -122.44], [37.80, -122.40]]));
 
-  await t.test('Explore can leave the map immediately after zooming', async (t) => {
+  const wheelZoom = (container) => container.dispatchEvent(new dom.window.WheelEvent('wheel', {
+    bubbles: true, cancelable: true, clientX: 400, clientY: 300, deltaY: -60,
+  }));
+
+  await t.test('Explore can leave the map during an animated wheel zoom', async (t) => {
     const any3d = Browser.any3d;
     Browser.any3d = true;
     t.after(() => { Browser.any3d = any3d; });
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
-    await waitFor(() => assert.ok(view.container.querySelector('.leaflet-container')));
+    const container = await waitFor(() => view.container.querySelector('.leaflet-container') || assert.fail('Map did not load'));
     const exploreMap = map;
+    t.mock.method(exploreMap, 'getSize', () => point(800, 600));
+    const zoomEnded = t.mock.fn();
+    exploreMap.on('zoomend', zoomEnded);
+    await interact(() => wheelZoom(container));
+    await waitFor(() => assert.ok(container.querySelector('.leaflet-zoom-anim')));
+    await waitFor(() => assert.equal(zoomEnded.mock.calls.length, 1));
+    await interact(() => wheelZoom(container));
+    await waitFor(() => assert.ok(container.querySelector('.leaflet-zoom-anim')));
+    await view.click('Create a garden');
+    assert.equal(view.path, '/plots/new');
+    await interact(() => delay(300));
+    assert.equal(zoomEnded.mock.calls.length, 1);
+  });
+
+  await t.test('Explore can leave before the wheel zoom starts', async (t) => {
+    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/', showHome: true });
+    const container = await waitFor(() => view.container.querySelector('.leaflet-container') || assert.fail('Map did not load'));
     await interact(() => {
-      view.button('Zoom in').click();
+      wheelZoom(container);
       view.button('Create a garden').click();
     });
     assert.equal(view.path, '/plots/new');
-    assert.equal(exploreMap.getZoom(), 14);
-    await interact(() => delay(300));
+    await interact(() => delay(100));
   });
 
   await t.test('restores the search map viewport and pin focus after closing details', async (t) => {

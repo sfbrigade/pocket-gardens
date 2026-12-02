@@ -296,13 +296,21 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   );
 }
 
+function cancelZoomOnUnload ({ target: map }) {
+  map.once('unload', () => {
+    // Leaflet 1.9.4 leaves wheel and zoom completion work queued on removal (Leaflet #9575).
+    clearTimeout(map.scrollWheelZoom?._timer);
+    map._animatingZoom = false;
+  });
+}
+
 function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive, focusId, restoreFocus }) {
   return (
     <MapContainer
       center={defaultCenter}
       zoom={defaultZoom}
-      // Leaflet's delayed zoom callback can outlive an unmounted map.
-      zoomAnimation={false}
+      zoomAnimation={mode !== 'pick'}
+      whenReady={cancelZoomOnUnload}
       minZoom={defaultZoom}
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
