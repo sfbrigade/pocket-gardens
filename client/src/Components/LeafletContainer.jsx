@@ -157,6 +157,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
       appliedKey.current = null;
       return;
     }
+    // Wait for search data before marking the camera applied, so the pins can determine the initial view.
     if (appliedKey.current === cameraKey || searchPlots === null) return;
     appliedKey.current = cameraKey;
     const saved = readExploreSnapshot(cameraKey).camera;

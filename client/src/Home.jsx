@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Drawer, Group, Paper, Stack, Tabs } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
@@ -38,7 +38,11 @@ export default function Home ({ unavailableLink = false }) {
   }, [showGardenPanel, origin, entryKey, query, view, page]);
   const nestedState = pushExploreState(origin);
   const resultsRef = useRef(null);
-  const focusId = useMemo(() => showGardenPanel ? null : readExploreSnapshot(entryKey).focusId, [showGardenPanel, entryKey]);
+  const detailsRef = useRef(null);
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const trackDrawer = useCallback((element) => setDrawerMounted(Boolean(element)), []);
+  // The drawer can retain focus until its closing transition removes the content.
+  const focusId = useMemo(() => showGardenPanel || drawerMounted ? null : readExploreSnapshot(entryKey).focusId, [showGardenPanel, drawerMounted, entryKey]);
   const useResults = showExplore && (!!query || view === 'list');
   const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && useResults });
   const resultPlots = results.data?.plots;
@@ -71,6 +75,10 @@ export default function Home ({ unavailableLink = false }) {
     if (focusId && document.activeElement === document.body) resultsRef.current?.focus({ preventScroll: true });
   }, [entryKey, focusId]);
 
+  useLayoutEffect(() => {
+    if (mounted && showGardenPanel && !mobile) detailsRef.current?.focus({ preventScroll: true });
+  }, [mounted, showGardenPanel, mobile, location.pathname]);
+
   function changeExplore (patch, replace = false) {
     const path = explorePath({ ...currentExplore, ...patch });
     if (path === `${location.pathname}${location.search}`) return;
@@ -83,7 +91,6 @@ export default function Home ({ unavailableLink = false }) {
     else changeExplore({ view: nextView }, true);
   }
 
-  const closeDetails = () => returnToExplore(navigate, origin);
   const createState = showGardenPanel ? nestedState : { exploreReturn };
   function selectTab (tab) {
     if (tab === 'updates') search.set('tab', tab);
@@ -99,10 +106,10 @@ export default function Home ({ unavailableLink = false }) {
   const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
   const plot = unavailable ? undefined : plotQuery.data;
   const panel = (
-    <Stack>
+    <Stack ref={mobile ? trackDrawer : undefined}>
       <Group justify='space-between'>
         <Button component={Link} {...exploreBackLink(navigate, origin)} variant='subtle'>{origin ? 'Back to results' : 'Back to map'}</Button>
-        {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' state={createState} color='green'>Create a garden</Button>}
+        {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' state={createState} color='green' autoContrast>Create a garden</Button>}
       </Group>
       {location.state?.created && <Alert color='green' role='status'>Garden created. It is saved and on the map.</Alert>}
       {location.state?.edited && <Alert color='green' role='status'>Garden details saved.</Alert>}
@@ -130,7 +137,7 @@ export default function Home ({ unavailableLink = false }) {
         />
       )}
       <Box className='explore-body'>
-        {showGardenPanel && !mobile && <Paper component='aside' withBorder p='md' className='explore-details' aria-label='Garden details'>{panel}</Paper>}
+        {showGardenPanel && !mobile && <Paper component='aside' ref={detailsRef} tabIndex={-1} withBorder p='md' className='explore-details' aria-label='Garden details'>{panel}</Paper>}
         <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
           {useResults && (
             <ExploreResultStatus
@@ -152,7 +159,7 @@ export default function Home ({ unavailableLink = false }) {
               )}
         </Box>
       </Box>
-      {mobile && <Drawer opened={showGardenPanel} onClose={closeDetails} returnFocus={false} position='bottom' size='70%' title='Garden details' closeButtonProps={{ 'aria-label': 'Close garden details' }}>{panel}</Drawer>}
+      {mobile && <Drawer opened={showGardenPanel} onClose={() => returnToExplore(navigate, origin)} returnFocus={false} position='bottom' size='70%' title='Garden details' closeButtonProps={{ 'aria-label': 'Close garden details' }}>{panel}</Drawer>}
     </Box>
   );
 }

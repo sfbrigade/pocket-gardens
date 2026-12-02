@@ -10,10 +10,17 @@ a {
 }
 
 .explore-page {
+  --explore-link-color: var(--mantine-color-blue-9);
+  --explore-muted-color: var(--mantine-color-gray-7);
   display: flex;
   flex-direction: column;
   height: calc(100dvh - var(--app-shell-header-offset) - 2 * var(--app-shell-padding));
   min-height: 360px;
+}
+
+:root[data-mantine-color-scheme='dark'] .explore-page {
+  --explore-link-color: var(--mantine-color-blue-4);
+  --explore-muted-color: var(--mantine-color-dark-1);
 }
 
 .explore-toolbar {
@@ -60,13 +67,21 @@ a {
 }
 
 .explore-gardens {
-  padding-inline-start: 0;
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
   max-width: 48rem;
   overflow-wrap: anywhere;
 }
 
 .explore-result-status {
   padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.explore-pagination[data-single-page]:not(:focus-within) {
+  display: none;
 }
 
 .explore-toolbar :focus-visible, .explore-content :focus-visible {

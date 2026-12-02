@@ -55,8 +55,10 @@ test('Explore garden results and navigation', async (t) => {
     assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
     const scroll = view.container.querySelector('.explore-list');
     scroll.scrollTop = 200;
+    await interact(() => view.button('Next Garden').focus());
     await view.click('Next Garden');
     await waitFor(() => assert.match(view.container.querySelector('aside h2')?.textContent ?? '', /Next Garden/));
+    assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     assert.equal(view.path, '/plots/recNext');
     assert.equal(view.location.search, '');
     await view.click('Back to results');
@@ -74,6 +76,38 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(searchField.value, '');
     assert.equal(dom.window.document.activeElement, searchField);
     await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
+  });
+
+  await t.test('keeps focus on Next while the requested page loads', async (t) => {
+    const pageTwo = Promise.withResolvers();
+    const index = t.mock.method(Api.plots, 'index', async ({ offset }) => offset ? pageTwo.promise : plotResponse([garden], true));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    const next = view.button('Next');
+    await interact(() => next.focus());
+    await view.click('Next');
+    assert.equal(next.getAttribute('aria-disabled'), 'true');
+    assert.equal(dom.window.document.activeElement, next);
+    await view.click('Next');
+    assert.deepEqual(index.mock.calls.map(({ arguments: [options] }) => options.offset), [0, 25]);
+    await interact(() => pageTwo.resolve(plotResponse([unpinned], true)));
+    await waitFor(() => assert.equal(next.getAttribute('aria-disabled'), 'false'));
+    assert.equal(dom.window.document.activeElement, next);
+  });
+
+  await t.test('returns focus to the originating list result after the mobile drawer closes', async (t) => {
+    const matchMedia = dom.window.matchMedia;
+    t.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === '(max-width: 48em)' }));
+    t.mock.method(Api.plots, 'index', async () => plotResponse([garden]));
+    t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    await view.click('Balboa Garden');
+    await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] h2')));
+    await interact(() => view.button('Close garden details').focus());
+    await view.click('Close garden details');
+    await waitFor(() => assert.equal(dom.window.document.activeElement, view.button('Balboa Garden')));
+    assert.deepEqual(params(view), { view: 'list' });
   });
 
   await t.test('keeps newer results through obsolete requests, retry, and empty results', async (t) => {
