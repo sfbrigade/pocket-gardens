@@ -73,8 +73,16 @@ it('opens a signed-out garden deep link in the mobile details drawer', async () 
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
   expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
   await user.click(garden.getByRole('button', { name: 'Get directions' }));
-  expect((await garden.findByText('Google Maps')).closest('a').getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49');
-  expect(garden.getByText('Apple Maps').closest('a').getAttribute('href')).toBe('https://maps.apple.com/directions?destination=37.775%2C-122.49');
+  const directionsLinks = [
+    ['Google Maps', 'https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49'],
+    ['Apple Maps', 'https://maps.apple.com/directions?destination=37.775%2C-122.49'],
+  ];
+  for (const [name, href] of directionsLinks) {
+    const link = (await garden.findByText(name)).closest('a');
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.target).toBe('_blank');
+    expect(link.relList.contains('noopener')).toBe(true);
+  }
   expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
   expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
   expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();

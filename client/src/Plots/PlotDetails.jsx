@@ -42,8 +42,8 @@ export default function PlotDetails ({ plot, navigationState }) {
               <Button variant='default' size='sm'>Get directions</Button>
             </Menu.Target>
             <Menu.Dropdown>
-              <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`}>Google Maps</Menu.Item>
-              <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`}>Apple Maps</Menu.Item>
+              <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target='_blank' rel='noopener noreferrer'>Google Maps</Menu.Item>
+              <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`} target='_blank' rel='noopener noreferrer'>Apple Maps</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         )}
