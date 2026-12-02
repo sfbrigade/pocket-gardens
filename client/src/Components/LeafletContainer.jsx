@@ -60,7 +60,14 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
       <Popup>
         <strong>{name}</strong>
         <div>Stage: {plotStageLabel(plot.stage)}</div>
-        {plotLink && <Button component={Link} to={publicPlotPath(plot.id)} {...plotLink(plot.id)} size='compact-sm' mt='xs'>View garden details</Button>}
+        {plotLink && (
+          <Button
+            component={Link} to={publicPlotPath(plot.id)} {...plotLink(plot.id)}
+            size='compact-sm' mt='xs' color='blue.8' styles={{ root: { color: 'var(--button-color)' } }}
+          >
+            View garden details
+          </Button>
+        )}
       </Popup>
     </Marker>
   );
