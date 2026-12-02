@@ -10,7 +10,7 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
-import { nestedExploreState } from '../explore';
+import { exploreOrigin, pushExploreState } from '../explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots';
 import { permissions } from './plot-form';
 
@@ -96,7 +96,7 @@ export default function PlotEditForm () {
         <Group>
           {!user && <Button component={Link} to={authPath('/login', location)}>Sign in</Button>}
           {canEdit && !message && <Button loading={garden.isFetching} onClick={() => garden.refetch()}>Try again</Button>}
-          <Button component={Link} to={backPath} state={nestedExploreState(location.state)} variant='subtle'>Back to garden</Button>
+          <Button component={Link} to={backPath} state={pushExploreState(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
         </Group>
       </Stack>
     </Container>
@@ -123,7 +123,8 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const navigationState = nestedExploreState(state);
+  const origin = exploreOrigin(state);
+  const navigationState = origin ? { exploreReturn: origin } : undefined;
   const modalId = useId();
   const backPath = `/plots/${encodeURIComponent(plot.id)}`;
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));

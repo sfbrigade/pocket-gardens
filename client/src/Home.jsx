@@ -13,7 +13,7 @@ import PlotHeader from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import MaintenanceHistory from './Maintenance/MaintenanceHistory';
 import { isReservedPlotId, isUnavailableGarden, plotQueryOptions } from './plots';
-import { exploreOrigin, exploreParams, explorePath, exploreQueryOptions, nestedExploreState, plainLinkClick, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
+import { exploreBackLink, exploreOrigin, exploreParams, explorePath, exploreQueryOptions, plainLinkClick, pushExploreState, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 
 export default function Home ({ unavailableLink = false }) {
@@ -34,9 +34,9 @@ export default function Home ({ unavailableLink = false }) {
   const entryKey = showGardenPanel ? origin?.key : location.state?.exploreEntry || `${location.key}${location.search}`;
   const exploreReturn = useMemo(() => {
     if (showGardenPanel) return origin;
-    return { key: entryKey, path: explorePath({ query, view, page }), canPop: true };
+    return { key: entryKey, path: explorePath({ query, view, page }), backSteps: 1 };
   }, [showGardenPanel, origin, entryKey, query, view, page]);
-  const nestedState = nestedExploreState(location.state);
+  const nestedState = pushExploreState(origin);
   const resultsRef = useRef(null);
   const focusId = useMemo(() => showGardenPanel ? null : readExploreSnapshot(entryKey).focusId, [showGardenPanel, entryKey]);
   const useResults = showExplore && (!!query || view === 'list');
@@ -97,14 +97,7 @@ export default function Home ({ unavailableLink = false }) {
   const panel = (
     <Stack>
       <Group justify='space-between'>
-        <Button
-          component={Link} to={origin?.path ?? '/'} variant='subtle' onClick={(event) => {
-            if (!origin || !plainLinkClick(event)) return;
-            event.preventDefault();
-            closeDetails();
-          }}
-        >{origin ? 'Back to results' : 'Back to map'}
-        </Button>
+        <Button component={Link} {...exploreBackLink(navigate, origin)} variant='subtle'>{origin ? 'Back to results' : 'Back to map'}</Button>
         {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' state={createState} color='green'>Create a garden</Button>}
       </Group>
       {location.state?.created && <Alert color='green' role='status'>Garden created. It is saved and on the map.</Alert>}

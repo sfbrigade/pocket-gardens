@@ -121,7 +121,8 @@ test('Explore garden results and navigation', async (t) => {
       current = { ...garden, ...changes };
       return { data: current };
     });
-    const view = await mount(t, { initialEntry: '/?q=Balboa+Garden&view=list', showHome: true, user });
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true, user });
+    await search(view, 'Balboa Garden');
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
     await view.click('Balboa Garden');
     await waitFor(() => view.button('Edit garden details'));
@@ -134,5 +135,8 @@ test('Explore garden results and navigation', async (t) => {
     assert.deepEqual(params(view), { q: 'Balboa Garden', view: 'list' });
     await waitFor(() => assert.match(view.container.textContent, /No gardens match your search/));
     assert.deepEqual(resultIds(view), []);
+    await view.navigate(-1);
+    assert.equal(view.path, '/');
+    assert.deepEqual(params(view), { view: 'list' });
   });
 });

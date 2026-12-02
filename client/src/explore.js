@@ -43,18 +43,33 @@ export function exploreOrigin (state) {
   const origin = state?.exploreReturn;
   if (typeof origin?.key !== 'string' || typeof origin.path !== 'string' ||
     (origin.path !== '/' && !origin.path.startsWith('/?'))) return null;
-  return origin;
+  const { key, path, backSteps, canPop } = origin;
+  const steps = Number.isSafeInteger(backSteps) && backSteps > 0 ? backSteps : (canPop === true ? 1 : 0);
+  return { key, path, backSteps: steps };
 }
 
-export function nestedExploreState (state) {
-  const origin = exploreOrigin(state);
-  if (origin) return { exploreReturn: { ...origin, canPop: false } };
+export function pushExploreState (origin) {
+  if (origin) {
+    const { backSteps } = origin;
+    return { exploreReturn: { ...origin, backSteps: backSteps > 0 ? backSteps + 1 : 0 } };
+  }
 }
 
 export function returnToExplore (navigate, origin) {
-  if (origin?.canPop) navigate(-1);
+  if (origin?.backSteps > 0) navigate(-origin.backSteps);
   else if (origin) navigate(origin.path, { replace: true, state: { exploreEntry: origin.key } });
   else navigate('/');
+}
+
+export function exploreBackLink (navigate, origin) {
+  return {
+    to: origin?.path ?? '/',
+    onClick: (event) => {
+      if (!origin || !plainLinkClick(event)) return;
+      event.preventDefault();
+      returnToExplore(navigate, origin);
+    },
+  };
 }
 
 export function plainLinkClick (event) {
