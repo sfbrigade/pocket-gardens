@@ -115,7 +115,7 @@ test('Explore garden results and navigation', async (t) => {
   await t.test('returns from editing to refreshed Explore results', async (t) => {
     const user = { id: 'editor', isAdmin: true, emailVerified: true, banned: false };
     let current = garden;
-    t.mock.method(Api.plots, 'index', async () => plotResponse(current === garden ? [garden] : []));
+    t.mock.method(Api.plots, 'index', async ({ search }) => plotResponse(search && current !== garden ? [] : [current]));
     t.mock.method(Api.plots, 'get', async () => ({ data: current }));
     t.mock.method(Api.plots, 'update', async (_id, changes) => {
       current = { ...garden, ...changes };
@@ -138,5 +138,6 @@ test('Explore garden results and navigation', async (t) => {
     await view.navigate(-1);
     assert.equal(view.path, '/');
     assert.deepEqual(params(view), { view: 'list' });
+    await waitFor(() => assert.match(view.container.textContent, /Renamed Garden/));
   });
 });

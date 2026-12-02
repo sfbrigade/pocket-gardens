@@ -5,7 +5,7 @@ import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-h
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  const { Map, Marker, latLngBounds } = await import('leaflet');
+  const { Browser, Map, Marker, latLngBounds } = await import('leaflet');
   const initialize = Map.prototype.initialize;
   let map;
   t.mock.method(Map.prototype, 'initialize', function (...args) {
@@ -16,6 +16,9 @@ test('map viewport interactions', async (t) => {
   t.mock.method(Map.prototype, 'getBounds', () => latLngBounds([[37.76, -122.44], [37.80, -122.40]]));
 
   await t.test('Explore can leave the map immediately after zooming', async (t) => {
+    const any3d = Browser.any3d;
+    Browser.any3d = true;
+    t.after(() => { Browser.any3d = any3d; });
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
     await waitFor(() => assert.ok(view.container.querySelector('.leaflet-container')));
@@ -27,6 +30,23 @@ test('map viewport interactions', async (t) => {
     assert.equal(view.path, '/plots/new');
     assert.equal(exploreMap.getZoom(), 14);
     await interact(() => delay(300));
+  });
+
+  await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
+    dom.window.sessionStorage.clear();
+    const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.43 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot]] });
+    const findMarker = () => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker);
+    await waitFor(() => assert.ok(findMarker()));
+    await interact(() => findMarker().openPopup());
+    await interact(() => map.setView([37.78, -122.43], 11, { animate: false }));
+    await view.click('View garden details');
+    await waitFor(() => assert.equal(view.path, '/plots/recGarden'));
+    await view.click('Back to results');
+    await waitFor(() => assert.equal(map.getZoom(), 11));
+    assert.equal(view.location.search, '?q=Garden');
+    assert.equal(dom.window.document.activeElement, findMarker().getElement());
   });
 
   for (const startEvent of ['movestart', 'zoomstart']) {

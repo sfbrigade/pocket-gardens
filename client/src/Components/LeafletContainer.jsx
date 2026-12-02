@@ -18,7 +18,7 @@ import 'leaflet/dist/leaflet.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel, publicPlotPath } from '../plots';
 import { isMapPosition, SAN_FRANCISCO_BOUNDS } from '../map-location';
-import { readExploreView, saveExploreView } from '../map-view';
+import { currentMapView, isMapView, readExploreView, saveExploreView } from '../map-view';
 import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
 
 const defaultCenter = [37.7749, -122.4194];
@@ -139,8 +139,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
   const persistCamera = useCallback(() => {
     if (!active || appliedKey.current !== cameraKey) return;
-    const center = map.getCenter();
-    saveExploreSnapshot(cameraKey, { camera: { center: [center.lat, center.lng], zoom: map.getZoom() } });
+    saveExploreSnapshot(cameraKey, { camera: currentMapView(map) });
   }, [active, cameraKey, map]);
   useMapEvents({ moveend: persistCamera });
 
@@ -156,9 +155,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     if (appliedKey.current === cameraKey || searchPlots === null) return;
     appliedKey.current = cameraKey;
     const saved = readExploreSnapshot(cameraKey).camera;
-    if (Array.isArray(saved?.center) && saved.center.length === 2 && saved.center.every(Number.isFinite) &&
-      Math.abs(saved.center[0]) <= 90 && Math.abs(saved.center[1]) <= 180 &&
-      Number.isFinite(saved.zoom) && saved.zoom >= minZoom && saved.zoom <= 22) {
+    if (isMapView(saved) && saved.zoom >= minZoom) {
       map.setView(saved.center, saved.zoom, { animate: false });
     } else if (searchPlots?.length) {
       map.fitBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]), { maxZoom: 17, padding: [24, 24], animate: false });
@@ -199,8 +196,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   const map = useMap();
   const persistView = useCallback(() => {
     if (!viewportPlotId || !selectedPlot?.id) return;
-    const point = map.getCenter();
-    saveExploreView({ center: [point.lat, point.lng], zoom: map.getZoom(), plotId: viewportPlotId });
+    saveExploreView({ ...currentMapView(map), plotId: viewportPlotId });
   }, [map, selectedPlot?.id, viewportPlotId]);
   useMapEvents({
     moveend: persistView,

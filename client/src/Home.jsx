@@ -49,8 +49,12 @@ export default function Home ({ unavailableLink = false }) {
     if (showGardenPanel) return { state: { exploreReturn }, replace: true };
     return {
       state: { exploreReturn },
-      onClick: (event) => {
-        if (plainLinkClick(event)) saveExploreSnapshot(exploreReturn.key, { focusId: id });
+      onClick: (event, scrollTop) => {
+        if (plainLinkClick(event)) {
+          const snapshot = { focusId: id };
+          if (scrollTop !== undefined) snapshot.scrollTop = scrollTop;
+          saveExploreSnapshot(exploreReturn.key, snapshot);
+        }
       },
     };
   }, [showGardenPanel, exploreReturn]);

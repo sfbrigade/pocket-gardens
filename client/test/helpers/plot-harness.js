@@ -102,6 +102,8 @@ export async function setupPlotTests (t) {
       await interact(() => root.unmount());
       client.clear();
       container.remove();
+      // React Query can have notifications queued before the observers unmount.
+      await interact(() => delay(0));
     }
     test.after(unmount);
     let navigate;

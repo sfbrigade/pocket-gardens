@@ -6,11 +6,14 @@ export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / EXPLORE_PAGE_SIZE) + 1;
 
 export function exploreParams (search) {
   const params = new URLSearchParams(search);
+  const query = (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH).trimEnd();
+  const view = params.get('view') === 'list' ? 'list' : 'map';
   const page = Number(params.get('page'));
+  const paginated = query || view === 'list';
   return {
-    query: (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH).trimEnd(),
-    view: params.get('view') === 'list' ? 'list' : 'map',
-    page: Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
+    query,
+    view,
+    page: paginated && Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
   };
 }
 
@@ -80,17 +83,17 @@ const snapshotKey = 'pocket-gardens:explore-snapshots:v1';
 
 function exploreSnapshots () {
   try {
-    return Object.fromEntries(JSON.parse(window.sessionStorage.getItem(snapshotKey)) ?? []);
-  } catch { return {}; }
+    return new Map(JSON.parse(window.sessionStorage.getItem(snapshotKey)));
+  } catch { return new Map(); }
 }
 
 export function readExploreSnapshot (key) {
-  return exploreSnapshots()[key] ?? {};
+  return exploreSnapshots().get(key) ?? {};
 }
 
 export function saveExploreSnapshot (key, patch) {
   try {
-    const snapshots = new Map(Object.entries(exploreSnapshots()));
+    const snapshots = exploreSnapshots();
     const next = { ...snapshots.get(key), ...patch };
     snapshots.delete(key);
     snapshots.set(key, next);

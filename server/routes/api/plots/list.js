@@ -41,10 +41,6 @@ const ListQuerySchema = z.strictObject({
   }
 });
 
-function hasViewport (query) {
-  return VIEWPORT_KEYS.every((key) => query[key] !== undefined);
-}
-
 async function searchWhere (prisma, search) {
   const exact = await findPlotByPublicId(prisma, search, { select: { id: true } });
   if (exact) return { id: exact.id };
@@ -68,10 +64,10 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const { search, sort, pageSize = DEFAULT_PAGE_SIZE, offset: skip = 0 } = request.query;
+    const { search, sort, north, pageSize = DEFAULT_PAGE_SIZE, offset: skip = 0 } = request.query;
     const where = search
       ? await searchWhere(fastify.prisma, search)
-      : hasViewport(request.query) ? buildViewportWhere(request.query) : {};
+      : north !== undefined ? buildViewportWhere(request.query) : {};
     const orderBy = search || sort === 'name'
       ? [{ name: { sort: 'asc', nulls: 'last' } }, { airtableId: 'asc' }]
       : { airtableId: 'asc' };
