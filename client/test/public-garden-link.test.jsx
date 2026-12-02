@@ -63,6 +63,7 @@ it('opens a signed-out garden deep link in the mobile details drawer', async () 
     ...matchMedia(query),
     matches: query === '(max-width: 48em)',
   }));
+  Api.plots.get.mockResolvedValue({ data: { ...plot, Latitude: 37.775, Longitude: -122.49 } });
   openGarden();
   const garden = within(await screen.findByRole('dialog', { name: 'Garden details' }));
 
@@ -71,9 +72,21 @@ it('opens a signed-out garden deep link in the mobile details drawer', async () 
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
   expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
+  expect(garden.getByRole('link', { name: 'Get directions' }).getAttribute('href')).toBe('https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49');
   expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
   expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
   expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();
+});
+
+it.each([
+  ['missing', { Longitude: -122.49 }],
+  ['out-of-range', { Latitude: 91, Longitude: -122.49 }],
+])('omits directions for a garden with %s coordinates', async (_label, coordinates) => {
+  Api.plots.get.mockResolvedValue({ data: { ...plot, ...coordinates } });
+  openGarden();
+
+  await screen.findByRole('heading', { name: plot['Pocket Garden Name'] });
+  expect(screen.queryByRole('link', { name: 'Get directions' })).toBeNull();
 });
 
 it('keeps an archived garden accessible from a direct link to its updates', async () => {

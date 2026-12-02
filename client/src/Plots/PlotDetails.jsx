@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
-import { canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots.js';
+import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels } from '../plots.js';
 import PlotStage from './PlotStage';
 
 export default function PlotDetails ({ plot, navigationState }) {
@@ -18,8 +18,9 @@ export default function PlotDetails ({ plot, navigationState }) {
     retry: false,
   });
   const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
+  const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude] : null;
   const facts = [
-    ['Coordinates', Number.isFinite(plot.Latitude) && Number.isFinite(plot.Longitude) ? `${plot.Latitude}, ${plot.Longitude}` : null],
+    ['Coordinates', coordinates?.join(', ')],
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
     ['Additional permission note', plot.permissionAdditionalNote],
     ['Garden care note', plot.gardenCareNote],
@@ -34,6 +35,11 @@ export default function PlotDetails ({ plot, navigationState }) {
         <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} state={navigationState} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
+        {coordinates && (
+          <Button component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coordinates.join(','))}`} variant='default' size='sm'>
+            Get directions
+          </Button>
+        )}
         <PocketGardensLinks size='sm' />
       </Group>
       {plot.Photos?.map((url) => <Image key={url} src={url} alt='Garden reference photo' radius='md' mah={240} fit='cover' />)}
