@@ -4,34 +4,46 @@ export const EXPLORE_PAGE_SIZE = 25;
 export const MAX_SEARCH_LENGTH = 200;
 export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / EXPLORE_PAGE_SIZE) + 1;
 
+function exploreArea (value) {
+  const parts = value?.split(',');
+  if (parts?.length !== 4 || parts.some((part) => !part.trim())) return;
+  const [north, south, east, west] = parts.map(Number);
+  if ([north, south, east, west].every(Number.isFinite) &&
+      north <= 90 && south >= -90 && north >= south && east <= 180 && west >= -180 && east >= west) {
+    return { north, south, east, west };
+  }
+}
+
 export function exploreParams (search) {
   const params = new URLSearchParams(search);
   const query = (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH).trimEnd();
   const view = params.get('view') === 'list' ? 'list' : 'map';
   const page = Number(params.get('page'));
-  const paginated = query || view === 'list';
   return {
     query,
     view,
-    page: paginated && Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
+    area: query ? undefined : exploreArea(params.get('area')),
+    page: Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
   };
 }
 
-export function explorePath ({ query, view, page }) {
+export function explorePath ({ query, view, area, page }) {
   const params = new URLSearchParams();
   if (query) params.set('q', query);
+  else if (area) params.set('area', [area.north, area.south, area.east, area.west].join(','));
   if (view === 'list') params.set('view', 'list');
   if (page > 1) params.set('page', String(page));
   return params.size ? `/?${params}` : '/';
 }
 
-export function exploreQueryOptions ({ query, page }) {
+export function exploreQueryOptions ({ query, area, page }) {
   return {
-    queryKey: ['plots', 'explore', query, page],
+    queryKey: ['plots', 'explore', query, page, ...(area ? [area] : [])],
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await Api.plots.index({
+        ...area,
         search: query || undefined,
         sort: 'name',
         offset: (page - 1) * EXPLORE_PAGE_SIZE,

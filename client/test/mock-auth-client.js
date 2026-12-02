@@ -9,6 +9,7 @@ vi.mock('../src/auth-client', async () => {
       hydrateSession: vi.fn(),
       useSession: () => useSyncExternalStore(
         (listener) => { store.listeners.add(listener); return () => store.listeners.delete(listener); },
+        () => store.value,
         () => store.value
       ),
     },

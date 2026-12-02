@@ -1,8 +1,10 @@
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
@@ -11,7 +13,7 @@ import StaticContextProvider from '../src/StaticContextProvider';
 
 vi.mock('../src/Api', () => ({
   default: {
-    plots: { get: vi.fn(), capabilities: vi.fn() },
+    plots: { get: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { index: vi.fn(), capabilities: vi.fn() },
   },
 }));
@@ -44,11 +46,40 @@ beforeEach(() => {
   setSession(null);
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
+  Api.plots.index.mockResolvedValue({ data: [plot], headers: {} });
   Api.maintenance.index.mockResolvedValue({ data: [], headers: {} });
   Api.maintenance.capabilities.mockResolvedValue({ data: {} });
 });
 
 afterEach(() => { delete navigator.share; });
+
+it('hydrates a refreshed garden before restoring its Explore origin', async () => {
+  const path = `/plots/${plot.id}`;
+  const originalUrl = window.location.href;
+  const originalState = window.history.state;
+  const app = (router) => (
+    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+      <UnheadProvider head={createHead()}>{router}</UnheadProvider>
+    </StaticContextProvider>
+  );
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));
+  document.body.append(container);
+  window.history.replaceState({ usr: { exploreReturn: { key: 'list', path: '/?view=list', backSteps: 1 } } }, '', path);
+  const onRecoverableError = vi.fn();
+  let root;
+  try {
+    await act(async () => {
+      root = hydrateRoot(container, app(<BrowserRouter><App /></BrowserRouter>), { onRecoverableError });
+    });
+    expect(await within(container).findByRole('link', { name: 'Back to results' })).toBeTruthy();
+    expect(onRecoverableError).not.toHaveBeenCalled();
+  } finally {
+    await act(() => root?.unmount());
+    container.remove();
+    window.history.replaceState(originalState, '', originalUrl);
+  }
+});
 
 it('offers program information and volunteering from the map entry point', () => {
   openGarden('/');

@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { EXPLORE_PAGE_SIZE, MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { plotAddress, plotDisplayName, plotStageLabel, publicPlotPath } from '../plots';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, createProps }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, createProps }) {
   const [input, setInput] = useState(query);
   const [previousQuery, setPreviousQuery] = useState(query);
   const inputRef = useRef(null);
@@ -47,6 +47,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, createProps }) 
         <Group role='group' aria-label='Explore view' gap='xs'>
           <Button color='blue.8' variant={view === 'map' ? 'filled' : 'default'} aria-pressed={view === 'map'} onClick={() => onView('map')}>Map</Button>
           <Button color='blue.8' variant={view === 'list' ? 'filled' : 'default'} aria-pressed={view === 'list'} onClick={() => onView('list')}>List</Button>
+          {onClearArea && <Button variant='subtle' onClick={onClearArea}>Show all gardens</Button>}
         </Group>
         {createProps && <Button component={Link} {...createProps} color='green' autoContrast>Create a garden</Button>}
       </Group>
@@ -54,7 +55,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, createProps }) 
   );
 }
 
-export function ExploreResultStatus ({ search, page, results, unmapped, onPage }) {
+export function ExploreResultStatus ({ search, area, page, results, unmapped, onPage }) {
   const plots = results.data?.plots;
   const count = plots?.length ?? 0;
   const start = (page - 1) * EXPLORE_PAGE_SIZE + 1;
@@ -62,8 +63,8 @@ export function ExploreResultStatus ({ search, page, results, unmapped, onPage }
   const canGoNext = !results.isError && Boolean(results.data?.hasNext) && page < MAX_EXPLORE_PAGE;
   let message;
   if (results.isPending) message = 'Loading gardens…';
-  else if (!count) message = page > 1 ? 'No gardens on this page.' : search ? 'No gardens match your search.' : 'No gardens recorded.';
-  else message = `${search ? 'Search results' : 'All gardens'} · Showing ${count === 1 ? start : `${start}–${start + count - 1}`}${results.data.hasNext ? ' · More results available' : ''}`;
+  else if (!count) message = page > 1 ? 'No gardens on this page.' : search ? 'No gardens match your search.' : area ? 'No gardens in this map area.' : 'No gardens recorded.';
+  else message = `${search ? 'Search results' : area ? 'Gardens in this map area' : 'All gardens'} · Showing ${count === 1 ? start : `${start}–${start + count - 1}`}${results.data.hasNext ? ' · More results available' : ''}`;
   return (
     <Group className='explore-result-status' justify='space-between' gap='xs'>
       {results.isError

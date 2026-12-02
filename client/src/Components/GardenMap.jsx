@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, useState } from 'react';
 import { useMounted, useResizeObserver } from '@mantine/hooks';
 
 const LeafletContainer = lazy(() => import('./LeafletContainer'));
@@ -19,13 +19,17 @@ class MapErrorBoundary extends Component {
 export default function GardenMap (props) {
   const mounted = useMounted();
   const [containerRef, size] = useResizeObserver();
+  const [controls, setControls] = useState(null);
   return (
-    <div ref={containerRef} style={{ height: '100%', width: '100%' }}>
-      <MapErrorBoundary>
-        <Suspense fallback={loadingMap}>
-          {mounted ? <LeafletContainer {...props} viewportSize={size} /> : loadingMap}
-        </Suspense>
-      </MapErrorBoundary>
+    <div className='garden-map-layout'>
+      {props.mode !== 'pick' && <div ref={setControls} className='explore-map-controls' />}
+      <div ref={containerRef} className='garden-map-viewport'>
+        <MapErrorBoundary>
+          <Suspense fallback={loadingMap}>
+            {mounted ? <LeafletContainer {...props} viewportSize={size} exploreControls={controls} /> : loadingMap}
+          </Suspense>
+        </MapErrorBoundary>
+      </div>
     </div>
   );
 }

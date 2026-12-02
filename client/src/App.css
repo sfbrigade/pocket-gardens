@@ -56,7 +56,7 @@ a {
 
 .explore-map-frame {
   flex: 1;
-  min-height: 230px;
+  min-height: 270px;
 }
 
 .explore-list {
@@ -104,11 +104,15 @@ a {
   z-index: 0;
 }
 
-@media (max-width: $mantine-breakpoint-sm) {
-  /* Give open garden popups room on narrow screens where the map controls can cover them. */
-  .explore-map-frame .leaflet-container:has(.leaflet-popup) .garden-map-controls {
-    visibility: hidden;
-  }
+.garden-map-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.garden-map-viewport {
+  flex: 1;
+  min-height: 0;
 }
 
 .map-status {

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Button, Paper, Stack, Text } from '@mantine/core';
+import { createPortal } from 'react-dom';
+import { Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
@@ -26,6 +27,17 @@ const defaultZoom = 13;
 const searchMinZoom = 10;
 const searchPaddingTopLeft = [24, 44];
 const searchPaddingBottomRight = [24, 24];
+
+function viewportBounds (map) {
+  const visible = map.getBounds();
+  const bounds = {
+    north: Math.min(90, visible.getNorth()),
+    south: Math.max(-90, visible.getSouth()),
+    east: Math.max(-180, Math.min(180, visible.getEast())),
+    west: Math.max(-180, Math.min(180, visible.getWest())),
+  };
+  if (Object.values(bounds).every(Number.isFinite) && bounds.north >= bounds.south && bounds.east >= bounds.west) return bounds;
+}
 
 const gardenIcon = new Icon({
   iconUrl: markerIcon,
@@ -83,14 +95,8 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   const { data: plots = [], isPending, isFetching, isError, isStale, refetch } = useQuery({ ...plotsQueryOptions(bounds), gcTime: 0 });
 
   const refreshViewport = useEffectEvent(() => {
-    const visible = map.getBounds();
-    const next = {
-      north: Math.min(90, visible.getNorth()),
-      south: Math.max(-90, visible.getSouth()),
-      east: Math.max(-180, Math.min(180, visible.getEast())),
-      west: Math.max(-180, Math.min(180, visible.getWest())),
-    };
-    if (!Object.values(next).every(Number.isFinite) || next.north < next.south || next.east < next.west) return;
+    const next = viewportBounds(map);
+    if (!next) return;
     // Rendering follows settled movement independently of cached fetch coverage.
     setMarkerBounds(bufferedBounds(next, 0.1));
     if (containsBounds(bounds, next)) {
@@ -158,33 +164,26 @@ function refitClippedSearch (map, bounds, previousSize) {
 function ExploreCamera ({ cameraKey, active, searchPlots }) {
   const map = useMap();
   const appliedKey = useRef(null);
+  const zooming = useRef(false);
+  const resizeFrom = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
   const searchBounds = useMemo(() => searchPlots?.length
     ? latLngBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]))
     : null, [searchPlots]);
-  const persistCamera = useCallback(() => {
-    if (!active || appliedKey.current !== cameraKey) return;
+  const persistCamera = useEffectEvent(() => {
+    if (!active || !cameraKey || zooming.current || appliedKey.current !== cameraKey || searchPlots?.length === 0) return;
     saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize() } });
-  }, [active, cameraKey, map]);
-  useMapEvents({
-    moveend: persistCamera,
-    resize: ({ oldSize }) => {
-      if (active && appliedKey.current === cameraKey) refitClippedSearch(map, searchBounds, oldSize);
-    },
   });
-
-  useEffect(() => {
-    map.setMinZoom(minZoom);
-  }, [map, minZoom]);
-
-  useEffect(() => {
-    if (!cameraKey || !active) {
-      appliedKey.current = null;
+  const applyCamera = useEffectEvent(() => {
+    if (!active || !cameraKey || zooming.current || searchPlots === null) return;
+    const previousSize = resizeFrom.current;
+    resizeFrom.current = null;
+    if (appliedKey.current === cameraKey) {
+      if (previousSize) refitClippedSearch(map, searchBounds, previousSize);
       return;
     }
-    // Wait for search data before marking the camera applied, so the pins can determine the initial view.
-    if (appliedKey.current === cameraKey || searchPlots === null) return;
     appliedKey.current = cameraKey;
+    if (minZoom < map.getMinZoom()) map.setMinZoom(minZoom);
     const saved = readExploreSnapshot(cameraKey).camera;
     if (isMapView(saved) && saved.zoom >= minZoom) {
       map.setView(saved.center, saved.zoom, { animate: false });
@@ -194,8 +193,36 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     } else if (!searchPlots) {
       map.setView(defaultCenter, defaultZoom, { animate: false });
     }
-    if (!searchPlots || searchPlots.length) persistCamera();
-  }, [active, cameraKey, map, minZoom, persistCamera, searchBounds, searchPlots]);
+    // Raise the minimum after moving so Leaflet does not start a competing zoom.
+    if (minZoom > map.getMinZoom()) map.setMinZoom(minZoom);
+    persistCamera();
+  });
+  useMapEvents({
+    zoomstart: () => { zooming.current = true; },
+    zoomend: () => { zooming.current = false; },
+    moveend: () => { applyCamera(); persistCamera(); },
+    resize: ({ oldSize }) => {
+      if (active && appliedKey.current === cameraKey && searchBounds) {
+        resizeFrom.current ??= oldSize;
+        applyCamera();
+      }
+    },
+  });
+
+  useEffect(() => {
+    if (!cameraKey || !active) {
+      appliedKey.current = null;
+      resizeFrom.current = null;
+      return;
+    }
+    if (appliedKey.current === null && searchPlots === undefined) {
+      applyCamera();
+      return;
+    }
+    // Leaflet starts animated zoom on a frame. Let any queued zoom report its start first.
+    const frame = window.requestAnimationFrame(applyCamera);
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, cameraKey, searchPlots]);
 
   return null;
 }
@@ -217,7 +244,7 @@ function NearbyGardens ({ position }) {
   );
 }
 
-function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled, viewportSize, viewportPlotId }) {
+function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled, viewportSize, viewportPlotId, exploreControls, onListArea }) {
   const focusedPlotId = useRef(null);
   const [message, setMessage] = useState('');
   const [locating, setLocating] = useState(false);
@@ -285,29 +312,52 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     map.invalidateSize();
   }, [map, viewportSize?.width, viewportSize?.height]);
   useEffect(() => () => map.stopLocate(), [map]);
+  const locate = (
+    <Button
+      size='compact-md' disabled={disabled} loading={locating} variant='light' onClick={() => {
+        locationRequested.current = true;
+        setLocating(true);
+        setMessage('Finding your location…');
+        map.stopLocate();
+        map.locate({ watch: true, enableHighAccuracy: true, timeout: 10000 });
+      }}
+    >
+      Use my location
+    </Button>
+  );
+  const locationStatus = message && <Text size='sm' role='status'>{message}</Text>;
   return (
     <>
-      <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm' style={{ position: 'absolute', right: 12, top: 12, zIndex: 1000, maxWidth: 260 }}>
-        <Stack gap='xs'>
-          <Button
-            size='compact-md' disabled={disabled} loading={locating} variant='light' onClick={() => {
-              locationRequested.current = true;
-              setLocating(true);
-              setMessage('Finding your location…');
-              map.stopLocate();
-              map.locate({ watch: true, enableHighAccuracy: true, timeout: 10000 });
-            }}
-          >
-            Use my location
-          </Button>
-          {mode === 'explore' && onCreatePlot && <Text size='sm'>Double-click empty map space to start a garden here, or use Create a garden.</Text>}
-          {mode === 'pick' && <><Button size='compact-md' disabled={disabled} variant='default' onClick={() => { const point = map.getCenter(); onPositionChange?.({ latitude: point.lat, longitude: point.lng }); }}>Place pin at map center</Button><Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text></>}
-          {message && <Text size='sm' role='status'>{message}</Text>}
-          {mode === 'pick' && position && (position.latitude === nearbyPosition?.latitude && position.longitude === nearbyPosition?.longitude
-            ? <NearbyGardens position={nearbyPosition} />
-            : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
-        </Stack>
-      </Paper>
+      {mode === 'pick' && (
+        <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm' style={{ position: 'absolute', right: 12, top: 12, zIndex: 1000, maxWidth: 260 }}>
+          <Stack gap='xs'>
+            {locate}
+            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => { const point = map.getCenter(); onPositionChange?.({ latitude: point.lat, longitude: point.lng }); }}>Place pin at map center</Button>
+            <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
+            {locationStatus}
+            {position && (position.latitude === nearbyPosition?.latitude && position.longitude === nearbyPosition?.longitude
+              ? <NearbyGardens position={nearbyPosition} />
+              : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
+          </Stack>
+        </Paper>
+      )}
+      {exploreControls && createPortal(
+        <Group gap='xs' px='md' py='xs'>
+          {locate}
+          {onListArea && (
+            <Button
+              size='compact-md' variant='default' onClick={() => {
+                const bounds = viewportBounds(map);
+                if (bounds) onListArea(bounds);
+              }}
+            >
+              List this map area
+            </Button>
+          )}
+          {onCreatePlot && <Text size='sm'>Double-click empty map space to start a garden here.</Text>}
+          {locationStatus}
+        </Group>, exploreControls
+      )}
       {userLocation && (
         <>
           <Circle center={userLocation.center} radius={userLocation.accuracy} interactive={false} pathOptions={{ color: '#4285f4', weight: 1, opacity: 0.3, fillOpacity: 0.12 }} />
@@ -336,7 +386,7 @@ function cancelZoomOnUnload ({ target: map }) {
   });
 }
 
-function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive, focusId, restoreFocus }) {
+function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive, focusId, restoreFocus, exploreControls, onListArea }) {
   return (
     <MapContainer
       center={defaultCenter}
@@ -357,7 +407,7 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
         ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
         : searchPlots?.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
       <ExploreCamera cameraKey={cameraKey} active={cameraActive} searchPlots={searchPlots} />
-      <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} />
+      <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} exploreControls={exploreControls} onListArea={onListArea} />
     </MapContainer>
   );
 }

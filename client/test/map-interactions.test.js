@@ -53,6 +53,42 @@ test('map viewport interactions', async (t) => {
     await interact(() => delay(100));
   });
 
+  await t.test('fits results that arrive during an animated zoom', async (t) => {
+    const any3d = Browser.any3d;
+    Browser.any3d = true;
+    t.after(() => { Browser.any3d = any3d; });
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const garden = { id: 'west', Latitude: 37.775, Longitude: -122.498 };
+    const results = Promise.withResolvers();
+    t.mock.method(Api.plots, 'index', ({ search }) => search ? results.promise : Promise.resolve({ data: [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/', showHome: true });
+    const container = await waitFor(() => view.container.querySelector('.leaflet-container') || assert.fail('Map did not load'));
+    await interact(() => map.setView([37.775, -122.389], 15, { animate: false }));
+    await view.change('Search gardens', 'West');
+    await view.submit();
+    await interact(() => map.zoomIn());
+    await waitFor(() => assert.ok(container.querySelector('.leaflet-zoom-anim')));
+    await interact(() => results.resolve({ data: [garden], headers: {} }));
+    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="west"]')));
+    await waitFor(() => assert.equal(map.getZoom(), 17));
+    assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001);
+  });
+
+  await t.test('lists the current map area and can return to the whole directory', async (t) => {
+    const garden = { id: 'near', Latitude: 37.775, Longitude: -122.43 };
+    const index = t.mock.method(Api.plots, 'index', async ({ north, sort }) => ({ data: north && sort ? [garden] : [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
+    await waitFor(() => view.button('List this map area'));
+    assert.equal(view.button('Use my location').closest('.leaflet-container'), null);
+    await view.click('List this map area');
+    await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result="near"]')));
+    assert.deepEqual(index.mock.calls.find(({ arguments: [params] }) => params.sort).arguments[0], {
+      north: 37.8, south: 37.76, east: -122.4, west: -122.44, search: undefined, sort: 'name', offset: 0, pageSize: 25,
+    });
+    await view.click('Show all gardens');
+    await waitFor(() => assert.match(view.container.textContent, /No gardens recorded/));
+  });
+
   await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
     dom.window.sessionStorage.clear();
     const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.43 };
@@ -82,11 +118,12 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
     const waitForPins = () => waitFor(() => assert.equal(view.container.querySelectorAll('img[data-explore-result]').length, 2));
     await waitForPins();
+    await waitFor(() => assert.equal(map.getMinZoom(), 10));
     await interact(() => map.setView([37.775, -122.49], 17, { animate: false }));
     await view.click('List');
     await view.click('Map');
     await waitForPins();
-    assert.equal(map.getZoom(), 17);
+    await waitFor(() => assert.equal(map.getZoom(), 17));
 
     await view.click('List');
     size = point(375, 400);

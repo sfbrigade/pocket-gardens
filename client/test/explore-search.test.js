@@ -142,9 +142,9 @@ test('Explore garden results and navigation', async (t) => {
     await view.click('List');
     assert.deepEqual(params(view), { view: 'list', page: '2' });
     await view.click('Map');
-    assert.deepEqual(params(view), {});
+    assert.deepEqual(params(view), { page: '2' });
     await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
-    await view.navigate(-1);
+    await view.click('List');
     assert.deepEqual(params(view), { view: 'list', page: '2' });
     assert.deepEqual(resultIds(view), [garden.id]);
   });

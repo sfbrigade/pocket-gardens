@@ -27,23 +27,26 @@ export default function Home ({ unavailableLink = false }) {
   const search = new URLSearchParams(location.search);
   const activeTab = search.get('tab') === 'updates' ? 'updates' : 'info';
   const showGardenPanel = !!plotId || unavailableLink;
-  const origin = useMemo(() => exploreOrigin(location.state), [location.state]);
-  const showExplore = !showGardenPanel || (!!origin && !location.state?.created);
+  const navigationState = mounted ? location.state : null;
+  const origin = useMemo(() => exploreOrigin(navigationState), [navigationState]);
+  const showExplore = !showGardenPanel || (!!origin && !navigationState?.created);
   const currentExplore = exploreParams(showGardenPanel ? origin?.path.slice(1) : location.search);
-  const { query, view, page } = currentExplore;
-  const entryKey = showGardenPanel ? origin?.key : location.state?.exploreEntry || `${location.key}${location.search}`;
+  const { query, view, area, page } = currentExplore;
+  const filtered = !!(query || area);
+  const exploreUrl = explorePath(currentExplore);
+  const entryKey = showGardenPanel ? origin?.key : navigationState?.exploreEntry || `${location.key}${location.search}`;
   const exploreReturn = useMemo(() => {
     if (showGardenPanel) return origin;
-    return { key: entryKey, path: explorePath({ query, view, page }), backSteps: 1 };
-  }, [showGardenPanel, origin, entryKey, query, view, page]);
+    return { key: entryKey, path: exploreUrl, backSteps: 1 };
+  }, [showGardenPanel, origin, entryKey, exploreUrl]);
   const nestedState = pushExploreState(origin);
   const resultsRef = useRef(null);
   const detailsRef = useRef(null);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const trackDrawer = useCallback((element) => setDrawerMounted(Boolean(element)), []);
   // The drawer can retain focus until its closing transition removes the content.
-  const focusId = useMemo(() => showGardenPanel || drawerMounted ? null : readExploreSnapshot(entryKey).focusId, [showGardenPanel, drawerMounted, entryKey]);
-  const useResults = showExplore && (!!query || view === 'list');
+  const focusId = useMemo(() => !mounted || showGardenPanel || drawerMounted ? null : readExploreSnapshot(entryKey).focusId, [mounted, showGardenPanel, drawerMounted, entryKey]);
+  const useResults = showExplore && (filtered || view === 'list');
   const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && useResults });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
@@ -85,12 +88,6 @@ export default function Home ({ unavailableLink = false }) {
     navigate(path, replace ? { replace, state: { exploreEntry: entryKey } } : undefined);
   }
 
-  function changeView (nextView) {
-    if (nextView === view) return;
-    if (!query && page > 1) changeExplore({ view: nextView, page: 1 });
-    else changeExplore({ view: nextView }, true);
-  }
-
   const createState = showGardenPanel ? nestedState : { exploreReturn };
   function selectTab (tab) {
     if (tab === 'updates') search.set('tab', tab);
@@ -111,8 +108,8 @@ export default function Home ({ unavailableLink = false }) {
         <Button component={Link} {...exploreBackLink(navigate, origin)} variant='subtle'>{origin ? 'Back to results' : 'Back to map'}</Button>
         {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' state={createState} color='green' autoContrast>Create a garden</Button>}
       </Group>
-      {location.state?.created && <Alert color='green' role='status'>Garden created. It is saved and on the map.</Alert>}
-      {location.state?.edited && <Alert color='green' role='status'>Garden details saved.</Alert>}
+      {navigationState?.created && <Alert color='green' role='status'>Garden created. It is saved and on the map.</Alert>}
+      {navigationState?.edited && <Alert color='green' role='status'>Garden details saved.</Alert>}
       <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
       {plot && (
         <>
@@ -131,8 +128,9 @@ export default function Home ({ unavailableLink = false }) {
       {!showGardenPanel && (
         <ExploreToolbar
           query={query} view={view}
-          onSearch={(value) => changeExplore({ query: value, page: 1 })}
-          onView={changeView}
+          onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
+          onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
+          onClearArea={area ? () => changeExplore({ area: undefined, page: 1 }) : undefined}
           createProps={capabilities?.canCreatePlot ? { to: '/plots/new', state: createState } : undefined}
         />
       )}
@@ -141,7 +139,7 @@ export default function Home ({ unavailableLink = false }) {
         <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
           {useResults && (
             <ExploreResultStatus
-              search={query} page={page} results={results} unmapped={view === 'map' && resultPlots ? resultPlots.length - mappable.length : 0}
+              search={query} area={area} page={page} results={results} unmapped={view === 'map' && resultPlots ? resultPlots.length - mappable.length : 0}
               onPage={showGardenPanel ? undefined : (value) => changeExplore({ page: value })}
             />
           )}
@@ -151,8 +149,9 @@ export default function Home ({ unavailableLink = false }) {
               <Box className='explore-map-frame'>
                 <GardenMap
                   selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus}
-                  searchPlots={showExplore && query ? mappable ?? null : undefined}
-                  cameraKey={showExplore ? query ? `map:${entryKey}` : 'map:browse' : undefined} cameraActive={!showGardenPanel}
+                  searchPlots={showExplore && filtered ? mappable ?? null : undefined}
+                  cameraKey={showExplore ? filtered ? `map:${entryKey}` : 'map:browse' : undefined} cameraActive={!showGardenPanel}
+                  onListArea={!showGardenPanel && !filtered ? (bounds) => changeExplore({ area: bounds, view: 'list', page: 1 }) : undefined}
                   onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { state: { ...createState, mapPosition: position } }) : undefined}
                 />
               </Box>
