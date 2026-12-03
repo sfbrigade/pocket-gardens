@@ -18,9 +18,9 @@ export default function PlotSign () {
   const { plotId } = useParams();
   const { state } = useLocation();
   const navigate = useNavigate();
-  const origin = exploreOrigin(state);
   const invalidLink = isReservedPlotId(plotId);
   const mounted = useMounted();
+  const origin = mounted ? exploreOrigin(state) : null;
   const plotQuery = useQuery({
     ...plotQueryOptions(plotId),
     enabled: mounted && !invalidLink,

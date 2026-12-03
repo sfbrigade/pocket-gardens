@@ -88,6 +88,11 @@ export default function Home ({ unavailableLink = false }) {
     navigate(path, replace ? { replace, state: { exploreEntry: entryKey } } : undefined);
   }
 
+  function selectArea (area) {
+    resultsRef.current?.focus({ preventScroll: true });
+    changeExplore({ area, page: 1, view: area ? 'list' : view });
+  }
+
   const createState = showGardenPanel ? nestedState : { exploreReturn };
   function selectTab (tab) {
     if (tab === 'updates') search.set('tab', tab);
@@ -130,7 +135,7 @@ export default function Home ({ unavailableLink = false }) {
           query={query} view={view}
           onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
           onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
-          onClearArea={area ? () => changeExplore({ area: undefined, page: 1 }) : undefined}
+          onClearArea={area ? () => selectArea(undefined) : undefined}
           createProps={capabilities?.canCreatePlot ? { to: '/plots/new', state: createState } : undefined}
         />
       )}
@@ -151,7 +156,7 @@ export default function Home ({ unavailableLink = false }) {
                   selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus}
                   searchPlots={showExplore && filtered ? mappable ?? null : undefined}
                   cameraKey={showExplore ? filtered ? `map:${entryKey}` : 'map:browse' : undefined} cameraActive={!showGardenPanel}
-                  onListArea={!showGardenPanel && !filtered ? (bounds) => changeExplore({ area: bounds, view: 'list', page: 1 }) : undefined}
+                  onListArea={!showGardenPanel && !filtered ? selectArea : undefined}
                   onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { state: { ...createState, mapPosition: position } }) : undefined}
                 />
               </Box>

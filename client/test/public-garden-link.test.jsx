@@ -53,8 +53,10 @@ beforeEach(() => {
 
 afterEach(() => { delete navigator.share; });
 
-it('hydrates a refreshed garden before restoring its Explore origin', async () => {
-  const path = `/plots/${plot.id}`;
+it.each([
+  ['garden', `/plots/${plot.id}`],
+  ['unavailable sign', '/plots/carers/sign'],
+])('hydrates a refreshed %s before restoring its Explore origin', async (_label, path) => {
   const originalUrl = window.location.href;
   const originalState = window.history.state;
   const app = (router) => (

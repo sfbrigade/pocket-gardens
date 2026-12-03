@@ -25,6 +25,7 @@ import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
 const defaultCenter = [37.7749, -122.4194];
 const defaultZoom = 13;
 const searchMinZoom = 10;
+const searchMaxBounds = latLngBounds(SAN_FRANCISCO_BOUNDS).pad(0.5);
 const searchPaddingTopLeft = [24, 44];
 const searchPaddingBottomRight = [24, 24];
 
@@ -163,7 +164,8 @@ function refitClippedSearch (map, bounds, previousSize) {
 
 function ExploreCamera ({ cameraKey, active, searchPlots }) {
   const map = useMap();
-  const appliedKey = useRef(null);
+  const applied = useRef(null);
+  const expandedBounds = useRef(false);
   const zooming = useRef(false);
   const resizeFrom = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
@@ -171,23 +173,35 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     ? latLngBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]))
     : null, [searchPlots]);
   const persistCamera = useEffectEvent(() => {
-    if (!active || !cameraKey || zooming.current || appliedKey.current !== cameraKey || searchPlots?.length === 0) return;
-    saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize() } });
+    if (!active || !applied.current || zooming.current || applied.current.key !== cameraKey || searchPlots?.length === 0) return;
+    saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize(), extent: applied.current.extent } });
   });
   const applyCamera = useEffectEvent(() => {
     if (!active || !cameraKey || zooming.current || searchPlots === null) return;
     const previousSize = resizeFrom.current;
     resizeFrom.current = null;
-    if (appliedKey.current === cameraKey) {
-      if (previousSize) refitClippedSearch(map, searchBounds, previousSize);
+    const extent = searchBounds?.toBBoxString() ?? null;
+    if (applied.current?.key === cameraKey) {
+      const changed = applied.current.extent !== extent;
+      if (changed || previousSize) {
+        applied.current = { key: cameraKey, extent };
+        refitClippedSearch(map, searchBounds, changed ? undefined : previousSize);
+        persistCamera();
+      }
       return;
     }
-    appliedKey.current = cameraKey;
+    applied.current = { key: cameraKey, extent };
+    if (searchPlots && !expandedBounds.current) {
+      // A pin on the city boundary needs room for its icon and popup.
+      expandedBounds.current = true;
+      map.setMaxBounds(searchMaxBounds);
+    }
     if (minZoom < map.getMinZoom()) map.setMinZoom(minZoom);
     const saved = readExploreSnapshot(cameraKey).camera;
     if (isMapView(saved) && saved.zoom >= minZoom) {
       map.setView(saved.center, saved.zoom, { animate: false });
-      refitClippedSearch(map, searchBounds, saved.size);
+      const sameExtent = saved.extent === undefined || saved.extent === extent;
+      refitClippedSearch(map, searchBounds, sameExtent ? saved.size : undefined);
     } else if (searchBounds) {
       fitSearchBounds(map, searchBounds);
     } else if (!searchPlots) {
@@ -195,6 +209,10 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     }
     // Raise the minimum after moving so Leaflet does not start a competing zoom.
     if (minZoom > map.getMinZoom()) map.setMinZoom(minZoom);
+    if (!searchPlots && expandedBounds.current) {
+      expandedBounds.current = false;
+      map.setMaxBounds(SAN_FRANCISCO_BOUNDS);
+    }
     persistCamera();
   });
   useMapEvents({
@@ -202,7 +220,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     zoomend: () => { zooming.current = false; },
     moveend: () => { applyCamera(); persistCamera(); },
     resize: ({ oldSize }) => {
-      if (active && appliedKey.current === cameraKey && searchBounds) {
+      if (active && applied.current?.key === cameraKey && searchBounds) {
         resizeFrom.current ??= oldSize;
         applyCamera();
       }
@@ -211,11 +229,11 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
 
   useEffect(() => {
     if (!cameraKey || !active) {
-      appliedKey.current = null;
+      applied.current = null;
       resizeFrom.current = null;
       return;
     }
-    if (appliedKey.current === null && searchPlots === undefined) {
+    if (applied.current === null && searchPlots === undefined) {
       applyCamera();
       return;
     }
@@ -252,13 +270,34 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   const [nearbyPosition] = useDebouncedValue(position, 800);
   const controls = useRef(null);
   const locationRequested = useRef(false);
+  const pendingLocation = useRef(null);
+  const locationFrame = useRef(null);
+  const zooming = useRef(false);
   const map = useMap();
+  const cancelLocation = useCallback(() => {
+    locationRequested.current = false;
+    pendingLocation.current = null;
+    if (locationFrame.current !== null) window.cancelAnimationFrame(locationFrame.current);
+    locationFrame.current = null;
+  }, []);
+  const recenterOnLocation = useEffectEvent(() => {
+    if (zooming.current || locationFrame.current !== null || !pendingLocation.current) return;
+    const { latlng, accuracy } = pendingLocation.current;
+    pendingLocation.current = null;
+    if (!disabled) {
+      map.setView(latlng, 17, { animate: false });
+      if (mode === 'pick') onPositionChange?.({ latitude: latlng.lat, longitude: latlng.lng, accuracy });
+    }
+    setLocating(false);
+  });
   const persistView = useCallback(() => {
     if (!viewportPlotId || !selectedPlot?.id) return;
     saveExploreView({ ...currentMapView(map), plotId: viewportPlotId });
   }, [map, selectedPlot?.id, viewportPlotId]);
   useMapEvents({
-    moveend: persistView,
+    zoomstart: () => { zooming.current = true; },
+    zoomend: () => { zooming.current = false; },
+    moveend: () => { recenterOnLocation(); persistView(); },
     dblclick: ({ latlng, originalEvent }) => {
       // Markers stop bubbling in Leaflet; also exclude controls and popup content.
       if (originalEvent?.target?.closest?.('.leaflet-marker-icon, .leaflet-control, .leaflet-popup, .garden-map-controls')) return;
@@ -271,18 +310,26 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     locationfound: ({ latlng, accuracy }) => {
       const requested = locationRequested.current;
       locationRequested.current = false;
-      setLocating(false);
-      if (!latLngBounds(SAN_FRANCISCO_BOUNDS).contains(latlng)) { setUserLocation(null); setMessage('Your location is outside this map. Choose a point on the map instead.'); return; }
+      if (!latLngBounds(SAN_FRANCISCO_BOUNDS).contains(latlng)) {
+        cancelLocation();
+        setLocating(false);
+        setUserLocation(null);
+        setMessage('Your location is outside this map. Choose a point on the map instead.');
+        return;
+      }
       setUserLocation({ center: latlng, accuracy });
       setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
       // Only a button request should recenter the map or place the garden pin.
       if (requested && !disabled) {
-        map.setView(latlng, 17);
-        if (mode === 'pick') onPositionChange?.({ latitude: latlng.lat, longitude: latlng.lng, accuracy });
-      }
+        pendingLocation.current = { latlng, accuracy };
+        locationFrame.current = window.requestAnimationFrame(() => {
+          locationFrame.current = null;
+          recenterOnLocation();
+        });
+      } else if (!pendingLocation.current) setLocating(false);
     },
     locationerror: () => {
-      locationRequested.current = false;
+      cancelLocation();
       map.stopLocate();
       setLocating(false);
       setUserLocation(null);
@@ -311,7 +358,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   useEffect(() => {
     map.invalidateSize();
   }, [map, viewportSize?.width, viewportSize?.height]);
-  useEffect(() => () => map.stopLocate(), [map]);
+  useEffect(() => () => { cancelLocation(); map.stopLocate(); }, [cancelLocation, map]);
   const locate = (
     <Button
       size='compact-md' disabled={disabled} loading={locating} variant='light' onClick={() => {
@@ -346,7 +393,8 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
           {locate}
           {onListArea && (
             <Button
-              size='compact-md' variant='default' onClick={() => {
+              size='compact-md' variant='default' disabled={locating} onClick={() => {
+                map.invalidateSize({ animate: false });
                 const bounds = viewportBounds(map);
                 if (bounds) onListArea(bounds);
               }}

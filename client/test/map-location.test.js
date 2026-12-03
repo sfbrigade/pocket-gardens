@@ -6,8 +6,9 @@ test('current location on the map', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
   // Enable Leaflet's SVG renderer in jsdom, which has no SVG feature detection.
   dom.window.SVGSVGElement.prototype.createSVGRect = () => ({});
-  const { Map, Marker, Circle, CircleMarker, latLngBounds } = await import('leaflet');
+  const { Browser, Map, Marker, Circle, CircleMarker, latLngBounds, point } = await import('leaflet');
   const initialize = Map.prototype.initialize;
+  const getBounds = Map.prototype.getBounds;
   let map;
   t.mock.method(Map.prototype, 'initialize', function (...args) {
     initialize.apply(this, args);
@@ -46,7 +47,7 @@ test('current location on the map', async (t) => {
     assert.equal(options.enableHighAccuracy, true);
     await reportLocation(37.775, -122.425, 25);
     assertLocation(37.775, -122.425, 25);
-    assert.equal(setView.mock.calls.length, 1);
+    await waitFor(() => assert.equal(setView.mock.calls.length, 1));
     assert.equal(dot().getRadius(), 8, 'the dot stays a fixed pixel size');
     assert.equal(dot().options.interactive, false);
     assert.equal(halo().options.interactive, false);
@@ -66,10 +67,33 @@ test('current location on the map', async (t) => {
     await view.click('Use my location');
     assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === previousWatch));
     await reportLocation(37.777, -122.423, 12);
-    assert.equal(setView.mock.calls.length, 2, 'pressing the button again recenters');
+    await waitFor(() => assert.equal(setView.mock.calls.length, 2, 'pressing the button again recenters'));
     const activeWatch = watchId;
     await view.unmount();
     assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === activeWatch), 'unmount stops tracking');
+  });
+
+  await t.test('waits for the location recenter before listing the map area', async (t) => {
+    const any3d = Browser.any3d;
+    Browser.any3d = true;
+    t.after(() => { Browser.any3d = any3d; });
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
+    const areaButton = await waitFor(() => view.button('List this map area'));
+    t.mock.method(map, 'getBounds', getBounds);
+    await interact(() => map.setView([37.775, -122.389], 15, { animate: false }));
+    await view.click('Use my location');
+    assert.equal(areaButton.disabled, true);
+    await interact(() => map.zoomIn());
+    await waitFor(() => assert.ok(view.container.querySelector('.leaflet-zoom-anim')));
+    await reportLocation(37.775, -122.498, 25);
+    assert.equal(areaButton.disabled, true);
+    await waitFor(() => assert.equal(areaButton.disabled, false));
+    assert.equal(map.getZoom(), 17);
+    assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
+    await view.click('List this map area');
+    const [, , east, west] = new URLSearchParams(view.location.search).get('area').split(',').map(Number);
+    assert.ok(west <= -122.498 && east >= -122.498);
   });
 
   await t.test('ongoing GPS updates preserve a manually adjusted garden pin', async (t) => {

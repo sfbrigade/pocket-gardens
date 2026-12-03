@@ -80,13 +80,47 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
     await waitFor(() => view.button('List this map area'));
     assert.equal(view.button('Use my location').closest('.leaflet-container'), null);
+    const resultsRegion = view.container.querySelector('.explore-content');
+    await interact(() => view.button('List this map area').focus());
     await view.click('List this map area');
     await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result="near"]')));
+    assert.ok(dom.window.document.activeElement === resultsRegion, 'the results keep keyboard focus when the area button disappears');
     assert.deepEqual(index.mock.calls.find(({ arguments: [params] }) => params.sort).arguments[0], {
       north: 37.8, south: 37.76, east: -122.4, west: -122.44, search: undefined, sort: 'name', offset: 0, pageSize: 25,
     });
+    await interact(() => view.button('Show all gardens').focus());
     await view.click('Show all gardens');
     await waitFor(() => assert.match(view.container.textContent, /No gardens recorded/));
+    assert.ok(dom.window.document.activeElement === resultsRegion, 'the results keep keyboard focus when the clear button disappears');
+  });
+
+  await t.test('fits a changed set of search pins after a refresh', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    const west = { id: 'west', Latitude: 37.775, Longitude: -122.498 };
+    let garden = east;
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.equal(map?.getZoom(), 17));
+    assert.ok(Math.abs(map.getCenter().lng - east.Longitude) < 0.001);
+    await interact(() => map.setView([37.775, -122.413], 17, { animate: false }));
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    assert.ok(Math.abs(map.getCenter().lng + 122.413) < 0.001, 'unchanged results leave a manually positioned map alone');
+    garden = west;
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="west"]')));
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - west.Longitude) < 0.001));
+  });
+
+  await t.test('keeps a result at the edge of map coverage fully visible', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(375, 400));
+    const garden = { id: 'west-edge', Latitude: 37.77, Longitude: -122.515 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Edge', showHome: true });
+    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="west-edge"]')));
+    await waitFor(() => assert.equal(map.getZoom(), 17));
+    const pin = map.latLngToContainerPoint([garden.Latitude, garden.Longitude]);
+    assert.ok(pin.x >= 12 && pin.x <= 362 && pin.y >= 41 && pin.y <= 400, `pin anchor ${pin} should leave space for the whole marker`);
   });
 
   await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
