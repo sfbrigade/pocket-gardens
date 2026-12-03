@@ -6,7 +6,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
-import { exploreBackLink, exploreOrigin, pushExploreState } from '../explore';
+import { exploreBackLink, exploreLinkOptions, exploreOrigin } from '../explore';
 import PlotLoadStatus from './PlotLoadStatus';
 import './PlotSign.css';
 
@@ -32,7 +32,7 @@ export default function PlotSign () {
   const address = plot && plotAddress(plot);
   const backLink = unavailable
     ? exploreBackLink(navigate, origin)
-    : { to: publicPlotPath(plot?.id || plotId), state: pushExploreState(origin) };
+    : { to: publicPlotPath(plot?.id || plotId), ...exploreLinkOptions(origin) };
 
   return (
     <Container size='sm' className='garden-sign-page'>

@@ -110,6 +110,22 @@ test('Explore garden results and navigation', async (t) => {
     assert.deepEqual(params(view), { view: 'list' });
   });
 
+  await t.test('restores the latest list selection after switching gardens in the details panel', async (t) => {
+    t.mock.method(Api.plots, 'index', async () => plotResponse([garden, unpinned]));
+    t.mock.method(Api.plots, 'get', async (id) => ({ data: id === garden.id ? garden : unpinned }));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id, unpinned.id]));
+    await view.click('Balboa Garden');
+    const list = view.container.querySelector('.explore-list');
+    list.scrollTop = 240;
+    await view.click('Garden without a pin');
+    assert.equal(view.path, `/plots/${unpinned.id}`);
+    await view.click('Back to results');
+    assert.deepEqual(params(view), { view: 'list' });
+    assert.equal(list.scrollTop, 240);
+    assert.equal(dom.window.document.activeElement.dataset.exploreResult, unpinned.id);
+  });
+
   await t.test('keeps newer results through obsolete requests, retry, and empty results', async (t) => {
     const delayed = Promise.withResolvers();
     let attempts = 0;
@@ -176,5 +192,26 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(view.path, '/');
     assert.deepEqual(params(view), { view: 'list' });
     await waitFor(() => assert.match(view.container.textContent, /Renamed Garden/));
+  });
+
+  await t.test('returns through nested maintenance links to the original Explore entry', async (t) => {
+    t.mock.method(Api.plots, 'index', async () => plotResponse([garden]));
+    t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await search(view, 'Balboa');
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    await view.click('Balboa Garden');
+    await waitFor(() => view.button('Updates'));
+    await view.click('Updates');
+    await waitFor(() => view.button('Add an update'));
+    await view.click('Add an update');
+    await waitFor(() => view.button('Cancel'));
+    await view.click('Cancel');
+    await view.click('Back to results');
+    assert.deepEqual(params(view), { q: 'Balboa', view: 'list' });
+    assert.equal(dom.window.document.activeElement.dataset.exploreResult, garden.id);
+    await view.navigate(-1);
+    assert.deepEqual(params(view), { view: 'list' });
   });
 });

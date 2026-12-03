@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Anchor, Box, Button, Group, Paper, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { EXPLORE_PAGE_SIZE, MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { plotAddress, plotDisplayName, plotStageLabel, publicPlotPath } from '../plots';
+import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, createProps }) {
   const [input, setInput] = useState(query);
@@ -113,8 +113,8 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
               <li key={plot.id}>
                 <Paper withBorder p='sm' radius='md'>
                   <Anchor
-                    ref={plot.id === focusId ? restoreFocus : undefined} component={Link} to={publicPlotPath(plot.id)} {...link} data-explore-result={plot.id} fw={650} c='var(--explore-link-color)'
-                    onClick={(event) => link?.onClick?.(event, list.current.scrollTop)}
+                    ref={plot.id === focusId ? restoreFocus : undefined} component={Link} {...link} data-explore-result={plot.id} fw={650} c='var(--explore-link-color)'
+                    onClick={(event) => link.onClick?.(event, list.current.scrollTop)}
                   >{plotDisplayName(plot)}
                   </Anchor>
                   {address && <Text size='sm'>{address}</Text>}

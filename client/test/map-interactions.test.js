@@ -96,6 +96,8 @@ test('map viewport interactions', async (t) => {
 
   await t.test('lists the current map area and can return to the whole directory', async (t) => {
     const garden = { id: 'near', Latitude: 37.775, Longitude: -122.43 };
+    let visible = latLngBounds([[37.76, -122.44], [37.80, -122.40]]);
+    t.mock.method(Map.prototype, 'getBounds', () => visible);
     const index = t.mock.method(Api.plots, 'index', async ({ north, sort }) => ({ data: north && sort ? [garden] : [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
     await waitFor(() => view.button('List this map area'));
@@ -108,6 +110,11 @@ test('map viewport interactions', async (t) => {
     assert.deepEqual(index.mock.calls.find(({ arguments: [params] }) => params.sort).arguments[0], {
       north: 37.8, south: 37.76, east: -122.4, west: -122.44, search: undefined, sort: 'name', offset: 0, pageSize: 25,
     });
+    await view.click('Map');
+    await waitFor(() => view.button('List this map area'));
+    visible = latLngBounds([[37.77, -122.49], [37.79, -122.47]]);
+    await view.click('List this map area');
+    await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [params] }) => params.sort && params.west === -122.49)));
     await interact(() => view.button('Show all gardens').focus());
     await view.click('Show all gardens');
     await waitFor(() => assert.match(view.container.textContent, /No gardens recorded/));

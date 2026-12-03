@@ -10,7 +10,7 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
-import { exploreOrigin, pushExploreState } from '../explore';
+import { exploreLinkOptions, exploreOrigin } from '../explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots';
 import { permissions } from './plot-form';
 
@@ -96,7 +96,7 @@ export default function PlotEditForm () {
         <Group>
           {!user && <Button component={Link} to={authPath('/login', location)}>Sign in</Button>}
           {canEdit && !message && <Button loading={garden.isFetching} onClick={() => garden.refetch()}>Try again</Button>}
-          <Button component={Link} to={backPath} state={pushExploreState(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
+          <Button component={Link} to={backPath} {...exploreLinkOptions(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
         </Group>
       </Stack>
     </Container>
@@ -123,8 +123,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state } = useLocation();
-  const origin = exploreOrigin(state);
-  const navigationState = origin ? { exploreReturn: origin } : undefined;
+  const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
   const modalId = useId();
   const backPath = `/plots/${encodeURIComponent(plot.id)}`;
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
@@ -185,7 +184,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     const changes = changedFields(values, baseline);
     if (!Object.keys(changes).length) return;
     mutation.mutate({ changes, snapshot: readDraft(storageKey) }, {
-      onSuccess: () => navigate(backPath, { replace: true, state: { ...navigationState, edited: true } }),
+      onSuccess: () => navigate(backPath, { ...backOptions, state: { ...backOptions.state, edited: true } }),
       onError: (error) => {
         if (error.response?.status === 422) {
           const errors = error.response.data?.errors;
@@ -198,14 +197,14 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }
 
   function cancel () {
-    if (!dirty || unavailable) { navigate(backPath, { replace: true, state: navigationState }); return; }
+    if (!dirty || unavailable) { navigate(backPath, backOptions); return; }
     modals.openConfirmModal({
       modalId,
       title: 'Discard your changes to this garden?',
       labels: { confirm: 'Discard changes', cancel: 'Keep editing' },
       onConfirm: () => {
         form.setValues(baseline);
-        navigate(backPath, { replace: true, state: navigationState });
+        navigate(backPath, backOptions);
       },
     });
   }
@@ -251,7 +250,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
           <Group>
             <Button type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
-              ? <Button component={Link} to={backPath} state={navigationState} replace variant='subtle'>Return to garden and keep public draft</Button>
+              ? <Button component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>
               : <Button type='button' variant='subtle' disabled={saving} onClick={cancel}>{unavailable ? 'Back to garden' : 'Cancel'}</Button>}
           </Group>
         </Stack>

@@ -5,10 +5,12 @@ import { Link } from 'react-router';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
+import { useExploreLinkOptions } from '../explore';
 import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels } from '../plots.js';
 import PlotStage from './PlotStage';
 
-export default function PlotDetails ({ plot, navigationState }) {
+export default function PlotDetails ({ plot }) {
+  const exploreLink = useExploreLinkOptions();
   const { user, isPending } = useAuthContext();
   const isStaff = !isPending && canAdministerPlots(user);
   const access = useQuery({
@@ -33,7 +35,7 @@ export default function PlotDetails ({ plot, navigationState }) {
     <Stack gap='md'>
       {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
       {canEdit && (
-        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} state={navigationState} variant='light'>Edit garden details</Button></Group>
+        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} {...exploreLink} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
         {destination && (

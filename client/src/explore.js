@@ -1,3 +1,4 @@
+import { useLocation } from 'react-router';
 import Api from './Api.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
@@ -63,11 +64,14 @@ export function exploreOrigin (state) {
   return { key, path, backSteps: steps };
 }
 
-export function pushExploreState (origin) {
-  if (origin) {
-    const { backSteps } = origin;
-    return { exploreReturn: { ...origin, backSteps: backSteps > 0 ? backSteps + 1 : 0 } };
-  }
+export function exploreLinkOptions (origin, { replace = false } = {}) {
+  if (!origin) return { replace };
+  const backSteps = replace || !origin.backSteps ? origin.backSteps : origin.backSteps + 1;
+  return { replace, state: { exploreReturn: { ...origin, backSteps } } };
+}
+
+export function useExploreLinkOptions () {
+  return exploreLinkOptions(exploreOrigin(useLocation().state));
 }
 
 export function returnToExplore (navigate, origin) {

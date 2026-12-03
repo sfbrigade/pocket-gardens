@@ -26,10 +26,9 @@ test('viewport plot queries', async (t) => {
     const controller = new AbortController();
     const plots = await plotsQueryOptions(bounds).queryFn({ signal: controller.signal });
     assert.equal(plots.length, 101);
-    assert.deepEqual(requests.map(({ params }) => params), [
-      { ...bounds, offset: undefined, pageSize: 100 },
-      { ...bounds, offset: '100', pageSize: 100 },
-    ]);
+    const expected = Object.fromEntries(new URLSearchParams({ ...bounds, pageSize: 100 }));
+    const params = requests.map((config) => Object.fromEntries(new URL(axios.getUri(config), 'http://localhost').searchParams));
+    assert.deepEqual(params, [expected, { ...expected, offset: '100' }]);
     assert.ok(requests.every(({ signal }) => signal === controller.signal));
   });
 

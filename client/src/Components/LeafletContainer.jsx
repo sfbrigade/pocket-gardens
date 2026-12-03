@@ -17,7 +17,7 @@ import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import 'leaflet/dist/leaflet.css';
 
-import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel, publicPlotPath } from '../plots';
+import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition, SAN_FRANCISCO_BOUNDS } from '../map-location';
 import { currentMapView, isMapView, readExploreView, saveExploreView } from '../map-view';
 import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
@@ -75,7 +75,7 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
         <div>Stage: {plotStageLabel(plot.stage)}</div>
         {plotLink && (
           <Button
-            component={Link} to={publicPlotPath(plot.id)} {...plotLink(plot.id)}
+            component={Link} {...plotLink(plot.id)}
             size='compact-sm' mt='xs' color='blue.8' styles={{ root: { color: 'var(--button-color)' } }}
           >
             View garden details

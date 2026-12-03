@@ -12,8 +12,8 @@ import PlotDetails from './Plots/PlotDetails';
 import PlotHeader from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import MaintenanceHistory from './Maintenance/MaintenanceHistory';
-import { isReservedPlotId, isUnavailableGarden, plotQueryOptions } from './plots';
-import { exploreBackLink, exploreOrigin, exploreParams, explorePath, exploreQueryOptions, plainLinkClick, pushExploreState, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
+import { isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
+import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, exploreQueryOptions, plainLinkClick, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 
 export default function Home ({ unavailableLink = false }) {
@@ -39,7 +39,6 @@ export default function Home ({ unavailableLink = false }) {
     if (showGardenPanel) return origin;
     return { key: entryKey, path: exploreUrl, backSteps: 1 };
   }, [showGardenPanel, origin, entryKey, exploreUrl]);
-  const nestedState = pushExploreState(origin);
   const resultsRef = useRef(null);
   const detailsRef = useRef(null);
   const [drawerMounted, setDrawerMounted] = useState(false);
@@ -52,9 +51,11 @@ export default function Home ({ unavailableLink = false }) {
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
   const plotLink = useCallback((id) => {
-    if (!exploreReturn) return;
-    if (showGardenPanel) return { state: { exploreReturn }, replace: true };
+    const to = publicPlotPath(id);
+    if (!exploreReturn) return { to };
     return {
+      to,
+      replace: showGardenPanel,
       state: { exploreReturn },
       onClick: (event, scrollTop) => {
         if (plainLinkClick(event)) {
@@ -93,7 +94,7 @@ export default function Home ({ unavailableLink = false }) {
     changeExplore({ area, page: 1, view: area ? 'list' : view });
   }
 
-  const createState = showGardenPanel ? nestedState : { exploreReturn };
+  const createOptions = showGardenPanel ? exploreLinkOptions(origin) : { state: { exploreReturn } };
   function selectTab (tab) {
     if (tab === 'updates') search.set('tab', tab);
     else search.delete('tab');
@@ -111,18 +112,18 @@ export default function Home ({ unavailableLink = false }) {
     <Stack ref={mobile ? trackDrawer : undefined}>
       <Group justify='space-between'>
         <Button component={Link} {...exploreBackLink(navigate, origin)} variant='subtle'>{origin ? 'Back to results' : 'Back to map'}</Button>
-        {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' state={createState} color='green' autoContrast>Create a garden</Button>}
+        {capabilities?.canCreatePlot && <Button component={Link} to='/plots/new' {...createOptions} color='green' autoContrast>Create a garden</Button>}
       </Group>
       {navigationState?.created && <Alert color='green' role='status'>Garden created. It is saved and on the map.</Alert>}
       {navigationState?.edited && <Alert color='green' role='status'>Garden details saved.</Alert>}
       <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
       {plot && (
         <>
-          <PlotHeader key={plot.id} plot={plot} navigationState={nestedState} />
+          <PlotHeader key={plot.id} plot={plot} />
           <Tabs keepMounted={false} value={activeTab} onChange={selectTab}>
             <Tabs.List aria-label='Garden details'><Tabs.Tab value='info'>Info</Tabs.Tab><Tabs.Tab value='updates'>Updates</Tabs.Tab></Tabs.List>
-            <Tabs.Panel value='info' pt='md'><PlotDetails plot={plot} navigationState={nestedState} /></Tabs.Panel>
-            <Tabs.Panel value='updates' pt='md'><MaintenanceHistory plot={plot} navigationState={nestedState} /></Tabs.Panel>
+            <Tabs.Panel value='info' pt='md'><PlotDetails plot={plot} /></Tabs.Panel>
+            <Tabs.Panel value='updates' pt='md'><MaintenanceHistory plot={plot} /></Tabs.Panel>
           </Tabs>
         </>
       )}
@@ -136,7 +137,7 @@ export default function Home ({ unavailableLink = false }) {
           onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
           onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
           onClearArea={area ? () => selectArea(undefined) : undefined}
-          createProps={capabilities?.canCreatePlot ? { to: '/plots/new', state: createState } : undefined}
+          createProps={capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined}
         />
       )}
       <Box className='explore-body'>
@@ -156,8 +157,8 @@ export default function Home ({ unavailableLink = false }) {
                   selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus}
                   searchPlots={showExplore && filtered ? mappable ?? null : undefined}
                   cameraKey={showExplore ? filtered ? `map:${entryKey}` : 'map:browse' : undefined} cameraActive={!showGardenPanel}
-                  onListArea={!showGardenPanel && !filtered ? selectArea : undefined}
-                  onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { state: { ...createState, mapPosition: position } }) : undefined}
+                  onListArea={!showGardenPanel && !query ? selectArea : undefined}
+                  onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { ...createOptions, state: { ...createOptions.state, mapPosition: position } }) : undefined}
                 />
               </Box>
               )}

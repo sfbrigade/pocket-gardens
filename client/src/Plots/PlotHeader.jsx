@@ -1,9 +1,11 @@
 import { useId, useState } from 'react';
 import { Badge, Button, Group, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Link } from 'react-router';
+import { useExploreLinkOptions } from '../explore';
 import { plotAddress, plotDisplayName, plotStageLabel, publicPlotPath, publicPlotUrl } from '../plots';
 
-export default function PlotHeader ({ plot, navigationState }) {
+export default function PlotHeader ({ plot }) {
+  const exploreLink = useExploreLinkOptions();
   const url = publicPlotUrl(plot.id);
   const sharePanelId = useId();
   const [showShareLink, setShowShareLink] = useState(false);
@@ -45,7 +47,7 @@ export default function PlotHeader ({ plot, navigationState }) {
         <Title order={2}>{name}</Title>
         <Group gap='xs'>
           <Button variant='light' disabled={!url} aria-expanded={showShareLink} aria-controls={showShareLink ? sharePanelId : undefined} onClick={shareGarden}>Share</Button>
-          <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} state={navigationState} variant='default'>Print sign</Button>
+          <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...exploreLink} variant='default'>Print sign</Button>
         </Group>
       </Group>
       {showShareLink && (

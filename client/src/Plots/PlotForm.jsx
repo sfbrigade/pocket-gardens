@@ -11,7 +11,7 @@ import { v4 as uuid } from 'uuid';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import { canAdministerPlots, publicPlotPath } from '../plots';
-import { exploreOrigin, returnToExplore } from '../explore';
+import { exploreLinkOptions, exploreOrigin, returnToExplore } from '../explore';
 import uploadPhoto from '../upload-photo';
 import { isMapPosition } from '../map-location';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
@@ -31,6 +31,7 @@ export default function PlotForm () {
   const navigate = useNavigate();
   const location = useLocation();
   const origin = exploreOrigin(location.state);
+  const savedGardenOptions = exploreLinkOptions(origin, { replace: true });
   const backLabel = origin ? 'Back to results' : 'Back to map';
   const goBack = () => returnToExplore(navigate, origin);
   const queryClient = useQueryClient();
@@ -212,7 +213,7 @@ export default function PlotForm () {
               hydrated.current = false;
               removeSaved();
               form.resetDirty();
-              navigate(publicPlotPath(data.id), { replace: true, state: { created: true, ...(origin && { exploreReturn: origin }) } });
+              navigate(publicPlotPath(data.id), { ...savedGardenOptions, state: { ...savedGardenOptions.state, created: true } });
             },
             onError: (errors) => {
               if (form.getValues().submissionId !== draft.submissionId || errors.name === 'AbortError') return;
@@ -234,7 +235,7 @@ export default function PlotForm () {
           <Fieldset disabled={mutation.isPending || !!pendingPosition} variant='unstyled'>
             <Stack gap='lg'>
               {restored && <Alert color='green' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
-              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? { replace: true, state: { exploreReturn: origin } } : undefined)}>View saved garden</Button>}</Alert>}
+              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? savedGardenOptions : undefined)}>View saved garden</Button>}</Alert>}
               <Fieldset legend='1 · Garden stage'><Select label='What stage is this garden in?' data={stages} allowDeselect={false} {...form.getInputProps('stage')} /><Text size='sm' c='dimmed' mt='xs'>Potential sites are being considered. Preparing gardens have planned plants. Active gardens are already established.</Text></Fieldset>
               <Fieldset legend='2 · Location and identification'>
                 <Stack>
