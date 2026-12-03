@@ -114,7 +114,7 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
                 <Paper withBorder p='sm' radius='md'>
                   <Anchor
                     ref={plot.id === focusId ? restoreFocus : undefined} component={Link} {...link} data-explore-result={plot.id} fw={650} c='var(--explore-link-color)'
-                    onClick={(event) => link.onClick?.(event, list.current.scrollTop)}
+                    onClick={(event) => link.onClick?.(event, { scrollTop: list.current.scrollTop })}
                   >{plotDisplayName(plot)}
                   </Anchor>
                   {address && <Text size='sm'>{address}</Text>}

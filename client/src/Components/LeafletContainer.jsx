@@ -51,6 +51,7 @@ const gardenIcon = new Icon({
 });
 
 const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
+  const map = useMap();
   const marker = useRef(null);
   useEffect(() => {
     const element = marker.current?.getElement();
@@ -61,6 +62,7 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
   }, [plot.id, restoreFocus]);
 
   const name = plotDisplayName(plot);
+  const detailsLink = plotLink?.(plot.id);
   return (
     <Marker
       ref={marker}
@@ -73,9 +75,12 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
       <Popup>
         <strong>{name}</strong>
         <div>Stage: {plotStageLabel(plot.stage)}</div>
-        {plotLink && (
+        {detailsLink && (
           <Button
-            component={Link} {...plotLink(plot.id)}
+            component={Link} {...detailsLink} onClick={(event) => {
+              const camera = detailsLink.replace ? { ...currentMapView(map), size: map.getSize() } : undefined;
+              detailsLink.onClick?.(event, { camera });
+            }}
             size='compact-sm' mt='xs' color='blue.8' styles={{ root: { color: 'var(--button-color)' } }}
           >
             View garden details
@@ -212,7 +217,7 @@ function useMapCameraUpdate () {
   return { schedule, zooming };
 }
 
-function ExploreCamera ({ cameraKey, active, searchPlots }) {
+function ExploreCamera ({ cameraKey, searchPlots }) {
   const map = useMap();
   const applied = useRef(null);
   const expandedBounds = useRef(false);
@@ -223,11 +228,11 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     ? latLngBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]))
     : null, [searchPlots]);
   const persistCamera = useEffectEvent(() => {
-    if (!active || !applied.current || zooming.current || applied.current.key !== cameraKey || searchPlots?.length === 0) return;
+    if (!applied.current || zooming.current || applied.current.key !== cameraKey || searchPlots?.length === 0) return;
     saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize(), extent: applied.current.extent } });
   });
   const applyCamera = useEffectEvent(() => {
-    if (!active || !cameraKey || zooming.current || searchPlots === null) return;
+    if (!cameraKey || zooming.current || searchPlots === null) return;
     const previousSize = resizeFrom.current;
     resizeFrom.current = null;
     const extent = searchBounds?.toBBoxString() ?? null;
@@ -268,7 +273,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
   useMapEvents({
     moveend: persistCamera,
     resize: ({ oldSize }) => {
-      if (active && applied.current?.key === cameraKey && searchBounds) {
+      if (applied.current?.key === cameraKey && searchBounds) {
         resizeFrom.current ??= oldSize;
         schedule(applyCamera);
       }
@@ -276,7 +281,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
   });
 
   useEffect(() => {
-    if (!cameraKey || !active) {
+    if (!cameraKey) {
       applied.current = null;
       resizeFrom.current = null;
       return;
@@ -286,7 +291,7 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
       return;
     }
     return schedule(applyCamera);
-  }, [active, cameraKey, searchPlots, schedule, zooming]);
+  }, [cameraKey, searchPlots, schedule, zooming]);
 
   return null;
 }
@@ -479,7 +484,12 @@ function cancelZoomOnUnload ({ target: map }) {
   });
 }
 
-function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, cameraActive, focusId, restoreFocus, exploreControls, onListArea }) {
+function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, focusId, restoreFocus, exploreControls, onListArea }) {
+  const matches = searchPlots ?? [];
+  // Details can remain open when a garden stops matching the search after an edit.
+  const searchPins = selectedPlot && hasCoordinates(selectedPlot) && !matches.some(({ id }) => id === selectedPlot.id)
+    ? [...matches, selectedPlot]
+    : matches;
   return (
     <MapContainer
       center={defaultCenter}
@@ -498,8 +508,8 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
       />
       {searchPlots === undefined
         ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
-        : searchPlots?.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
-      <ExploreCamera cameraKey={cameraKey} active={cameraActive} searchPlots={searchPlots} />
+        : searchPins.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
+      <ExploreCamera cameraKey={cameraKey} searchPlots={searchPlots} />
       <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} exploreControls={exploreControls} onListArea={onListArea} />
     </MapContainer>
   );

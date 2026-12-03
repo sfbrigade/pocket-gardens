@@ -139,6 +139,26 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - west.Longitude) < 0.001));
   });
 
+  await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {
+    const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
+    let results = [garden];
+    t.mock.method(Api.plots, 'index', async () => ({ data: results, headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
+    const pin = () => view.container.querySelector('[data-explore-result="selected"]');
+    await waitFor(() => assert.ok(pin()));
+    const marker = Object.values(map._layers).find((layer) => layer instanceof Marker);
+    await interact(() => marker.openPopup());
+    await view.click('View garden details');
+
+    results = [];
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    await waitFor(() => assert.match(view.container.textContent, /No gardens match your search/));
+    assert.ok(pin(), 'garden details still show the selected pin');
+
+    await view.click('Back to results');
+    assert.equal(pin(), null, 'the selected pin does not reappear in results');
+  });
+
   await t.test('keeps a result at the edge of map coverage fully visible', async (t) => {
     t.mock.method(Map.prototype, 'getSize', () => point(375, 400));
     const garden = { id: 'west-edge', Latitude: 37.77, Longitude: -122.515 };
@@ -166,6 +186,30 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(map.getZoom(), 11));
     assert.equal(view.location.search, '?q=Garden');
     assert.equal(dom.window.document.activeElement, findMarker().getElement());
+  });
+
+  await t.test('restores a visible marker when switching gardens from the details map', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    const west = { id: 'west', Latitude: 37.775, Longitude: -122.498 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [east, west], headers: {} }));
+    const view = await mount(t, {
+      initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', 'east'], east], [['plot', 'west'], west]],
+    });
+    const findMarker = (id) => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker && layer.getElement()?.dataset.exploreResult === id);
+    const openGarden = async (garden) => {
+      await interact(() => map.setView([garden.Latitude, garden.Longitude], 17, { animate: false }));
+      await interact(() => findMarker(garden.id).openPopup());
+      await view.click('View garden details');
+    };
+    await waitFor(() => assert.ok(findMarker('east') && findMarker('west')));
+    await waitFor(() => assert.equal(map.getMinZoom(), 10));
+    await openGarden(east);
+    await openGarden(west);
+    await view.click('Back to results');
+    assert.equal(view.location.search, '?q=Garden');
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - west.Longitude) < 0.001));
+    assert.equal(dom.window.document.activeElement.dataset.exploreResult, 'west');
   });
 
   await t.test('restores a search camera at the same size and refits clipped pins when reopened narrower', async (t) => {

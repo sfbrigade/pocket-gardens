@@ -35,6 +35,7 @@ export default function Home ({ unavailableLink = false }) {
   const filtered = !!(query || area);
   const exploreUrl = explorePath(currentExplore);
   const entryKey = showGardenPanel ? origin?.key : navigationState?.exploreEntry || `${location.key}${location.search}`;
+  const mapSnapshotKey = filtered ? `map:${entryKey}` : 'map:browse';
   const exploreReturn = useMemo(() => {
     if (showGardenPanel) return origin;
     return { key: entryKey, path: exploreUrl, backSteps: 1 };
@@ -57,15 +58,18 @@ export default function Home ({ unavailableLink = false }) {
       to,
       replace: showGardenPanel,
       state: { exploreReturn },
-      onClick: (event, scrollTop) => {
-        if (plainLinkClick(event)) {
-          const snapshot = { focusId: id };
-          if (scrollTop !== undefined) snapshot.scrollTop = scrollTop;
-          saveExploreSnapshot(exploreReturn.key, snapshot);
+      onClick: (event, { scrollTop, camera } = {}) => {
+        if (!plainLinkClick(event)) return;
+        const snapshot = { focusId: id };
+        if (scrollTop !== undefined) snapshot.scrollTop = scrollTop;
+        saveExploreSnapshot(exploreReturn.key, snapshot);
+        if (camera) {
+          const previous = readExploreSnapshot(mapSnapshotKey).camera;
+          saveExploreSnapshot(mapSnapshotKey, { camera: { ...previous, ...camera } });
         }
       },
     };
-  }, [showGardenPanel, exploreReturn]);
+  }, [showGardenPanel, exploreReturn, mapSnapshotKey]);
 
   const restoreFocus = useCallback((element) => {
     if (!element || !readExploreSnapshot(entryKey).focusId) return;
@@ -156,7 +160,7 @@ export default function Home ({ unavailableLink = false }) {
                 <GardenMap
                   selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus}
                   searchPlots={showExplore && filtered ? mappable ?? null : undefined}
-                  cameraKey={showExplore ? filtered ? `map:${entryKey}` : 'map:browse' : undefined} cameraActive={!showGardenPanel}
+                  cameraKey={showGardenPanel ? undefined : mapSnapshotKey}
                   onListArea={!showGardenPanel && !query ? selectArea : undefined}
                   onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { ...createOptions, state: { ...createOptions.state, mapPosition: position } }) : undefined}
                 />
