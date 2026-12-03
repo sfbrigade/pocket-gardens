@@ -96,6 +96,22 @@ test('current location on the map', async (t) => {
     assert.ok(west <= -122.498 && east >= -122.498);
   });
 
+  await t.test('preserves an explicit location recenter when pending search results arrive', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const results = Promise.withResolvers();
+    const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    t.mock.method(Api.plots, 'index', () => results.promise);
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.498, 25);
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001));
+    await interact(() => results.resolve({ data: [garden], headers: {} }));
+    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="east"]')));
+    await waitFor(() => assert.equal(map.getMinZoom(), 10));
+    assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
+  });
+
   await t.test('resumes location and viewport updates after a picker pinch ends at an exact zoom', async (t) => {
     dom.window.sessionStorage.clear();
     t.mock.method(Map.prototype, 'getSize', () => point(800, 600));

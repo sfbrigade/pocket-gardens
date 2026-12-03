@@ -177,21 +177,30 @@ function refitClippedSearch (map, bounds, previousSize) {
   if (!visible.contains(bounds)) fitSearchBounds(map, bounds);
 }
 
-function useMapCameraUpdate () {
+function useMapCameraUpdates () {
   const map = useMap();
   const zooming = useRef(false);
   const frame = useRef(null);
-  const pending = useRef(null);
+  const pending = useRef(new Map());
+  const applying = useRef(false);
   const cancel = useCallback(() => {
     if (frame.current !== null) window.cancelAnimationFrame(frame.current);
     frame.current = null;
-    pending.current = null;
+    pending.current.clear();
   }, []);
   const flush = useCallback(() => {
-    if (zooming.current || frame.current !== null || !pending.current) return;
-    const update = pending.current;
-    pending.current = null;
-    update();
+    if (zooming.current || frame.current !== null || applying.current) return;
+    // A camera write can emit moveend before it returns.
+    applying.current = true;
+    try {
+      for (const [source, update] of pending.current) {
+        pending.current.delete(source);
+        update();
+        if (zooming.current || frame.current !== null) break;
+      }
+    } finally {
+      applying.current = false;
+    }
   }, []);
   useEffect(() => {
     const events = {
@@ -205,22 +214,27 @@ function useMapCameraUpdate () {
     return () => { map.off(events); cancel(); };
   }, [map, flush, cancel]);
 
-  const schedule = useCallback((update) => {
-    pending.current = update;
+  const schedule = useCallback((source, update) => {
+    pending.current.delete(source);
+    pending.current.set(source, update);
     if (frame.current === null) {
       // Leaflet starts animated zoom on a frame. Let a queued zoom report its start first.
       frame.current = window.requestAnimationFrame(() => { frame.current = null; flush(); });
     }
-    return () => { if (pending.current === update) cancel(); };
+    return () => {
+      if (pending.current.get(source) !== update) return;
+      pending.current.delete(source);
+      if (pending.current.size === 0) cancel();
+    };
   }, [cancel, flush]);
   return { schedule, zooming };
 }
 
-function ExploreCamera ({ cameraKey, searchPlots }) {
+function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
   const map = useMap();
   const applied = useRef(null);
   const expandedBounds = useRef(false);
-  const { schedule, zooming } = useMapCameraUpdate();
+  const pendingLocationView = useRef(null);
   const resizeFrom = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
   const searchBounds = useMemo(() => searchPlots?.length
@@ -251,11 +265,13 @@ function ExploreCamera ({ cameraKey, searchPlots }) {
       map.setMaxBounds(searchMaxBounds);
     }
     if (minZoom < map.getMinZoom()) map.setMinZoom(minZoom);
-    const saved = readExploreSnapshot(cameraKey).camera;
+    const locationView = pendingLocationView.current?.key === cameraKey ? pendingLocationView.current : null;
+    pendingLocationView.current = null;
+    const saved = locationView ?? readExploreSnapshot(cameraKey).camera;
     if (isMapView(saved) && saved.zoom >= minZoom) {
       map.setView(saved.center, saved.zoom, { animate: false });
       const sameExtent = saved.extent === undefined || saved.extent === extent;
-      refitClippedSearch(map, searchBounds, sameExtent ? saved.size : undefined);
+      if (!locationView) refitClippedSearch(map, searchBounds, sameExtent ? saved.size : undefined);
     } else if (searchBounds) {
       fitSearchBounds(map, searchBounds);
     } else if (!searchPlots) {
@@ -274,7 +290,7 @@ function ExploreCamera ({ cameraKey, searchPlots }) {
     resize: ({ oldSize }) => {
       if (applied.current?.key === cameraKey && searchBounds) {
         resizeFrom.current ??= oldSize;
-        schedule(applyCamera);
+        schedule('explore', applyCamera);
       }
     },
   });
@@ -289,10 +305,15 @@ function ExploreCamera ({ cameraKey, searchPlots }) {
       applyCamera();
       return;
     }
-    return schedule(applyCamera);
+    return schedule('explore', applyCamera);
   }, [cameraKey, searchPlots, schedule, zooming]);
 
-  return null;
+  return useCallback(() => {
+    // An explicit location recenter can arrive before the search has a view to persist.
+    if (cameraKey && applied.current?.key !== cameraKey) {
+      pendingLocationView.current = { key: cameraKey, ...currentMapView(map) };
+    }
+  }, [cameraKey, map]);
 }
 
 function NearbyGardens ({ position }) {
@@ -312,7 +333,7 @@ function NearbyGardens ({ position }) {
   );
 }
 
-function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled, viewportSize, viewportPlotId, exploreControls, onListArea }) {
+function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled = false, viewportSize, viewportPlotId, exploreControls, onListArea, scheduleCamera, rememberLocation }) {
   const { key: routeKey } = useLocation();
   const focusedPlotId = useRef(null);
   const [message, setMessage] = useState('');
@@ -322,8 +343,6 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   const controls = useRef(null);
   const locationRequested = useRef(false);
   const cancelLocationUpdate = useRef(null);
-  const { schedule: scheduleLocation } = useMapCameraUpdate();
-  const { schedule: schedulePlotView } = useMapCameraUpdate();
   const map = useMap();
   const cancelLocation = useCallback(() => {
     locationRequested.current = false;
@@ -346,6 +365,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     cancelLocationUpdate.current = null;
     if (!disabled) {
       map.setView(latlng, 17, { animate: false });
+      rememberLocation();
       if (mode === 'pick') onPositionChange?.({ latitude: latlng.lat, longitude: latlng.lng, accuracy });
     }
     setLocating(false);
@@ -379,7 +399,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
       // Only a button request should recenter the map or place the garden pin.
       if (requested && !disabled) {
-        cancelLocationUpdate.current = scheduleLocation(() => recenterOnLocation(latlng, accuracy));
+        cancelLocationUpdate.current = scheduleCamera('location', () => recenterOnLocation(latlng, accuracy));
       } else if (!cancelLocationUpdate.current) setLocating(false);
     },
     locationerror: () => {
@@ -411,11 +431,11 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     }
     if (selectedPlot.id === focusedPlotId.current) return;
     const saved = !focusedPlotId.current && readExploreView(viewportPlotId);
-    return schedulePlotView(() => {
+    return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
     });
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, schedulePlotView]);
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, scheduleCamera]);
   useEffect(persistView, [persistView]);
   useEffect(() => {
     map.invalidateSize();
@@ -496,12 +516,25 @@ function cancelZoomOnUnload ({ target: map }) {
   });
 }
 
-function LeafletContainer ({ mode = 'explore', disabled = false, position, onPositionChange, onCreatePlot, selectedPlot, plotLink, viewportSize, viewportPlotId, searchPlots, cameraKey, focusId, restoreFocus, exploreControls, onListArea }) {
+function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
+  const camera = useMapCameraUpdates();
+  const rememberLocation = useExploreCamera(cameraKey, searchPlots, camera);
   const matches = searchPlots ?? [];
   // Details can remain open when a garden stops matching the search after an edit.
   const searchPins = selectedPlot && hasCoordinates(selectedPlot) && !matches.some(({ id }) => id === selectedPlot.id)
     ? [...matches, selectedPlot]
     : matches;
+  return (
+    <>
+      {searchPlots === undefined
+        ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
+        : searchPins.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
+      <MapSelection {...selection} selectedPlot={selectedPlot} scheduleCamera={camera.schedule} rememberLocation={rememberLocation} />
+    </>
+  );
+}
+
+function LeafletContainer ({ mode = 'explore', ...props }) {
   return (
     <MapContainer
       center={defaultCenter}
@@ -518,11 +551,7 @@ function LeafletContainer ({ mode = 'explore', disabled = false, position, onPos
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
       />
-      {searchPlots === undefined
-        ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
-        : searchPins.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
-      <ExploreCamera cameraKey={cameraKey} searchPlots={searchPlots} />
-      <MapSelection mode={mode} disabled={disabled} position={position} onPositionChange={onPositionChange} onCreatePlot={onCreatePlot} selectedPlot={selectedPlot} viewportSize={viewportSize} viewportPlotId={viewportPlotId} exploreControls={exploreControls} onListArea={onListArea} />
+      <MapContents mode={mode} {...props} />
     </MapContainer>
   );
 }
