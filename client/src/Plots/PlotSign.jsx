@@ -3,9 +3,10 @@ import { useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { QRCodeSVG } from 'qrcode.react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 
 import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
+import { exploreBackLink, exploreLinkOptions, exploreOrigin } from '../explore';
 import PlotLoadStatus from './PlotLoadStatus';
 import './PlotSign.css';
 
@@ -15,8 +16,11 @@ export default function PlotSign () {
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
   const invalidLink = isReservedPlotId(plotId);
   const mounted = useMounted();
+  const origin = mounted ? exploreOrigin(state) : null;
   const plotQuery = useQuery({
     ...plotQueryOptions(plotId),
     enabled: mounted && !invalidLink,
@@ -26,14 +30,17 @@ export default function PlotSign () {
   const plot = unavailable ? undefined : plotQuery.data;
   const url = publicPlotUrl(plot?.id);
   const address = plot && plotAddress(plot);
+  const backLink = unavailable
+    ? exploreBackLink(navigate, origin)
+    : { to: publicPlotPath(plot?.id || plotId), ...exploreLinkOptions(origin) };
 
   return (
     <Container size='sm' className='garden-sign-page'>
       <Stack>
         <Stack className='garden-sign-controls'>
           <Group justify='space-between'>
-            <Button component={Link} variant='subtle' to={unavailable ? '/' : publicPlotPath(plot?.id || plotId)}>
-              {unavailable ? 'Back to map' : 'Back to garden'}
+            <Button component={Link} variant='subtle' {...backLink}>
+              {unavailable ? origin ? 'Back to results' : 'Back to map' : 'Back to garden'}
             </Button>
             {url && <Button onClick={() => window.print()}>Print</Button>}
           </Group>

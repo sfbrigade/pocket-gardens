@@ -120,6 +120,60 @@ test('/api/plots', async (t) => {
     assert.strictEqual(data.id, 'recPlotAlpha');
   });
 
+  await t.test('GET / searches the public directory before applying pagination', async (t) => {
+    const sharedName = 'Explore Fixture Garden';
+    const gardens = Array.from({ length: 26 }, (_, index) => ({
+      airtableId: `recExplore${String(index).padStart(2, '0')}`,
+      name: sharedName,
+    }));
+    const legacy = { ...gardens[0], streetAddress: '15 Balboa Street', latitude: 37.79, longitude: -122.49 };
+    const modern = {
+      airtableId: 'pg_1b49de7d-5336-49c7-baa9-49b04ddd6ebf',
+      name: 'Garden with %_\\ in its name',
+      streetCityAddress: '24 Geary Boulevard, San Francisco',
+      staffPermissionNotes: 'Private',
+    };
+    const [legacyRow] = await Promise.all([
+      prisma.plot.create({ data: legacy }),
+      prisma.plot.create({ data: modern }),
+      prisma.plot.createMany({ data: gardens.slice(1) }),
+    ]);
+    t.after(() => prisma.plot.deleteMany({ where: { airtableId: { in: [...gardens, modern].map(({ airtableId }) => airtableId) } } }));
+
+    const list = (query) => app.inject({ url: `/api/plots?${new URLSearchParams(query)}` });
+    for (const search of ['  balBOA street  ', legacy.airtableId, legacyRow.id]) {
+      const response = await list({ search });
+      assert.equal(response.statusCode, StatusCodes.OK);
+      assert.deepEqual(response.json().map(({ id }) => id), [legacy.airtableId]);
+    }
+    for (const search of ['geary boulevard, SAN FRANCISCO', modern.airtableId, '%_\\']) {
+      const response = await list({ search });
+      assert.equal(response.statusCode, StatusCodes.OK);
+      assert.deepEqual(response.json().map(({ id }) => id), [modern.airtableId]);
+      assert.equal(response.json()[0]['Street City Address (for Maps)'], modern.streetCityAddress);
+      assert.equal(response.json()[0].Latitude, undefined);
+      assert.equal(response.json()[0].staffPermissionNotes, undefined);
+    }
+    const photo = await prisma.plotPhoto.create({ data: { plotId: legacyRow.id, file: 'garden.jpg', position: 0 } });
+    const exact = await list({ search: legacy.airtableId, pageSize: 1 });
+    assert.equal(exact.headers['x-next-offset'], undefined);
+    assert.deepEqual(exact.json()[0].Photos, [`/api/assets/plot_photos/${photo.id}/file/garden.jpg`]);
+    assert.deepEqual((await list({ search: legacy.airtableId, pageSize: 1, offset: 1 })).json(), []);
+    assert.deepEqual((await list({ search: 'no matching explore garden' })).json(), []);
+
+    const first = await list({ search: sharedName, sort: 'name', pageSize: 25 });
+    assert.equal(first.headers['x-next-offset'], '25');
+    assert.deepEqual(first.json().map(({ id }) => id), gardens.slice(0, 25).map(({ airtableId }) => airtableId));
+    const last = await list({ search: sharedName, sort: 'name', pageSize: 25, offset: first.headers['x-next-offset'] });
+    assert.equal(last.headers['x-next-offset'], undefined);
+    assert.deepEqual(last.json().map(({ id }) => id), [gardens[25].airtableId]);
+
+    const bounds = { north: 38, south: 37, east: -122, west: -123 };
+    assert.equal((await list({ ...bounds, search: 'Balboa' })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    assert.equal((await list({ ...bounds, search: '   ' })).statusCode, StatusCodes.OK);
+    assert.equal((await list({ search: 'a'.repeat(201) })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+  });
+
   await t.test('POST / creates a plot', async () => {
     const headers = await authenticate(app, 'admin.user@test.com', 'test');
     const response = await app.inject({

@@ -1,8 +1,10 @@
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { hydrateRoot } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
@@ -11,7 +13,7 @@ import StaticContextProvider from '../src/StaticContextProvider';
 
 vi.mock('../src/Api', () => ({
   default: {
-    plots: { get: vi.fn(), capabilities: vi.fn() },
+    plots: { get: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { index: vi.fn(), capabilities: vi.fn() },
   },
 }));
@@ -44,11 +46,42 @@ beforeEach(() => {
   setSession(null);
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
+  Api.plots.index.mockResolvedValue({ data: [plot], headers: {} });
   Api.maintenance.index.mockResolvedValue({ data: [], headers: {} });
   Api.maintenance.capabilities.mockResolvedValue({ data: {} });
 });
 
 afterEach(() => { delete navigator.share; });
+
+it.each([
+  ['garden', `/plots/${plot.id}`],
+  ['unavailable sign', '/plots/carers/sign'],
+])('hydrates a refreshed %s before restoring its Explore origin', async (_label, path) => {
+  const originalUrl = window.location.href;
+  const originalState = window.history.state;
+  const app = (router) => (
+    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+      <UnheadProvider head={createHead()}>{router}</UnheadProvider>
+    </StaticContextProvider>
+  );
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));
+  document.body.append(container);
+  window.history.replaceState({ usr: { exploreReturn: { key: 'list', path: '/?view=list', backSteps: 1 } } }, '', path);
+  const onRecoverableError = vi.fn();
+  let root;
+  try {
+    await act(async () => {
+      root = hydrateRoot(container, app(<BrowserRouter><App /></BrowserRouter>), { onRecoverableError });
+    });
+    expect(await within(container).findByRole('link', { name: 'Back to results' })).toBeTruthy();
+    expect(onRecoverableError).not.toHaveBeenCalled();
+  } finally {
+    await act(() => root?.unmount());
+    container.remove();
+    window.history.replaceState(originalState, '', originalUrl);
+  }
+});
 
 it('offers program information and volunteering from the map entry point', () => {
   openGarden('/');
@@ -63,7 +96,8 @@ it('opens a signed-out garden deep link in the mobile details drawer', async () 
     ...matchMedia(query),
     matches: query === '(max-width: 48em)',
   }));
-  openGarden();
+  Api.plots.get.mockResolvedValue({ data: { ...plot, Latitude: 37.775, Longitude: -122.49 } });
+  const user = openGarden();
   const garden = within(await screen.findByRole('dialog', { name: 'Garden details' }));
 
   expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
@@ -71,9 +105,31 @@ it('opens a signed-out garden deep link in the mobile details drawer', async () 
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
   expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
+  await user.click(garden.getByRole('button', { name: 'Get directions' }));
+  const directionsLinks = [
+    ['Google Maps', 'https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49'],
+    ['Apple Maps', 'https://maps.apple.com/directions?destination=37.775%2C-122.49'],
+  ];
+  for (const [name, href] of directionsLinks) {
+    const link = (await garden.findByText(name)).closest('a');
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.target).toBe('_blank');
+    expect(link.relList.contains('noopener')).toBe(true);
+  }
   expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
   expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
   expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();
+});
+
+it.each([
+  ['missing', { Longitude: -122.49 }],
+  ['out-of-range', { Latitude: 91, Longitude: -122.49 }],
+])('omits directions for a garden with %s coordinates', async (_label, coordinates) => {
+  Api.plots.get.mockResolvedValue({ data: { ...plot, ...coordinates } });
+  openGarden();
+
+  await screen.findByRole('heading', { name: plot['Pocket Garden Name'] });
+  expect(screen.queryByRole('button', { name: 'Get directions' })).toBeNull();
 });
 
 it('keeps an archived garden accessible from a direct link to its updates', async () => {

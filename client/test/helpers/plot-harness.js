@@ -29,7 +29,7 @@ export async function setupPlotTests (t) {
   const globals = Object.fromEntries([
     'window', 'document', 'Document', 'navigator', 'HTMLElement', 'HTMLInputElement',
     'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'ShadowRoot', 'Node',
-    'CustomEvent', 'File',
+    'CustomEvent', 'File', 'FormData',
   ].map((key) => [key, dom.window[key]]));
   Object.assign(globals, {
     ResizeObserver: class { observe () {} unobserve () {} disconnect () {} },
@@ -102,6 +102,8 @@ export async function setupPlotTests (t) {
       await interact(() => root.unmount());
       client.clear();
       container.remove();
+      // React Query can have notifications queued before the observers unmount.
+      await interact(() => delay(0));
     }
     test.after(unmount);
     let navigate;

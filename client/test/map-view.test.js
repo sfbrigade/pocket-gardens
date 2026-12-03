@@ -11,6 +11,10 @@ test('returning from a garden form restores the selected garden viewport', () =>
   assert.deepEqual(readExploreView('recGarden', storage), view);
   assert.equal(readExploreView('recOtherGarden', storage), null);
   assert.equal(readExploreView(undefined, storage), null);
+
+  const searchView = { ...view, zoom: 11 };
+  saveExploreView(searchView, storage);
+  assert.deepEqual(readExploreView('recGarden', storage), searchView);
 });
 
 test('invalid or unavailable browser storage does not break map startup', () => {

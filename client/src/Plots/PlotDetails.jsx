@@ -1,14 +1,16 @@
-import { Alert, Button, Divider, Group, Image, List, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Divider, Group, Image, List, Menu, Stack, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
-import { canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots.js';
+import { useExploreLinkOptions } from '../explore';
+import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels, publicPlotPath } from '../plots.js';
 import PlotStage from './PlotStage';
 
 export default function PlotDetails ({ plot }) {
+  const exploreLink = useExploreLinkOptions();
   const { user, isPending } = useAuthContext();
   const isStaff = !isPending && canAdministerPlots(user);
   const access = useQuery({
@@ -18,8 +20,10 @@ export default function PlotDetails ({ plot }) {
     retry: false,
   });
   const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
+  const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude] : null;
+  const destination = coordinates && encodeURIComponent(coordinates.join(','));
   const facts = [
-    ['Coordinates', Number.isFinite(plot.Latitude) && Number.isFinite(plot.Longitude) ? `${plot.Latitude}, ${plot.Longitude}` : null],
+    ['Coordinates', coordinates?.join(', ')],
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
     ['Additional permission note', plot.permissionAdditionalNote],
     ['Garden care note', plot.gardenCareNote],
@@ -31,9 +35,20 @@ export default function PlotDetails ({ plot }) {
     <Stack gap='md'>
       {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
       {canEdit && (
-        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} variant='light'>Edit garden details</Button></Group>
+        <Group><Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
+        {destination && (
+          <Menu withinPortal={false} position='bottom-start'>
+            <Menu.Target>
+              <Button variant='default' size='sm'>Get directions</Button>
+            </Menu.Target>
+            <Menu.Dropdown>
+              <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target='_blank' rel='noopener noreferrer'>Google Maps</Menu.Item>
+              <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`} target='_blank' rel='noopener noreferrer'>Apple Maps</Menu.Item>
+            </Menu.Dropdown>
+          </Menu>
+        )}
         <PocketGardensLinks size='sm' />
       </Group>
       {plot.Photos?.map((url) => <Image key={url} src={url} alt='Garden reference photo' radius='md' mah={240} fit='cover' />)}

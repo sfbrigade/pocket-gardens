@@ -9,12 +9,99 @@ a {
   cursor: pointer;
 }
 
+.explore-page {
+  --explore-link-color: var(--mantine-color-blue-9);
+  --explore-muted-color: var(--mantine-color-gray-7);
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--app-shell-header-offset) - 2 * var(--app-shell-padding));
+  min-height: 360px;
+}
+
+:root[data-mantine-color-scheme='dark'] .explore-page {
+  --explore-link-color: var(--mantine-color-blue-4);
+  --explore-muted-color: var(--mantine-color-dark-1);
+}
+
+.explore-toolbar {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-xs);
+}
+
+.explore-search-input {
+  flex: 1;
+  min-width: min(100%, 15rem);
+  max-width: 30rem;
+}
+
+.explore-body, .explore-content {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.explore-content {
+  flex-direction: column;
+  position: relative;
+  z-index: 0;
+}
+
+.explore-details {
+  width: 400px;
+  max-width: 45%;
+  overflow-y: auto;
+}
+
+.explore-map-frame {
+  flex: 1;
+  min-height: 270px;
+}
+
+.explore-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--mantine-spacing-md);
+}
+
+.explore-gardens {
+  display: grid;
+  gap: var(--mantine-spacing-xs);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 48rem;
+  overflow-wrap: anywhere;
+}
+
+.explore-result-status {
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+}
+
+.explore-pagination[data-single-page]:not(:focus-within) {
+  display: none;
+}
+
+.explore-toolbar :focus-visible, .explore-content :focus-visible {
+  outline: 2px solid var(--mantine-primary-color-filled);
+  outline-offset: 2px;
+}
+
 .leaflet-container {
   height: 100%;
   width: 100%;
   min-height: 0;
   position: relative;
   z-index: 0;
+  container-type: inline-size;
+}
+
+.leaflet-popup-content {
+  /* Leave room for Leaflet's content margins and auto-pan padding. */
+  max-width: calc(100cqw - 64px);
+  overflow-wrap: anywhere;
 }
 
 .leaflet-pane,
@@ -22,6 +109,17 @@ a {
 .leaflet-bottom,
 .leaflet-control-container {
   z-index: 0;
+}
+
+.garden-map-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.garden-map-viewport {
+  flex: 1;
+  min-height: 0;
 }
 
 .map-status {

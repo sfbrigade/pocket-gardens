@@ -23,12 +23,12 @@ export const PlotSchema = z.strictObject({
   'Bed Type': z.string().optional().nullable(),
   'Pocket Garden Name': z.string().optional().nullable(),
   'Street Address': z.string().optional().nullable(),
+  'Street City Address (for Maps)': z.string().optional(),
   'Map Coordinates': z.string().optional().nullable(),
   Photos: z.array(z.string()).optional(),
 });
 
 export const PlotDetailSchema = PlotSchema.extend({
-  'Street City Address (for Maps)': z.string().optional(),
   'Soil Type': z.string().optional(),
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
@@ -139,6 +139,7 @@ export function formatPlotSummary (plot) {
     'Bed Type': plot.bedType ?? undefined,
     'Pocket Garden Name': plot.name ?? undefined,
     'Street Address': plot.streetAddress ?? undefined,
+    'Street City Address (for Maps)': plot.streetCityAddress ?? undefined,
     'Map Coordinates': plot.mapCoordinates ?? undefined,
     Photos: formatPlotPhotos(plot.photos),
   };
@@ -148,7 +149,6 @@ export function formatPlot (plot) {
   if (!plot) return plot;
   return {
     ...formatPlotSummary(plot),
-    'Street City Address (for Maps)': plot.streetCityAddress ?? undefined,
     'Soil Type': plot.soilType ?? undefined,
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
@@ -230,7 +230,7 @@ export function isUuid (value) {
 /**
  * Look up a Plot by public id (Airtable record id or internal UUID).
  */
-export function findPlotByPublicId (prisma, id, { select } = {}) {
+export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
   return prisma.plot.findFirst({
     where: {
       OR: [
@@ -238,7 +238,7 @@ export function findPlotByPublicId (prisma, id, { select } = {}) {
         ...(isUuid(id) ? [{ id }] : []),
       ],
     },
-    ...(select ? { select } : { include: PLOT_DETAIL_INCLUDE }),
+    ...(select ? { select } : { include }),
   });
 }
 

@@ -10,7 +10,8 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots';
+import { exploreLinkOptions, exploreOrigin } from '../explore';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
 const fieldLabels = {
@@ -59,7 +60,7 @@ export default function PlotEditForm () {
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
   const { plotId } = useParams();
   const location = useLocation();
-  const backPath = `/plots/${encodeURIComponent(plotId)}`;
+  const backPath = publicPlotPath(plotId);
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
@@ -95,7 +96,7 @@ export default function PlotEditForm () {
         <Group>
           {!user && <Button component={Link} to={authPath('/login', location)}>Sign in</Button>}
           {canEdit && !message && <Button loading={garden.isFetching} onClick={() => garden.refetch()}>Try again</Button>}
-          <Button component={Link} to={backPath} variant='subtle'>Back to garden</Button>
+          <Button component={Link} to={backPath} {...exploreLinkOptions(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
         </Group>
       </Stack>
     </Container>
@@ -121,8 +122,10 @@ function GardenDetailsDraft ({ plot, routeId, storageKey }) {
 function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
   const modalId = useId();
-  const backPath = `/plots/${encodeURIComponent(plot.id)}`;
+  const backPath = publicPlotPath(plot.id);
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
   const [draft] = useState(() => {
     const snapshot = readDraft(storageKey);
@@ -181,7 +184,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     const changes = changedFields(values, baseline);
     if (!Object.keys(changes).length) return;
     mutation.mutate({ changes, snapshot: readDraft(storageKey) }, {
-      onSuccess: () => navigate(backPath, { replace: true, state: { edited: true } }),
+      onSuccess: () => navigate(backPath, { ...backOptions, state: { ...backOptions.state, edited: true } }),
       onError: (error) => {
         if (error.response?.status === 422) {
           const errors = error.response.data?.errors;
@@ -194,14 +197,14 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }
 
   function cancel () {
-    if (!dirty || unavailable) { navigate(backPath, { replace: true }); return; }
+    if (!dirty || unavailable) { navigate(backPath, backOptions); return; }
     modals.openConfirmModal({
       modalId,
       title: 'Discard your changes to this garden?',
       labels: { confirm: 'Discard changes', cancel: 'Keep editing' },
       onConfirm: () => {
         form.setValues(baseline);
-        navigate(backPath, { replace: true });
+        navigate(backPath, backOptions);
       },
     });
   }
@@ -247,7 +250,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
           <Group>
             <Button type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
-              ? <Button component={Link} to={backPath} replace variant='subtle'>Return to garden and keep public draft</Button>
+              ? <Button component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>
               : <Button type='button' variant='subtle' disabled={saving} onClick={cancel}>{unavailable ? 'Back to garden' : 'Cancel'}</Button>}
           </Group>
         </Stack>

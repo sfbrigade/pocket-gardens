@@ -1,6 +1,9 @@
 import { keepPreviousData } from '@tanstack/react-query';
 import Api from './Api.js';
 
+export const EXPLORE_PAGE_SIZE = 25;
+const explorePlotsKey = ['plots', 'explore'];
+
 export const plotStageLabels = {
   potential: 'Potential site', preparing: 'Preparing', active: 'Active', paused: 'Paused', archived: 'Archived',
 };
@@ -68,18 +71,18 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
   const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => queryKey.length === 2 && typeof queryKey[1] === 'object' };
+  const queries = affectsMap ? [detail, viewports, { queryKey: explorePlotsKey }] : [detail];
   // Cancel reads that may have started before the save, including empty caches.
-  await Promise.all([client.cancelQueries(detail), affectsMap && client.cancelQueries(viewports)]);
+  await Promise.all(queries.map((query) => client.cancelQueries(query)));
   const current = client.getQueryData(['plot', plot.id]) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? plot;
   client.setQueriesData(detail, (cached) => cached && { ...cached, ...changes });
   for (const id of ids) {
     if (client.getQueryData(['plot', id]) === undefined) client.setQueryData(['plot', id], { ...current, ...changes });
   }
-  client.invalidateQueries(detail);
   if (affectsMap) {
     client.setQueriesData(viewports, (rows) => rows?.map((row) => row.id === plot.id ? { ...row, ...mapChanges } : row));
-    client.invalidateQueries(viewports);
   }
+  for (const query of queries) client.invalidateQueries(query);
 }
 
 export function hasCoordinates ({ Latitude, Longitude }) {
@@ -120,6 +123,24 @@ export function plotsQueryOptions (bounds) {
         offset = response.headers['x-next-offset'];
       } while (offset);
       return plots.filter(hasCoordinates);
+    },
+  };
+}
+
+export function exploreQueryOptions ({ query, area, page }) {
+  return {
+    queryKey: [...explorePlotsKey, query, page, ...(area ? [area] : [])],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const response = await Api.plots.index({
+        ...area,
+        search: query || undefined,
+        sort: 'name',
+        offset: (page - 1) * EXPLORE_PAGE_SIZE,
+        pageSize: EXPLORE_PAGE_SIZE,
+      }, signal);
+      return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
     },
   };
 }

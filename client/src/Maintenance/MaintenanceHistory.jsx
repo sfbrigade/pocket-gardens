@@ -3,6 +3,8 @@ import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Api from '../Api';
+import { useExploreLinkOptions } from '../explore';
+import { publicPlotPath } from '../plots';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import { useMaintenanceCapabilities } from './maintenance-queries';
@@ -13,6 +15,7 @@ function recordDate (date) {
 }
 
 export default function MaintenanceHistory ({ plot }) {
+  const exploreLink = useExploreLinkOptions();
   const mounted = useMounted();
   const { account, capabilities: access, authPending } = useMaintenanceCapabilities();
   const capabilities = authPending ? undefined : access.data;
@@ -23,7 +26,7 @@ export default function MaintenanceHistory ({ plot }) {
     getNextPageParam: (response) => response.headers['x-next-offset'] ?? undefined,
   });
   const records = query.data?.pages.flatMap(({ data }) => data) ?? [];
-  const updatePath = `/plots/${encodeURIComponent(plot.id)}/updates`;
+  const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(draftKey(account, plot.id));
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
@@ -32,12 +35,12 @@ export default function MaintenanceHistory ({ plot }) {
       <Title order={3}>Updates &amp; history</Title>
       {capabilities?.canCreate && (eligible || resumeCreate) && (
         <Group>
-          {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} variant='light'>Photo update</Button>}
-          <Button component={Link} to={`${updatePath}/new`}>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
+          {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...exploreLink} variant='light'>Photo update</Button>}
+          <Button component={Link} to={`${updatePath}/new`} {...exploreLink}>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
         </Group>
       )}
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
-        <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} variant='light'>
+        <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...exploreLink} variant='light'>
           Resume edit draft · {recordDate(date)}
         </Button>
       ))}
@@ -61,7 +64,7 @@ export default function MaintenanceHistory ({ plot }) {
             {record.planting && <Text size='sm'>{record.planting}</Text>}
             {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
             {record.photos.map((photo, index) => <Image key={photo.id} src={photo.url} alt={`Visit photo ${index + 1}`} radius='sm' loading='lazy' h={260} fit='contain' fallbackSrc='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="40"%3E%3Ctext x="10" y="25"%3EPhoto unavailable%3C/text%3E%3C/svg%3E' />)}
-            {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
+            {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...exploreLink}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             <Text size='xs' c='dimmed'>Recorded {new Date(record.createdAt).toLocaleString()}</Text>
           </Stack>
         </Card>
