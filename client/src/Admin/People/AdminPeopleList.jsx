@@ -1,4 +1,5 @@
-import { Link, useSearchParams } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useQuery } from '@tanstack/react-query';
@@ -9,15 +10,27 @@ import Pagination from 'components/Pagination';
 
 function AdminPeopleList () {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { key: locationKey, search: peopleListSearch } = useLocation();
+  const isHistoryNavigation = useNavigationType() === 'POP';
 
   const page = parseInt(searchParams.get('page') ?? '1', 10);
   const search = searchParams.get('search') ?? '';
+  const previousSearch = useRef(search);
+  const peopleListState = { peopleListSearch };
 
   const form = useForm({
     initialValues: {
       search,
     },
   });
+  const { setFieldValue } = form;
+
+  useEffect(() => {
+    if (isHistoryNavigation || previousSearch.current !== search) {
+      setFieldValue('search', search);
+    }
+    previousSearch.current = search;
+  }, [isHistoryNavigation, locationKey, search, setFieldValue]);
 
   const { data: results, isLoading } = useQuery({
     queryKey: ['people', page, search],
@@ -88,7 +101,7 @@ function AdminPeopleList () {
                   </Table.Td>
                   <Table.Td>{person.phone}</Table.Td>
                   <Table.Td>
-                    <Anchor component={Link} to={`${person.id}`}>View Person</Anchor>
+                    <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
                   </Table.Td>
                 </Table.Tr>
               ))}

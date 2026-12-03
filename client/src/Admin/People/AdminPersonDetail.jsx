@@ -1,4 +1,4 @@
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
@@ -8,6 +8,11 @@ import Api from 'src/Api';
 function AdminPersonDetail () {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
+  const { state: peopleListState } = useLocation();
+  const backToPeople = {
+    pathname: '/admin/people',
+    search: peopleListState?.peopleListSearch ?? '',
+  };
   const historyPage = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const historyPageSize = 25;
   const historyOffset = (historyPage - 1) * historyPageSize;
@@ -48,7 +53,7 @@ function AdminPersonDetail () {
     return (
       <Container>
         <Text>Unable to load person.</Text>
-        <Anchor component={Link} to='/admin/people'>Back to People</Anchor>
+        <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
       </Container>
     );
   }
@@ -59,7 +64,7 @@ function AdminPersonDetail () {
         <title>Person Detail</title>
       </Head>
       <Container>
-        <Anchor component={Link} to='/admin/people'>Back to People</Anchor>
+        <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
         <Title mb='md'>{person.name || [person.firstName, person.lastName].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
         <Text>Email: {person.email || 'Not provided'}</Text>
         <Text>Phone: {person.phone || 'Not provided'}</Text>
@@ -146,6 +151,7 @@ function AdminPersonDetail () {
                 <Button
                   component={Link}
                   to={`?page=${historyPage - 1}`}
+                  state={peopleListState}
                   variant='default'
                 >
                   Previous
@@ -164,6 +170,7 @@ function AdminPersonDetail () {
                 <Button
                   component={Link}
                   to={`?page=${historyPage + 1}`}
+                  state={peopleListState}
                   variant='default'
                 >
                   Next
