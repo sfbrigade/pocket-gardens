@@ -112,6 +112,31 @@ test('current location on the map', async (t) => {
     assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
   });
 
+  await t.test('keeps a newer pan after locating and fits the next search', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const first = Promise.withResolvers();
+    const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    const next = { id: 'next', Latitude: 37.79, Longitude: -122.41 };
+    t.mock.method(Api.plots, 'index', ({ search }) => search === 'Garden'
+      ? first.promise
+      : Promise.resolve({ data: [next], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.498, 25);
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001));
+    await interact(() => map.panTo([37.775, -122.47], { animate: false }));
+
+    await interact(() => first.resolve({ data: [east], headers: {} }));
+    await waitFor(() => assert.equal(map.getMinZoom(), 10));
+    assert.ok(Math.abs(map.getCenter().lng + 122.47) < 0.001, 'the response should leave the map where the user panned');
+
+    await view.change('Search gardens', 'Next');
+    await view.submit();
+    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="next"]')));
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - next.Longitude) < 0.001));
+  });
+
   await t.test('resumes location and viewport updates after a picker pinch ends at an exact zoom', async (t) => {
     dom.window.sessionStorage.clear();
     t.mock.method(Map.prototype, 'getSize', () => point(800, 600));

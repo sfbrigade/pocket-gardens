@@ -234,7 +234,7 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
   const map = useMap();
   const applied = useRef(null);
   const expandedBounds = useRef(false);
-  const pendingLocationView = useRef(null);
+  const locationOverrideKey = useRef(null);
   const resizeFrom = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
   const searchBounds = useMemo(() => searchPlots?.length
@@ -265,17 +265,19 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
       map.setMaxBounds(searchMaxBounds);
     }
     if (minZoom < map.getMinZoom()) map.setMinZoom(minZoom);
-    const locationView = pendingLocationView.current?.key === cameraKey ? pendingLocationView.current : null;
-    pendingLocationView.current = null;
-    const saved = locationView ?? readExploreSnapshot(cameraKey).camera;
-    if (isMapView(saved) && saved.zoom >= minZoom) {
-      map.setView(saved.center, saved.zoom, { animate: false });
-      const sameExtent = saved.extent === undefined || saved.extent === extent;
-      if (!locationView) refitClippedSearch(map, searchBounds, sameExtent ? saved.size : undefined);
-    } else if (searchBounds) {
-      fitSearchBounds(map, searchBounds);
-    } else if (!searchPlots) {
-      map.setView(defaultCenter, defaultZoom, { animate: false });
+    const keepCurrentView = locationOverrideKey.current === cameraKey;
+    locationOverrideKey.current = null;
+    if (!keepCurrentView) {
+      const saved = readExploreSnapshot(cameraKey).camera;
+      if (isMapView(saved) && saved.zoom >= minZoom) {
+        map.setView(saved.center, saved.zoom, { animate: false });
+        const sameExtent = saved.extent === undefined || saved.extent === extent;
+        refitClippedSearch(map, searchBounds, sameExtent ? saved.size : undefined);
+      } else if (searchBounds) {
+        fitSearchBounds(map, searchBounds);
+      } else if (!searchPlots) {
+        map.setView(defaultCenter, defaultZoom, { animate: false });
+      }
     }
     // Raise the minimum after moving so Leaflet does not start a competing zoom.
     if (minZoom > map.getMinZoom()) map.setMinZoom(minZoom);
@@ -311,9 +313,9 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
   return useCallback(() => {
     // An explicit location recenter can arrive before the search has a view to persist.
     if (cameraKey && applied.current?.key !== cameraKey) {
-      pendingLocationView.current = { key: cameraKey, ...currentMapView(map) };
+      locationOverrideKey.current = cameraKey;
     }
-  }, [cameraKey, map]);
+  }, [cameraKey]);
 }
 
 function NearbyGardens ({ position }) {
