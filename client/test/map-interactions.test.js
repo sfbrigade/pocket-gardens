@@ -197,13 +197,18 @@ test('map viewport interactions', async (t) => {
       initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', 'east'], east], [['plot', 'west'], west]],
     });
     const findMarker = (id) => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker && layer.getElement()?.dataset.exploreResult === id);
+    await waitFor(() => assert.ok(findMarker('east') && findMarker('west')));
+    await waitFor(() => assert.equal(map.getMinZoom(), 10));
+    const setView = t.mock.method(map, 'setView');
     const openGarden = async (garden) => {
       await interact(() => map.setView([garden.Latitude, garden.Longitude], 17, { animate: false }));
       await interact(() => findMarker(garden.id).openPopup());
+      const callsBeforeOpening = setView.mock.calls.length;
       await view.click('View garden details');
+      await waitFor(() => assert.ok(setView.mock.calls.slice(callsBeforeOpening).some(({ arguments: [center, zoom] }) => (
+        zoom === 17 && center[0] === garden.Latitude && center[1] === garden.Longitude
+      ))));
     };
-    await waitFor(() => assert.ok(findMarker('east') && findMarker('west')));
-    await waitFor(() => assert.equal(map.getMinZoom(), 10));
     await openGarden(east);
     await openGarden(west);
     await view.click('Back to results');
