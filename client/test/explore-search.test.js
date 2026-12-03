@@ -66,6 +66,11 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(view.container.querySelector('.explore-list').scrollTop, 200);
     assert.equal(dom.window.document.activeElement.dataset.exploreResult, next.id);
 
+    await view.navigate(1);
+    assert.equal(view.path, '/plots/recNext');
+    await view.navigate(-1);
+    assert.equal(dom.window.document.activeElement.dataset.exploreResult, next.id);
+
     await view.click('Map');
     await waitFor(() => assert.deepEqual(pinIds(view), [next.id]));
     assert.deepEqual(params(view), { q: 'Balboa', page: '2' });
@@ -108,6 +113,11 @@ test('Explore garden results and navigation', async (t) => {
     await view.click('Close garden details');
     await waitFor(() => assert.equal(dom.window.document.activeElement, view.button('Balboa Garden')));
     assert.deepEqual(params(view), { view: 'list' });
+
+    await view.navigate(1);
+    assert.equal(view.path, '/plots/recBalboa');
+    await view.navigate(-1);
+    await waitFor(() => assert.ok(dom.window.document.activeElement === view.button('Balboa Garden')));
   });
 
   await t.test('restores the latest list selection after switching gardens in the details panel', async (t) => {
@@ -149,6 +159,18 @@ test('Explore garden results and navigation', async (t) => {
     await search(view, 'empty');
     await waitFor(() => assert.match(view.container.textContent, /No gardens match your search/));
     assert.deepEqual(resultIds(view), []);
+  });
+
+  await t.test('keeps a truncated search URL valid for HTTP encoding', async (t) => {
+    const prefix = 'x'.repeat(199);
+    const search = new URLSearchParams({ view: 'list', q: `\0${prefix}🌱` });
+    t.mock.method(Api.plots, 'index', async ({ search }) => {
+      assert.equal(encodeURIComponent(search), prefix);
+      return plotResponse([garden]);
+    });
+    const view = await mount(t, { initialEntry: `/?${search}`, showHome: true });
+    await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
+    assert.equal(view.field('Search gardens').value, prefix);
   });
 
   await t.test('returns to viewport browsing from an unfiltered list page', async (t) => {

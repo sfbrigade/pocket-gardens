@@ -17,7 +17,9 @@ function exploreArea (value) {
 
 export function exploreParams (search) {
   const params = new URLSearchParams(search);
-  const query = (params.get('q') ?? '').trim().slice(0, MAX_SEARCH_LENGTH).trimEnd();
+  const text = (params.get('q') ?? '').replaceAll('\0', '').trim();
+  // Truncation can split a surrogate pair and prevent URL encoding.
+  const query = text.slice(0, MAX_SEARCH_LENGTH).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
   const view = params.get('view') === 'list' ? 'list' : 'map';
   const page = Number(params.get('page'));
   return {

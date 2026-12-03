@@ -72,12 +72,10 @@ export default function Home ({ unavailableLink = false }) {
   }, [showGardenPanel, exploreReturn, mapSnapshotKey]);
 
   const restoreFocus = useCallback((element) => {
-    if (!element || !readExploreSnapshot(entryKey).focusId) return;
-    if (document.activeElement === document.body || document.activeElement === resultsRef.current) {
+    if (element && (document.activeElement === document.body || document.activeElement === resultsRef.current)) {
       element.focus({ preventScroll: true });
     }
-    saveExploreSnapshot(entryKey, { focusId: null });
-  }, [entryKey]);
+  }, []);
 
   useLayoutEffect(() => {
     if (focusId && document.activeElement === document.body) resultsRef.current?.focus({ preventScroll: true });
