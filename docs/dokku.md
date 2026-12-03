@@ -22,6 +22,10 @@ and sign in again using an email link, keeping their account IDs and roles. Depl
 the server/client pair together; retained legacy columns do not synchronize
 post-cutover passwords or make an application-only rollback safe.
 
+### Garden IDs
+
+Deploy the server and client together. After the new build creates a plot with a null `airtableId`, recovery builds must support the nullable column. Earlier builds can fail to read those plots.
+
 ### Maintenance photo cleanup
 
 The image includes `app.json`, which schedules maintenance photo cleanup every five minutes in a one-off container. After deploying the edit feature, use `dokku cron:list <app>` to confirm the task was registered. On staging, verify that pending erasures survive an app restart and that `dokku cron:run <app> <cron-id>` drains them once storage is available. The command exits nonzero when any erasures remain pending.

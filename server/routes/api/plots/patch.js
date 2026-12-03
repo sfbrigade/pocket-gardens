@@ -15,7 +15,7 @@ import {
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
     schema: {
-      description: 'Updates a Plot by Airtable record id (or internal UUID).',
+      description: 'Updates a Plot by its public garden ID, legacy ID, or UUID.',
       params: z.object({
         id: z.string().min(1),
       }),

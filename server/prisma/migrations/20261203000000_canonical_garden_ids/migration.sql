@@ -1,0 +1,1 @@
+ALTER TABLE "Plot" ALTER COLUMN "airtableId" DROP NOT NULL;

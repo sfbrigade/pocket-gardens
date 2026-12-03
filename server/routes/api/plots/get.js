@@ -27,7 +27,7 @@ export default async function (fastify, opts) {
 
   fastify.get('/:id', {
     schema: {
-      description: 'Returns a Plot by Airtable record id (or internal UUID).',
+      description: 'Returns a Plot by its public garden ID, legacy ID, or UUID.',
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
