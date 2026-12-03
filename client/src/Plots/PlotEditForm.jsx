@@ -11,7 +11,7 @@ import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
 import { exploreLinkOptions, exploreOrigin } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels } from '../plots';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
 const fieldLabels = {
@@ -60,7 +60,7 @@ export default function PlotEditForm () {
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
   const { plotId } = useParams();
   const location = useLocation();
-  const backPath = `/plots/${encodeURIComponent(plotId)}`;
+  const backPath = publicPlotPath(plotId);
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
@@ -125,7 +125,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const { state } = useLocation();
   const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
   const modalId = useId();
-  const backPath = `/plots/${encodeURIComponent(plot.id)}`;
+  const backPath = publicPlotPath(plot.id);
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
   const [draft] = useState(() => {
     const snapshot = readDraft(storageKey);

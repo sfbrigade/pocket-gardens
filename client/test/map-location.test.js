@@ -6,7 +6,7 @@ test('current location on the map', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
   // Enable Leaflet's SVG renderer in jsdom, which has no SVG feature detection.
   dom.window.SVGSVGElement.prototype.createSVGRect = () => ({});
-  const { Browser, Map, Marker, Circle, CircleMarker, latLngBounds, point } = await import('leaflet');
+  const { Browser, Map, Marker, Circle, CircleMarker, latLng, latLngBounds, point } = await import('leaflet');
   const initialize = Map.prototype.initialize;
   const getBounds = Map.prototype.getBounds;
   let map;
@@ -116,6 +116,43 @@ test('current location on the map', async (t) => {
     await view.click('Use my location');
     await reportLocation(37.775, -122.425, 25);
     await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
+  });
+
+  await t.test('ignores a late recenter after opening a garden and still allows a fresh request', async (t) => {
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
+    await waitFor(() => assert.equal(map?.getZoom(), 17));
+    await view.click('Use my location');
+    const marker = Object.values(map._layers).find((layer) => layer instanceof Marker);
+    await interact(() => marker.openPopup());
+    await view.click('View garden details');
+
+    await reportLocation(37.775, -122.498, 25);
+    await waitFor(() => assert.equal(view.button('Use my location').disabled, false));
+    assertLocation(37.775, -122.498, 25);
+    assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001, 'an old request must not move the selected garden offscreen');
+
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.498, 25);
+    await waitFor(() => assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001));
+  });
+
+  await t.test('keeps a pin placed while the first location fix is pending', async (t) => {
+    dom.window.sessionStorage.clear();
+    const view = await mount(t);
+    await view.click('Choose or adjust the map location');
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    const manual = { latitude: 37.78, longitude: -122.42 };
+    await interact(() => map.fire('click', { latlng: latLng(manual.latitude, manual.longitude) }));
+    await waitFor(() => assert.deepEqual(readDraft()?.position, manual));
+
+    await reportLocation(37.776, -122.424, 10);
+    await waitFor(() => assert.equal(view.button('Use my location').disabled, false));
+    assertLocation(37.776, -122.424, 10);
+    assert.deepEqual(readDraft().position, manual);
   });
 
   await t.test('ongoing GPS updates preserve a manually adjusted garden pin', async (t) => {

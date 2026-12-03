@@ -6,7 +6,7 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
 import { useExploreLinkOptions } from '../explore';
-import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels } from '../plots.js';
+import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels, publicPlotPath } from '../plots.js';
 import PlotStage from './PlotStage';
 
 export default function PlotDetails ({ plot }) {
@@ -35,7 +35,7 @@ export default function PlotDetails ({ plot }) {
     <Stack gap='md'>
       {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
       {canEdit && (
-        <Group><Button component={Link} to={`/plots/${encodeURIComponent(plot.id)}/edit`} {...exploreLink} variant='light'>Edit garden details</Button></Group>
+        <Group><Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='light'>Edit garden details</Button></Group>
       )}
       <Group gap='sm'>
         {destination && (

@@ -1,9 +1,9 @@
-import { memo, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Group, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { MapContainer } from 'react-leaflet/MapContainer';
 import { TileLayer } from 'react-leaflet/TileLayer';
 import { Marker } from 'react-leaflet/Marker';
@@ -313,6 +313,7 @@ function NearbyGardens ({ position }) {
 }
 
 function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled, viewportSize, viewportPlotId, exploreControls, onListArea }) {
+  const { key: routeKey } = useLocation();
   const focusedPlotId = useRef(null);
   const [message, setMessage] = useState('');
   const [locating, setLocating] = useState(false);
@@ -329,6 +330,18 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     cancelLocationUpdate.current?.();
     cancelLocationUpdate.current = null;
   }, []);
+  const keepCurrentView = useCallback(() => {
+    if (!locationRequested.current && !cancelLocationUpdate.current) return;
+    cancelLocation();
+    setLocating(false);
+    setMessage('');
+  }, [cancelLocation]);
+  // A route change supersedes recentering from the previous screen. The location dot can still update.
+  useLayoutEffect(keepCurrentView, [routeKey, keepCurrentView]);
+  function placePin ({ lat, lng }) {
+    keepCurrentView();
+    onPositionChange?.({ latitude: lat, longitude: lng });
+  }
   const recenterOnLocation = useEffectEvent((latlng, accuracy) => {
     cancelLocationUpdate.current = null;
     if (!disabled) {
@@ -350,7 +363,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       if (mode === 'explore' && !disabled && isMapPosition(position)) onCreatePlot?.(position);
     },
     click: ({ latlng }) => {
-      if (mode === 'pick' && !disabled && latLngBounds(SAN_FRANCISCO_BOUNDS).contains(latlng)) onPositionChange?.({ latitude: latlng.lat, longitude: latlng.lng });
+      if (mode === 'pick' && !disabled && latLngBounds(SAN_FRANCISCO_BOUNDS).contains(latlng)) placePin(latlng);
     },
     locationfound: ({ latlng, accuracy }) => {
       const requested = locationRequested.current;
@@ -428,7 +441,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
         <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm' style={{ position: 'absolute', right: 12, top: 12, zIndex: 1000, maxWidth: 260 }}>
           <Stack gap='xs'>
             {locate}
-            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => { const point = map.getCenter(); onPositionChange?.({ latitude: point.lat, longitude: point.lng }); }}>Place pin at map center</Button>
+            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(map.getCenter())}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
             {position && (position.latitude === nearbyPosition?.latitude && position.longitude === nearbyPosition?.longitude
@@ -466,7 +479,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
           dragend: ({ target }) => {
             if (disabled) { target.setLatLng([position.latitude, position.longitude]); return; }
             const point = target.getLatLng();
-            if (latLngBounds(SAN_FRANCISCO_BOUNDS).contains(point)) onPositionChange?.({ latitude: point.lat, longitude: point.lng });
+            if (latLngBounds(SAN_FRANCISCO_BOUNDS).contains(point)) placePin(point);
             else { target.setLatLng([position.latitude, position.longitude]); setMessage('Keep the pin within this map’s coverage.'); }
           }
         }}

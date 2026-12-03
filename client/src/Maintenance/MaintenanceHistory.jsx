@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Api from '../Api';
 import { useExploreLinkOptions } from '../explore';
+import { publicPlotPath } from '../plots';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import { useMaintenanceCapabilities } from './maintenance-queries';
@@ -25,7 +26,7 @@ export default function MaintenanceHistory ({ plot }) {
     getNextPageParam: (response) => response.headers['x-next-offset'] ?? undefined,
   });
   const records = query.data?.pages.flatMap(({ data }) => data) ?? [];
-  const updatePath = `/plots/${encodeURIComponent(plot.id)}/updates`;
+  const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(draftKey(account, plot.id));
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
