@@ -112,30 +112,28 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
 
   useEffect(() => {
     let timer;
-    let moving = false;
     let dragging = false;
     let zooming = false;
     const cancelUpdate = () => clearTimeout(timer);
-    const startMovement = () => { moving = true; cancelUpdate(); };
+    const moving = () => dragging || zooming || map.getPane('mapPane')?.classList.contains('leaflet-pan-anim');
     const scheduleUpdate = () => {
       cancelUpdate();
-      if (!moving) timer = setTimeout(refreshViewport, 250);
+      // A resize can emit moveend before an inertial pan has settled.
+      if (!moving()) timer = setTimeout(() => { if (!moving()) refreshViewport(); }, 250);
     };
     const events = {
-      movestart: startMovement,
-      dragstart: () => { dragging = true; startMovement(); },
+      movestart: cancelUpdate,
+      dragstart: () => { dragging = true; cancelUpdate(); },
       dragend: () => { dragging = false; },
-      zoomstart: () => { zooming = true; startMovement(); },
+      zoomstart: () => { zooming = true; cancelUpdate(); },
       zoomend: () => { zooming = false; },
-      moveend: () => {
-        // invalidateSize also emits moveend, even during an active drag or zoom.
-        if (!dragging && !zooming) { moving = false; scheduleUpdate(); }
-      },
-      resize: scheduleUpdate,
+      moveend: scheduleUpdate,
+      // An exact-level pinch with zoom animations disabled resets the view without zoomend.
+      viewreset: () => { zooming = false; scheduleUpdate(); },
     };
     map.on(events);
-    map.whenReady(scheduleUpdate);
-    return () => { cancelUpdate(); map.off(events); map.off('load', scheduleUpdate); };
+    scheduleUpdate();
+    return () => { cancelUpdate(); map.off(events); };
   }, [map]);
 
   const status = isError
@@ -200,6 +198,7 @@ function useMapCameraUpdate () {
       zoomstart: () => { zooming.current = true; },
       zoomend: () => { zooming.current = false; },
       moveend: flush,
+      viewreset: () => { zooming.current = false; flush(); },
       unload: cancel,
     };
     map.on(events);

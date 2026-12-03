@@ -284,6 +284,29 @@ test('map viewport interactions', async (t) => {
     });
   }
 
+  await t.test('waits for a flick to settle when the viewport resizes during inertia', async (t) => {
+    let visible = latLngBounds([[37.77, -122.43], [37.78, -122.42]]);
+    t.mock.method(Map.prototype, 'getBounds', () => visible);
+    const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+    await mount(t, { initialEntry: '/', showHome: true });
+    await waitFor(() => assert.equal(index.mock.calls.length, 1));
+    const container = map.getContainer();
+    Object.defineProperties(container, { clientWidth: { value: 800, configurable: true }, clientHeight: { value: 600 } });
+    await interact(() => map.invalidateSize());
+    await interact(() => {
+      // Leaflet ends the drag before starting its inertial pan, with no second movestart.
+      map.fire('movestart').fire('dragstart').fire('dragend');
+      map.panBy([40, 0], { animate: true, noMoveStart: true, duration: 0.85 });
+    });
+    visible = latLngBounds([[37.79, -122.41], [37.8, -122.4]]);
+    Object.defineProperty(container, 'clientWidth', { value: 760 });
+    await interact(() => map.invalidateSize());
+    await interact(() => delay(330));
+    assert.ok(map.getPane('mapPane').classList.contains('leaflet-pan-anim'));
+    assert.equal(index.mock.calls.length, 1, 'a resize should not fetch intermediate pan bounds');
+    await waitFor(() => assert.equal(index.mock.calls.length, 2));
+  });
+
   await t.test('unloads offscreen markers and restores cached pins without requests or recreating retained markers', async (t) => {
     const center = { id: 'center', Latitude: 37.78, Longitude: -122.42 };
     const edge = { id: 'edge', Latitude: 37.781, Longitude: -122.428 };

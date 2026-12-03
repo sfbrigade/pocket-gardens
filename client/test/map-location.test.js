@@ -96,6 +96,28 @@ test('current location on the map', async (t) => {
     assert.ok(west <= -122.498 && east >= -122.498);
   });
 
+  await t.test('resumes location and viewport updates after a picker pinch ends at an exact zoom', async (t) => {
+    dom.window.sessionStorage.clear();
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    let visible = latLngBounds([[37.76, -122.44], [37.8, -122.4]]);
+    t.mock.method(Map.prototype, 'getBounds', () => visible);
+    const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+    const view = await mount(t);
+    await view.click('Choose or adjust the map location');
+    await waitFor(() => assert.equal(index.mock.calls.length, 1));
+    const touches = (left, right) => ({ touches: [{ clientX: left, clientY: 300 }, { clientX: right, clientY: 300 }], preventDefault () {} });
+    await interact(() => map.touchZoom._onTouchStart(touches(300, 500)));
+    await interact(() => map.touchZoom._onTouchMove(touches(200, 600)));
+    await waitFor(() => assert.equal(map.getZoom(), 14));
+    visible = latLngBounds([[37.77, -122.49], [37.81, -122.46]]);
+    await interact(() => map.touchZoom._onTouchEnd());
+    await waitFor(() => assert.equal(index.mock.calls.length, 2));
+
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.425, 25);
+    await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
+  });
+
   await t.test('ongoing GPS updates preserve a manually adjusted garden pin', async (t) => {
     dom.window.sessionStorage.clear();
     const view = await mount(t);
