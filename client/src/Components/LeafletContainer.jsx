@@ -11,7 +11,7 @@ import { Circle } from 'react-leaflet/Circle';
 import { CircleMarker } from 'react-leaflet/CircleMarker';
 import { Popup } from 'react-leaflet/Popup';
 import { useMap, useMapEvents } from 'react-leaflet/hooks';
-import { DomEvent, Icon, latLng, latLngBounds } from 'leaflet';
+import { DomEvent, Icon, latLng, latLngBounds, Popup as LeafletPopup } from 'leaflet';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
@@ -293,6 +293,12 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
       if (applied.current?.key === cameraKey && searchBounds) {
         resizeFrom.current ??= oldSize;
         schedule('explore', applyCamera);
+      }
+      if (map.getPane('popupPane')?.childElementCount) {
+        // Recalculate the popup after any search fit for the new map size.
+        schedule('popup', () => map.eachLayer((layer) => {
+          if (layer instanceof LeafletPopup) layer.update();
+        }));
       }
     },
   });
