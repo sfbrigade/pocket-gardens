@@ -108,14 +108,26 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   useEffect(() => {
     let timer;
     let moving = false;
+    let dragging = false;
+    let zooming = false;
     const cancelUpdate = () => clearTimeout(timer);
     const startMovement = () => { moving = true; cancelUpdate(); };
     const scheduleUpdate = () => {
       cancelUpdate();
       if (!moving) timer = setTimeout(refreshViewport, 250);
     };
-    const finishMovement = () => { moving = false; scheduleUpdate(); };
-    const events = { movestart: startMovement, zoomstart: startMovement, moveend: finishMovement, resize: scheduleUpdate };
+    const events = {
+      movestart: startMovement,
+      dragstart: () => { dragging = true; startMovement(); },
+      dragend: () => { dragging = false; },
+      zoomstart: () => { zooming = true; startMovement(); },
+      zoomend: () => { zooming = false; },
+      moveend: () => {
+        // invalidateSize also emits moveend, even during an active drag or zoom.
+        if (!dragging && !zooming) { moving = false; scheduleUpdate(); }
+      },
+      resize: scheduleUpdate,
+    };
     map.on(events);
     map.whenReady(scheduleUpdate);
     return () => { cancelUpdate(); map.off(events); map.off('load', scheduleUpdate); };
@@ -162,11 +174,49 @@ function refitClippedSearch (map, bounds, previousSize) {
   if (!visible.contains(bounds)) fitSearchBounds(map, bounds);
 }
 
+function useMapCameraUpdate () {
+  const map = useMap();
+  const zooming = useRef(false);
+  const frame = useRef(null);
+  const pending = useRef(null);
+  const cancel = useCallback(() => {
+    if (frame.current !== null) window.cancelAnimationFrame(frame.current);
+    frame.current = null;
+    pending.current = null;
+  }, []);
+  const flush = useCallback(() => {
+    if (zooming.current || frame.current !== null || !pending.current) return;
+    const update = pending.current;
+    pending.current = null;
+    update();
+  }, []);
+  useEffect(() => {
+    const events = {
+      zoomstart: () => { zooming.current = true; },
+      zoomend: () => { zooming.current = false; },
+      moveend: flush,
+      unload: cancel,
+    };
+    map.on(events);
+    return () => { map.off(events); cancel(); };
+  }, [map, flush, cancel]);
+
+  const schedule = useCallback((update) => {
+    pending.current = update;
+    if (frame.current === null) {
+      // Leaflet starts animated zoom on a frame. Let a queued zoom report its start first.
+      frame.current = window.requestAnimationFrame(() => { frame.current = null; flush(); });
+    }
+    return () => { if (pending.current === update) cancel(); };
+  }, [cancel, flush]);
+  return { schedule, zooming };
+}
+
 function ExploreCamera ({ cameraKey, active, searchPlots }) {
   const map = useMap();
   const applied = useRef(null);
   const expandedBounds = useRef(false);
-  const zooming = useRef(false);
+  const { schedule, zooming } = useMapCameraUpdate();
   const resizeFrom = useRef(null);
   const minZoom = searchPlots === undefined ? defaultZoom : searchMinZoom;
   const searchBounds = useMemo(() => searchPlots?.length
@@ -216,13 +266,11 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
     persistCamera();
   });
   useMapEvents({
-    zoomstart: () => { zooming.current = true; },
-    zoomend: () => { zooming.current = false; },
-    moveend: () => { applyCamera(); persistCamera(); },
+    moveend: persistCamera,
     resize: ({ oldSize }) => {
       if (active && applied.current?.key === cameraKey && searchBounds) {
         resizeFrom.current ??= oldSize;
-        applyCamera();
+        schedule(applyCamera);
       }
     },
   });
@@ -233,14 +281,12 @@ function ExploreCamera ({ cameraKey, active, searchPlots }) {
       resizeFrom.current = null;
       return;
     }
-    if (applied.current === null && searchPlots === undefined) {
+    if (applied.current === null && searchPlots === undefined && !zooming.current) {
       applyCamera();
       return;
     }
-    // Leaflet starts animated zoom on a frame. Let any queued zoom report its start first.
-    const frame = window.requestAnimationFrame(applyCamera);
-    return () => window.cancelAnimationFrame(frame);
-  }, [active, cameraKey, searchPlots]);
+    return schedule(applyCamera);
+  }, [active, cameraKey, searchPlots, schedule, zooming]);
 
   return null;
 }
@@ -270,20 +316,17 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   const [nearbyPosition] = useDebouncedValue(position, 800);
   const controls = useRef(null);
   const locationRequested = useRef(false);
-  const pendingLocation = useRef(null);
-  const locationFrame = useRef(null);
-  const zooming = useRef(false);
+  const cancelLocationUpdate = useRef(null);
+  const { schedule: scheduleLocation } = useMapCameraUpdate();
+  const { schedule: schedulePlotView } = useMapCameraUpdate();
   const map = useMap();
   const cancelLocation = useCallback(() => {
     locationRequested.current = false;
-    pendingLocation.current = null;
-    if (locationFrame.current !== null) window.cancelAnimationFrame(locationFrame.current);
-    locationFrame.current = null;
+    cancelLocationUpdate.current?.();
+    cancelLocationUpdate.current = null;
   }, []);
-  const recenterOnLocation = useEffectEvent(() => {
-    if (zooming.current || locationFrame.current !== null || !pendingLocation.current) return;
-    const { latlng, accuracy } = pendingLocation.current;
-    pendingLocation.current = null;
+  const recenterOnLocation = useEffectEvent((latlng, accuracy) => {
+    cancelLocationUpdate.current = null;
     if (!disabled) {
       map.setView(latlng, 17, { animate: false });
       if (mode === 'pick') onPositionChange?.({ latitude: latlng.lat, longitude: latlng.lng, accuracy });
@@ -291,13 +334,11 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     setLocating(false);
   });
   const persistView = useCallback(() => {
-    if (!viewportPlotId || !selectedPlot?.id) return;
+    if (!viewportPlotId || !selectedPlot?.id || focusedPlotId.current !== selectedPlot.id) return;
     saveExploreView({ ...currentMapView(map), plotId: viewportPlotId });
   }, [map, selectedPlot?.id, viewportPlotId]);
   useMapEvents({
-    zoomstart: () => { zooming.current = true; },
-    zoomend: () => { zooming.current = false; },
-    moveend: () => { recenterOnLocation(); persistView(); },
+    moveend: persistView,
     dblclick: ({ latlng, originalEvent }) => {
       // Markers stop bubbling in Leaflet; also exclude controls and popup content.
       if (originalEvent?.target?.closest?.('.leaflet-marker-icon, .leaflet-control, .leaflet-popup, .garden-map-controls')) return;
@@ -321,12 +362,8 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
       // Only a button request should recenter the map or place the garden pin.
       if (requested && !disabled) {
-        pendingLocation.current = { latlng, accuracy };
-        locationFrame.current = window.requestAnimationFrame(() => {
-          locationFrame.current = null;
-          recenterOnLocation();
-        });
-      } else if (!pendingLocation.current) setLocating(false);
+        cancelLocationUpdate.current = scheduleLocation(() => recenterOnLocation(latlng, accuracy));
+      } else if (!cancelLocationUpdate.current) setLocating(false);
     },
     locationerror: () => {
       cancelLocation();
@@ -345,15 +382,23 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     if (controls.current) { DomEvent.disableClickPropagation(controls.current); DomEvent.disableScrollPropagation(controls.current); }
   }, []);
   useEffect(() => {
-    const point = position ? [position.latitude, position.longitude] : selectedPlot ? [selectedPlot.Latitude, selectedPlot.Longitude] : null;
-    if (point && point.every(Number.isFinite) && latLngBounds(SAN_FRANCISCO_BOUNDS).contains(point)) {
-      if (!position && selectedPlot.id === focusedPlotId.current) return;
-      const view = !focusedPlotId.current && !position && readExploreView(viewportPlotId);
-      focusedPlotId.current = selectedPlot?.id ?? null;
-      if (view) map.setView(view.center, view.zoom, { animate: false });
-      else map.setView(point, 17);
-    } else focusedPlotId.current = null;
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id]);
+    if (position && isMapPosition(position)) {
+      map.setView([position.latitude, position.longitude], 17);
+      return;
+    }
+    const latitude = selectedPlot?.Latitude;
+    const longitude = selectedPlot?.Longitude;
+    if (!isMapPosition({ latitude, longitude })) {
+      focusedPlotId.current = null;
+      return;
+    }
+    if (selectedPlot.id === focusedPlotId.current) return;
+    const saved = !focusedPlotId.current && readExploreView(viewportPlotId);
+    return schedulePlotView(() => {
+      focusedPlotId.current = selectedPlot.id;
+      map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
+    });
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, schedulePlotView]);
   useEffect(persistView, [persistView]);
   useEffect(() => {
     map.invalidateSize();

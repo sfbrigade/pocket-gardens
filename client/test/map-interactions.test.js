@@ -74,6 +74,26 @@ test('map viewport interactions', async (t) => {
     assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001);
   });
 
+  await t.test('centers on a garden opened while the map is zooming', async (t) => {
+    const any3d = Browser.any3d;
+    Browser.any3d = true;
+    t.after(() => { Browser.any3d = any3d; });
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
+    await waitFor(() => assert.equal(map?.getZoom(), 17));
+    const marker = Object.values(map._layers).find((layer) => layer instanceof Marker);
+    await interact(() => marker.openPopup());
+    await interact(() => map.setView([37.775, -122.45], 14, { animate: false }));
+    await interact(() => map.zoomIn());
+    await waitFor(() => assert.ok(view.container.querySelector('.leaflet-zoom-anim')));
+    await view.click('View garden details');
+    assert.equal(view.path, '/plots/selected');
+    await waitFor(() => assert.equal(map.getZoom(), 17));
+    assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001);
+  });
+
   await t.test('lists the current map area and can return to the whole directory', async (t) => {
     const garden = { id: 'near', Latitude: 37.775, Longitude: -122.43 };
     const index = t.mock.method(Api.plots, 'index', async ({ north, sort }) => ({ data: north && sort ? [garden] : [], headers: {} }));
@@ -130,6 +150,7 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot]] });
     const findMarker = () => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker);
     await waitFor(() => assert.ok(findMarker()));
+    await waitFor(() => assert.equal(map.getZoom(), 17));
     await interact(() => findMarker().openPopup());
     await interact(() => map.setView([37.78, -122.43], 11, { animate: false }));
     await view.click('View garden details');
@@ -171,8 +192,8 @@ test('map viewport interactions', async (t) => {
     });
   });
 
-  for (const startEvent of ['movestart', 'zoomstart']) {
-    await t.test(`pauses pending viewport work during ${startEvent}, including resize`, async (t) => {
+  for (const motion of ['drag', 'zoom']) {
+    await t.test(`pauses pending viewport work during ${motion}, including resize`, async (t) => {
       let visible = latLngBounds([[37.77, -122.43], [37.78, -122.42]]);
       t.mock.method(Map.prototype, 'getBounds', () => visible);
       const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.425 };
@@ -188,18 +209,19 @@ test('map viewport interactions', async (t) => {
       await interact(() => delay(50));
       // A new interaction begins before the previous debounce expires.
       visible = latLngBounds([[37.80, -122.40], [37.81, -122.39]]);
-      await interact(() => map.fire(startEvent));
+      await interact(() => map.fire('movestart').fire(`${motion}start`));
       await interact(() => delay(300));
       assert.equal(list.mock.calls.length, 1, 'do not fetch intermediate bounds during an active interaction');
       assert.deepEqual(markers(), [originalMarker], 'do not cull markers mid-interaction');
 
-      await interact(() => map.fire('resize'));
+      Object.defineProperties(map.getContainer(), { clientWidth: { value: 800 }, clientHeight: { value: 600 } });
+      await interact(() => map.invalidateSize({ animate: false }));
       await interact(() => delay(300));
       assert.equal(list.mock.calls.length, 1, 'resize must not restart work while the interaction is active');
       assert.deepEqual(markers(), [originalMarker]);
 
       visible = latLngBounds([[37.81, -122.39], [37.82, -122.38]]);
-      await interact(() => map.fire('zoomend').fire('moveend'));
+      await interact(() => map.fire(`${motion}end`).fire('moveend'));
       await waitFor(() => assert.equal(list.mock.calls.length, 2));
       const bounds = list.mock.calls.at(-1).arguments[0];
       assert.ok(bounds.north >= visible.getNorth() && bounds.south <= visible.getSouth());
@@ -317,7 +339,7 @@ test('map viewport interactions', async (t) => {
         showHome: true,
         queryData: [[['plot', routeId], plot], [['plot', plot.id], plot], visitAccess],
       });
-      await waitFor(() => assert.ok(view.container.querySelector('.leaflet-container')));
+      await waitFor(() => assert.equal(map?.getZoom(), 17));
 
       await interact(() => map.setView([37.79, -122.42], 16, { animate: false }));
       const center = map.getCenter();
@@ -331,7 +353,7 @@ test('map viewport interactions', async (t) => {
       await waitFor(() => assert.notStrictEqual(map, originalMap));
       assert.equal(view.path, `/plots/${plot.id}`);
       assert.equal(view.location.search, '?tab=updates');
-      assert.equal(map.getZoom(), 16);
+      await waitFor(() => assert.equal(map.getZoom(), 16));
       const restoredCenter = map.getCenter();
       assert.ok(restoredCenter.equals(center, 0.00002), `Expected ${center}, got ${restoredCenter}`);
     });
@@ -350,7 +372,7 @@ test('map viewport interactions', async (t) => {
       showHome: true,
       queryData: [[['plot', alias], plot], [['plot', plot.id], plot], visitAccess],
     });
-    await waitFor(() => assert.ok(view.container.querySelector('.leaflet-container')));
+    await waitFor(() => assert.equal(map?.getZoom(), 17));
     await interact(() => map.setView([37.79, -122.42], 16, { animate: false }));
     const center = map.getCenter();
     const originalMap = map;
