@@ -46,8 +46,8 @@ export default function Home ({ unavailableLink = false }) {
   const trackDrawer = useCallback((element) => setDrawerMounted(Boolean(element)), []);
   // The drawer can retain focus until its closing transition removes the content.
   const focusId = useMemo(() => !mounted || showGardenPanel || drawerMounted ? null : readExploreSnapshot(entryKey).focusId, [mounted, showGardenPanel, drawerMounted, entryKey]);
-  const useResults = showExplore && (filtered || view === 'list');
-  const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && useResults });
+  const showResults = showExplore && (filtered || view === 'list');
+  const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && showResults });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
@@ -142,7 +142,7 @@ export default function Home ({ unavailableLink = false }) {
       <Box className='explore-body'>
         {showGardenPanel && !mobile && <Paper component='aside' ref={detailsRef} tabIndex={-1} withBorder p='md' className='explore-details' aria-label='Garden details'>{panel}</Paper>}
         <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
-          {useResults && (
+          {showResults && (
             <ExploreResultStatus
               search={query} area={area} page={page} results={results} unmapped={view === 'map' && resultPlots ? resultPlots.length - mappable.length : 0}
               onPage={showGardenPanel ? undefined : (value) => changeExplore({ page: value })}

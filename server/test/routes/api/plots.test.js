@@ -154,6 +154,11 @@ test('/api/plots', async (t) => {
       assert.equal(response.json()[0].Latitude, undefined);
       assert.equal(response.json()[0].staffPermissionNotes, undefined);
     }
+    const photo = await prisma.plotPhoto.create({ data: { plotId: legacyRow.id, file: 'garden.jpg', position: 0 } });
+    const exact = await list({ search: legacy.airtableId, pageSize: 1 });
+    assert.equal(exact.headers['x-next-offset'], undefined);
+    assert.deepEqual(exact.json()[0].Photos, [`/api/assets/plot_photos/${photo.id}/file/garden.jpg`]);
+    assert.deepEqual((await list({ search: legacy.airtableId, pageSize: 1, offset: 1 })).json(), []);
     assert.deepEqual((await list({ search: 'no matching explore garden' })).json(), []);
 
     const first = await list({ search: sharedName, sort: 'name', pageSize: 25 });

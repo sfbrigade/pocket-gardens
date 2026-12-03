@@ -6,12 +6,8 @@ import { plotAddress, plotDisplayName, plotStageLabel, publicPlotPath } from '..
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, createProps }) {
   const [input, setInput] = useState(query);
-  const [previousQuery, setPreviousQuery] = useState(query);
   const inputRef = useRef(null);
-  if (previousQuery !== query) {
-    setPreviousQuery(query);
-    setInput(query);
-  }
+  useLayoutEffect(() => setInput(query), [query]);
 
   return (
     <Box className='explore-toolbar'>

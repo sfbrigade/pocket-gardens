@@ -213,7 +213,7 @@ const Api = {
     },
     index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal) {
       return instance.get('/api/plots', {
-        params: { north, south, east, west, offset, pageSize, ...(search !== undefined && { search }), ...(sort !== undefined && { sort }) },
+        params: { north, south, east, west, offset, pageSize, search, sort },
         signal,
       });
     },

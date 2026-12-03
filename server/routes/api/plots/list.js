@@ -41,10 +41,7 @@ const ListQuerySchema = z.strictObject({
   }
 });
 
-async function searchWhere (prisma, search) {
-  const exact = await findPlotByPublicId(prisma, search, { select: { id: true } });
-  if (exact) return { id: exact.id };
-
+function searchWhere (search) {
   const contains = search.replace(/[\\%_]/g, '\\$&');
   return {
     OR: ['name', 'streetAddress', 'streetCityAddress'].map((field) => ({
@@ -53,7 +50,7 @@ async function searchWhere (prisma, search) {
   };
 }
 
-export default async function (fastify, opts) {
+export default async function (fastify) {
   fastify.get('/', {
     schema: {
       description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, or ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
@@ -65,9 +62,11 @@ export default async function (fastify, opts) {
     },
   }, async function (request, reply) {
     const { search, sort, north, pageSize = DEFAULT_PAGE_SIZE, offset: skip = 0 } = request.query;
-    const where = search
-      ? await searchWhere(fastify.prisma, search)
-      : north !== undefined ? buildViewportWhere(request.query) : {};
+    if (search) {
+      const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE });
+      if (exact) return reply.send(skip ? [] : [formatPlotSummary(exact)]);
+    }
+    const where = search ? searchWhere(search) : north === undefined ? {} : buildViewportWhere(request.query);
     const orderBy = search || sort === 'name'
       ? [{ name: { sort: 'asc', nulls: 'last' } }, { airtableId: 'asc' }]
       : { airtableId: 'asc' };

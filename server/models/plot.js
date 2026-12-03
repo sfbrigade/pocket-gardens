@@ -230,7 +230,7 @@ export function isUuid (value) {
 /**
  * Look up a Plot by public id (Airtable record id or internal UUID).
  */
-export function findPlotByPublicId (prisma, id, { select } = {}) {
+export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
   return prisma.plot.findFirst({
     where: {
       OR: [
@@ -238,7 +238,7 @@ export function findPlotByPublicId (prisma, id, { select } = {}) {
         ...(isUuid(id) ? [{ id }] : []),
       ],
     },
-    ...(select ? { select } : { include: PLOT_DETAIL_INCLUDE }),
+    ...(select ? { select } : { include }),
   });
 }
 
