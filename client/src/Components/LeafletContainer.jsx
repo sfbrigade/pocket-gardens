@@ -53,15 +53,18 @@ const gardenIcon = new Icon({
 const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
   const map = useMap();
   const marker = useRef(null);
+  const name = plotDisplayName(plot);
   useEffect(() => {
     const element = marker.current?.getElement();
     if (element) {
       element.dataset.exploreResult = plot.id;
+      // React Leaflet only applies these labels when the icon is created.
+      element.title = name;
+      element.alt = name;
       restoreFocus?.(element);
     }
-  }, [plot.id, restoreFocus]);
+  }, [name, plot.id, restoreFocus]);
 
-  const name = plotDisplayName(plot);
   const detailsLink = plotLink?.(plot.id);
   return (
     <Marker
@@ -90,6 +93,15 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
     </Marker>
   );
 });
+
+function withSelectedPin (plots, selectedPlot) {
+  if (!selectedPlot) return plots;
+  const index = plots.findIndex(({ id }) => id === selectedPlot.id);
+  if (!hasCoordinates(selectedPlot)) return index < 0 ? plots : plots.filter((_, i) => i !== index);
+  const pins = [...plots];
+  pins[index < 0 ? pins.length : index] = selectedPlot;
+  return pins;
+}
 
 function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   const [bounds, setBounds] = useState(null);
@@ -146,11 +158,8 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
     const visible = plots.filter((plot) => plot.id === selectedPlot?.id || plot.id === openPlot?.id || (markerBounds &&
       plot.Latitude <= markerBounds.north && plot.Latitude >= markerBounds.south &&
       plot.Longitude <= markerBounds.east && plot.Longitude >= markerBounds.west));
-    // Retain selected/open gardens even if replacement coverage no longer includes them.
-    for (const plot of [selectedPlot, openPlot]) {
-      if (plot && hasCoordinates(plot) && !visible.some(({ id }) => id === plot.id)) visible.push(plot);
-    }
-    return visible;
+    if (openPlot && hasCoordinates(openPlot) && !visible.some(({ id }) => id === openPlot.id)) visible.push(openPlot);
+    return withSelectedPin(visible, selectedPlot);
   }, [plots, markerBounds, selectedPlot, openPlot]);
   return (
     <>
@@ -527,16 +536,11 @@ function cancelZoomOnUnload ({ target: map }) {
 function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
   const camera = useMapCameraUpdates();
   const rememberLocation = useExploreCamera(cameraKey, searchPlots, camera);
-  const matches = searchPlots ?? [];
-  // Details can remain open when a garden stops matching the search after an edit.
-  const searchPins = selectedPlot && hasCoordinates(selectedPlot) && !matches.some(({ id }) => id === selectedPlot.id)
-    ? [...matches, selectedPlot]
-    : matches;
   return (
     <>
       {searchPlots === undefined
         ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
-        : searchPins.map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
+        : withSelectedPin(searchPlots ?? [], selectedPlot).map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
       <MapSelection {...selection} selectedPlot={selectedPlot} scheduleCamera={camera.schedule} rememberLocation={rememberLocation} />
     </>
   );

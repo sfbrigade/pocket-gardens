@@ -1,7 +1,6 @@
 import { useLocation } from 'react-router';
-import Api from './Api.js';
+import { EXPLORE_PAGE_SIZE } from './plots.js';
 
-export const EXPLORE_PAGE_SIZE = 25;
 export const MAX_SEARCH_LENGTH = 200;
 export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / EXPLORE_PAGE_SIZE) + 1;
 
@@ -37,24 +36,6 @@ export function explorePath ({ query, view, area, page }) {
   if (view === 'list') params.set('view', 'list');
   if (page > 1) params.set('page', String(page));
   return params.size ? `/?${params}` : '/';
-}
-
-export function exploreQueryOptions ({ query, area, page }) {
-  return {
-    queryKey: ['plots', 'explore', query, page, ...(area ? [area] : [])],
-    staleTime: 30_000,
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const response = await Api.plots.index({
-        ...area,
-        search: query || undefined,
-        sort: 'name',
-        offset: (page - 1) * EXPLORE_PAGE_SIZE,
-        pageSize: EXPLORE_PAGE_SIZE,
-      }, signal);
-      return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
-    },
-  };
 }
 
 export function exploreOrigin (state) {

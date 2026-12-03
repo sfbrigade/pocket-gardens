@@ -159,6 +159,26 @@ test('map viewport interactions', async (t) => {
     assert.equal(pin(), null, 'the selected pin does not reappear in results');
   });
 
+  for (const entry of ['/', '/?q=Garden']) {
+    await t.test(`shows fresh selected garden details in the map popup at ${entry}`, async (t) => {
+      const summary = { id: 'fresh', Latitude: 37.775, Longitude: -122.42, stage: 'potential', 'Pocket Garden Name': 'Old name' };
+      t.mock.method(Api.plots, 'index', async () => ({ data: [summary], headers: {} }));
+      t.mock.method(Api.plots, 'get', async () => ({ data: { ...summary, stage: 'preparing', 'Pocket Garden Name': 'Current name' } }));
+      const view = await mount(t, { initialEntry: entry, showHome: true });
+      const selectedMarker = () => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker && layer.getElement()?.dataset.exploreResult === 'fresh');
+      await waitFor(() => assert.ok(selectedMarker()));
+      await interact(() => selectedMarker().openPopup());
+      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Stage: Potential site/);
+      await view.click('View garden details');
+      await waitFor(() => assert.match(view.container.querySelector('aside').textContent, /Preparing/));
+
+      await interact(() => selectedMarker().openPopup());
+      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Stage: Preparing/);
+      assert.equal(selectedMarker().getElement().alt, 'Current name');
+      assert.equal(selectedMarker().getElement().title, 'Current name');
+    });
+  }
+
   await t.test('keeps a result at the edge of map coverage fully visible', async (t) => {
     t.mock.method(Map.prototype, 'getSize', () => point(375, 400));
     const garden = { id: 'west-edge', Latitude: 37.77, Longitude: -122.515 };

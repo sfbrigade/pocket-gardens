@@ -12,8 +12,8 @@ import PlotDetails from './Plots/PlotDetails';
 import PlotHeader from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import MaintenanceHistory from './Maintenance/MaintenanceHistory';
-import { isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
-import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, exploreQueryOptions, plainLinkClick, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
+import { exploreQueryOptions, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
+import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, returnToExplore, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 
 export default function Home ({ unavailableLink = false }) {

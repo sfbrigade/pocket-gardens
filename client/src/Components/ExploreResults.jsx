@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Anchor, Box, Button, Group, Paper, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
-import { EXPLORE_PAGE_SIZE, MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
+import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
+import { EXPLORE_PAGE_SIZE, plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, createProps }) {
   const [input, setInput] = useState(query);
