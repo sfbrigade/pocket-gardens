@@ -15,7 +15,7 @@ export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', '
 const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']);
 
 export const PlotSchema = z.strictObject({
-  id: z.string(),
+  id: z.uuid(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -29,6 +29,7 @@ export const PlotSchema = z.strictObject({
 });
 
 export const PlotDetailSchema = PlotSchema.extend({
+  legacyGardenId: z.string().optional(),
   'Soil Type': z.string().optional(),
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
@@ -120,18 +121,13 @@ export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
 }
 
-/**
- * Format a Prisma Plot row for the public API.
- * `id` remains the Airtable record id for transition compatibility.
- * API-created plots use a synthetic `pg_<uuid>` airtableId.
- */
 export function formatPlotSummary (plot) {
   if (!plot) return plot;
   const createdTime = plot.createdAt instanceof Date
     ? plot.createdAt.toISOString()
     : (plot.createdTime || plot.createdAt);
   return {
-    id: plot.airtableId || plot.id,
+    id: plot.id,
     createdTime,
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
@@ -149,6 +145,7 @@ export function formatPlot (plot) {
   if (!plot) return plot;
   return {
     ...formatPlotSummary(plot),
+    legacyGardenId: plot.airtableId ?? undefined,
     'Soil Type': plot.soilType ?? undefined,
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
@@ -227,19 +224,15 @@ export function isUuid (value) {
   return typeof value === 'string' && UUID_RE.test(value);
 }
 
-/**
- * Look up a Plot by public id (Airtable record id or internal UUID).
- */
-export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
-  return prisma.plot.findFirst({
-    where: {
-      OR: [
-        { airtableId: id },
-        ...(isUuid(id) ? [{ id }] : []),
-      ],
-    },
-    ...(select ? { select } : { include }),
-  });
+export async function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
+  if (id.includes('\0')) return null;
+  const options = select ? { select } : { include };
+  const uuid = id.replace(/^pg_/, '');
+  if (isUuid(uuid)) {
+    const plot = await prisma.plot.findUnique({ where: { id: uuid }, ...options });
+    if (plot) return plot;
+  }
+  return prisma.plot.findUnique({ where: { airtableId: id }, ...options });
 }
 
 /**

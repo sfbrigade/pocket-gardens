@@ -10,7 +10,7 @@ import { useExploreLinkOptions } from '../explore';
 import { plotQueryOptions, publicPlotPath } from '../plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
-import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
+import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceDraftPlotIds, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
 import { useMaintenanceCapabilities } from './maintenance-queries';
 
 function maintenanceRecordQuery (recordId) {
@@ -31,7 +31,7 @@ export default function MaintenanceForm () {
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
-  if (!garden.data) return <Container><Alert color='red'>Unable to load this garden. <Button onClick={() => garden.refetch()}>Try again</Button></Alert></Container>;
+  if (!garden.data?.id) return <Container><Alert color='red'>Unable to load this garden. <Button onClick={() => garden.refetch()}>Try again</Button></Alert></Container>;
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
 
   const gardenId = garden.data.id;
@@ -40,8 +40,8 @@ export default function MaintenanceForm () {
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
 
-  const storageKey = draftKey(account, gardenId, recordId);
-  const previousKey = plotId !== gardenId ? draftKey(account, plotId, recordId) : null;
+  const [storageKey, ...previousKeys] = maintenanceDraftPlotIds(garden.data, plotId).map((id) => draftKey(account, id, recordId));
+  const previousKey = previousKeys.find((key) => readMaintenanceDraft(key));
   const recordUnavailable = !!(recordId && record.isError && record.error.response?.status === 404);
   if (recordId && !record.data) {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;

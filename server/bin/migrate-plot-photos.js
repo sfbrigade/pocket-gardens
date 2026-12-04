@@ -88,6 +88,9 @@ async function migrateTarget (target, apiKey, baseId) {
   const byAirtableId = new Map(airtableRecords.map((r) => [r.id, r]));
 
   let dbRows = await prisma[target.prismaModel].findMany({
+    ...(target.prismaModel === 'plot' && {
+      where: { airtableId: { not: null }, NOT: { airtableId: { startsWith: 'pg\\_' } } },
+    }),
     select: {
       id: true,
       airtableId: true,

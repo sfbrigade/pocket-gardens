@@ -144,7 +144,12 @@ test('plot submission recovery', async (t) => {
           if (property === 'plot' && committed) {
             return new Proxy(target.plot, {
               get (delegate, method) {
-                if (method === 'findFirst') return async () => { throw new Error('Database unavailable during recovery'); };
+                if (method === 'findUnique') {
+                  return async (args) => {
+                    if (args.where.id) throw new Error('Database unavailable during recovery');
+                    return delegate.findUnique(args);
+                  };
+                }
                 return Reflect.get(delegate, method);
               },
             });
@@ -220,7 +225,7 @@ test('plot submission recovery', async (t) => {
     const payload = { ...draft(), Photos: [filename] };
     const response = await create(payload);
     assert.equal(response.statusCode, 201);
-    assert.ok(await prisma.plot.findUnique({ where: { airtableId: response.json().id } }));
+    assert.ok(await prisma.plot.findUnique({ where: { id: response.json().id } }));
     assert.equal((await create(payload)).statusCode, 200);
   });
 });

@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { PhotoUploadError } from '#lib/photo-upload.js';
 import { StatusCodes } from 'http-status-codes';
 import { createPlotPlants } from '#models/plot-plant.js';
@@ -9,7 +8,6 @@ import { plotNoteAuthorChanges } from '#lib/plot-editing.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 
 import {
-  findPlotByPublicId,
   formatPlot,
   allowsAnonymousPlotCreation,
   plotFieldsFromBody,
@@ -27,7 +25,7 @@ export default async function (fastify, opts) {
       response: {
         [StatusCodes.CREATED]: PlotDetailSchema,
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.string() }),
+        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
@@ -46,61 +44,61 @@ export default async function (fastify, opts) {
     const fingerprint = submissionFingerprint(request.body, fields);
     const replay = (existing) => existing.submissionFingerprint === fingerprint
       ? reply.code(StatusCodes.OK).send(formatPlot(existing))
-      : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: existing.airtableId });
+      : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: existing.id });
     const existing = await findSubmission(fastify.prisma, submissionId);
     if (existing) return replay(existing);
-    const publicId = `pg_${crypto.randomUUID()}`;
     const copied = [];
-    let callbackCompleted = false;
+    let pendingCommitId;
     let record;
     try {
       record = await fastify.prisma.$transaction(async (tx) => {
         const created = await tx.plot.create({
           data: {
-            airtableId: publicId,
             ...fields,
             createdById,
             ...plotNoteAuthorChanges(fields, createdById),
             submissionId,
             submissionFingerprint: submissionId ? fingerprint : undefined,
-            name: fields.name || [fields.streetAddress, publicId].filter(Boolean).join(' · '),
           },
         });
+        if (!fields.name) {
+          const name = [fields.streetAddress, created.id].filter(Boolean).join(' · ');
+          await tx.plot.update({ where: { id: created.id }, data: { name } });
+        }
         await createPlotPlants(tx, created, request.body.plants);
         await createPlotCarers(tx, created.id, request.body.carerUserIds);
         if (Photos !== undefined) {
           await syncPlotPhotos(tx, created.id, Photos, { retainUpload: true, onCopyTarget: (key) => copied.push(key) });
         }
         const details = await reloadPlotDetails(tx, created.id);
-        callbackCompleted = true;
+        pendingCommitId = created.id;
         return details;
       }, { timeout: 60000 });
     } catch (error) {
-      if (!callbackCompleted) {
-        // A failed callback never requests COMMIT, so its copies can be removed.
+      if (!pendingCommitId) {
+        // A callback failure prevents COMMIT, leaving no saved plot that could reference these copies.
         await cleanupPhotoObjects(copied, request.log);
         if (error.code === 'P2002' && submissionId) {
           const winner = await findSubmission(fastify.prisma, submissionId);
           if (winner) return replay(winner);
         }
         if (['NoSuchKey', 'NotFound'].includes(error.name)) {
-          // Another concurrent request may have committed and removed staging.
+          // A concurrent save can remove the staged upload before this attempt copies it.
           const winner = await findSubmission(fastify.prisma, submissionId);
           if (winner) return replay(winner);
           throw new PhotoUploadError('This photo is missing. Reattach it or continue without a photo.', 'Photos');
         }
         throw error;
       }
-      // COMMIT may have succeeded despite losing its acknowledgment. Recover our
-      // own row even for requests without a submission ID before touching files.
+      // A lost COMMIT acknowledgment can leave a saved plot even without a submission ID.
       try {
-        record = await findPlotByPublicId(fastify.prisma, publicId);
+        record = await reloadPlotDetails(fastify.prisma, pendingCommitId);
       } catch (recoveryError) {
-        request.log.warn({ err: recoveryError, publicId }, 'Plot commit recovery could not complete');
+        request.log.warn({ err: recoveryError, plotId: pendingCommitId }, 'Plot commit recovery could not complete');
       }
       if (!record) {
-        // A missing row does not prove rollback: COMMIT may still be in flight.
-        request.log.warn({ err: error, publicId, copied }, 'Plot commit outcome is uncertain; retaining photo objects');
+        // COMMIT may still be in flight, so deleting the copies could break the saved plot's photos.
+        request.log.warn({ err: error, plotId: pendingCommitId, copied }, 'Plot commit outcome is uncertain; retaining photo objects');
         throw error;
       }
     }

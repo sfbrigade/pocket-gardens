@@ -35,14 +35,14 @@ When importing Plots, Plants, or Maintenance Records (default), also requires S3
 npx prisma migrate deploy
 npm run airtable:import:dry   # report only (photo estimates work without DATABASE_URL; set it to refine skip counts)
 npm run airtable:import       # upsert into Postgres; photos → S3 via setAsset
-# Exceptional statuses require reviewed public-ID-to-stage mappings:
+# Exceptional statuses require reviewed Airtable record ID-to-stage mappings:
 npm run airtable:import:dry -- --plot-stage-resolutions=/path/to/resolutions.json
 ```
 
 Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename; public URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
 
 Plot↔Neighborhood is many-to-many (`PlotNeighborhood`) because some Airtable plots link to multiple neighborhoods.
-API plot `id` is the Airtable record id when present; plots created via the API use a synthetic `pg_<uuid>` id. Internal UUIDs are also accepted on GET/PATCH.
+The API returns the Postgres UUID as the public ID for every plot. Existing Airtable record IDs and older synthetic `pg_…` IDs still resolve. Imports match records by `Plot.airtableId`. New app-created plots leave that column null.
 
 ## Plot submission API
 

@@ -1,6 +1,10 @@
 const draftPrefix = (account, plotId) => `pocket-gardens:maintenance:v2:${account}:${plotId}:`;
 export const draftKey = (account, plotId, recordId = 'new') => draftPrefix(account, plotId) + recordId;
 
+export function maintenanceDraftPlotIds (plot, routeId) {
+  return [...new Set([plot.id, routeId, plot.legacyGardenId].filter(Boolean))];
+}
+
 export function readMaintenanceDraft (key) {
   if (!key) return null;
   try {
@@ -16,15 +20,20 @@ export function clearMaintenanceDraft (key, submissionId) {
   } catch {}
 }
 
-export function readMaintenanceEditDrafts (account, plotId) {
-  const prefix = draftPrefix(account, plotId);
+export function readMaintenanceEditDrafts (account, plotIds) {
   try {
-    return Object.keys(window.sessionStorage)
-      .filter((key) => key.startsWith(prefix) && key !== draftKey(account, plotId))
-      .flatMap((key) => {
+    const keys = Object.keys(window.sessionStorage);
+    const drafts = new Map();
+    for (const plotId of plotIds) {
+      const prefix = draftPrefix(account, plotId);
+      const newDraftKey = draftKey(account, plotId);
+      for (const key of keys.filter((key) => key.startsWith(prefix) && key !== newDraftKey)) {
+        const recordId = key.slice(prefix.length);
         const draft = readMaintenanceDraft(key);
-        return draft ? [{ recordId: key.slice(prefix.length), date: draft.date }] : [];
-      });
+        if (draft && !drafts.has(recordId)) drafts.set(recordId, { recordId, date: draft.date });
+      }
+    }
+    return [...drafts.values()];
   } catch { return []; }
 }
 
