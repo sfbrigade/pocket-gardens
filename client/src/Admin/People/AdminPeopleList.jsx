@@ -9,15 +9,15 @@ import Pagination from 'components/Pagination';
 
 function AdminPeopleList () {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { key: locationKey, search: peopleListSearch } = useLocation();
+  const { key: locationKey, search: peopleListQueryString } = useLocation();
   const isHistoryNavigation = useNavigationType() === 'POP';
 
   const page = parseInt(searchParams.get('page') ?? '1', 10);
   const search = searchParams.get('search') ?? '';
-  const peopleListState = { peopleListSearch };
+  const peopleListState = { peopleListQueryString };
   const [draft, setDraft] = useState(null);
 
-  if (draft && (draft.locationKey !== locationKey || draft.submittedSearch !== search)) {
+  if (draft && draft.locationKey !== locationKey) {
     const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
     // Record the new key so the draft clears when Back returns to where typing began.
     setDraft(keepDraft ? { ...draft, locationKey } : null);

@@ -11,7 +11,7 @@ function AdminPersonDetail () {
   const { state: peopleListState } = useLocation();
   const backToPeople = {
     pathname: '/admin/people',
-    search: peopleListState?.peopleListSearch ?? '',
+    search: peopleListState?.peopleListQueryString ?? '',
   };
   const historyPage = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
   const historyPageSize = 25;
