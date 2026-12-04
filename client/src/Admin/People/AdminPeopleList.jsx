@@ -17,9 +17,9 @@ function AdminPeopleList () {
   const peopleListState = { peopleListSearch };
   const [draft, setDraft] = useState(null);
 
-  // A pagination click can carry the draft into a new entry. Back and Forward clear it.
   if (draft && (draft.locationKey !== locationKey || draft.submittedSearch !== search)) {
     const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
+    // Record the new key so the draft clears when Back returns to where typing began.
     setDraft(keepDraft ? { ...draft, locationKey } : null);
   }
   const searchInput = draft?.value ?? search;
