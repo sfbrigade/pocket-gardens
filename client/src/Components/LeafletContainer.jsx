@@ -435,6 +435,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   useEffect(() => {
     if (controls.current) { DomEvent.disableClickPropagation(controls.current); DomEvent.disableScrollPropagation(controls.current); }
   }, []);
+  const legacyGardenId = selectedPlot?.legacyGardenId;
   useEffect(() => {
     if (position && isMapPosition(position)) {
       map.setView([position.latitude, position.longitude], 17);
@@ -447,12 +448,14 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       return;
     }
     if (selectedPlot.id === focusedPlotId.current) return;
-    const saved = !focusedPlotId.current && readExploreView(viewportPlotId);
+    const saved = !focusedPlotId.current && viewportPlotId && (
+      readExploreView(viewportPlotId) ?? readExploreView(legacyGardenId)
+    );
     return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
     });
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, scheduleCamera]);
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, legacyGardenId, scheduleCamera]);
   useEffect(persistView, [persistView]);
   useEffect(() => {
     map.invalidateSize();

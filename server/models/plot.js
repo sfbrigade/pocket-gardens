@@ -231,6 +231,7 @@ export function isUuid (value) {
 }
 
 export async function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
+  if (id.includes('\0')) return null;
   const options = select ? { select } : { include };
   const uuid = id.startsWith(gardenIdPrefix) ? id.slice(gardenIdPrefix.length) : id;
   if (isUuid(uuid)) {

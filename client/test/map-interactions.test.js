@@ -458,7 +458,7 @@ test('map viewport interactions', async (t) => {
     });
   }
 
-  await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
+  await t.test('Browser Back restores a saved viewport after the garden ID changes', async (t) => {
     dom.window.sessionStorage.clear();
     const alias = '11111111-1111-4111-8111-111111111111';
     const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
@@ -480,7 +480,7 @@ test('map viewport interactions', async (t) => {
     await view.navigate(-1);
     await waitFor(() => assert.notStrictEqual(map, originalMap));
     await waitFor(() => assert.equal(get.mock.calls.length, 1));
-    await interact(() => reload.resolve({ data: plot }));
+    await interact(() => reload.resolve({ data: { ...plot, id: `pg_${alias}`, legacyGardenId: plot.id } }));
     await waitFor(() => assert.equal(map.getZoom(), 16));
     assert.ok(map.getCenter().equals(center, 0.00002));
   });

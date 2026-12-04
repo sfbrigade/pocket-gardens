@@ -109,11 +109,11 @@ test('/api/plots', async (t) => {
     assert.strictEqual(response.statusCode, StatusCodes.NOT_FOUND);
   });
 
-  await t.test('GET /:id returns 404 for non-UUID 36-char strings', async () => {
-    const response = await app.inject({
-      url: '/api/plots/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
-    });
-    assert.strictEqual(response.statusCode, StatusCodes.NOT_FOUND);
+  await t.test('GET /:id returns 404 for malformed IDs', async () => {
+    for (const id of ['xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'recPlotAlpha%00']) {
+      const response = await app.inject({ url: `/api/plots/${id}` });
+      assert.strictEqual(response.statusCode, StatusCodes.NOT_FOUND);
+    }
   });
 
   await t.test('GET /:id returns a plot by internal UUID', async () => {
