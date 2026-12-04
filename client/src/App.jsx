@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import './App.css';
+import './GardenForms.css';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';

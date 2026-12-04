@@ -218,12 +218,12 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }[status] || 'Unable to save garden details. Try again.';
 
   return (
-    <Container size='sm' py='md'>
+    <Container size='sm' py='md' className='garden-form'>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={form.onSubmit(save)}>
         <Stack>
           <Title order={1}>Edit garden details</Title>
-          <Text>{plot['Pocket Garden Name'] || 'Pocket garden'} · {plot.id}</Text>
+          <div className='garden-form-identity'><Text fw={700}>{plot['Pocket Garden Name'] || 'Pocket garden'}</Text><Text className='garden-id'>{plot.id}</Text></div>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}
@@ -237,7 +237,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
               </List>
             </Alert>
           )}
-          <Fieldset variant='unstyled' disabled={saving || unavailable}>
+          <Fieldset className='garden-form-section' legend='Garden information' disabled={saving || unavailable}>
             <Stack>
               {Object.hasOwn(baseline, 'Pocket Garden Name') && <TextInput label={fieldLabels['Pocket Garden Name']} {...form.getInputProps('Pocket Garden Name')} />}
               {Object.hasOwn(baseline, 'Location Description') && <Textarea label={fieldLabels['Location Description']} autosize minRows={2} {...form.getInputProps('Location Description')} />}
@@ -247,7 +247,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
               ))}
             </Stack>
           </Fieldset>
-          <Group>
+          <Group className='garden-form-actions'>
             <Button type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
               ? <Button component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>

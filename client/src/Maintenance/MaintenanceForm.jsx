@@ -291,12 +291,16 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   // dates. Apply the current date limit when selecting a new value.
   const dateUnchanged = editing && draft.date === draft.baseline.date;
   return (
-    <Container size='sm' py='md'>
+    <Container size='sm' py='md' className='garden-form'>
       {refreshGuard}
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
           <Title order={2}>{editing ? 'Edit update' : 'Add an update'}</Title>
-          <Alert color='green'>Updating {garden.data['Pocket Garden Name'] || 'Pocket garden'} · {plotId}</Alert>
+          <div className='garden-form-identity'>
+            <Text size='sm' c='dimmed'>Updating</Text>
+            <Text fw={700}>{garden.data['Pocket Garden Name'] || 'Pocket garden'}</Text>
+            <Text className='garden-id'>{garden.data.id || plotId}</Text>
+          </div>
           {!eligible && <Alert>This garden is not accepting new updates.{draft.attempt && ' Retry the prior save to check whether it succeeded.'}</Alert>}
           {paused && <Text>This garden is paused. You can record observations, notes, and photos.</Text>}
           {hasPausedWork && (
@@ -308,11 +312,21 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           {storageError && <Alert color='yellow'>This browser could not store your draft. Make browser storage available and try saving again.</Alert>}
           {(garden.isRefetchError || capabilities.isRefetchError) && <Alert color='yellow'>Unable to refresh the garden or update access. <Button variant='subtle' onClick={() => { if (garden.isRefetchError) garden.refetch(); if (capabilities.isRefetchError) capabilities.refetch(); }}>Retry refresh</Button></Alert>}
           <TextInput type='date' label='When did this happen?' required={!editing || !!draft.baseline.date} max={dateUnchanged ? undefined : today} disabled={locked} {...form.getInputProps('date')} />
-          {!quick && !paused && <Checkbox.Group label='What did you do?' {...form.getInputProps('activity')}><Stack gap='xs'>{[...new Set([...capabilities.data.activities, ...draft.activity])].map((activity) => <Checkbox key={activity} label={activity} value={activity} disabled={locked} />)}</Stack></Checkbox.Group>}
+          {!quick && !paused && (
+            <Checkbox.Group label='What did you do?' {...form.getInputProps('activity')}>
+              <div className='garden-choice-grid'>
+                {[...new Set([...capabilities.data.activities, ...draft.activity])].map((activity) => (
+                  <Checkbox key={activity} label={activity} value={activity} disabled={locked} />
+                ))}
+              </div>
+            </Checkbox.Group>
+          )}
           {!quick && !paused && (draft.activity.includes('Planted') || draft.plants.length > 0) && <MaintenancePlants plants={draft.plants} disabled={locked} onChange={(plants) => setFieldValue('plants', plants)} />}
           {!quick && (
             <Checkbox.Group label='What did you see?' value={draft.observations} disabled={locked} onChange={(observations) => setFieldValue('observations', (previous) => selectObservations(previous, observations))}>
-              <Stack gap='xs'>{capabilities.data.observations.map((observation) => <Checkbox key={observation} label={observation} value={observation} />)}</Stack>
+              <div className='garden-choice-grid'>
+                {capabilities.data.observations.map((observation) => <Checkbox key={observation} label={observation} value={observation} />)}
+              </div>
             </Checkbox.Group>
           )}
           {draft.uploadsPending && <Alert color='yellow'>A previous photo upload was interrupted. Reattach unfinished photos or continue without them.</Alert>}
@@ -321,7 +335,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           {!quick && <Textarea label='Anything to add?' disabled={locked} {...form.getInputProps('notes')} autosize minRows={3} />}
           {editing && conflicted && <Alert color='yellow'>Your draft has been preserved. <Button type='button' variant='subtle' loading={reloading} onClick={loadLatest}>Load latest update</Button></Alert>}
           {error && <Alert color='red' role='alert'>{error}{draft.attempt && !conflicted && <Text size='sm'>Retry sends the same attempted update. Review garden history if you no longer want to retry.</Text>}</Alert>}
-          <Group><Button type='submit' loading={saving} disabled={!canSubmit}>{draft.attempt ? 'Try again' : editing ? 'Save changes' : 'Add this update'}</Button><Button variant='subtle' disabled={saving} onClick={cancel}>Cancel</Button><Button variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>Discard local draft</Button></Group>
+          <Group className='garden-form-actions'><Button type='submit' loading={saving} disabled={!canSubmit}>{draft.attempt ? 'Try again' : editing ? 'Save changes' : 'Add this update'}</Button><Button variant='subtle' disabled={saving} onClick={cancel}>Cancel</Button><Button variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>Discard local draft</Button></Group>
         </Stack>
       </form>
     </Container>

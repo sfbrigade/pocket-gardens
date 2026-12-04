@@ -1,0 +1,93 @@
+.site-main:has(.garden-form) {
+  background: var(--garden-ground);
+}
+
+.garden-form {
+  --mantine-color-dimmed: var(--garden-muted);
+  color: var(--garden-ink);
+}
+
+.garden-form h1, .garden-form h2 {
+  font-family: var(--garden-display-font);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+.garden-form-section, .garden-form-identity, .garden-form-photos {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--garden-surface);
+}
+
+.garden-form-section legend {
+  padding-inline: 6px;
+  color: var(--garden-ink);
+  font-weight: 700;
+}
+
+.garden-form-identity, .garden-form-review {
+  background: var(--garden-tint);
+  overflow-wrap: anywhere;
+}
+
+.garden-form :is(input:not([type='file'], [type='checkbox'], [type='hidden']), textarea) {
+  min-height: var(--garden-tap);
+  font-size: 1rem;
+}
+
+.garden-form :is(input:not([type='checkbox']), textarea):focus-visible,
+.garden-form :is(a, button, input[type='checkbox']):focus-visible {
+  outline: 2px solid var(--garden-accent);
+  outline-offset: 2px;
+}
+
+.garden-form-actions {
+  padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--garden-line);
+}
+
+.garden-form-actions button, .garden-form-actions a,
+.garden-form-photos button, .garden-form-location {
+  min-height: var(--garden-tap);
+  white-space: normal;
+}
+
+.garden-form-actions button[type='submit'] {
+  flex: 1 1 155px;
+}
+
+.garden-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.garden-choice-grid .mantine-Checkbox-body {
+  height: 100%;
+  min-width: 0;
+  align-items: center;
+  padding-inline-start: 10px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-md);
+}
+
+.garden-choice-grid .mantine-Checkbox-body:has(input:checked) {
+  border-color: var(--garden-accent);
+  background: var(--garden-accent-soft);
+}
+
+.garden-choice-grid .mantine-Checkbox-labelWrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.garden-choice-grid .mantine-Checkbox-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--garden-tap);
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
