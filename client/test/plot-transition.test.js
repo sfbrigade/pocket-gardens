@@ -11,7 +11,6 @@ const transition = { stage: 'preparing', expectedStage: 'potential' };
 test('garden stage changes are distinct from visits and recover from stale or lost responses', async (t) => {
   const { Api, dom, mount } = await setupPlotTests(t);
   const doc = dom.window.document;
-  const matchMedia = dom.window.matchMedia;
   const queryData = [[['plot', garden.id], garden]];
   const mountGarden = (t, user = admin, queries = queryData) => mount(t, { initialEntry: gardenPath, user, showHome: true, queryData: queries });
 
@@ -22,9 +21,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await interact(() => confirm.click());
   }
 
-  await t.test('a contributor records a visit and an administrator moves the same site in the mobile drawer', async (t) => {
-    dom.window.matchMedia = (media) => ({ ...matchMedia(media), matches: media === '(max-width: 48em)' });
-    t.after(() => { dom.window.matchMedia = matchMedia; });
+  await t.test('a contributor records a visit and an administrator moves the same site in garden details', async (t) => {
     let plot = garden;
     const visits = [];
     t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
@@ -44,9 +41,9 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     const { data: capabilities } = await Api.maintenance.capabilities();
     const member = { ...admin, id: 'contributor', isAdmin: false };
     const contributor = await mountGarden(t, member, [...queryData, [['maintenance-capabilities', member.id], { ...capabilities, canManage: false }]]);
-    await waitFor(() => assert.match(doc.querySelector('[role="dialog"]')?.textContent || '', /Potential site/));
+    await waitFor(() => assert.match(doc.querySelector('.explore-details')?.textContent || '', /Potential site/));
     assert.doesNotMatch(doc.body.textContent, /Edit garden details|Move to Preparing/);
-    await contributor.click('Updates');
+    await contributor.click('History');
     await contributor.click('Add an update');
     const watered = await waitFor(() => contributor.field('Watered'));
     await interact(() => watered.click());
@@ -69,7 +66,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     assert.equal(patch.mock.calls.length, 1);
     assert.equal(visits.length, 1);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(admin.id, garden.id)), visitDraft);
-    await staff.click('Updates');
+    await staff.click('History');
     staff.button('Resume update draft');
     await waitFor(() => assert.equal(doc.querySelectorAll('article').length, 1));
   });
@@ -91,7 +88,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     assert.doesNotMatch(view.container.textContent, /Move to Preparing/);
     assert.equal(patch.mock.calls.length, 1);
     await interact(() => onlineManager.setOnline(true));
-    await view.click('Updates');
+    await view.click('History');
     await view.click('Info');
     await waitFor(() => view.button('Check garden stage'));
     assert.doesNotMatch(view.container.textContent, /Move to Preparing/);

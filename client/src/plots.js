@@ -68,7 +68,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
     predicate: ({ queryKey, state }) => queryKey.length === 2 && (ids.has(queryKey[1]) || state.data?.id === plot.id),
   };
   const changes = Object.fromEntries(fields.map((field) => [field, plot[field]]));
-  const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
+  const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
   const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => queryKey.length === 2 && typeof queryKey[1] === 'object' };
   const queries = affectsMap ? [detail, viewports, { queryKey: explorePlotsKey }] : [detail];

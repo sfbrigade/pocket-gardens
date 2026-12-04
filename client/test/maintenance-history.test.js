@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 
-test('garden history loads on the Updates tab and preserves the selected garden', async (t) => {
+test('garden history loads on the History tab and preserves the selected garden', async (t) => {
   const { Api, dom, mount } = await setupPlotTests(t);
   await t.test('tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
@@ -11,7 +11,7 @@ test('garden history loads on the Updates tab and preserves the selected garden'
     const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotAlpha', search: '?source=map', state: { created: true } }, showHome: true, queryData: [[['plot', plot.id], plot]] });
     assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls.length, 0);
-    await view.click('Updates');
+    await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
     assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls[0].arguments[0].plotId, plot.id);

@@ -1,19 +1,18 @@
 import { Link } from 'react-router';
-import { Burger, Container, Group, Title } from '@mantine/core';
+import { Burger, Group, Text } from '@mantine/core';
 
 import NavigationLinks from './NavigationLinks';
 
-function Header ({ opened, close, toggle }) {
+function Header ({ opened, close, toggle, siteTitle }) {
   return (
-    <Container h='100%'>
-      <Group h='100%' align='center' justify='space-between'>
-        <Link to='/' onClick={close}>
-          <Title size='xl'>Pocket Gardens</Title>
-        </Link>
-        <NavigationLinks close={close} />
-        <Burger aria-label={opened ? 'Close navigation' : 'Open navigation'} opened={opened} onClick={toggle} hiddenFrom='md' size='sm' />
+    <Group className='site-header' h='100%' align='center' justify='space-between' wrap='nowrap'>
+      <Group gap='sm' wrap='nowrap' className='site-brand'>
+        <Link className='site-wordmark' to='/' onClick={close}>{siteTitle}</Link>
+        {siteTitle === 'Pocket Gardens' && <Text className='site-place' visibleFrom='lg'>San Francisco</Text>}
       </Group>
-    </Container>
+      <NavigationLinks close={close} />
+      <Burger aria-label={opened ? 'Close navigation' : 'Open navigation'} opened={opened} onClick={toggle} hiddenFrom='md' size='sm' className='site-burger' />
+    </Group>
   );
 }
 

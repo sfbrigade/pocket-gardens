@@ -1,25 +1,24 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Group, Paper, Stack, Text } from '@mantine/core';
+import { Button, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { MapContainer } from 'react-leaflet/MapContainer';
 import { TileLayer } from 'react-leaflet/TileLayer';
+import { ZoomControl } from 'react-leaflet/ZoomControl';
 import { Marker } from 'react-leaflet/Marker';
 import { Circle } from 'react-leaflet/Circle';
 import { CircleMarker } from 'react-leaflet/CircleMarker';
 import { Popup } from 'react-leaflet/Popup';
 import { useMap, useMapEvents } from 'react-leaflet/hooks';
-import { DomEvent, Icon, latLng, latLngBounds, Popup as LeafletPopup } from 'leaflet';
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerIconRetina from 'leaflet/dist/images/marker-icon-2x.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+import { DivIcon, DomEvent, latLng, latLngBounds, Popup as LeafletPopup } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition, SAN_FRANCISCO_BOUNDS } from '../map-location';
 import { currentMapView, isMapView, readExploreView, saveExploreView } from '../map-view';
+import GardenIdentity from './GardenIdentity';
 import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
 
 const defaultCenter = [37.7749, -122.4194];
@@ -40,17 +39,15 @@ function viewportBounds (map) {
   if (Object.values(bounds).every(Number.isFinite) && bounds.north >= bounds.south && bounds.east >= bounds.west) return bounds;
 }
 
-const gardenIcon = new Icon({
-  iconUrl: markerIcon,
-  iconRetinaUrl: markerIconRetina,
-  shadowUrl: markerShadow,
-  iconSize: [25, 41],
-  iconAnchor: [12, 41],
-  popupAnchor: [1, -34],
-  shadowSize: [41, 41],
+const gardenIcon = new DivIcon({
+  className: 'garden-pin',
+  html: '<span class="garden-pin-dot"></span>',
+  iconSize: [44, 44],
+  iconAnchor: [22, 22],
+  popupAnchor: [0, -15],
 });
 
-const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
+const PlotMarker = memo(function PlotMarker ({ plot, selected, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
   const map = useMap();
   const marker = useRef(null);
   const name = plotDisplayName(plot);
@@ -60,10 +57,12 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
       element.dataset.exploreResult = plot.id;
       // React Leaflet only applies these labels when the icon is created.
       element.title = name;
-      element.alt = name;
+      element.dataset.stage = plot.stage ?? '';
+      element.dataset.selected = selected ? 'true' : 'false';
+      element.setAttribute('aria-label', `${name} · ${plotStageLabel(plot.stage)}`);
       restoreFocus?.(element);
     }
-  }, [name, plot.id, restoreFocus]);
+  }, [name, plot.id, plot.stage, selected, restoreFocus]);
 
   const detailsLink = plotLink?.(plot.id);
   return (
@@ -72,19 +71,17 @@ const PlotMarker = memo(function PlotMarker ({ plot, plotLink, restoreFocus, onO
       position={[plot.Latitude, plot.Longitude]}
       icon={gardenIcon}
       title={name}
-      alt={name}
       eventHandlers={{ popupopen: () => onOpenPopup?.(plot), popupclose: () => onClosePopup?.(plot.id) }}
     >
-      <Popup>
-        <strong>{name}</strong>
-        <div>Stage: {plotStageLabel(plot.stage)}</div>
+      <Popup className='garden-map-preview' minWidth={Math.max(42, Math.min(240, map.getSize().x - 72))} maxWidth={270}>
+        <GardenIdentity plot={plot} preview />
         {detailsLink && (
           <Button
             component={Link} {...detailsLink} onClick={(event) => {
               const camera = detailsLink.replace ? { ...currentMapView(map), size: map.getSize() } : undefined;
               detailsLink.onClick?.(event, { camera });
             }}
-            size='compact-sm' mt='xs' color='blue.8' styles={{ root: { color: 'var(--button-color)' } }}
+            size='sm' fullWidth mt='sm'
           >
             View garden details
           </Button>
@@ -164,7 +161,7 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   return (
     <>
       {visiblePlots.map((plot) => (
-        <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
+        <PlotMarker key={plot.id} plot={plot} selected={plot.id === selectedPlot?.id} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpenPopup={setOpenPlot} onClosePopup={closePopup} />
       ))}
       <div role='status' aria-live='polite' className='map-status' hidden={!status}>{status}</div>
     </>
@@ -440,6 +437,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       map.setView([position.latitude, position.longitude], 17);
       return;
     }
+    if (selectedPlot?.id && selectedPlot.id !== focusedPlotId.current) map.closePopup();
     const latitude = selectedPlot?.Latitude;
     const longitude = selectedPlot?.Longitude;
     if (!isMapPosition({ latitude, longitude })) {
@@ -460,7 +458,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   useEffect(() => () => { cancelLocation(); map.stopLocate(); }, [cancelLocation, map]);
   const locate = (
     <Button
-      size='compact-md' disabled={disabled} loading={locating} variant='light' onClick={() => {
+      size='sm' disabled={disabled} loading={locating} variant='default' onClick={() => {
         locationRequested.current = true;
         setLocating(true);
         setMessage('Finding your location…');
@@ -488,11 +486,11 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
         </Paper>
       )}
       {exploreControls && createPortal(
-        <Group gap='xs' px='md' py='xs'>
-          {locate}
+        <>
+          <div className='explore-map-locate'>{locate}</div>
           {onListArea && (
             <Button
-              size='compact-md' variant='default' disabled={locating} onClick={() => {
+              size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
                 map.invalidateSize({ animate: false });
                 const bounds = viewportBounds(map);
                 if (bounds) onListArea(bounds);
@@ -501,9 +499,8 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
               List this map area
             </Button>
           )}
-          {onCreatePlot && <Text size='sm'>Double-click empty map space to start a garden here.</Text>}
-          {locationStatus}
-        </Group>, exploreControls
+          {locationStatus && <div className='explore-location-status'>{locationStatus}</div>}
+        </>, exploreControls
       )}
       {userLocation && (
         <>
@@ -540,7 +537,7 @@ function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId,
     <>
       {searchPlots === undefined
         ? <PlotMarkers selectedPlot={selectedPlot} plotLink={plotLink} focusId={focusId} restoreFocus={restoreFocus} />
-        : withSelectedPin(searchPlots ?? [], selectedPlot).map((plot) => <PlotMarker key={plot.id} plot={plot} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
+        : withSelectedPin(searchPlots ?? [], selectedPlot).map((plot) => <PlotMarker key={plot.id} plot={plot} selected={plot.id === selectedPlot?.id} plotLink={plotLink} restoreFocus={plot.id === focusId ? restoreFocus : undefined} />)}
       <MapSelection {...selection} selectedPlot={selectedPlot} scheduleCamera={camera.schedule} rememberLocation={rememberLocation} />
     </>
   );
@@ -557,12 +554,15 @@ function LeafletContainer ({ mode = 'explore', ...props }) {
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
       scrollWheelZoom
+      zoomControl={false}
       style={{ height: '100%', width: '100%' }}
     >
       <TileLayer
+        className='garden-basemap'
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
       />
+      <ZoomControl position={mode === 'pick' ? 'topleft' : 'topright'} />
       <MapContents mode={mode} {...props} />
     </MapContainer>
   );

@@ -1,0 +1,524 @@
+.explore-page {
+  --mantine-color-dimmed: var(--garden-muted);
+  display: flex;
+  height: calc(100dvh - var(--app-shell-header-offset, 0px));
+  min-height: 320px;
+  background: var(--garden-ground);
+  color: var(--garden-ink);
+}
+
+.explore-content, .explore-browse, .explore-details, .explore-map-frame {
+  min-width: 0;
+  min-height: 0;
+}
+
+.explore-content, .explore-browse {
+  display: flex;
+  flex: 1;
+}
+
+.explore-content {
+  flex-direction: column;
+}
+
+.explore-browse, .explore-details {
+  flex-direction: column;
+  background: var(--garden-surface);
+}
+
+.explore-browse {
+  flex: 0 0 auto;
+}
+
+.explore-page[data-view='list'] .explore-browse {
+  flex: 1;
+}
+
+.explore-page[data-detail] .explore-content {
+  display: none;
+}
+
+.explore-page :focus-visible {
+  outline: 2px solid var(--garden-accent);
+  outline-offset: 2px;
+}
+
+.explore-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--garden-line-soft);
+}
+
+.explore-search {
+  display: flex;
+  flex: 1 1 min(140px, 100%);
+  min-width: 0;
+  align-items: stretch;
+}
+
+.explore-search-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.explore-search-input input {
+  height: 44px;
+  min-height: 44px;
+  padding-inline: 10px 4px;
+  border-color: var(--garden-line-strong);
+  border-radius: var(--mantine-radius-md) 0 0 var(--mantine-radius-md);
+  background: var(--garden-tint);
+  color: var(--garden-ink);
+  font-size: 1rem;
+}
+
+.explore-search-input input::placeholder {
+  color: var(--garden-muted);
+}
+
+.explore-search-input input:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.explore-search .explore-search-submit {
+  height: 44px;
+  width: 44px;
+  padding: 0;
+  margin-inline-start: -1px;
+  border-color: var(--garden-line-strong);
+  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) 0;
+  background: var(--garden-tint);
+  color: var(--garden-ink);
+}
+
+.garden-search-icon {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  margin: -3px 3px 0 0;
+  border: 1.8px solid currentColor;
+  border-radius: 50%;
+}
+
+.garden-search-icon::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 2px;
+  top: 10px;
+  left: 9px;
+  background: currentColor;
+  transform: rotate(45deg);
+  transform-origin: left;
+}
+
+.explore-view-toggle {
+  padding: 3px;
+  background: var(--garden-tint);
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-md);
+}
+
+.explore-view-toggle button {
+  height: 36px;
+  padding-inline: 8px;
+  color: var(--garden-muted);
+}
+
+.explore-view-toggle button[aria-pressed='true'] {
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: 0 1px 3px #16201a1c;
+}
+
+.explore-search-actions {
+  flex-basis: 100%;
+}
+
+.explore-create, .garden-result-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: var(--garden-ink);
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--garden-surface);
+  padding: 14px;
+}
+
+.explore-create {
+  align-items: center;
+  margin: 12px 14px 4px;
+  border-style: dashed;
+  border-color: var(--garden-line-strong);
+}
+
+.explore-create strong, .explore-create small {
+  display: block;
+}
+
+.explore-create small {
+  font-size: .875rem;
+  color: var(--garden-muted);
+}
+
+.explore-create-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 30px;
+  height: 30px;
+  color: var(--garden-stage-potential);
+  background: #f0e8ce;
+  border-radius: var(--mantine-radius-sm);
+  font-size: 1.25rem;
+}
+
+.garden-chevron {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  align-self: center;
+  margin-inline-start: auto;
+  border-block-start: 1.5px solid var(--garden-muted);
+  border-inline-end: 1.5px solid var(--garden-muted);
+  transform: rotate(45deg);
+}
+
+.explore-create:hover, .garden-result-card:hover {
+  background: var(--garden-tint);
+  text-decoration: none;
+}
+
+.explore-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: 4px 14px 16px;
+}
+
+.explore-gardens, .garden-plant-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.explore-result-status {
+  padding: 8px 14px;
+  color: var(--garden-muted);
+}
+
+.explore-pagination[data-single-page]:not(:focus-within) {
+  display: none;
+}
+
+.explore-map-frame {
+  flex: 1;
+  position: relative;
+  margin: 12px 14px 14px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+.explore-map-result-status {
+  position: absolute;
+  z-index: 2;
+  bottom: 26px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--garden-surface);
+  box-shadow: var(--garden-shadow);
+}
+
+.garden-summary {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 12px;
+}
+
+.garden-summary-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.garden-summary-name {
+  font-weight: 700;
+  margin: 0;
+}
+
+.garden-summary-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+
+.garden-id, .garden-summary-location {
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.garden-summary-location {
+  color: var(--garden-muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.garden-stage {
+  background: var(--garden-tint);
+  color: var(--garden-muted);
+  text-transform: none;
+  padding-inline: 8px;
+  height: 24px;
+  font-size: .75rem;
+  flex-shrink: 0;
+}
+
+.garden-stage[data-stage='active'] { background: var(--garden-accent-soft); color: var(--garden-accent-deep); }
+.garden-stage[data-stage='potential'] { background: #f0e8ce; color: #654f19; }
+.garden-stage[data-stage='preparing'] { background: #dce8ee; color: #244e68; }
+
+.garden-photo {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  color: var(--garden-accent);
+  background: var(--garden-tint);
+  border-radius: var(--mantine-radius-md);
+}
+
+.garden-photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.garden-photo[data-hero] {
+  width: 100%;
+  height: 190px;
+  border-radius: 0;
+}
+
+.garden-leaf {
+  position: relative;
+  width: 19px;
+  height: 12px;
+  border: 1.7px solid currentColor;
+  border-radius: 90% 12% 90% 12%;
+  transform: rotate(-24deg);
+}
+
+.garden-leaf::after {
+  content: '';
+  position: absolute;
+  width: 70%;
+  height: 1.5px;
+  left: 1px;
+  top: 55%;
+  background: currentColor;
+  transform: rotate(-12deg);
+}
+
+.garden-photo[data-hero] .garden-leaf {
+  transform: rotate(-24deg) scale(1.45);
+  opacity: .7;
+}
+
+.explore-details {
+  display: flex;
+  flex: 1;
+}
+
+.garden-detail-toolbar {
+  padding: 8px 14px;
+  background: var(--garden-surface);
+  border-bottom: 1px solid var(--garden-line-soft);
+}
+
+.garden-detail-toolbar button, .garden-detail-toolbar a,
+.garden-detail-tabs button, .garden-detail-actions a {
+  min-height: var(--garden-tap);
+}
+
+.garden-detail-toolbar .garden-back,
+.garden-detail-links button, .garden-detail-links a {
+  color: var(--garden-ink);
+  padding-inline: 7px;
+}
+
+.garden-back span[aria-hidden] {
+  margin-inline-end: 5px;
+  font-size: 1.6em;
+  line-height: 1;
+}
+
+.garden-share-panel {
+  width: 100%;
+  padding: 4px 0 6px;
+}
+
+.garden-detail-scroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.garden-detail-identity, .garden-detail-message {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.garden-detail-identity h2 {
+  font-size: 1.625rem;
+  margin-bottom: 8px;
+}
+
+.garden-detail-tabs {
+  --tabs-color: var(--garden-accent);
+  padding-top: 12px;
+}
+
+.garden-detail-tabs button[aria-selected='true'] {
+  color: var(--garden-accent-deep);
+  border-block-end-color: var(--garden-accent);
+  font-weight: 700;
+}
+
+.garden-detail-tabs button:hover {
+  background: var(--garden-tint);
+}
+
+.garden-detail-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.garden-detail-section, .garden-history-entry, .garden-history-caption {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.garden-detail-section + .garden-detail-section, .garden-history-entry + .garden-history-entry {
+  border-top: 1px solid var(--garden-line-soft);
+}
+
+.garden-detail-section h3, .garden-care-note h3 {
+  font-size: 1.125rem;
+  margin-bottom: 10px;
+}
+
+.garden-care-note {
+  margin: 18px 20px 4px;
+  padding: 14px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--garden-tint);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.garden-facts {
+  margin: 0;
+}
+
+.garden-facts > div {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px;
+}
+
+.garden-facts > div + div, .garden-plant-list > li + li {
+  border-top: 1px solid var(--garden-line-soft);
+}
+
+.garden-facts dt {
+  color: var(--garden-muted);
+}
+
+.garden-facts dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.garden-reference-photos {
+  margin-top: 12px;
+}
+
+.garden-plant-list > li {
+  padding: 9px 0;
+}
+
+.garden-history-photos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.garden-history-photos a {
+  display: block;
+  border-radius: var(--mantine-radius-md);
+  overflow: hidden;
+  background: var(--garden-tint);
+}
+
+.garden-history-photos img {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.garden-detail-actions {
+  flex: 0 0 auto;
+  padding: 9px 14px calc(9px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--garden-line);
+}
+
+.garden-detail-actions a {
+  flex: 1 1 auto;
+}
+
+@media (min-width: 60em) {
+  .explore-content {
+    flex-direction: row;
+  }
+
+  .explore-page[data-detail] .explore-content {
+    display: flex;
+  }
+
+  .explore-details, .explore-page[data-view='map'] .explore-browse {
+    flex: 0 0 clamp(450px, 39vw, 580px);
+    border-inline-end: 1px solid var(--garden-line);
+  }
+
+  .explore-page[data-view='list'] .explore-browse {
+    max-width: 760px;
+  }
+
+  .explore-map-frame {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .explore-view-toggle button {
+    padding-inline: 12px;
+  }
+}

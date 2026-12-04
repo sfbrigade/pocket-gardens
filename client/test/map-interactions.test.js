@@ -35,7 +35,7 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(zoomEnded.mock.calls.length, 1));
     await interact(() => wheelZoom(container));
     await waitFor(() => assert.ok(container.querySelector('.leaflet-zoom-anim')));
-    await view.click('Create a garden');
+    await view.click('Start a Pocket Garden');
     assert.equal(view.path, '/plots/new');
     await interact(() => delay(300));
     assert.equal(zoomEnded.mock.calls.length, 1);
@@ -47,7 +47,7 @@ test('map viewport interactions', async (t) => {
     const container = await waitFor(() => view.container.querySelector('.leaflet-container') || assert.fail('Map did not load'));
     await interact(() => {
       wheelZoom(container);
-      view.button('Create a garden').click();
+      view.button('Start a Pocket Garden').click();
     });
     assert.equal(view.path, '/plots/new');
     await interact(() => delay(100));
@@ -168,13 +168,13 @@ test('map viewport interactions', async (t) => {
       const selectedMarker = () => Object.values(map?._layers ?? {}).find((layer) => layer instanceof Marker && layer.getElement()?.dataset.exploreResult === 'fresh');
       await waitFor(() => assert.ok(selectedMarker()));
       await interact(() => selectedMarker().openPopup());
-      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Stage: Potential site/);
+      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Potential site/);
       await view.click('View garden details');
       await waitFor(() => assert.match(view.container.querySelector('aside').textContent, /Preparing/));
 
       await interact(() => selectedMarker().openPopup());
-      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Stage: Preparing/);
-      assert.equal(selectedMarker().getElement().alt, 'Current name');
+      assert.match(view.container.querySelector('.leaflet-popup').textContent, /Preparing/);
+      assert.equal(selectedMarker().getElement().getAttribute('aria-label'), 'Current name · Preparing');
       assert.equal(selectedMarker().getElement().title, 'Current name');
     });
   }
@@ -247,7 +247,7 @@ test('map viewport interactions', async (t) => {
     ];
     t.mock.method(Api.plots, 'index', async () => ({ data: gardens, headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
-    const waitForPins = () => waitFor(() => assert.equal(view.container.querySelectorAll('img[data-explore-result]').length, 2));
+    const waitForPins = () => waitFor(() => assert.equal(view.container.querySelectorAll('.garden-pin[data-explore-result]').length, 2));
     await waitForPins();
     await waitFor(() => assert.equal(map.getMinZoom(), 10));
     await interact(() => map.setView([37.775, -122.49], 17, { animate: false }));
@@ -444,7 +444,7 @@ test('map viewport interactions', async (t) => {
       const center = map.getCenter();
       assert.equal(dom.window.sessionStorage.length, 0, 'ordinary map movements do not persist a maintenance viewport');
 
-      await view.click('Updates');
+      await view.click('History');
       const originalMap = map;
       await view.click('Add an update');
       await view.click('Cancel');
@@ -601,11 +601,11 @@ test('map viewport interactions', async (t) => {
     assert.equal(map.doubleClickZoom.enabled(), true);
     await interact(() => map.getContainer().dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true, cancelable: true })));
     assert.equal(view.path, '/');
-    assert.doesNotMatch(view.container.textContent, /Create a garden/);
+    assert.doesNotMatch(view.container.textContent, /Start a Pocket Garden/);
 
     await interact(() => view.client.setQueryData(['plots', 'capabilities'], { canCreatePlot: true }));
     await waitFor(() => assert.equal(map.doubleClickZoom.enabled(), false));
-    assert.ok(view.button('Create a garden'));
+    assert.ok(view.button('Start a Pocket Garden'));
     for (const [lat, lng] of [[37.70799, -122.43], [37.83301, -122.43], [37.77, -122.51501], [37.77, -122.35499]]) {
       await interact(() => map.fire('dblclick', { latlng: { lat, lng } }));
       assert.equal(view.path, '/');
@@ -629,7 +629,7 @@ test('map viewport interactions', async (t) => {
     dom.window.sessionStorage.clear();
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
-    await view.click('Create a garden');
+    await view.click('Start a Pocket Garden');
     await waitFor(() => assert.equal(view.path, '/plots/new'));
     assert.match(view.container.textContent, /A map pin is required/);
   });
