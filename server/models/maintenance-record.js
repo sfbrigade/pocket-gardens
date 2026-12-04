@@ -6,7 +6,6 @@ import { z } from 'zod';
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
-import { formatGardenId, GardenIdSchema } from '#models/plot.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
 const PlantQuantitySchema = z.number().int().positive().max(2147483647);
@@ -57,7 +56,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   id: z.string().uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
-  gardenId: GardenIdSchema.nullable(),
+  gardenId: z.uuid().nullable(),
   version: z.number().int(),
   editedAt: z.iso.datetime().nullable(),
   date: DateSchema.nullable(),
@@ -112,7 +111,7 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 export const MaintenanceRecordListQuerySchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
-  plotId: z.union([z.uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), GardenIdSchema]).optional(),
+  plotId: z.union([z.uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
   volunteerId: z.string().uuid().optional(),
   from: DateSchema.optional(),
   to: DateSchema.optional(),
@@ -174,7 +173,7 @@ export function formatMaintenanceRecord (record) {
   return {
     id: record.id,
     observations: record.observations,
-    gardenId: record.plotId ? formatGardenId(record.plotId) : null,
+    gardenId: record.plotId,
     credit: maintenanceCredit(record),
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,

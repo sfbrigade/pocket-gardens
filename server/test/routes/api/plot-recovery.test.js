@@ -225,7 +225,7 @@ test('plot submission recovery', async (t) => {
     const payload = { ...draft(), Photos: [filename] };
     const response = await create(payload);
     assert.equal(response.statusCode, 201);
-    assert.ok(await prisma.plot.findUnique({ where: { id: response.json().id.slice(3) } }));
+    assert.ok(await prisma.plot.findUnique({ where: { id: response.json().id } }));
     assert.equal((await create(payload)).statusCode, 200);
   });
 });

@@ -2,8 +2,7 @@ const draftPrefix = (account, plotId) => `pocket-gardens:maintenance:v2:${accoun
 export const draftKey = (account, plotId, recordId = 'new') => draftPrefix(account, plotId) + recordId;
 
 export function maintenanceDraftPlotIds (plot, routeId) {
-  const uuid = plot.id.startsWith('pg_') ? plot.id.slice(3) : plot.id;
-  return [...new Set([plot.id, routeId, plot.legacyGardenId, uuid].filter(Boolean))];
+  return [...new Set([plot.id, routeId, plot.legacyGardenId].filter(Boolean))];
 }
 
 export function readMaintenanceDraft (key) {

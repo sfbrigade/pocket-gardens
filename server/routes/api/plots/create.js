@@ -8,9 +8,7 @@ import { plotNoteAuthorChanges } from '#lib/plot-editing.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 
 import {
-  formatGardenId,
   formatPlot,
-  GardenIdSchema,
   allowsAnonymousPlotCreation,
   plotFieldsFromBody,
   PlotCreateSchema,
@@ -27,7 +25,7 @@ export default async function (fastify, opts) {
       response: {
         [StatusCodes.CREATED]: PlotDetailSchema,
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: GardenIdSchema }),
+        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
@@ -46,7 +44,7 @@ export default async function (fastify, opts) {
     const fingerprint = submissionFingerprint(request.body, fields);
     const replay = (existing) => existing.submissionFingerprint === fingerprint
       ? reply.code(StatusCodes.OK).send(formatPlot(existing))
-      : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: formatGardenId(existing.id) });
+      : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: existing.id });
     const existing = await findSubmission(fastify.prisma, submissionId);
     if (existing) return replay(existing);
     const copied = [];
@@ -64,7 +62,7 @@ export default async function (fastify, opts) {
           },
         });
         if (!fields.name) {
-          const name = [fields.streetAddress, formatGardenId(created.id)].filter(Boolean).join(' · ');
+          const name = [fields.streetAddress, created.id].filter(Boolean).join(' · ');
           await tx.plot.update({ where: { id: created.id }, data: { name } });
         }
         await createPlotPlants(tx, created, request.body.plants);

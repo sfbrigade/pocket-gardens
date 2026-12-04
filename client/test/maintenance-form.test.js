@@ -167,19 +167,18 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.equal(create.mock.calls[0].arguments[0].notes, 'A note for the paused garden');
   });
 
-  await t.test('public history resumes a legacy draft saved under the bare UUID', async (t) => {
-    const internalId = '11111111-1111-4111-8111-111111111111';
-    const plot = { id: `pg_${internalId}`, legacyGardenId: 'recPlotAlias', stage: 'active' };
-    const legacyKey = draftKey(internalId);
-    const attempt = { submissionId: 'existing-draft', plotId: internalId, notes: 'Keep this note' };
+  await t.test('public history resumes a draft saved under a legacy garden ID', async (t) => {
+    const plot = { id: '77777777-7777-4777-8777-777777777777', legacyGardenId: 'recPlotAlias', stage: 'active' };
+    const legacyKey = draftKey(plot.legacyGardenId);
+    const attempt = { submissionId: 'existing-draft', plotId: plot.legacyGardenId, notes: 'Keep this note' };
     const draft = { ...attempt, date: '2026-11-15', activity: [], observations: [], plants: [], photos: [], attempt };
     dom.window.sessionStorage.setItem(legacyKey, JSON.stringify(draft));
-    const queryData = [[['plot', internalId], plot], [['plot', plot.id], plot]];
+    const queryData = [[['plot', plot.legacyGardenId], plot], [['plot', plot.id], plot]];
     const view = await mount(t, { initialEntry: `/plots/${plot.id}?tab=updates`, showHome: true, queryData });
     await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('href'), `/plots/${plot.id}/updates/new`));
     await view.click('Resume update draft');
     await waitFor(() => assert.equal(view.field('Anything to add?').value, 'Keep this note'));
-    await view.navigate(`/plots/${internalId}/updates/new`);
+    await view.navigate(`/plots/${plot.legacyGardenId}/updates/new`);
     await waitFor(() => assert.equal(view.field('Anything to add?').value, 'Keep this note'));
     assert.equal(dom.window.sessionStorage.getItem(legacyKey), null);
     assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).attempt, attempt);

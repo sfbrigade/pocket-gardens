@@ -20,7 +20,7 @@ vi.mock('../src/Api', () => ({
 vi.mock('../src/Components/GardenMap', () => ({ default: () => <div>Explore map</div> }));
 
 const plot = {
-  id: 'recGarden',
+  id: '11111111-1111-4111-8111-111111111111',
   stage: 'active',
   'Pocket Garden Name': 'Oak Street Garden',
   'Street Address': '100 Oak Street',
@@ -181,8 +181,8 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
-it('shares the public garden URL when opened from a UUID alias with a tab and a fragment', async () => {
-  const alias = '11111111-1111-4111-8111-111111111111';
+it('shares the UUID garden URL when opened from a legacy ID with a tab and a fragment', async () => {
+  const alias = 'recGarden';
   navigator.share = vi.fn().mockResolvedValue(undefined);
   const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
@@ -222,15 +222,15 @@ it.each(['AbortError', 'NotAllowedError'])('keeps the link selectable after shar
 
 it('opens a one-garden sign from the public garden page and prints it on request', async () => {
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-  const user = openGarden('/plots/11111111-1111-4111-8111-111111111111?tab=updates');
+  const user = openGarden('/plots/recGarden?tab=updates');
   const sign = await screen.findByRole('link', { name: 'Print sign' });
-  expect(sign.getAttribute('href')).toBe('/plots/recGarden/sign');
+  expect(sign.getAttribute('href')).toBe(`/plots/${plot.id}/sign`);
   await user.click(sign);
 
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
   expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden');
+  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe(`/plots/${plot.id}`);
   expect(print).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Print', exact: true }));
   expect(print).toHaveBeenCalledTimes(1);
@@ -244,7 +244,7 @@ it('keeps the QR pattern stable across title, address, and incoming URL changes'
   Api.plots.get.mockResolvedValue({
     data: { ...plot, 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' },
   });
-  openGarden('/plots/11111111-1111-4111-8111-111111111111/sign?source=test');
+  openGarden(`/plots/${plot.id}/sign?source=test`);
   const after = await screen.findByRole('img', { name: 'QR code for this garden' });
   expect(after.outerHTML).toBe(before.outerHTML);
   expect(screen.getByRole('heading', { level: 1, name: 'Renamed Garden' })).toBeTruthy();
@@ -252,8 +252,9 @@ it('keeps the QR pattern stable across title, address, and incoming URL changes'
   expect(screen.queryByText(plot['Street Address'])).toBeNull();
   cleanup();
 
-  Api.plots.get.mockResolvedValue({ data: { ...plot, id: 'pg_different' } });
-  openGarden('/plots/pg_different/sign');
+  const otherId = '22222222-2222-4222-8222-222222222222';
+  Api.plots.get.mockResolvedValue({ data: { ...plot, id: otherId } });
+  openGarden(`/plots/${otherId}/sign`);
   const other = await screen.findByRole('img', { name: 'QR code for this garden' });
   expect(other.outerHTML).not.toBe(before.outerHTML);
 });

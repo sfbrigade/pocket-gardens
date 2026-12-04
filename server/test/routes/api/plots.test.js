@@ -5,9 +5,9 @@ import path from 'path';
 
 import { assetExists, authenticate, build, upload, verifiedUser } from '#test/helper.js';
 
-const alphaId = 'pg_11111111-1111-4111-8111-111111111111';
-const betaId = 'pg_22222222-2222-4222-8222-222222222222';
-const outsideId = 'pg_33333333-3333-4333-8333-333333333333';
+const alphaId = '11111111-1111-4111-8111-111111111111';
+const betaId = '22222222-2222-4222-8222-222222222222';
+const outsideId = '33333333-3333-4333-8333-333333333333';
 
 test('/api/plots', async (t) => {
   const app = await build(t);
@@ -148,12 +148,12 @@ test('/api/plots', async (t) => {
     for (const search of ['  balBOA street  ', legacy.airtableId, legacyRow.id]) {
       const response = await list({ search });
       assert.equal(response.statusCode, StatusCodes.OK);
-      assert.deepEqual(response.json().map(({ id }) => id), [`pg_${legacyRow.id}`]);
+      assert.deepEqual(response.json().map(({ id }) => id), [legacyRow.id]);
     }
     for (const search of ['geary boulevard, SAN FRANCISCO', modern.airtableId, '%_\\']) {
       const response = await list({ search });
       assert.equal(response.statusCode, StatusCodes.OK);
-      assert.deepEqual(response.json().map(({ id }) => id), [`pg_${modernRow.id}`]);
+      assert.deepEqual(response.json().map(({ id }) => id), [modernRow.id]);
       assert.equal(response.json()[0]['Street City Address (for Maps)'], modern.streetCityAddress);
       assert.equal(response.json()[0].Latitude, undefined);
       assert.equal(response.json()[0].staffPermissionNotes, undefined);
@@ -166,7 +166,7 @@ test('/api/plots', async (t) => {
     assert.deepEqual((await list({ search: 'no matching explore garden' })).json(), []);
 
     const first = await list({ search: sharedName, sort: 'name', pageSize: 25 });
-    const sortedIds = [legacyRow, ...otherRows].map(({ id }) => `pg_${id}`).sort();
+    const sortedIds = [legacyRow, ...otherRows].map(({ id }) => id).sort();
     assert.equal(first.headers['x-next-offset'], '25');
     assert.deepEqual(first.json().map(({ id }) => id), sortedIds.slice(0, 25));
     const last = await list({ search: sharedName, sort: 'name', pageSize: 25, offset: first.headers['x-next-offset'] });
@@ -194,12 +194,11 @@ test('/api/plots', async (t) => {
     });
     assert.strictEqual(response.statusCode, StatusCodes.CREATED);
     const data = JSON.parse(response.payload);
-    assert.ok(data.id.startsWith('pg_'));
     assert.strictEqual(data.Latitude, 37.77);
     assert.strictEqual(data.Longitude, -122.43);
 
-    const row = await prisma.plot.findUnique({ where: { id: data.id.slice(3) } });
-    assert.ok(row);
+    const row = await prisma.plot.findUnique({ where: { id: data.id } });
+    assert.strictEqual(data.id, row?.id);
     assert.strictEqual(row.latitude, 37.77);
   });
 
@@ -269,7 +268,7 @@ test('/api/plots', async (t) => {
     assert.match(data.Photos[0], /^\/api\/assets\/plot_photos\/.+\/file\/56826175-033e-4a89-8d51-8d7f602e01d9\.jpg$/);
 
     const row = await prisma.plot.findUnique({
-      where: { id: data.id.slice(3) },
+      where: { id: data.id },
       include: { photos: true },
     });
     assert.strictEqual(row.photos.length, 1);
@@ -326,7 +325,7 @@ test('/api/plots', async (t) => {
     for (const [key, value] of Object.entries(payload)) assert.deepEqual(plot[key], value);
     assert.equal(plot.Status, undefined);
 
-    const row = await prisma.plot.findUnique({ where: { id: plot.id.slice(3) } });
+    const row = await prisma.plot.findUnique({ where: { id: plot.id } });
     assert.equal(row.stage, 'active');
     assert.equal(row.permissionStatus, 'unknown');
     assert.equal(row.sunExposure, 'Partial sun');
@@ -479,7 +478,7 @@ test('/api/plots', async (t) => {
     assert.equal(created.json().environmentalNotes, 'Afternoon shade and sandy soil');
     assert.equal(created.json().gardenCareNote, 'Water during dry spells');
     assert.equal(created.json().permissionAdditionalNote, 'Use the sidewalk entrance');
-    assert.equal((await prisma.plot.findUnique({ where: { id: created.json().id.slice(3) } })).staffPermissionNotes, null);
+    assert.equal((await prisma.plot.findUnique({ where: { id: created.json().id } })).staffPermissionNotes, null);
     assert.deepEqual(created.json().assignedVolunteers, []);
     const before = await prisma.plot.count();
     assert.equal((await app.inject({

@@ -480,7 +480,7 @@ test('map viewport interactions', async (t) => {
     await view.navigate(-1);
     await waitFor(() => assert.notStrictEqual(map, originalMap));
     await waitFor(() => assert.equal(get.mock.calls.length, 1));
-    await interact(() => reload.resolve({ data: { ...plot, id: `pg_${alias}`, legacyGardenId: plot.id } }));
+    await interact(() => reload.resolve({ data: { ...plot, id: alias, legacyGardenId: plot.id } }));
     await waitFor(() => assert.equal(map.getZoom(), 16));
     assert.ok(map.getCenter().equals(center, 0.00002));
   });

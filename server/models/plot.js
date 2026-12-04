@@ -13,11 +13,9 @@ import { CarerUserIdsSchema } from '#models/plot-carer.js';
 export const PlotStageSchema = z.enum(PLOT_STAGES);
 export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', 'confirmed', 'not_required', 'not_granted']);
 const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']);
-const gardenIdPrefix = 'pg_';
-export const GardenIdSchema = z.templateLiteral([gardenIdPrefix, z.uuid()]);
 
 export const PlotSchema = z.strictObject({
-  id: GardenIdSchema,
+  id: z.uuid(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -123,17 +121,13 @@ export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
 }
 
-export function formatGardenId (id) {
-  return `${gardenIdPrefix}${id}`;
-}
-
 export function formatPlotSummary (plot) {
   if (!plot) return plot;
   const createdTime = plot.createdAt instanceof Date
     ? plot.createdAt.toISOString()
     : (plot.createdTime || plot.createdAt);
   return {
-    id: formatGardenId(plot.id),
+    id: plot.id,
     createdTime,
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
@@ -233,7 +227,7 @@ export function isUuid (value) {
 export async function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
   if (id.includes('\0')) return null;
   const options = select ? { select } : { include };
-  const uuid = id.startsWith(gardenIdPrefix) ? id.slice(gardenIdPrefix.length) : id;
+  const uuid = id.replace(/^pg_/, '');
   if (isUuid(uuid)) {
     const plot = await prisma.plot.findUnique({ where: { id: uuid }, ...options });
     if (plot) return plot;

@@ -53,7 +53,7 @@ test('existing accounts use email links without registering again', async (t) =>
       assert.equal(saved.statusCode, 201, saved.body);
       assert.equal(await prisma.plot.count(), plotCount + 1);
       const plot = await prisma.plot.findUnique({ where: { submissionId: payload.submissionId } });
-      assert.equal(`pg_${plot.id}`, saved.json().id);
+      assert.equal(plot.id, saved.json().id);
       assert.equal(plot.name, payload['Pocket Garden Name']);
       assert.equal(plot.latitude, payload.Latitude);
       assert.equal(plot.longitude, payload.Longitude);
