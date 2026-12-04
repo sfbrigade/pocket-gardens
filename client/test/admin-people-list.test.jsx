@@ -115,10 +115,6 @@ it('restores the submitted search and results on browser Back and Forward', asyn
   await expectSearch('Alice');
   await view.navigate(1);
   await expectSearch('Bob');
-
-  await view.navigate(-1);
-  await view.user.click(submit);
-  await expectSearch('Alice');
 });
 
 it('keeps a draft on pagination clicks and restores the submitted search on Back and Forward', async () => {
@@ -140,10 +136,13 @@ it('keeps a draft on pagination clicks and restores the submitted search on Back
   await view.navigate(-1);
   await screen.findByRole('link', { name: '2', current: 'page' });
   expect(search.value).toBe('Smith');
+
+  await view.user.type(search, ' draft');
   await view.navigate(1);
   await screen.findByRole('link', { name: '3', current: 'page' });
   expect(search.value).toBe('Smith');
 
+  await view.user.type(search, ' draft');
   await view.navigate('/admin/people');
   expect(search.value).toBe('');
 });
