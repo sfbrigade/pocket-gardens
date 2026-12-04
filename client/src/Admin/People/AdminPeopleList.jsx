@@ -1,6 +1,6 @@
-import { Link, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } from '@mantine/core';
-import { useForm } from '@mantine/form';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
@@ -9,15 +9,20 @@ import Pagination from 'components/Pagination';
 
 function AdminPeopleList () {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { key: locationKey, search: peopleListQueryString } = useLocation();
+  const isHistoryNavigation = useNavigationType() === 'POP';
 
   const page = parseInt(searchParams.get('page') ?? '1', 10);
   const search = searchParams.get('search') ?? '';
+  const peopleListState = { peopleListQueryString };
+  const [draft, setDraft] = useState(null);
 
-  const form = useForm({
-    initialValues: {
-      search,
-    },
-  });
+  if (draft && draft.locationKey !== locationKey) {
+    const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
+    // Record the new key so the draft clears when Back returns to where typing began.
+    setDraft(keepDraft ? { ...draft, locationKey } : null);
+  }
+  const searchInput = draft?.value ?? search;
 
   const { data: results, isLoading } = useQuery({
     queryKey: ['people', page, search],
@@ -36,15 +41,14 @@ function AdminPeopleList () {
       <Container>
         <Title mb='md'>Manage People</Title>
         <form
-          onSubmit={form.onSubmit((values) => {
-            setSearchParams({
-              search: values.search,
-              page: '1',
-            });
-          })}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSearchParams({ search: searchInput, page: '1' });
+          }}
         >
           <TextInput
-            {...form.getInputProps('search')}
+            value={searchInput}
+            onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
             label='Search people'
           />
           <Group>
@@ -88,7 +92,7 @@ function AdminPeopleList () {
                   </Table.Td>
                   <Table.Td>{person.phone}</Table.Td>
                   <Table.Td>
-                    <Anchor component={Link} to={`${person.id}`}>View Person</Anchor>
+                    <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
                   </Table.Td>
                 </Table.Tr>
               ))}
