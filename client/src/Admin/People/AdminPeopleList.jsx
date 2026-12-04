@@ -1,7 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } from '@mantine/core';
-import { useForm } from '@mantine/form';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
@@ -15,22 +14,15 @@ function AdminPeopleList () {
 
   const page = parseInt(searchParams.get('page') ?? '1', 10);
   const search = searchParams.get('search') ?? '';
-  const previousSearch = useRef(search);
   const peopleListState = { peopleListSearch };
+  const [draft, setDraft] = useState(null);
 
-  const form = useForm({
-    initialValues: {
-      search,
-    },
-  });
-  const { setFieldValue } = form;
-
-  useEffect(() => {
-    if (isHistoryNavigation || previousSearch.current !== search) {
-      setFieldValue('search', search);
-    }
-    previousSearch.current = search;
-  }, [isHistoryNavigation, locationKey, search, setFieldValue]);
+  // A pagination click can carry the draft into a new entry. Back and Forward clear it.
+  if (draft && (draft.locationKey !== locationKey || draft.submittedSearch !== search)) {
+    const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
+    setDraft(keepDraft ? { ...draft, locationKey } : null);
+  }
+  const searchInput = draft?.value ?? search;
 
   const { data: results, isLoading } = useQuery({
     queryKey: ['people', page, search],
@@ -49,15 +41,14 @@ function AdminPeopleList () {
       <Container>
         <Title mb='md'>Manage People</Title>
         <form
-          onSubmit={form.onSubmit((values) => {
-            setSearchParams({
-              search: values.search,
-              page: '1',
-            });
-          })}
+          onSubmit={(event) => {
+            event.preventDefault();
+            setSearchParams({ search: searchInput, page: '1' });
+          }}
         >
           <TextInput
-            {...form.getInputProps('search')}
+            value={searchInput}
+            onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
             label='Search people'
           />
           <Group>
