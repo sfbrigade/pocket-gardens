@@ -25,6 +25,7 @@ export const PlotSchema = z.strictObject({
   'Street Address': z.string().optional().nullable(),
   'Street City Address (for Maps)': z.string().optional(),
   'Map Coordinates': z.string().optional().nullable(),
+  'Location Description': z.string().optional(),
   Photos: z.array(z.string()).optional(),
 });
 
@@ -33,7 +34,6 @@ export const PlotDetailSchema = PlotSchema.extend({
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
   'Est. Area (Sq. Ft)': z.number().optional(),
-  'Location Description': z.string().optional(),
   permissionStatus: PermissionStatusSchema.nullable(),
   permissionAdditionalNote: z.string().nullable(),
   gardenCareNote: z.string().nullable(),
@@ -141,6 +141,7 @@ export function formatPlotSummary (plot) {
     'Street Address': plot.streetAddress ?? undefined,
     'Street City Address (for Maps)': plot.streetCityAddress ?? undefined,
     'Map Coordinates': plot.mapCoordinates ?? undefined,
+    'Location Description': plot.locationDescription ?? undefined,
     Photos: formatPlotPhotos(plot.photos),
   };
 }
@@ -153,7 +154,6 @@ export function formatPlot (plot) {
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
     'Est. Area (Sq. Ft)': plot.estAreaSqFt ?? undefined,
-    'Location Description': plot.locationDescription ?? undefined,
     permissionStatus: plot.permissionStatus ?? null,
     permissionAdditionalNote: plot.permissionAdditionalNote ?? null,
     gardenCareNote: plot.gardenCareNote ?? null,

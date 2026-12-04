@@ -333,6 +333,7 @@ test('/api/plots', async (t) => {
     const viewport = await app.inject({ url: '/api/plots?north=37.78&south=37.76&east=-122.42&west=-122.44' });
     const marker = viewport.json().find(({ id }) => id === plot.id);
     assert.equal(marker.stage, 'active');
+    assert.equal(marker['Location Description'], validPlot['Location Description']);
     assert.equal(marker.environmentalNotes, undefined);
     assert.equal(marker.assignedVolunteers, undefined);
   });
