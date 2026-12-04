@@ -78,29 +78,28 @@ export default async function (fastify, opts) {
       }, { timeout: 60000 });
     } catch (error) {
       if (!pendingCommitId) {
-        // A failed callback never requests COMMIT, so its copies can be removed.
+        // A callback failure prevents COMMIT, leaving no saved plot that could reference these copies.
         await cleanupPhotoObjects(copied, request.log);
         if (error.code === 'P2002' && submissionId) {
           const winner = await findSubmission(fastify.prisma, submissionId);
           if (winner) return replay(winner);
         }
         if (['NoSuchKey', 'NotFound'].includes(error.name)) {
-          // Another concurrent request may have committed and removed staging.
+          // A concurrent save can remove the staged upload before this attempt copies it.
           const winner = await findSubmission(fastify.prisma, submissionId);
           if (winner) return replay(winner);
           throw new PhotoUploadError('This photo is missing. Reattach it or continue without a photo.', 'Photos');
         }
         throw error;
       }
-      // COMMIT may have succeeded despite losing its acknowledgment. Recover our
-      // own row even for requests without a submission ID before touching files.
+      // A lost COMMIT acknowledgment can leave a saved plot even without a submission ID.
       try {
         record = await reloadPlotDetails(fastify.prisma, pendingCommitId);
       } catch (recoveryError) {
         request.log.warn({ err: recoveryError, plotId: pendingCommitId }, 'Plot commit recovery could not complete');
       }
       if (!record) {
-        // A missing row does not prove rollback: COMMIT may still be in flight.
+        // COMMIT may still be in flight, so deleting the copies could break the saved plot's photos.
         request.log.warn({ err: error, plotId: pendingCommitId, copied }, 'Plot commit outcome is uncertain; retaining photo objects');
         throw error;
       }
