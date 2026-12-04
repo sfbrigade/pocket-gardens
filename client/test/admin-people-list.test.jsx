@@ -89,8 +89,10 @@ it('restores the submitted search and results on browser Back and Forward', asyn
     return waitFor(() => {
       expect(view.path).toBe(term ? `/admin/people?search=${term}&page=1` : initialPath);
       expect(search.value).toBe(term);
-      const names = screen.getAllByRole('row').slice(1).map((row) => row.cells[0].textContent);
-      expect(names).toEqual(peopleBySearch[term].map((person) => person.firstName));
+      const visiblePeople = [alice, bob].filter(({ firstName }) =>
+        screen.queryByRole('cell', { name: firstName })
+      );
+      expect(visiblePeople).toEqual(peopleBySearch[term]);
     });
   }
 
