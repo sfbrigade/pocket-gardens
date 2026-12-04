@@ -14,6 +14,15 @@ export function readMaintenanceDraft (key) {
   } catch { return null; }
 }
 
+export function loadMaintenanceDraft (storageKey, previousKeys) {
+  const current = readMaintenanceDraft(storageKey);
+  for (const key of previousKeys) {
+    const draft = readMaintenanceDraft(key);
+    if (draft) return { draft: current ?? draft, previousKey: key };
+  }
+  return { draft: current, previousKey: null };
+}
+
 export function clearMaintenanceDraft (key, submissionId) {
   if (!key) return;
   try {

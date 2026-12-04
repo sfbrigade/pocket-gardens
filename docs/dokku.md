@@ -24,7 +24,9 @@ post-cutover passwords or make an application-only rollback safe.
 
 ### Garden IDs
 
-Deploy the server and client together. After the new build creates a plot with a null `airtableId`, recovery builds must support the nullable column. Earlier builds can fail to read those plots.
+Stop the old web processes and pause Airtable imports before deploying the server and client together. Dokku normally starts the new image while the old one is still serving. A plot created by the old image after the title migration runs would retain its old generated title. [Dokku deployment checks](https://dokku.com/docs/deployment/zero-downtime-deploys/)
+
+After the new build creates a plot with a null `airtableId`, recovery builds must support the nullable column. Earlier builds can fail to read those plots.
 
 ### Maintenance photo cleanup
 
