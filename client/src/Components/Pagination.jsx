@@ -7,6 +7,7 @@ function Pagination ({ page, lastPage, otherParams = {} }) {
   }
   return (
     <MPagination.Root
+      value={page}
       onChange={onChange}
       total={lastPage}
       getItemProps={(page) => ({
