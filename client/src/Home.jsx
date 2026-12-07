@@ -131,7 +131,7 @@ export default function Home ({ unavailableLink = false }) {
             <Button component={Link} {...backLink} variant='subtle' className='garden-toolbar-action garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
               <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
             </Button>
-            {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} />}
+            {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} />}
           </Group>
           <div className='garden-detail-scroll' key={plotId}>
             {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (

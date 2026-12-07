@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { useExploreLinkOptions } from '../explore';
-import { plotDetailQueries, plotQueryOptions, publicPlotPath } from '../plots';
+import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from '../plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
@@ -299,8 +299,8 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           <Title order={2}>{editing ? 'Edit update' : 'Add an update'}</Title>
           <div className='garden-form-identity'>
             <Text size='sm' c='dimmed'>Updating</Text>
-            <Text fw={700}>{garden.data['Pocket Garden Name'] || 'Pocket garden'}</Text>
-            <Text className='garden-id'>{garden.data.id || plotId}</Text>
+            <Text fw={700}>{plotDisplayName(garden.data)}</Text>
+            <Text className='garden-id'>{plotId}</Text>
           </div>
           {!eligible && <Alert>This garden is not accepting new updates.{draft.attempt && ' Retry the prior save to check whether it succeeded.'}</Alert>}
           {paused && <Text>This garden is paused. You can record observations, notes, and photos.</Text>}

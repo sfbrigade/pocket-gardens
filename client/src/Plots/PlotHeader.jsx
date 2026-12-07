@@ -7,7 +7,7 @@ import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '
 import { formatVisitDate } from '../visit-date';
 import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
 
-export function PlotHeaderActions ({ plot, canEdit }) {
+export function PlotHeaderActions ({ plot, canEdit, activeTab }) {
   const exploreLink = useExploreLinkOptions();
   const url = publicPlotUrl(plot.id);
   const sharePanelId = useId();
@@ -47,7 +47,7 @@ export function PlotHeaderActions ({ plot, canEdit }) {
     <>
       <Group gap={4} className='garden-detail-links'>
         {canEdit && (
-          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
+          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} state={{ ...exploreLink.state, gardenTab: activeTab }} variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
             <Pencil size={19} aria-hidden='true' /><span>Edit</span>
           </Button>
         )}

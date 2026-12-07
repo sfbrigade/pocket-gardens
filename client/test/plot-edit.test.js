@@ -31,6 +31,15 @@ test('garden editing uses an authorized Info action and separate draft', async (
     }
   });
 
+  await t.test('returns to the garden tab that opened the toolbar editor', async (t) => {
+    const view = await mount(t, { initialEntry: `${gardenPath}?tab=plants`, user: admin, queryData, showHome: true });
+    await view.click('Edit garden details');
+    await waitFor(() => view.button('Save garden details'));
+    await view.click('Cancel');
+    await waitFor(() => assert.equal(view.location.search, '?tab=plants'));
+    assert.equal(view.path, gardenPath);
+  });
+
   await t.test('contributors can open the editor and submit only fields the server marks as editable', async (t) => {
     const author = { ...admin, id: 'author', isAdmin: false };
     t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));

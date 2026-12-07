@@ -11,27 +11,37 @@ import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
 import { exploreLinkOptions, exploreOrigin } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels, publicPlotPath } from '../plots';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
-const fieldLabels = {
-  'Pocket Garden Name': 'Garden title',
-  'Location Description': 'Where exactly is it?',
-  permissionStatus: 'Permission',
-  permissionAdditionalNote: 'Additional permission note',
-  staffPermissionNotes: 'Staff-only permission notes',
-  gardenCareNote: 'Garden care note',
-  environmentalNotes: 'Environmental notes',
-};
-const fields = Object.keys(fieldLabels);
-const publicFields = fields.filter((field) => field !== 'staffPermissionNotes');
-
 const editorSections = [
-  { id: 'identity', label: 'Location and identification', fields: ['Pocket Garden Name', 'Location Description'] },
-  { id: 'permission', label: 'Permission', fields: ['permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes'] },
-  { id: 'care', label: 'Care note', fields: ['gardenCareNote'] },
-  { id: 'conditions', label: 'Garden information', fields: ['environmentalNotes'] },
+  {
+    id: 'identity',
+    label: 'Location and identification',
+    fields: {
+      'Pocket Garden Name': 'Garden title',
+      'Location Description': 'Where exactly is it?',
+    },
+  },
+  {
+    id: 'permission',
+    label: 'Permission',
+    fields: {
+      permissionStatus: 'Permission',
+      permissionAdditionalNote: 'Additional permission note',
+      staffPermissionNotes: 'Staff-only permission notes',
+    },
+  },
+  { id: 'care', label: 'Care note', fields: { gardenCareNote: 'Garden care note' } },
+  { id: 'conditions', label: 'Garden information', fields: { environmentalNotes: 'Environmental notes' } },
 ];
+const fieldLabels = Object.assign({}, ...editorSections.map(({ fields }) => fields));
+const publicFields = Object.keys(fieldLabels).filter((field) => field !== 'staffPermissionNotes');
+
+function editorReturnPath (plotId, tab) {
+  const path = publicPlotPath(plotId);
+  return tab === 'plants' || tab === 'updates' ? `${path}?tab=${tab}` : path;
+}
 
 function editorField (field, form) {
   const props = { label: fieldLabels[field], ...form.getInputProps(field) };
@@ -87,7 +97,7 @@ export default function PlotEditForm () {
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
   const { plotId } = useParams();
   const location = useLocation();
-  const backPath = publicPlotPath(plotId);
+  const backPath = editorReturnPath(plotId, location.state?.gardenTab);
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
@@ -153,11 +163,11 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
   const modalId = useId();
   const summaryId = useId();
-  const backPath = publicPlotPath(plot.id);
+  const backPath = editorReturnPath(plot.id, state?.gardenTab);
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
   const sections = editorSections.map((section) => ({
     ...section,
-    fields: section.fields.filter((field) => Object.hasOwn(baseline, field)),
+    fields: Object.keys(section.fields).filter((field) => Object.hasOwn(baseline, field)),
   })).filter(({ fields }) => fields.length > 0);
   const [expanded, setExpanded] = useState(() => {
     const requested = new URLSearchParams(search).get('section');
@@ -231,7 +241,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
         if (error.response?.status === 422) {
           const errors = error.response.data?.errors;
           if (Array.isArray(errors)) {
-            const fieldErrors = Object.fromEntries(errors.filter((issue) => fields.includes(issue?.path)).map(({ path, message }) => [path, message]));
+            const fieldErrors = Object.fromEntries(errors.filter((issue) => Object.hasOwn(fieldLabels, issue?.path)).map(({ path, message }) => [path, message]));
             form.setErrors(fieldErrors);
             revealErrors(fieldErrors);
           }
@@ -267,7 +277,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
       <form onSubmit={form.onSubmit(save, revealErrors)}>
         <Stack className='garden-editor-content'>
           <Title order={1}>Edit garden details</Title>
-          <div className='garden-form-identity'><Text fw={700}>{plot['Pocket Garden Name'] || 'Pocket garden'}</Text><Text className='garden-id'>{plot.id}</Text></div>
+          <div className='garden-form-identity'><Text fw={700}>{plotDisplayName(plot)}</Text><Text className='garden-id'>{plot.id}</Text></div>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}
