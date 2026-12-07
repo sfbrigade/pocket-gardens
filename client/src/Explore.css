@@ -363,12 +363,6 @@
   padding-inline: 7px;
 }
 
-.garden-back span[aria-hidden] {
-  margin-inline-end: 5px;
-  font-size: 1.6em;
-  line-height: 1;
-}
-
 .garden-share-panel {
   width: 100%;
   padding: 4px 0 6px;
@@ -472,16 +466,26 @@
   gap: 8px;
 }
 
-.garden-history-photos a {
-  display: block;
+.garden-history-photos a, .garden-history-photo-unavailable {
   border-radius: var(--mantine-radius-md);
   overflow: hidden;
   background: var(--garden-tint);
 }
 
-.garden-history-photos img {
+.garden-history-photos img, .garden-history-photo-unavailable {
   aspect-ratio: 4 / 3;
+}
+
+.garden-history-photos img {
   object-fit: cover;
+}
+
+.garden-history-photo-unavailable {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  color: var(--garden-muted);
+  text-align: center;
 }
 
 .garden-detail-actions {
@@ -521,4 +525,22 @@
   .explore-view-toggle button {
     padding-inline: 12px;
   }
+}
+
+.garden-detail-toolbar .garden-toolbar-action {
+  min-width: 48px;
+  padding-inline: 6px;
+}
+
+.garden-toolbar-action .mantine-Button-label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+.garden-care-note .mantine-Button-root {
+  color: var(--garden-accent-deep);
 }

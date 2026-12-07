@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useLocation } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { useExploreLinkOptions } from '../explore';
-import { plotQueryOptions, publicPlotPath } from '../plots';
+import { plotDetailQueries, plotQueryOptions, publicPlotPath } from '../plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
@@ -146,6 +146,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       clearMaintenanceDraft(previousKey, submissionId);
       client.setQueryData(['maintenance-record', data.id], data);
       client.invalidateQueries({ queryKey: ['maintenance', plotId], exact: true });
+      client.invalidateQueries(plotDetailQueries(plotId));
     },
   });
   const saves = useMutationState({ filters: saveFilter });

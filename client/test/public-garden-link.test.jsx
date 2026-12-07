@@ -90,6 +90,14 @@ it('offers program information and volunteering from the map entry point', () =>
   expect(screen.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
 });
 
+it('includes the garden ID in the result link name when gardens share a title', async () => {
+  Api.plots.index.mockResolvedValue({ data: [plot, { ...plot, id: 'recSecondGarden' }], headers: {} });
+  openGarden('/?view=list');
+
+  expect(await screen.findByRole('link', { name: /Oak Street Garden recGarden/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Oak Street Garden recSecondGarden/ })).toBeTruthy();
+});
+
 it('opens a signed-out garden deep link in the full-height details panel', async () => {
   Api.plots.get.mockResolvedValue({ data: { ...plot, Latitude: 37.775, Longitude: -122.49 } });
   const user = openGarden();

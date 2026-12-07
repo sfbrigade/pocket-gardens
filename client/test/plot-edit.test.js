@@ -33,7 +33,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
 
   await t.test('contributors can open the editor and submit only fields the server marks as editable', async (t) => {
     const author = { ...admin, id: 'author', isAdmin: false };
-    t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true } }));
+    t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));
     t.mock.method(Api.plots, 'getForEdit', async () => ({ data: { ...garden, editableFields: ['gardenCareNote'] } }));
     const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => ({ data: { ...garden, ...changes } }));
     const key = `pocket-gardens:plot-edit:v1:${author.id}:${garden.id}`;
@@ -41,8 +41,14 @@ test('garden editing uses an authorized Info action and separate draft', async (
     const view = await mount(t, { initialEntry: gardenPath, user: author, queryData, showHome: true });
     await waitFor(() => view.button('Edit garden details'));
     assert.doesNotMatch(view.container.textContent, /Move to Preparing/);
-    await view.click('Edit garden details');
+    const careAction = await waitFor(() => {
+      const link = view.container.querySelector('a[href$="/edit?section=care"]');
+      assert.ok(link);
+      return link;
+    });
+    await interact(() => careAction.click());
     await waitFor(() => view.field('Garden care note'));
+    assert.equal(view.container.querySelector('button[aria-label="Care note"]').getAttribute('aria-expanded'), 'true');
     assert.doesNotMatch(view.container.textContent, /Garden title|Staff-only permission notes/);
     await view.change('Garden care note', 'Water weekly');
     await view.submit();

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, Badge, Button, Group, Image, Loader, Stack, Text } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
@@ -5,13 +6,21 @@ import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
 import Api from '../Api';
 import { useExploreLinkOptions } from '../explore';
 import { publicPlotPath } from '../plots';
+import { formatVisitDate } from '../visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import { useMaintenanceCapabilities } from './maintenance-queries';
 
-function recordDate (date) {
-  const day = new Date(`${date}T12:00:00Z`);
-  return Number.isNaN(day.getTime()) ? 'Date not recorded' : day.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
+function HistoryPhoto ({ url, number }) {
+  const [failedUrl, setFailedUrl] = useState();
+  if (!url || url === failedUrl) {
+    return <Text className='garden-history-photo-unavailable' size='sm'>Photo unavailable</Text>;
+  }
+  return (
+    <a href={url} target='_blank' rel='noopener noreferrer' aria-label={`Open visit photo ${number}`}>
+      <Image src={url} alt={`Visit photo ${number}`} loading='lazy' onError={() => setFailedUrl(url)} />
+    </a>
+  );
 }
 
 export function MaintenanceActions ({ plot }) {
@@ -51,7 +60,7 @@ export default function MaintenanceHistory ({ plot }) {
     <Stack className='garden-history' gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
         <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...exploreLink} variant='light'>
-          Resume edit draft · {recordDate(date)}
+          Resume edit draft · {formatVisitDate(date)}
         </Button>
       ))}
       <Text size='sm' c='dimmed' className='garden-history-caption'>Visit records describe past events. Garden care summaries and the current plant list are managed separately.</Text>
@@ -66,8 +75,11 @@ export default function MaintenanceHistory ({ plot }) {
       {records.map((record) => (
         <article key={record.id} className='garden-history-entry'>
           <Stack gap='xs'>
-            <Group justify='space-between'><Text fw={700}>{record.credit}</Text>{record.editedAt && <Badge variant='light'>Edited</Badge>}</Group>
-            <Text size='sm' c='dimmed'>{recordDate(record.date)}</Text>
+            <Group justify='space-between'>
+              <Text component={record.date ? 'time' : 'p'} dateTime={record.date ?? undefined} fw={700}>{formatVisitDate(record.date)}</Text>
+              {record.editedAt && <Badge variant='light'>Edited</Badge>}
+            </Group>
+            <Text size='sm' c='dimmed'>{record.credit}</Text>
             {!!record.activity.length && <Text>{record.activity.join(', ')}</Text>}
             {!!record.observations.length && <Text>Observed: {record.observations.join(', ')}</Text>}
             {record.notes && <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{record.notes}</Text>}
@@ -75,15 +87,11 @@ export default function MaintenanceHistory ({ plot }) {
             {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
             {!!record.photos.length && (
               <div className='garden-history-photos'>
-                {record.photos.map((photo, index) => (
-                  <a key={photo.id} href={photo.url} target='_blank' rel='noopener noreferrer' aria-label={`Open visit photo ${index + 1}`}>
-                    <Image src={photo.url} alt={`Visit photo ${index + 1}`} loading='lazy' />
-                  </a>
-                ))}
+                {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
               </div>
             )}
             {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...exploreLink}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
-            <Text size='xs' c='dimmed'>Recorded {new Date(record.createdAt).toLocaleString()}</Text>
+            <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>
           </Stack>
         </article>
       ))}

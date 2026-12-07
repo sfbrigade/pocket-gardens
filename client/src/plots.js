@@ -61,12 +61,16 @@ export function isReservedPlotId (id) {
   return id === 'capabilities' || id === 'carers';
 }
 
+export function plotDetailQueries (id, routeId = id) {
+  return {
+    queryKey: ['plot'],
+    predicate: ({ queryKey, state }) => queryKey.length === 2 && (queryKey[1] === routeId || queryKey[1] === id || state.data?.id === id),
+  };
+}
+
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
-  const detail = {
-    queryKey: ['plot'],
-    predicate: ({ queryKey, state }) => queryKey.length === 2 && (ids.has(queryKey[1]) || state.data?.id === plot.id),
-  };
+  const detail = plotDetailQueries(plot.id, routeId);
   const changes = Object.fromEntries(fields.map((field) => [field, plot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;

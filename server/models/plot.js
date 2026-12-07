@@ -40,6 +40,7 @@ export const PlotDetailSchema = PlotSchema.extend({
   sunExposure: SunExposureSchema.nullable(),
   environmentalNotes: z.string().nullable(),
   firstPlanted: z.iso.date().nullable(),
+  latestVisitDate: z.iso.date().nullable(),
   Alert: z.string().optional(),
   'Next Visit': z.string().optional(),
   assignedVolunteers: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string() })),
@@ -148,6 +149,7 @@ export function formatPlotSummary (plot) {
 
 export function formatPlot (plot) {
   if (!plot) return plot;
+  const latestVisit = plot.maintenanceRecords?.[0]?.date;
   return {
     ...formatPlotSummary(plot),
     'Soil Type': plot.soilType ?? undefined,
@@ -160,6 +162,7 @@ export function formatPlot (plot) {
     sunExposure: plot.sunExposure ?? null,
     environmentalNotes: plot.environmentalNotes ?? null,
     firstPlanted: plot.originalPlantDate ? new Date(plot.originalPlantDate).toISOString().slice(0, 10) : null,
+    latestVisitDate: latestVisit ? latestVisit.toISOString().slice(0, 10) : null,
     Alert: plot.alert ?? undefined,
     'Next Visit': plot.nextVisit ?? undefined,
     assignedVolunteers: (plot.assignedVolunteers ?? []).map(({ person }) => ({
@@ -186,6 +189,12 @@ export const PLOT_PHOTOS_INCLUDE = {
 
 export const PLOT_DETAIL_INCLUDE = {
   ...PLOT_PHOTOS_INCLUDE,
+  maintenanceRecords: {
+    where: { deletedAt: null, date: { not: null } },
+    orderBy: { date: 'desc' },
+    take: 1,
+    select: { date: true },
+  },
   plants: { orderBy: { id: 'asc' }, include: { plant: true } },
   assignedVolunteers: {
     orderBy: { personId: 'asc' },

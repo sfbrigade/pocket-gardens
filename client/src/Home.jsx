@@ -3,6 +3,7 @@ import { Alert, Box, Button, Group, Tabs } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import './Explore.css';
 
@@ -12,6 +13,7 @@ import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
 import PlotHeader, { PlotHeaderActions } from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
+import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { exploreQueryOptions, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from './explore';
@@ -114,6 +116,7 @@ export default function Home ({ unavailableLink = false }) {
   });
   const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
   const plot = unavailable ? undefined : plotQuery.data;
+  const editAccess = usePlotEditAccess(plot?.id);
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
   return (
@@ -125,13 +128,13 @@ export default function Home ({ unavailableLink = false }) {
       {showGardenPanel && (
         <Box component='aside' ref={detailsRef} tabIndex={-1} className='explore-details' aria-label='Garden details'>
           <Group className='garden-detail-toolbar' gap='xs' justify='space-between'>
-            <Button component={Link} {...backLink} variant='subtle' className='garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
-              <span aria-hidden='true'>‹</span> {origin ? 'Back to results' : 'Back to map'}
+            <Button component={Link} {...backLink} variant='subtle' className='garden-toolbar-action garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
+              <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
             </Button>
-            {plot && <PlotHeaderActions key={plot.id} plot={plot} />}
+            {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} />}
           </Group>
           <div className='garden-detail-scroll' key={plotId}>
-            {(navigationState?.created || navigationState?.edited || !plot) && (
+            {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
               <div className='garden-detail-message'>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}
                 {navigationState?.edited && <Alert color='leaf' role='status'>Garden details saved.</Alert>}
@@ -147,7 +150,7 @@ export default function Home ({ unavailableLink = false }) {
                     <Tabs.Tab value='plants'>Plants</Tabs.Tab>
                     <Tabs.Tab value='updates'>History</Tabs.Tab>
                   </Tabs.List>
-                  <Tabs.Panel value='info'><PlotDetails plot={plot} /></Tabs.Panel>
+                  <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
                   <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} /></Tabs.Panel>
                 </Tabs>

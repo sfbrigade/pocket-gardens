@@ -13,7 +13,7 @@ export function GardenPhoto ({ photo, hero = false, alt = '' }) {
     <Box className='garden-photo' data-hero={hero || undefined}>
       {showPhoto
         ? <Image src={photo} alt={alt} loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
-        : <span className='garden-leaf' role={hero ? 'img' : undefined} aria-label={hero ? 'No garden photo recorded yet' : undefined} aria-hidden={hero ? undefined : true} />}
+        : <span className='garden-leaf' role={hero ? 'img' : undefined} aria-label={hero ? (photo ? 'Garden photo unavailable' : 'No garden photo recorded yet') : undefined} aria-hidden={!hero || undefined} />}
     </Box>
   );
 }

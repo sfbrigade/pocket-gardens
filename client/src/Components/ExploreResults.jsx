@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { EXPLORE_PAGE_SIZE, plotDisplayName } from '../plots';
+import { EXPLORE_PAGE_SIZE } from '../plots';
 import GardenIdentity from './GardenIdentity';
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
@@ -124,7 +124,7 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
               <li key={plot.id}>
                 <Link
                   ref={plot.id === focusId ? restoreFocus : undefined} {...link} data-explore-result={plot.id}
-                  className='garden-result-card' aria-label={plotDisplayName(plot)}
+                  className='garden-result-card'
                   onClick={(event) => link.onClick?.(event, { scrollTop: list.current.scrollTop, source: 'list' })}
                 >
                   <GardenIdentity plot={plot} />

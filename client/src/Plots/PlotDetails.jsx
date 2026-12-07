@@ -1,12 +1,9 @@
 import { Button, Group, Image, List, Stack, Text, Title } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
 import { useExploreLinkOptions } from '../explore';
-import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
+import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
 import PlotStage from './PlotStage';
 
 function GardenFacts ({ facts }) {
@@ -48,17 +45,9 @@ export function PlotPlants ({ plot }) {
   );
 }
 
-export default function PlotDetails ({ plot }) {
+export default function PlotDetails ({ plot, editAccess }) {
   const exploreLink = useExploreLinkOptions();
-  const { user, isPending } = useAuthContext();
-  const isStaff = !isPending && canAdministerPlots(user);
-  const access = useQuery({
-    queryKey: ['plot-edit-access', plot.id, user?.id],
-    queryFn: ({ signal }) => Api.plots.editAccess(plot.id, signal).then(({ data }) => data),
-    enabled: !isPending && !isStaff && canContributeToPlots(user),
-    retry: false,
-  });
-  const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
+  const { staffAccountId, canEditCareNote } = editAccess;
   const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude].join(', ') : undefined;
   const facts = [
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
@@ -69,16 +58,18 @@ export default function PlotDetails ({ plot }) {
   ];
   return (
     <>
-      {(isStaff || canEdit) && (
-        <Group className='garden-detail-section'>
-          {isStaff && <PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} />}
-          {canEdit && <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='default'>Edit garden details</Button>}
-        </Group>
-      )}
-      {plot.gardenCareNote && (
+      {staffAccountId && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
+      {(plot.gardenCareNote || canEditCareNote) && (
         <section className='garden-care-note'>
           <Title order={3}>Care note</Title>
-          <Text>{plot.gardenCareNote}</Text>
+          {plot.gardenCareNote
+            ? <Text>{plot.gardenCareNote}</Text>
+            : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
+          {canEditCareNote && (
+            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...exploreLink} variant='subtle' size='compact-sm' mt='xs'>
+              {plot.gardenCareNote ? 'Edit care note' : 'Add care note'}
+            </Button>
+          )}
         </section>
       )}
       <section className='garden-detail-section'>

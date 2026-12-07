@@ -1,11 +1,13 @@
 import { useId, useState } from 'react';
 import { Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
 import { useExploreLinkOptions } from '../explore';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
+import { formatVisitDate } from '../visit-date';
 import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
 
-export function PlotHeaderActions ({ plot }) {
+export function PlotHeaderActions ({ plot, canEdit }) {
   const exploreLink = useExploreLinkOptions();
   const url = publicPlotUrl(plot.id);
   const sharePanelId = useId();
@@ -44,17 +46,22 @@ export function PlotHeaderActions ({ plot }) {
   return (
     <>
       <Group gap={4} className='garden-detail-links'>
-        <Button variant='subtle' disabled={!url} aria-expanded={showShareLink} aria-controls={showShareLink ? sharePanelId : undefined} onClick={shareGarden}>Share</Button>
+        {canEdit && (
+          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
+            <Pencil size={19} aria-hidden='true' /><span>Edit</span>
+          </Button>
+        )}
+        <Button variant='subtle' className='garden-toolbar-action' disabled={!url} aria-expanded={showShareLink} aria-controls={showShareLink ? sharePanelId : undefined} onClick={shareGarden}><Share size={19} aria-hidden='true' /><span>Share</span></Button>
         {destination && (
           <Menu position='bottom-end' withinPortal>
-            <Menu.Target><Button variant='subtle' aria-label='Get directions'>Directions</Button></Menu.Target>
+            <Menu.Target><Button variant='subtle' className='garden-toolbar-action' aria-label='Get directions'><Navigation size={19} aria-hidden='true' /><span>Directions</span></Button></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target='_blank' rel='noopener noreferrer'>Google Maps</Menu.Item>
               <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`} target='_blank' rel='noopener noreferrer'>Apple Maps</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         )}
-        <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...exploreLink} variant='subtle'>Print sign</Button>
+        <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...exploreLink} variant='subtle' className='garden-toolbar-action'><Printer size={19} aria-hidden='true' /><span>Print sign</span></Button>
       </Group>
       {showShareLink && (
         <Stack gap='xs' id={sharePanelId} className='garden-share-panel'>
@@ -79,6 +86,11 @@ export default function PlotHeader ({ plot }) {
           <Text className='garden-id'>{plot.id}</Text>
           <GardenStageBadge stage={plot.stage} />
         </Group>
+        {plot.latestVisitDate && (
+          <Text size='sm' c='dimmed' mt='xs'>
+            Last visit <time dateTime={plot.latestVisitDate}>{formatVisitDate(plot.latestVisitDate)}</time>
+          </Text>
+        )}
       </div>
       <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />
     </>

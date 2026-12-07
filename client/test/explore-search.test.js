@@ -20,6 +20,11 @@ const unpinned = {
 test('Explore garden results and navigation', async (t) => {
   const { dom, Api, mount } = await setupPlotTests(t);
   const plotResponse = (data, next) => ({ data, headers: next ? { 'x-next-offset': '25' } : {} });
+  const result = (view, id) => {
+    const link = view.container.querySelector(`a[data-explore-result="${id}"]`);
+    assert.ok(link, `Missing search result ${id}`);
+    return link;
+  };
   const resultIds = (view) => [...view.container.querySelectorAll('a[data-explore-result]')].map((element) => element.dataset.exploreResult);
   const pinIds = (view) => [...view.container.querySelectorAll('.garden-pin[data-explore-result]')].map((element) => element.dataset.exploreResult);
   const params = (view) => Object.fromEntries(new URLSearchParams(view.location.search));
@@ -27,6 +32,22 @@ test('Explore garden results and navigation', async (t) => {
     await view.change('Search gardens', text);
     await view.submit();
   };
+
+  await t.test('keeps cached garden details visible and shows a retry when refreshing fails', async (t) => {
+    const get = t.mock.method(Api.plots, 'get', async () => { throw new Error('Temporary connection failure'); });
+    const queryKey = ['plot', garden.id];
+    const view = await mount(t, {
+      initialEntry: `/plots/${garden.id}`, showHome: true, user: null, queryData: [[queryKey, garden]],
+    });
+
+    await interact(() => view.client.invalidateQueries({ queryKey, exact: true }));
+    await waitFor(() => view.button('Try again'));
+    assert.match(view.container.querySelector('aside h2').textContent, /Balboa Garden/);
+
+    get.mock.mockImplementation(async () => ({ data: garden }));
+    await view.click('Try again');
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /Unable to load garden/));
+  });
 
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
     const next = { ...garden, id: 'recNext', 'Pocket Garden Name': 'Next Garden' };
@@ -55,8 +76,10 @@ test('Explore garden results and navigation', async (t) => {
     assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
     const scroll = view.container.querySelector('.explore-list');
     scroll.scrollTop = 200;
-    await interact(() => view.button('Next Garden').focus());
-    await view.click('Next Garden');
+    await interact(() => {
+      result(view, next.id).focus();
+      result(view, next.id).click();
+    });
     await waitFor(() => assert.match(view.container.querySelector('aside h2')?.textContent ?? '', /Next Garden/));
     assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     assert.equal(view.path, '/plots/recNext');
@@ -93,9 +116,9 @@ test('Explore garden results and navigation', async (t) => {
     await waitFor(() => assert.deepEqual(pinIds(view), [garden.id]));
     assert.equal(index.mock.calls.length, 1);
 
-    await view.click('Balboa Garden');
+    await interact(() => result(view, garden.id).click());
     await view.click('Back to results');
-    assert.equal(dom.window.document.activeElement, view.button('Balboa Garden'));
+    assert.equal(dom.window.document.activeElement, result(view, garden.id));
 
     const pin = () => view.container.querySelector('.garden-pin[data-explore-result]');
     await waitFor(() => assert.ok(pin()));
@@ -127,17 +150,17 @@ test('Explore garden results and navigation', async (t) => {
     t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
-    await view.click('Balboa Garden');
+    await interact(() => result(view, garden.id).click());
     await waitFor(() => assert.ok(dom.window.document.querySelector('.explore-details h2')));
     await interact(() => view.button('Back to results').focus());
     await view.click('Back to results');
-    await waitFor(() => assert.equal(dom.window.document.activeElement, view.button('Balboa Garden')));
+    await waitFor(() => assert.equal(dom.window.document.activeElement, result(view, garden.id)));
     assert.deepEqual(params(view), { view: 'list' });
 
     await view.navigate(1);
     assert.equal(view.path, '/plots/recBalboa');
     await view.navigate(-1);
-    await waitFor(() => assert.ok(dom.window.document.activeElement === view.button('Balboa Garden')));
+    await waitFor(() => assert.ok(dom.window.document.activeElement === result(view, garden.id)));
   });
 
   await t.test('restores the latest list selection after switching gardens in the details panel', async (t) => {
@@ -145,10 +168,10 @@ test('Explore garden results and navigation', async (t) => {
     t.mock.method(Api.plots, 'get', async (id) => ({ data: id === garden.id ? garden : unpinned }));
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id, unpinned.id]));
-    await view.click('Balboa Garden');
+    await interact(() => result(view, garden.id).click());
     const list = view.container.querySelector('.explore-list');
     list.scrollTop = 240;
-    await view.click('Garden without a pin');
+    await interact(() => result(view, unpinned.id).click());
     assert.equal(view.path, `/plots/${unpinned.id}`);
     await view.click('Back to results');
     assert.deepEqual(params(view), { view: 'list' });
@@ -219,7 +242,7 @@ test('Explore garden results and navigation', async (t) => {
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true, user });
     await search(view, 'Balboa Garden');
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
-    await view.click('Balboa Garden');
+    await interact(() => result(view, garden.id).click());
     await waitFor(() => view.button('Edit garden details'));
     await view.click('Edit garden details');
     await waitFor(() => assert.equal(view.field('Garden title').value, 'Balboa Garden'));
@@ -243,7 +266,7 @@ test('Explore garden results and navigation', async (t) => {
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await search(view, 'Balboa');
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
-    await view.click('Balboa Garden');
+    await interact(() => result(view, garden.id).click());
     await waitFor(() => view.button('History'));
     await view.click('History');
     await waitFor(() => view.button('Add an update'));

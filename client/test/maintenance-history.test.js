@@ -22,6 +22,37 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(view.location.search, '?source=map');
   });
 
+  await t.test('shows a placeholder instead of a link for a missing visit photo', async (t) => {
+    const plot = { id: 'recPlotAlpha', stage: 'active' };
+    const record = {
+      id: 'visit-with-photos',
+      date: '2026-09-02',
+      credit: 'Contributor',
+      activity: [],
+      observations: [],
+      plants: [],
+      photos: [{ id: 'missing-photo', url: '/missing.jpg' }, { id: 'available-photo', url: '/available.jpg' }],
+      createdAt: '2026-09-02T12:00:00Z',
+    };
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [record], headers: {} }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}?tab=updates`,
+      showHome: true,
+      queryData: [[['plot', plot.id], plot]],
+    });
+
+    const missing = await waitFor(() => {
+      const image = view.container.querySelector('img[src="/missing.jpg"]');
+      assert.ok(image);
+      return image;
+    });
+    await interact(() => missing.dispatchEvent(new dom.window.Event('error')));
+
+    assert.match(view.container.textContent, /Photo unavailable/);
+    assert.equal(view.container.querySelector('a[href="/missing.jpg"]'), null);
+    assert.ok(view.container.querySelector('a[href="/available.jpg"] img'));
+  });
+
   await t.test('retrying a failed next page appends older updates', async (t) => {
     const plot = { id: 'recPlotAlpha', plants: [] };
     const record = {
@@ -49,6 +80,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
+    assert.equal(view.container.querySelector('.garden-history-entry time').dateTime, record.createdAt);
     await view.click('Load more updates');
     await waitFor(() => view.button('Try again'));
     assert.match(view.container.textContent, /Newer visit/);
