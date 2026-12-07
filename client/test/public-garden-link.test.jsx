@@ -94,7 +94,9 @@ it('includes the garden ID in the result link name when gardens share a title', 
   Api.plots.index.mockResolvedValue({ data: [plot, { ...plot, id: 'recSecondGarden' }], headers: {} });
   openGarden('/?view=list');
 
-  expect(await screen.findByRole('link', { name: /Oak Street Garden recGarden/ })).toBeTruthy();
+  const first = await screen.findByRole('link', { name: /Oak Street Garden recGarden/ });
+  expect(within(first).getByText(plot['Street Address'])).toBeTruthy();
+  expect(within(first).getByText(plot['Location Description'])).toBeTruthy();
   expect(screen.getByRole('link', { name: /Oak Street Garden recSecondGarden/ })).toBeTruthy();
 });
 

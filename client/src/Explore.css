@@ -221,6 +221,7 @@
 
 .explore-map-frame {
   flex: 1;
+  min-height: 230px;
   position: relative;
   margin: 12px 14px 14px;
   border: 1px solid var(--garden-line);

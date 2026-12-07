@@ -562,11 +562,21 @@ function GardenBasemap () {
     if (!window.WebGL2RenderingContext) return;
     let disposed = false;
     let unmount;
-    import('./GardenVectorBasemap').then(({ mountGardenVectorBasemap }) => {
-      if (!disposed) unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
-    }).catch(() => { /* The raster basemap remains available. */ });
+
+    function loadWhenVisible () {
+      const { x, y } = map.getSize();
+      if (!x || !y) return;
+      map.off('resize', loadWhenVisible);
+      import('./GardenVectorBasemap').then(({ mountGardenVectorBasemap }) => {
+        if (!disposed) unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
+      }).catch(() => { /* The raster basemap remains available. */ });
+    }
+
+    map.on('resize', loadWhenVisible);
+    loadWhenVisible();
     return () => {
       disposed = true;
+      map.off('resize', loadWhenVisible);
       unmount?.();
     };
   }, [map]);

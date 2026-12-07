@@ -30,6 +30,7 @@ export function MaintenanceActions ({ plot }) {
   const capabilities = authPending ? undefined : access.data;
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const storageKey = draftKey(account, plot.id);
+  // A save can clear the stored draft after the composer has closed.
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
   const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(storageKey);
   if (!capabilities?.canCreate || (!eligible && !resumeCreate)) return null;

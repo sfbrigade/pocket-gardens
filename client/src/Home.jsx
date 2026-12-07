@@ -191,7 +191,7 @@ export default function Home ({ unavailableLink = false }) {
               </div>
             )}
             <GardenMap
-              selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={source === 'list' ? undefined : focusId} restoreFocus={restoreFocus}
+              selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}
               onListArea={!showGardenPanel && !query ? selectArea : undefined}

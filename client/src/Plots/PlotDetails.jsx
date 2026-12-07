@@ -28,7 +28,7 @@ export function PlotPlants ({ plot }) {
       {[[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0).map(([items, label]) => (
         <section className='garden-detail-section' key={label}>
           <Title order={3}>{label}</Title>
-          <ul className='garden-plant-list'>
+          <ul className='garden-plant-list' role='list'>
             {items.map((plant) => (
               <li key={plant.plantId}>
                 <Group justify='space-between' gap='xs'>
