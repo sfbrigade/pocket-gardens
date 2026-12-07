@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useState } from 'react';
+import { Component, lazy, Suspense, useId, useState } from 'react';
 import { useDisclosure, useMounted, useResizeObserver } from '@mantine/hooks';
 import './GardenMap.css';
 
@@ -24,13 +24,16 @@ export default function GardenMap (props) {
   const [containerRef, size] = useResizeObserver();
   const [controls, setControls] = useState(null);
   const [legendOpen, { toggle: toggleLegend }] = useDisclosure();
+  const legendId = useId();
   return (
     <div className='garden-map-layout'>
       {props.mode !== 'pick' && (
         <>
           <div className='garden-map-legend' data-expanded={legendOpen}>
-            <button type='button' aria-expanded={legendOpen} onClick={toggleLegend}>Map key</button>
-            <ul aria-label='Garden stages'>
+            <button type='button' aria-label='Map key' title='Map key' aria-controls={legendId} aria-expanded={legendOpen} onClick={toggleLegend}>
+              {['active', 'potential', 'paused'].map((stage) => <span key={stage} data-stage={stage} aria-hidden='true'><span className='garden-pin-dot' /></span>)}
+            </button>
+            <ul id={legendId} aria-label='Garden stages'>
               {Object.entries(plotStageLabels).map(([stage, label]) => (
                 <li key={stage} data-stage={stage}><span className='garden-pin-dot' aria-hidden='true' />{label}</li>
               ))}

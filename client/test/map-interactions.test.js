@@ -5,7 +5,7 @@ import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-h
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  const { Browser, Map, Marker, latLngBounds, point } = await import('leaflet');
+  const { Browser, Map, Marker, TileLayer, latLngBounds, point } = await import('leaflet');
   const initialize = Map.prototype.initialize;
   let map;
   t.mock.method(Map.prototype, 'initialize', function (...args) {
@@ -18,6 +18,18 @@ test('map viewport interactions', async (t) => {
   const wheelZoom = (container) => container.dispatchEvent(new dom.window.WheelEvent('wheel', {
     bubbles: true, cancelable: true, clientX: 400, clientY: 300, deltaY: -60,
   }));
+
+  await t.test('retains the zoom limit when the vector basemap replaces the raster tiles', async (t) => {
+    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+    await mount(t, { initialEntry: '/', showHome: true });
+    const raster = await waitFor(() => {
+      const layer = Object.values(map?._layers ?? {}).find((candidate) => candidate instanceof TileLayer);
+      assert.ok(layer);
+      return layer;
+    });
+    await interact(() => map.removeLayer(raster));
+    assert.equal(map.getMaxZoom(), 18);
+  });
 
   await t.test('Explore can leave the map during an animated wheel zoom', async (t) => {
     const any3d = Browser.any3d;

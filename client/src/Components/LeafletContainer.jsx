@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, Paper, Stack, Text } from '@mantine/core';
+import { ActionIcon, Button, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -11,6 +11,8 @@ import { Marker } from 'react-leaflet/Marker';
 import { Circle } from 'react-leaflet/Circle';
 import { CircleMarker } from 'react-leaflet/CircleMarker';
 import { Popup } from 'react-leaflet/Popup';
+import { Tooltip } from 'react-leaflet/Tooltip';
+import { LocateFixed } from 'lucide-react';
 import { useMap, useMapEvents } from 'react-leaflet/hooks';
 import { DivIcon, DomEvent, latLng, latLngBounds, Popup as LeafletPopup } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -42,9 +44,15 @@ function viewportBounds (map) {
 const gardenIcon = new DivIcon({
   className: 'garden-pin',
   html: '<span class="garden-pin-dot"></span>',
+  iconSize: [24, 24],
+  iconAnchor: [12, 12],
+  popupAnchor: [0, -12],
+});
+
+const placementIcon = new DivIcon({
+  ...gardenIcon.options,
   iconSize: [44, 44],
   iconAnchor: [22, 22],
-  popupAnchor: [0, -15],
 });
 
 const PlotMarker = memo(function PlotMarker ({ plot, selected, plotLink, restoreFocus, onOpenPopup, onClosePopup }) {
@@ -73,6 +81,11 @@ const PlotMarker = memo(function PlotMarker ({ plot, selected, plotLink, restore
       title={name}
       eventHandlers={{ popupopen: () => onOpenPopup?.(plot), popupclose: () => onClosePopup?.(plot.id) }}
     >
+      {selected && (
+        <Tooltip permanent direction='bottom' offset={[0, 15]} className='garden-selected-pin-label'>
+          {name} · {plotStageLabel(plot.stage)}
+        </Tooltip>
+      )}
       <Popup className='garden-map-preview' minWidth={Math.max(42, Math.min(240, map.getSize().x - 72))} maxWidth={270}>
         <GardenIdentity plot={plot} preview />
         {detailsLink && (
@@ -456,26 +469,20 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     map.invalidateSize();
   }, [map, viewportSize?.width, viewportSize?.height]);
   useEffect(() => () => { cancelLocation(); map.stopLocate(); }, [cancelLocation, map]);
-  const locate = (
-    <Button
-      size='sm' disabled={disabled} loading={locating} variant='default' onClick={() => {
-        locationRequested.current = true;
-        setLocating(true);
-        setMessage('Finding your location…');
-        map.stopLocate();
-        map.locate({ watch: true, enableHighAccuracy: true, timeout: 10000 });
-      }}
-    >
-      Use my location
-    </Button>
-  );
+  function locate () {
+    locationRequested.current = true;
+    setLocating(true);
+    setMessage('Finding your location…');
+    map.stopLocate();
+    map.locate({ watch: true, enableHighAccuracy: true, timeout: 10000 });
+  }
   const locationStatus = message && <Text size='sm' role='status'>{message}</Text>;
   return (
     <>
       {mode === 'pick' && (
         <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm' style={{ position: 'absolute', right: 12, top: 12, zIndex: 1000, maxWidth: 260 }}>
           <Stack gap='xs'>
-            {locate}
+            <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
             <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(map.getCenter())}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
@@ -487,7 +494,11 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       )}
       {exploreControls && createPortal(
         <>
-          <div className='explore-map-locate'>{locate}</div>
+          <ActionIcon
+            size={44} className='explore-map-locate' aria-label='Use my location' title='Use my location'
+            disabled={disabled} loading={locating} variant='default' onClick={locate}
+          ><LocateFixed size={20} aria-hidden='true' />
+          </ActionIcon>
           {onListArea && (
             <Button
               size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
@@ -509,7 +520,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
         </>
       )}
       {position && <Marker
-        position={[position.latitude, position.longitude]} icon={gardenIcon} draggable={!disabled} title='New garden location' eventHandlers={{
+        position={[position.latitude, position.longitude]} icon={placementIcon} draggable={!disabled} title='New garden location' eventHandlers={{
           dragend: ({ target }) => {
             if (disabled) { target.setLatLng([position.latitude, position.longitude]); return; }
             const point = target.getLatLng();
@@ -543,6 +554,32 @@ function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId,
   );
 }
 
+function GardenBasemap () {
+  const map = useMap();
+  const [vectorReady, setVectorReady] = useState(false);
+
+  useEffect(() => {
+    if (!window.WebGL2RenderingContext) return;
+    let disposed = false;
+    let unmount;
+    import('./GardenVectorBasemap').then(({ mountGardenVectorBasemap }) => {
+      if (!disposed) unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
+    }).catch(() => { /* The raster basemap remains available. */ });
+    return () => {
+      disposed = true;
+      unmount?.();
+    };
+  }, [map]);
+
+  return !vectorReady && (
+    <TileLayer
+      className='garden-basemap-fallback'
+      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+    />
+  );
+}
+
 function LeafletContainer ({ mode = 'explore', ...props }) {
   return (
     <MapContainer
@@ -551,17 +588,14 @@ function LeafletContainer ({ mode = 'explore', ...props }) {
       zoomAnimation={mode !== 'pick'}
       whenReady={cancelZoomOnUnload}
       minZoom={defaultZoom}
+      maxZoom={18}
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
       scrollWheelZoom
       zoomControl={false}
       style={{ height: '100%', width: '100%' }}
     >
-      <TileLayer
-        className='garden-basemap'
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-      />
+      <GardenBasemap />
       <ZoomControl position={mode === 'pick' ? 'topleft' : 'topright'} />
       <MapContents mode={mode} {...props} />
     </MapContainer>
