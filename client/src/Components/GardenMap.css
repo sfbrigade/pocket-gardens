@@ -145,12 +145,9 @@
   box-shadow: var(--garden-shadow);
 }
 
-.explore-map-locate, .explore-map-area, .explore-location-status {
+.explore-map-locate {
   position: absolute;
   right: 10px;
-}
-
-.explore-map-locate {
   top: 10px;
 }
 
@@ -158,13 +155,22 @@
   top: 50px;
 }
 
+.explore-map-actions {
+  position: absolute;
+  inset: auto 10px 25px;
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
 .explore-map-area {
-  bottom: 25px;
+  flex: none;
+  margin-inline-start: auto;
   min-height: 44px;
 }
 
 .explore-location-status, .map-status {
-  max-width: calc(100% - 20px);
+  min-width: 0;
   width: fit-content;
   padding: 6px 10px;
   border-radius: var(--mantine-radius-sm);
@@ -175,10 +181,11 @@
 }
 
 .explore-location-status {
-  top: 164px;
+  overflow-wrap: anywhere;
 }
 
 .map-status {
+  max-width: calc(100% - 20px);
   position: absolute;
   bottom: 72px;
   left: 10px;

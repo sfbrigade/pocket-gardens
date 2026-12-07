@@ -21,6 +21,13 @@ export function mountGardenVectorBasemap (map, setReady) {
     });
   };
 
+  // A pinch can reset the view at the same zoom level without a zoomend event.
+  const events = layer.getEvents();
+  layer.getEvents = () => ({
+    ...events,
+    viewreset: () => { if (layer._zooming) layer._zoomEnd(); },
+  });
+
   function removeLayer () {
     if (!map.hasLayer(layer)) return;
     // Older adapters assume WebGL initialized, even if the constructor threw.

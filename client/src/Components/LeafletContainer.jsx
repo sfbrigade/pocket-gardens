@@ -499,18 +499,20 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
             disabled={disabled} loading={locating} variant='default' onClick={locate}
           ><LocateFixed size={20} aria-hidden='true' />
           </ActionIcon>
-          {onListArea && (
-            <Button
-              size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
-                map.invalidateSize({ animate: false });
-                const bounds = viewportBounds(map);
-                if (bounds) onListArea(bounds);
-              }}
-            >
-              List this map area
-            </Button>
-          )}
-          {locationStatus && <div className='explore-location-status'>{locationStatus}</div>}
+          <div className='explore-map-actions'>
+            {locationStatus && <div className='explore-location-status'>{locationStatus}</div>}
+            {onListArea && (
+              <Button
+                size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
+                  map.invalidateSize({ animate: false });
+                  const bounds = viewportBounds(map);
+                  if (bounds) onListArea(bounds);
+                }}
+              >
+                List this map area
+              </Button>
+            )}
+          </div>
         </>, exploreControls
       )}
       {userLocation && (
@@ -560,16 +562,25 @@ function GardenBasemap () {
 
   useEffect(() => {
     if (!window.WebGL2RenderingContext) return;
+    const container = map.getContainer();
+    const isVisible = () => container.clientWidth > 0 && container.clientHeight > 0;
     let disposed = false;
+    let loading = false;
     let unmount;
 
-    function loadWhenVisible () {
-      const { x, y } = map.getSize();
-      if (!x || !y) return;
+    async function loadWhenVisible () {
+      if (loading || !isVisible()) return;
+      loading = true;
+      try {
+        const { mountGardenVectorBasemap } = await import('./GardenVectorBasemap');
+        if (disposed) return;
+        if (!isVisible()) {
+          loading = false;
+          return;
+        }
+        unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
+      } catch { /* The raster basemap remains available. */ }
       map.off('resize', loadWhenVisible);
-      import('./GardenVectorBasemap').then(({ mountGardenVectorBasemap }) => {
-        if (!disposed) unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
-      }).catch(() => { /* The raster basemap remains available. */ });
     }
 
     map.on('resize', loadWhenVisible);
