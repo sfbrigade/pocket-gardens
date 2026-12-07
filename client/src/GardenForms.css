@@ -21,10 +21,19 @@
   background: var(--garden-surface);
 }
 
-.garden-form-section legend {
-  padding-inline: 6px;
+.garden-form-section > legend {
+  /* Keep the fieldset's accessible name while laying the legend out inside the card. */
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-block-end: 8px;
   color: var(--garden-ink);
   font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.garden-form-section > legend + * {
+  clear: left;
 }
 
 .garden-form-identity, .garden-form-review {
@@ -90,4 +99,47 @@
   min-height: var(--garden-tap);
   padding: 6px 8px;
   overflow-wrap: anywhere;
+}
+
+.garden-editor-sections {
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--garden-surface);
+}
+
+.garden-editor-sections .mantine-Accordion-item:last-child {
+  border-bottom: 0;
+}
+
+.garden-editor-sections .mantine-Accordion-control {
+  min-height: var(--garden-tap);
+  overflow-wrap: anywhere;
+}
+
+.garden-editor-sections .mantine-Accordion-control:focus-visible {
+  outline-offset: -2px;
+}
+
+.garden-editor {
+  min-height: calc(100dvh - var(--app-shell-header-offset, 0px) - 2 * var(--app-shell-padding, 0px));
+  display: flex;
+  flex-direction: column;
+}
+
+.garden-editor > form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.garden-editor-content {
+  flex: 1;
+}
+
+.garden-editor-actions {
+  margin-block-start: auto;
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 2;
+  background: var(--garden-ground);
 }
