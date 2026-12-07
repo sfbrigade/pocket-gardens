@@ -23,7 +23,7 @@ function HistoryPhoto ({ url, number }) {
   );
 }
 
-export function MaintenanceActions ({ plot }) {
+export function MaintenanceActions ({ plot, onOpen }) {
   const exploreLink = useExploreLinkOptions();
   const mounted = useMounted();
   const { account, capabilities: access, authPending } = useMaintenanceCapabilities();
@@ -37,8 +37,8 @@ export function MaintenanceActions ({ plot }) {
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
     <Group className='garden-detail-actions' gap='xs' aria-busy={saving || undefined}>
-      {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...exploreLink} variant='default'>Photo update</Button>}
-      <Button component={Link} to={`${updatePath}/new`} {...exploreLink}>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
+      {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...exploreLink} variant='default' onClick={onOpen}>Photo update</Button>}
+      <Button component={Link} to={`${updatePath}/new`} {...exploreLink} onClick={onOpen}>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
     </Group>
   );
 }

@@ -11,7 +11,7 @@ import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
 import { exploreLinkOptions, exploreOrigin } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, gardenDetailTab, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
 const editorSections = [
@@ -38,9 +38,10 @@ const editorSections = [
 const fieldLabels = Object.assign({}, ...editorSections.map(({ fields }) => fields));
 const publicFields = Object.keys(fieldLabels).filter((field) => field !== 'staffPermissionNotes');
 
-function editorReturnPath (plotId, tab) {
+function editorReturnPath (plotId, sourceTab) {
   const path = publicPlotPath(plotId);
-  return tab === 'plants' || tab === 'updates' ? `${path}?tab=${tab}` : path;
+  const tab = gardenDetailTab(sourceTab);
+  return tab === 'info' ? path : `${path}?tab=${tab}`;
 }
 
 function editorField (field, form) {

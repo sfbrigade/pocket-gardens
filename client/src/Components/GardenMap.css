@@ -230,6 +230,12 @@
   max-width: min(260px, calc(100% - 76px));
 }
 
+.garden-map-controls .mantine-Button-root {
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 4px;
+}
+
 .garden-map-layout .leaflet-tooltip.garden-selected-pin-label {
   max-width: min(15rem, calc(100cqw - 28px));
   overflow: hidden;

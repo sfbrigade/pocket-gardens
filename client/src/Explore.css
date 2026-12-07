@@ -381,7 +381,7 @@
   overflow-wrap: anywhere;
 }
 
-.garden-detail-identity h2 {
+.garden-detail-identity h1 {
   font-size: 1.625rem;
   margin-bottom: 8px;
 }
@@ -414,7 +414,7 @@
   border-top: 1px solid var(--garden-line-soft);
 }
 
-.garden-detail-section h3, .garden-care-note h3 {
+.garden-detail-section h2, .garden-care-note h2 {
   font-size: 1.125rem;
   margin-bottom: 10px;
 }

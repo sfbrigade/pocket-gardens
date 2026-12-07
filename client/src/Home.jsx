@@ -15,9 +15,10 @@ import PlotHeader, { PlotHeaderActions } from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
-import { exploreQueryOptions, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
+import { currentMapView, saveExploreView } from './map-view';
 
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
@@ -28,8 +29,7 @@ export default function Home ({ unavailableLink = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const search = new URLSearchParams(location.search);
-  const tab = search.get('tab');
-  const activeTab = tab === 'updates' || tab === 'plants' ? tab : 'info';
+  const activeTab = gardenDetailTab(search.get('tab'));
   const showGardenPanel = !!plotId || unavailableLink;
   const navigationState = mounted ? location.state : null;
   const origin = useMemo(() => exploreOrigin(navigationState), [navigationState]);
@@ -46,6 +46,7 @@ export default function Home ({ unavailableLink = false }) {
   }, [showGardenPanel, origin, entryKey, exploreUrl]);
   const resultsRef = useRef(null);
   const detailsRef = useRef(null);
+  const mapRef = useRef(null);
   const { focusId, source = view } = useMemo(
     () => !mounted || showGardenPanel ? {} : readExploreSnapshot(entryKey),
     [mounted, showGardenPanel, entryKey]
@@ -103,9 +104,10 @@ export default function Home ({ unavailableLink = false }) {
   }
 
   const createOptions = showGardenPanel ? exploreLinkOptions(origin) : { state: { exploreReturn } };
-  function selectTab (tab) {
-    if (tab === 'updates' || tab === 'plants') search.set('tab', tab);
-    else search.delete('tab');
+  function selectTab (value) {
+    const tab = gardenDetailTab(value);
+    if (tab === 'info') search.delete('tab');
+    else search.set('tab', tab);
     navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
   }
   const { data: capabilities } = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
@@ -119,12 +121,21 @@ export default function Home ({ unavailableLink = false }) {
   const editAccess = usePlotEditAccess(plot?.id);
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
+
+  function rememberUpdateViewport (event) {
+    if (!plainLinkClick(event)) return;
+    const map = mapRef.current;
+    const size = map?.getSize();
+    if (size?.x && size.y) saveExploreView({ ...currentMapView(map), plotId: plot.id });
+  }
+
   return (
     <Box
       className='explore-page'
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >
+      {!showGardenPanel && <h1 className='garden-visually-hidden'>Explore gardens</h1>}
       {showGardenPanel && (
         <Box component='aside' ref={detailsRef} tabIndex={-1} className='explore-details' aria-label='Garden details'>
           <Group className='garden-detail-toolbar' gap='xs' justify='space-between'>
@@ -134,6 +145,7 @@ export default function Home ({ unavailableLink = false }) {
             {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} />}
           </Group>
           <div className='garden-detail-scroll' key={plotId}>
+            {!plot && <h1 className='garden-visually-hidden'>Garden details</h1>}
             {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
               <div className='garden-detail-message'>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}
@@ -157,7 +169,7 @@ export default function Home ({ unavailableLink = false }) {
               </>
             )}
           </div>
-          {plot && <MaintenanceActions plot={plot} />}
+          {plot && <MaintenanceActions plot={plot} onOpen={rememberUpdateViewport} />}
         </Box>
       )}
       <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
@@ -191,6 +203,7 @@ export default function Home ({ unavailableLink = false }) {
               </div>
             )}
             <GardenMap
+              mapRef={mapRef}
               selectedPlot={plot} viewportPlotId={activeTab === 'updates' ? plot?.id : undefined} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}

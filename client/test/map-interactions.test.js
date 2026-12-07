@@ -439,9 +439,15 @@ test('map viewport interactions', async (t) => {
 
   const { data: capabilities } = await Api.maintenance.capabilities();
   const visitAccess = [['maintenance-capabilities', testAccount], capabilities];
-  for (const [name, routeId] of [['public', 'recGarden'], ['internal', '11111111-1111-4111-8111-111111111111']]) {
-    await t.test(`restores the garden viewport after entering the composer from the ${name} garden link`, async (t) => {
+  for (const [tab, routeId, action] of [
+    ['History', 'recGarden', 'Add an update'],
+    ['History', '11111111-1111-4111-8111-111111111111', 'Add an update'],
+    ['Info', 'recGarden', 'Photo update'],
+    ['Plants', 'recGarden', 'Add an update'],
+  ]) {
+    await t.test(`restores the viewport after opening ${action} from ${tab} at /plots/${routeId}`, async (t) => {
       dom.window.sessionStorage.clear();
+      t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
       const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
       t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
       t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
@@ -456,9 +462,9 @@ test('map viewport interactions', async (t) => {
       const center = map.getCenter();
       assert.equal(dom.window.sessionStorage.length, 0, 'ordinary map movements do not persist a maintenance viewport');
 
-      await view.click('History');
+      if (tab !== 'Info') await view.click(tab);
       const originalMap = map;
-      await view.click('Add an update');
+      await view.click(action);
       await view.click('Cancel');
 
       await waitFor(() => assert.notStrictEqual(map, originalMap));

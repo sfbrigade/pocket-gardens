@@ -19,7 +19,7 @@ function GardenFacts ({ facts }) {
 export function PlotPlants ({ plot }) {
   const plants = plot.plants ?? [];
   if (!plants.length) {
-    return <section className='garden-detail-section'><Title order={3}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
+    return <section className='garden-detail-section'><Title order={2}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
   }
   const planned = plants.filter(({ state }) => state === 'planned');
   const current = plants.filter(({ state }) => state !== 'planned');
@@ -27,7 +27,7 @@ export function PlotPlants ({ plot }) {
     <div className='garden-plants'>
       {[[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0).map(([items, label]) => (
         <section className='garden-detail-section' key={label}>
-          <Title order={3}>{label}</Title>
+          <Title order={2}>{label}</Title>
           <ul className='garden-plant-list' role='list'>
             {items.map((plant) => (
               <li key={plant.plantId}>
@@ -61,7 +61,7 @@ export default function PlotDetails ({ plot, editAccess }) {
       {staffAccountId && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
       {(plot.gardenCareNote || canEditCareNote) && (
         <section className='garden-care-note'>
-          <Title order={3}>Care note</Title>
+          <Title order={2}>Care note</Title>
           {plot.gardenCareNote
             ? <Text>{plot.gardenCareNote}</Text>
             : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
@@ -73,20 +73,20 @@ export default function PlotDetails ({ plot, editAccess }) {
         </section>
       )}
       <section className='garden-detail-section'>
-        <Title order={3}>Location</Title>
+        <Title order={2}>Location</Title>
         <GardenFacts facts={[
           ['Address', plotAddress(plot)], ['Look for', plot['Location Description']], ['Coordinates', coordinates],
         ]}
         />
       </section>
       <section className='garden-detail-section'>
-        <Title order={3}>Carers</Title>
+        <Title order={2}>Carers</Title>
         {plot.assignedVolunteers?.length
           ? <List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List>
           : <Text c='dimmed'>No carers assigned yet.</Text>}
       </section>
       <section className='garden-detail-section'>
-        <Title order={3}>Garden information</Title>
+        <Title order={2}>Garden information</Title>
         <GardenFacts facts={facts} />
         {plot.Photos?.length > 1 && (
           <details className='garden-reference-photos'>

@@ -614,9 +614,10 @@ function GardenBasemap () {
   );
 }
 
-function LeafletContainer ({ mode = 'explore', ...props }) {
+function LeafletContainer ({ mode = 'explore', mapRef, ...props }) {
   return (
     <MapContainer
+      ref={mapRef}
       center={defaultCenter}
       zoom={defaultZoom}
       zoomAnimation={mode !== 'pick'}

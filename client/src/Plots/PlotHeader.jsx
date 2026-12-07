@@ -81,7 +81,7 @@ export default function PlotHeader ({ plot }) {
   return (
     <>
       <div className='garden-detail-identity'>
-        <Title order={2}>{name}</Title>
+        <Title order={1}>{name}</Title>
         <Group gap='xs'>
           <Text className='garden-id'>{plot.id}</Text>
           <GardenStageBadge stage={plot.stage} />

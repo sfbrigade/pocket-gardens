@@ -9,11 +9,11 @@ test('garden history loads on the History tab and preserves the selected garden'
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
     const load = t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotAlpha', search: '?source=map', state: { created: true } }, showHome: true, queryData: [[['plot', plot.id], plot]] });
-    assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
+    assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls.length, 0);
     await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
-    assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
+    assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls[0].arguments[0].plotId, plot.id);
     assert.equal(view.location.search, '?source=map&tab=updates');
     assert.match(view.container.textContent, /Garden created/);

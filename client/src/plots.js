@@ -24,6 +24,10 @@ export function publicPlotPath (id) {
   return `/plots/${encodeURIComponent(id)}`;
 }
 
+export function gardenDetailTab (value) {
+  return value === 'plants' || value === 'updates' ? value : 'info';
+}
+
 export function publicPlotUrl (id) {
   if (id && typeof window !== 'undefined') return `${window.location.origin}${publicPlotPath(id)}`;
 }

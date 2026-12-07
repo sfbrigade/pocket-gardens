@@ -296,7 +296,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       {refreshGuard}
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
-          <Title order={2}>{editing ? 'Edit update' : 'Add an update'}</Title>
+          <Title order={1} size='h2'>{editing ? 'Edit update' : 'Add an update'}</Title>
           <div className='garden-form-identity'>
             <Text size='sm' c='dimmed'>Updating</Text>
             <Text fw={700}>{plotDisplayName(garden.data)}</Text>

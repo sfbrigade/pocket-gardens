@@ -42,7 +42,7 @@ test('Explore garden results and navigation', async (t) => {
 
     await interact(() => view.client.invalidateQueries({ queryKey, exact: true }));
     await waitFor(() => view.button('Try again'));
-    assert.match(view.container.querySelector('aside h2').textContent, /Balboa Garden/);
+    assert.match(view.container.querySelector('aside h1').textContent, /Balboa Garden/);
 
     get.mock.mockImplementation(async () => ({ data: garden }));
     await view.click('Try again');
@@ -80,7 +80,7 @@ test('Explore garden results and navigation', async (t) => {
       result(view, next.id).focus();
       result(view, next.id).click();
     });
-    await waitFor(() => assert.match(view.container.querySelector('aside h2')?.textContent ?? '', /Next Garden/));
+    await waitFor(() => assert.match(view.container.querySelector('aside h1')?.textContent ?? '', /Next Garden/));
     assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     assert.equal(view.path, '/plots/recNext');
     assert.equal(view.location.search, '');
