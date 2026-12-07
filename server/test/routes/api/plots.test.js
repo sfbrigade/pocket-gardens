@@ -79,12 +79,13 @@ test('/api/plots', async (t) => {
     }
   });
 
-  await t.test('GET /:id reports the latest dated visit that is still public', async () => {
+  await t.test('GET /:id reports the latest public visit that has already occurred', async () => {
     const garden = await prisma.plot.create({ data: { airtableId: 'latest-visit-garden' } });
     const records = [
       { airtableId: 'earlier-visit', date: new Date('2026-08-01'), createdAt: new Date('2026-09-01') },
       { airtableId: 'latest-visit', date: new Date('2026-08-10'), createdAt: new Date('2026-08-11') },
       { airtableId: 'deleted-visit', date: new Date('2026-08-20'), deletedAt: new Date('2026-08-21') },
+      { airtableId: 'future-visit', date: new Date('2998-01-01') },
       { airtableId: 'undated-visit', createdAt: new Date('2026-09-05') },
     ];
     await prisma.maintenanceRecord.createMany({ data: records.map((record) => ({ ...record, activity: [], plotId: garden.id })) });

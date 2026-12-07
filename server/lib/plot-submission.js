@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { PLOT_DETAIL_INCLUDE } from '#models/plot.js';
+import { plotDetailInclude } from '#models/plot.js';
 
 export function submissionFingerprint (body, fields) {
   const normalized = {
@@ -18,5 +18,5 @@ export function submissionFingerprint (body, fields) {
 
 export function findSubmission (prisma, submissionId) {
   if (!submissionId) return null;
-  return prisma.plot.findUnique({ where: { submissionId }, include: PLOT_DETAIL_INCLUDE });
+  return prisma.plot.findUnique({ where: { submissionId }, include: plotDetailInclude() });
 }

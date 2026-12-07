@@ -2,6 +2,7 @@ import { errorCodes } from 'fastify';
 import { z } from 'zod';
 
 import { parseMapCoordinates } from '#lib/airtable-schema.js';
+import { today as maintenanceToday } from '#lib/maintenance-policy.js';
 import { firstPlantedIssue, PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { plotEditorFields } from '#lib/plot-editing.js';
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
@@ -187,20 +188,23 @@ export const PLOT_PHOTOS_INCLUDE = {
   photos: { orderBy: { position: 'asc' } },
 };
 
-export const PLOT_DETAIL_INCLUDE = {
-  ...PLOT_PHOTOS_INCLUDE,
-  maintenanceRecords: {
-    where: { deletedAt: null, date: { not: null } },
-    orderBy: { date: 'desc' },
-    take: 1,
-    select: { date: true },
-  },
-  plants: { orderBy: { id: 'asc' }, include: { plant: true } },
-  assignedVolunteers: {
-    orderBy: { personId: 'asc' },
-    include: { person: { select: { id: true, name: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
-  },
-};
+export function plotDetailInclude () {
+  return {
+    ...PLOT_PHOTOS_INCLUDE,
+    maintenanceRecords: {
+      // Legacy imports can contain future dates. History keeps those records visible.
+      where: { deletedAt: null, date: { lte: new Date(`${maintenanceToday()}T23:59:59.999Z`) } },
+      orderBy: { date: 'desc' },
+      take: 1,
+      select: { date: true },
+    },
+    plants: { orderBy: { id: 'asc' }, include: { plant: true } },
+    assignedVolunteers: {
+      orderBy: { personId: 'asc' },
+      include: { person: { select: { id: true, name: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
+    },
+  };
+}
 
 function formatPlotPhotos (photos) {
   if (!Array.isArray(photos) || photos.length === 0) return undefined;
@@ -226,7 +230,7 @@ export async function syncPlotPhotos (tx, plotId, filenames, assetOptions) {
 export function reloadPlotDetails (tx, id) {
   return tx.plot.findUnique({
     where: { id },
-    include: PLOT_DETAIL_INCLUDE,
+    include: plotDetailInclude(),
   });
 }
 
@@ -239,7 +243,7 @@ export function isUuid (value) {
 /**
  * Look up a Plot by public id (Airtable record id or internal UUID).
  */
-export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
+export function findPlotByPublicId (prisma, id, { select, include } = {}) {
   return prisma.plot.findFirst({
     where: {
       OR: [
@@ -247,7 +251,7 @@ export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_
         ...(isUuid(id) ? [{ id }] : []),
       ],
     },
-    ...(select ? { select } : { include }),
+    ...(select ? { select } : { include: include === undefined ? plotDetailInclude() : include }),
   });
 }
 
