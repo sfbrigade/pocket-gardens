@@ -60,7 +60,13 @@
 .garden-form-actions button, .garden-form-actions a,
 .garden-form-photos button, .garden-form-location {
   min-height: var(--garden-tap);
+  height: auto;
+  padding-block: 8px;
+}
+
+:is(.garden-form-actions, .garden-form-photos, .garden-form-location, .garden-map-controls) .mantine-Button-label {
   white-space: normal;
+  line-height: 1.25;
 }
 
 .garden-form-actions button[type='submit'] {

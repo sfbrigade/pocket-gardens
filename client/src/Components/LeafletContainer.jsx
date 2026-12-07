@@ -27,8 +27,6 @@ const defaultCenter = [37.7749, -122.4194];
 const defaultZoom = 13;
 const searchMinZoom = 10;
 const searchMaxBounds = latLngBounds(SAN_FRANCISCO_BOUNDS).pad(0.5);
-const searchPaddingTopLeft = [24, 44];
-const searchPaddingBottomRight = [24, 24];
 
 function viewportBounds (map) {
   const visible = map.getBounds();
@@ -181,19 +179,33 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
   );
 }
 
-function fitSearchBounds (map, bounds) {
-  map.fitBounds(bounds, { maxZoom: 17, paddingTopLeft: searchPaddingTopLeft, paddingBottomRight: searchPaddingBottomRight, animate: false });
+function searchPadding (map) {
+  const container = map.getContainer();
+  const layout = container.closest('.garden-map-layout');
+  const legend = layout?.querySelector('.garden-map-legend');
+  const legendInset = legend ? legend.getBoundingClientRect().right - container.getBoundingClientRect().left : 0;
+  const areaButton = layout?.querySelector('.explore-map-area');
+  // Leave a pin's 12px hit radius beyond the legend and the right-side controls.
+  return {
+    paddingTopLeft: [Math.max(24, legendInset + 12), 44],
+    paddingBottomRight: [66, areaButton ? 81 : 24],
+  };
+}
+
+function fitSearchBounds (map, bounds, padding = searchPadding(map)) {
+  map.fitBounds(bounds, { maxZoom: 17, ...padding, animate: false });
 }
 
 function refitClippedSearch (map, bounds, previousSize) {
   if (!bounds) return;
   const size = map.getSize();
   if (previousSize && size.x >= previousSize.x && size.y >= previousSize.y) return;
+  const padding = searchPadding(map);
   const visible = latLngBounds(
-    map.containerPointToLatLng(searchPaddingTopLeft),
-    map.containerPointToLatLng(size.subtract(searchPaddingBottomRight))
+    map.containerPointToLatLng(padding.paddingTopLeft),
+    map.containerPointToLatLng(size.subtract(padding.paddingBottomRight))
   );
-  if (!visible.contains(bounds)) fitSearchBounds(map, bounds);
+  if (!visible.contains(bounds)) fitSearchBounds(map, bounds, padding);
 }
 
 function useMapCameraUpdates () {
@@ -465,9 +477,10 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     });
   }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, scheduleCamera]);
   useEffect(persistView, [persistView]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // A route can reveal the mobile map before ResizeObserver reports its new dimensions.
     map.invalidateSize();
-  }, [map, viewportSize?.width, viewportSize?.height]);
+  }, [map, routeKey, viewportSize?.width, viewportSize?.height]);
   useEffect(() => () => { cancelLocation(); map.stopLocate(); }, [cancelLocation, map]);
   function locate () {
     locationRequested.current = true;
@@ -480,7 +493,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   return (
     <>
       {mode === 'pick' && (
-        <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm' style={{ position: 'absolute', right: 12, top: 12, zIndex: 1000, maxWidth: 260 }}>
+        <Paper ref={controls} className='garden-map-controls' p='xs' shadow='sm'>
           <Stack gap='xs'>
             <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
             <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(map.getCenter())}>Place pin at map center</Button>

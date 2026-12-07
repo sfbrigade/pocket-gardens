@@ -221,6 +221,15 @@
   pointer-events: none;
 }
 
+.garden-map-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  /* Keep the panel clear of the zoom controls in the top-left corner. */
+  max-width: min(260px, calc(100% - 76px));
+}
+
 .garden-map-layout .leaflet-tooltip.garden-selected-pin-label {
   max-width: min(15rem, calc(100cqw - 28px));
   overflow: hidden;
