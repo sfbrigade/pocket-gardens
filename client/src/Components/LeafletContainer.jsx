@@ -271,6 +271,12 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
   const searchBounds = useMemo(() => searchPlots?.length
     ? latLngBounds(searchPlots.map(({ Latitude, Longitude }) => [Latitude, Longitude]))
     : null, [searchPlots]);
+  const expandSearchCoverage = useCallback(() => {
+    if (expandedBounds.current) return;
+    expandedBounds.current = true;
+    map.setMaxBounds(searchMaxBounds);
+    map.setMinZoom(searchMinZoom);
+  }, [map]);
   const persistCamera = useEffectEvent(() => {
     if (!applied.current || zooming.current || applied.current.key !== cameraKey || searchPlots?.length === 0) return;
     saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size: map.getSize(), extent: applied.current.extent } });
@@ -290,12 +296,7 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
       return;
     }
     applied.current = { key: cameraKey, extent };
-    if (searchPlots && !expandedBounds.current) {
-      // A pin on the city boundary needs room for its icon and popup.
-      expandedBounds.current = true;
-      map.setMaxBounds(searchMaxBounds);
-    }
-    if (minZoom < map.getMinZoom()) map.setMinZoom(minZoom);
+    if (searchPlots) expandSearchCoverage();
     const keepCurrentView = locationOverrideKey.current === cameraKey;
     locationOverrideKey.current = null;
     if (!keepCurrentView) {
@@ -336,6 +337,8 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
 
   useEffect(() => {
     if (!cameraKey) {
+      // Garden details reached from search use the same bounds and zoom limits as the results map.
+      if (searchPlots !== undefined) expandSearchCoverage();
       applied.current = null;
       resizeFrom.current = null;
       return;
@@ -345,7 +348,7 @@ function useExploreCamera (cameraKey, searchPlots, { schedule, zooming }) {
       return;
     }
     return schedule('explore', applyCamera);
-  }, [cameraKey, searchPlots, schedule, zooming]);
+  }, [cameraKey, searchPlots, schedule, zooming, expandSearchCoverage]);
 
   return useCallback(() => {
     // An explicit location recenter can arrive before the search has a view to persist.
@@ -470,12 +473,13 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       return;
     }
     if (selectedPlot.id === focusedPlotId.current) return;
-    const saved = !focusedPlotId.current && readExploreView(viewportPlotId);
+    const snapshot = !focusedPlotId.current && readExploreView(selectedPlot.id);
+    const saved = snapshot && (viewportPlotId || snapshot.sourceKey === routeKey) ? snapshot : null;
     return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
     });
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, scheduleCamera]);
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, routeKey, scheduleCamera]);
   useEffect(persistView, [persistView]);
   useLayoutEffect(() => {
     // A route can reveal the mobile map before ResizeObserver reports its new dimensions.

@@ -126,7 +126,7 @@ export default function Home ({ unavailableLink = false }) {
     if (!plainLinkClick(event)) return;
     const map = mapRef.current;
     const size = map?.getSize();
-    if (size?.x && size.y) saveExploreView({ ...currentMapView(map), plotId: plot.id });
+    if (size?.x && size.y) saveExploreView({ ...currentMapView(map), plotId: plot.id, sourceKey: location.key });
   }
 
   return (

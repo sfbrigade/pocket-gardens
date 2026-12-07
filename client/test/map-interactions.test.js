@@ -439,13 +439,14 @@ test('map viewport interactions', async (t) => {
 
   const { data: capabilities } = await Api.maintenance.capabilities();
   const visitAccess = [['maintenance-capabilities', testAccount], capabilities];
-  for (const [tab, routeId, action] of [
+  for (const [tab, routeId, action, returnAction = 'Cancel'] of [
     ['History', 'recGarden', 'Add an update'],
     ['History', '11111111-1111-4111-8111-111111111111', 'Add an update'],
     ['Info', 'recGarden', 'Photo update'],
     ['Plants', 'recGarden', 'Add an update'],
+    ['Info', 'recGarden', 'Photo update', 'Browser Back'],
   ]) {
-    await t.test(`restores the viewport after opening ${action} from ${tab} at /plots/${routeId}`, async (t) => {
+    await t.test(`${returnAction} restores the viewport after opening ${action} from ${tab} at /plots/${routeId}`, async (t) => {
       dom.window.sessionStorage.clear();
       t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
       const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
@@ -465,16 +466,41 @@ test('map viewport interactions', async (t) => {
       if (tab !== 'Info') await view.click(tab);
       const originalMap = map;
       await view.click(action);
-      await view.click('Cancel');
+      if (returnAction === 'Cancel') await view.click('Cancel');
+      else await view.navigate(-1);
 
       await waitFor(() => assert.notStrictEqual(map, originalMap));
       assert.equal(view.path, `/plots/${plot.id}`);
-      assert.equal(view.location.search, '?tab=updates');
+      assert.equal(view.location.search, returnAction === 'Cancel' ? '?tab=updates' : '');
       await waitFor(() => assert.equal(map.getZoom(), 16));
       const restoredCenter = map.getCenter();
       assert.ok(restoredCenter.equals(center, 0.00002), `Expected ${center}, got ${restoredCenter}`);
     });
   }
+
+  await t.test('restores a wider detail zoom after starting an update from a searched garden', async (t) => {
+    dom.window.sessionStorage.clear();
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot], visitAccess] });
+    const pin = await waitFor(() => {
+      const marker = view.container.querySelector('.garden-pin[data-explore-result]');
+      assert.ok(marker);
+      return marker;
+    });
+    await interact(() => pin.click());
+    await view.click('View garden details');
+    await waitFor(() => assert.equal(map.getZoom(), 17));
+    await interact(() => map.setZoom(11, { animate: false }));
+    await waitFor(() => assert.equal(map.getZoom(), 11));
+
+    await view.click('Photo update');
+    await view.click('Cancel');
+    assert.equal(view.location.search, '?tab=updates');
+    await waitFor(() => assert.equal(map.getZoom(), 11));
+  });
 
   await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
     dom.window.sessionStorage.clear();
