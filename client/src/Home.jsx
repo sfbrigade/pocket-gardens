@@ -15,6 +15,7 @@ import PlotHeader, { PlotHeaderActions } from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
+import { useMaintenanceCapabilities } from './Maintenance/maintenance-queries';
 import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
@@ -119,6 +120,8 @@ export default function Home ({ unavailableLink = false }) {
   const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
   const plot = unavailable ? undefined : plotQuery.data;
   const editAccess = usePlotEditAccess(plot?.id);
+  const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
+  const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
 
@@ -169,12 +172,12 @@ export default function Home ({ unavailableLink = false }) {
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
-                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} /></Tabs.Panel>
+                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} account={account} capabilities={maintenanceAccess} /></Tabs.Panel>
                 </Tabs>
               </>
             )}
           </div>
-          {plot && <MaintenanceActions plot={plot} onOpen={rememberUpdateViewport} />}
+          {plot && <MaintenanceActions plot={plot} account={account} capabilities={maintenanceAccess} onOpen={rememberUpdateViewport} />}
         </Box>
       )}
       <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>

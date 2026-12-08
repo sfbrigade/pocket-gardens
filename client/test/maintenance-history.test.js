@@ -5,6 +5,22 @@ import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-dr
 
 test('garden history loads on the History tab and preserves the selected garden', async (t) => {
   const { Api, dom, mount } = await setupPlotTests(t);
+  await t.test('uses one capabilities request when switching garden tabs', async (t) => {
+    const plot = { id: 'recPlotAlpha', stage: 'active' };
+    t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    const capabilities = t.mock.method(Api.maintenance, 'capabilities', async () => ({ data: { canCreate: true } }));
+    const view = await mount(t, { initialEntry: `/plots/${plot.id}`, showHome: true, staleTime: 0 });
+
+    await waitFor(() => view.button('Add an update'));
+    await view.click('History');
+    await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    await view.click('Info');
+    await view.click('History');
+    await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    assert.equal(capabilities.mock.calls.length, 1);
+  });
+
   await t.test('tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
     const load = t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));

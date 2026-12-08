@@ -9,7 +9,6 @@ import { publicPlotPath } from '../plots';
 import { formatVisitDate } from '../visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
-import { useMaintenanceCapabilities } from './maintenance-queries';
 
 function HistoryPhoto ({ url, number }) {
   const [failedUrl, setFailedUrl] = useState();
@@ -23,11 +22,9 @@ function HistoryPhoto ({ url, number }) {
   );
 }
 
-export function MaintenanceActions ({ plot, onOpen }) {
+export function MaintenanceActions ({ plot, account, capabilities, onOpen }) {
   const exploreLink = useExploreLinkOptions();
   const mounted = useMounted();
-  const { account, capabilities: access, authPending } = useMaintenanceCapabilities();
-  const capabilities = authPending ? undefined : access.data;
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const storageKey = draftKey(account, plot.id);
   // A save can clear the stored draft after the composer has closed.
@@ -43,11 +40,9 @@ export function MaintenanceActions ({ plot, onOpen }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot }) {
+export default function MaintenanceHistory ({ plot, account, capabilities }) {
   const exploreLink = useExploreLinkOptions();
   const mounted = useMounted();
-  const { account, capabilities: access, authPending } = useMaintenanceCapabilities();
-  const capabilities = authPending ? undefined : access.data;
   const query = useInfiniteQuery({
     queryKey: ['maintenance', plot.id],
     queryFn: ({ signal, pageParam }) => Api.maintenance.index({ plotId: plot.id, offset: pageParam, pageSize: 20 }, signal),

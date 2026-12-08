@@ -88,8 +88,8 @@ export async function setupPlotTests (t) {
     },
   };
 
-  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null } = {}) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { gcTime: Infinity } } });
+  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
     client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');
