@@ -22,9 +22,10 @@ export default function GardenIdentity ({ plot, preview = false }) {
   const name = plotDisplayName(plot);
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
+  const photo = plot.Photos?.[0];
   return (
     <div className='garden-summary'>
-      <GardenPhoto photo={plot.Photos?.[0]} />
+      <GardenPhoto photo={photo ? `${photo}?variant=thumbnail` : undefined} />
       <div className='garden-summary-copy'>
         {preview ? <h3 className='garden-summary-name'>{name}</h3> : <span className='garden-summary-name'>{name}</span>}
         <div className='garden-summary-meta'>

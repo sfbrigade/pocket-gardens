@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { StatusCodes } from 'http-status-codes';
+import sharp from 'sharp';
 
 import { authenticate, build } from '#test/helper.js';
 import s3 from '#lib/s3.js';
@@ -136,5 +137,32 @@ test('/api/assets', async (t) => {
     const response = await app.inject().get('/api/assets/users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg');
     assert.equal(response.statusCode, StatusCodes.MOVED_TEMPORARILY);
     assert.ok(response.headers.location.includes('users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg'));
+  });
+
+  await t.test('serves a small thumbnail for an existing garden photo', async (t) => {
+    const photoUrl = new URL('../../fixtures/assets/640x480.jpg', import.meta.url);
+    const plot = await app.prisma.plot.create({ data: { airtableId: 'thumbnail-fixture' } });
+    const saved = await app.prisma.plotPhoto.create({ data: { plotId: plot.id, file: '640x480.jpg', position: 0 } });
+    const path = '/api/assets/plot_photos/' + saved.id + '/file/' + saved.file;
+    await s3.putObject(path.slice('/api/assets/'.length), photoUrl, valid.contentType);
+
+    const read = t.mock.method(s3, 'readObjectBytes');
+    const [response, concurrent] = await Promise.all([
+      app.inject().get(path + '?variant=thumbnail'),
+      app.inject().get(path + '?variant=thumbnail'),
+    ]);
+    assert.equal(response.statusCode, StatusCodes.OK);
+    assert.equal(concurrent.statusCode, StatusCodes.OK);
+    assert.deepEqual(concurrent.rawPayload, response.rawPayload);
+    assert.equal(read.mock.calls.length, 1);
+    assert.match(response.headers['content-type'], /^image\/webp/);
+    const preview = await sharp(response.rawPayload).metadata();
+    assert.equal(preview.width, 160);
+    assert.equal(preview.height, 160);
+    assert.ok(response.rawPayload.length < photo.length);
+    assert.equal((await app.inject().get(path)).statusCode, StatusCodes.MOVED_TEMPORARILY);
+
+    await app.prisma.plotPhoto.delete({ where: { id: saved.id } });
+    assert.equal((await app.inject().get(path + '?variant=thumbnail')).statusCode, StatusCodes.NOT_FOUND);
   });
 });
