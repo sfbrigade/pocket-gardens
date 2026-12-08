@@ -5,7 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 setWorkerUrl(workerUrl);
 
-export function mountGardenVectorBasemap (map, setReady) {
+export function mountGardenVectorBasemap (map, onLoad, onFallback) {
   const layer = maplibreGL({
     style: 'https://tiles.openfreemap.org/styles/positron',
     interactive: false,
@@ -44,25 +44,12 @@ export function mountGardenVectorBasemap (map, setReady) {
 
   const renderer = layer.getMaplibreMap();
   let ready = false;
-  const timeout = setTimeout(useFallback, 8000);
-
-  function useFallback () {
-    clearTimeout(timeout);
-    if (!map.hasLayer(layer)) return;
-    setReady(false);
-    removeLayer();
-  }
-
   renderer.once('load', () => {
-    clearTimeout(timeout);
     ready = true;
-    setReady(true);
+    onLoad();
   });
-  renderer.on('error', () => { if (!ready) queueMicrotask(useFallback); });
-  renderer.once('webglcontextlost', useFallback);
+  renderer.on('error', () => { if (!ready) queueMicrotask(onFallback); });
+  renderer.once('webglcontextlost', () => onFallback(true));
 
-  return () => {
-    clearTimeout(timeout);
-    removeLayer();
-  };
+  return removeLayer;
 }

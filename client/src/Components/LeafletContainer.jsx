@@ -575,43 +575,72 @@ function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId,
   );
 }
 
+const vectorStartupTimeout = 4000;
+let vectorUnavailable = false;
+
+function canStartVectorBasemap () {
+  if (vectorUnavailable || !window.WebGL2RenderingContext) return false;
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (gl) {
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return true;
+    }
+  } catch { /* A browser can expose the interface without allocating a context. */ }
+  vectorUnavailable = true;
+  return false;
+}
+
 function GardenBasemap () {
   const map = useMap();
-  const [vectorReady, setVectorReady] = useState(false);
+  const [showRaster, setShowRaster] = useState(false);
 
   useEffect(() => {
-    if (!window.WebGL2RenderingContext) return;
     const container = map.getContainer();
     const isVisible = () => container.clientWidth > 0 && container.clientHeight > 0;
     let disposed = false;
-    let loading = false;
+    let timeout;
     let unmount;
 
+    function dispose () {
+      disposed = true;
+      clearTimeout(timeout);
+      map.off('resize', loadWhenVisible);
+      unmount?.();
+    }
+
+    function useFallback (contextLost = false) {
+      if (disposed) return;
+      if (contextLost) vectorUnavailable = true;
+      dispose();
+      setShowRaster(true);
+    }
+
     async function loadWhenVisible () {
-      if (loading || !isVisible()) return;
-      loading = true;
+      if (disposed || timeout !== undefined || !isVisible()) return;
+      if (!canStartVectorBasemap()) { useFallback(); return; }
+      timeout = setTimeout(useFallback, vectorStartupTimeout);
       try {
         const { mountGardenVectorBasemap } = await import('./GardenVectorBasemap');
         if (disposed) return;
         if (!isVisible()) {
-          loading = false;
+          clearTimeout(timeout);
+          timeout = undefined;
           return;
         }
-        unmount = mountGardenVectorBasemap(map, (ready) => { if (!disposed) setVectorReady(ready); });
-      } catch { /* The raster basemap remains available. */ }
-      map.off('resize', loadWhenVisible);
+        map.off('resize', loadWhenVisible);
+        unmount = mountGardenVectorBasemap(map, () => clearTimeout(timeout), useFallback);
+        if (!unmount) useFallback(true);
+      } catch { useFallback(); }
     }
 
+    if (!window.WebGL2RenderingContext || vectorUnavailable) { useFallback(); return; }
     map.on('resize', loadWhenVisible);
     loadWhenVisible();
-    return () => {
-      disposed = true;
-      map.off('resize', loadWhenVisible);
-      unmount?.();
-    };
+    return dispose;
   }, [map]);
 
-  return !vectorReady && (
+  return showRaster && (
     <TileLayer
       className='garden-basemap-fallback'
       attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
