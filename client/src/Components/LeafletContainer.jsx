@@ -596,8 +596,6 @@ function GardenBasemap () {
   const [showRaster, setShowRaster] = useState(false);
 
   useEffect(() => {
-    const container = map.getContainer();
-    const isVisible = () => container.clientWidth > 0 && container.clientHeight > 0;
     let disposed = false;
     let timeout;
     let unmount;
@@ -605,7 +603,6 @@ function GardenBasemap () {
     function dispose () {
       disposed = true;
       clearTimeout(timeout);
-      map.off('resize', loadWhenVisible);
       unmount?.();
     }
 
@@ -616,27 +613,18 @@ function GardenBasemap () {
       setShowRaster(true);
     }
 
-    async function loadWhenVisible () {
-      if (disposed || timeout !== undefined || !isVisible()) return;
-      if (!canStartVectorBasemap()) { useFallback(); return; }
+    async function loadVector () {
       timeout = setTimeout(useFallback, vectorStartupTimeout);
       try {
         const { mountGardenVectorBasemap } = await import('./GardenVectorBasemap');
         if (disposed) return;
-        if (!isVisible()) {
-          clearTimeout(timeout);
-          timeout = undefined;
-          return;
-        }
-        map.off('resize', loadWhenVisible);
         unmount = mountGardenVectorBasemap(map, () => clearTimeout(timeout), useFallback);
         if (!unmount) useFallback(true);
       } catch { useFallback(); }
     }
 
-    if (!window.WebGL2RenderingContext || vectorUnavailable) { useFallback(); return; }
-    map.on('resize', loadWhenVisible);
-    loadWhenVisible();
+    if (canStartVectorBasemap()) loadVector();
+    else useFallback();
     return dispose;
   }, [map]);
 
