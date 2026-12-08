@@ -52,8 +52,8 @@ export default function Home ({ unavailableLink = false }) {
     [mounted, showGardenPanel, entryKey]
   );
   const showList = showExplore && (view === 'list' || (desktop && !showGardenPanel));
-  const showMap = !showExplore || view === 'map';
-  const showResults = showExplore && (showList || filtered);
+  const showMap = (!showGardenPanel || desktop) && (!showExplore || view === 'map');
+  const showResults = showExplore && (showList || (showMap && filtered));
   const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && showResults });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
