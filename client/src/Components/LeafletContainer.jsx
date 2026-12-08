@@ -473,8 +473,10 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       return;
     }
     if (selectedPlot.id === focusedPlotId.current) return;
-    const snapshot = !focusedPlotId.current && readExploreView(selectedPlot.id);
-    const saved = snapshot && (viewportPlotId || snapshot.sourceKey === routeKey) ? snapshot : null;
+    const entryCamera = readExploreSnapshot(routeKey).detailCamera;
+    const saved = !focusedPlotId.current && (
+      entryCamera?.plotId === selectedPlot.id && isMapView(entryCamera) ? entryCamera : readExploreView(viewportPlotId)
+    );
     return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });

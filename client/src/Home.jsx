@@ -126,7 +126,12 @@ export default function Home ({ unavailableLink = false }) {
     if (!plainLinkClick(event)) return;
     const map = mapRef.current;
     const size = map?.getSize();
-    if (size?.x && size.y) saveExploreView({ ...currentMapView(map), plotId: plot.id, sourceKey: location.key });
+    if (size?.x && size.y) {
+      const detailCamera = { ...currentMapView(map), plotId: plot.id };
+      // The composer returns to History. Browser Back returns to the source entry.
+      saveExploreView(detailCamera);
+      saveExploreSnapshot(location.key, { detailCamera });
+    }
   }
 
   return (

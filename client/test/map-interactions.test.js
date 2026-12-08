@@ -475,6 +475,15 @@ test('map viewport interactions', async (t) => {
       await waitFor(() => assert.equal(map.getZoom(), 16));
       const restoredCenter = map.getCenter();
       assert.ok(restoredCenter.equals(center, 0.00002), `Expected ${center}, got ${restoredCenter}`);
+
+      if (tab === 'Info' && returnAction === 'Cancel') {
+        await interact(() => map.setZoom(15, { animate: false }));
+        await view.navigate(-1);
+        await view.navigate(-1);
+        assert.equal(view.location.search, '');
+        await waitFor(() => assert.equal(map.getZoom(), 16));
+        assert.ok(map.getCenter().equals(center, 0.00002));
+      }
     });
   }
 
