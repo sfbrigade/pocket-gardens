@@ -6,7 +6,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { Link, useNavigate, useParams, useLocation } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import { useExploreLinkOptions } from '../explore';
+import { gardenReturnOptions } from '../explore';
 import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from '../plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
@@ -23,7 +23,7 @@ function maintenanceRecordQuery (recordId) {
 
 export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
-  const exploreLink = useExploreLinkOptions();
+  const { state } = useLocation();
   const { account, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
@@ -35,7 +35,7 @@ export default function MaintenanceForm () {
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
 
   const gardenId = garden.data.id;
-  const updatesLink = { to: `${publicPlotPath(gardenId)}?tab=updates`, ...exploreLink };
+  const updatesLink = { to: `${publicPlotPath(gardenId)}?tab=updates`, ...gardenReturnOptions(state) };
   const allowed = recordId ? capabilities.data.canManage : capabilities.data.canCreate;
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;

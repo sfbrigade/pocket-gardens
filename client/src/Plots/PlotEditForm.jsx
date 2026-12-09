@@ -10,7 +10,7 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
-import { exploreLinkOptions, exploreOrigin } from '../explore';
+import { gardenReturnOptions } from '../explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, gardenDetailTab, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
@@ -134,7 +134,7 @@ export default function PlotEditForm () {
         <Group>
           {!user && <Button component={Link} to={authPath('/login', location)}>Sign in</Button>}
           {canEdit && !message && <Button loading={garden.isFetching} onClick={() => garden.refetch()}>Try again</Button>}
-          <Button component={Link} to={backPath} {...exploreLinkOptions(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
+          <Button component={Link} to={backPath} {...gardenReturnOptions(location.state)} variant='subtle'>Back to garden</Button>
         </Group>
       </Stack>
     </Container>
@@ -161,7 +161,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state, search } = useLocation();
-  const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
+  const backOptions = gardenReturnOptions(state, { replace: true });
   const modalId = useId();
   const summaryId = useId();
   const backPath = editorReturnPath(plot.id, state?.gardenTab);

@@ -4,7 +4,6 @@ import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
 import Api from '../Api';
-import { useExploreLinkOptions } from '../explore';
 import { publicPlotPath } from '../plots';
 import { formatVisitDate } from '../visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
@@ -22,8 +21,7 @@ function HistoryPhoto ({ url, number }) {
   );
 }
 
-export function MaintenanceActions ({ plot, account, capabilities, onOpen }) {
-  const exploreLink = useExploreLinkOptions();
+export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   const mounted = useMounted();
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const storageKey = draftKey(account, plot.id);
@@ -34,14 +32,13 @@ export function MaintenanceActions ({ plot, account, capabilities, onOpen }) {
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
     <Group className='garden-detail-actions' gap='xs' aria-busy={saving || undefined}>
-      {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...exploreLink} variant='default' onClick={onOpen}>Photo update</Button>}
-      <Button component={Link} to={`${updatePath}/new`} {...exploreLink} onClick={onOpen}>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
+      {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
+      <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
     </Group>
   );
 }
 
-export default function MaintenanceHistory ({ plot, account, capabilities }) {
-  const exploreLink = useExploreLinkOptions();
+export default function MaintenanceHistory ({ plot, account, capabilities, formLink }) {
   const mounted = useMounted();
   const query = useInfiniteQuery({
     queryKey: ['maintenance', plot.id],
@@ -55,7 +52,7 @@ export default function MaintenanceHistory ({ plot, account, capabilities }) {
   return (
     <Stack className='garden-history' gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
-        <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...exploreLink} variant='light'>
+        <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...formLink} data-garden-action={recordId} variant='light'>
           Resume edit draft · {formatVisitDate(date)}
         </Button>
       ))}
@@ -86,7 +83,7 @@ export default function MaintenanceHistory ({ plot, account, capabilities }) {
                 {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
               </div>
             )}
-            {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...exploreLink}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
+            {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>
           </Stack>
         </article>

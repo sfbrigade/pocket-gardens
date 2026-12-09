@@ -2,7 +2,6 @@ import { Button, Group, Image, List, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router';
 
 import PocketGardensLinks from '../Components/PocketGardensLinks';
-import { useExploreLinkOptions } from '../explore';
 import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
 import PlotStage from './PlotStage';
 
@@ -45,8 +44,7 @@ export function PlotPlants ({ plot }) {
   );
 }
 
-export default function PlotDetails ({ plot, editAccess }) {
-  const exploreLink = useExploreLinkOptions();
+export default function PlotDetails ({ plot, editAccess, formLink }) {
   const { staffAccountId, canEditCareNote } = editAccess;
   const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude].join(', ') : undefined;
   const facts = [
@@ -66,7 +64,7 @@ export default function PlotDetails ({ plot, editAccess }) {
             ? <Text>{plot.gardenCareNote}</Text>
             : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
           {canEditCareNote && (
-            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...exploreLink} variant='subtle' size='compact-sm' mt='xs'>
+            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' variant='subtle' size='compact-sm' mt='xs'>
               {plot.gardenCareNote ? 'Edit care note' : 'Add care note'}
             </Button>
           )}

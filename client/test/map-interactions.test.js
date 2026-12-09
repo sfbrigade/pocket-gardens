@@ -33,7 +33,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(index.mock.calls.length, 0);
   });
 
-  await t.test('retains the zoom limit when the vector basemap replaces the raster tiles', async (t) => {
+  await t.test('retains the zoom limit without a raster layer', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     await mount(t, { initialEntry: '/', showHome: true });
     const raster = await waitFor(() => {
@@ -495,6 +495,7 @@ test('map viewport interactions', async (t) => {
       await waitFor(() => assert.equal(map.getZoom(), 16));
       const restoredCenter = map.getCenter();
       assert.ok(restoredCenter.equals(center, 0.00002), `Expected ${center}, got ${restoredCenter}`);
+      assert.equal(dom.window.document.activeElement, view.button(action));
 
       if (tab === 'Info' && returnAction === 'Cancel') {
         await interact(() => map.setZoom(15, { animate: false }));
@@ -506,6 +507,32 @@ test('map viewport interactions', async (t) => {
       }
     });
   }
+
+  await t.test('canceling the garden editor restores the map, tab, and Edit link focus', async (t) => {
+    desktopDetailMap(t);
+    dom.window.sessionStorage.clear();
+    t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
+    const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.428 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    const view = await mount(t, {
+      initialEntry: '/plots/recGarden?tab=plants',
+      showHome: true,
+      user: { id: 'editor', emailVerified: true, isAdmin: true },
+      queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => assert.equal(map?.getZoom(), 17));
+    await interact(() => map.setView([37.79, -122.42], 16, { animate: false }));
+    const center = map.getCenter();
+    await view.click('Edit garden details');
+    await waitFor(() => view.button('Cancel'));
+    await view.click('Cancel');
+
+    assert.equal(view.location.search, '?tab=plants');
+    await waitFor(() => assert.equal(map.getZoom(), 16));
+    assert.ok(map.getCenter().equals(center, 0.00002));
+    assert.equal(dom.window.document.activeElement, view.button('Edit garden details'));
+  });
 
   await t.test('restores a wider detail zoom after starting an update from a searched garden', async (t) => {
     desktopDetailMap(t);

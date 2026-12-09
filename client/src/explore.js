@@ -57,6 +57,14 @@ export function useExploreLinkOptions () {
   return exploreLinkOptions(exploreOrigin(useLocation().state));
 }
 
+export function gardenReturnOptions (state, options) {
+  const link = exploreLinkOptions(exploreOrigin(state), options);
+  if (typeof state?.gardenReturnKey === 'string') {
+    link.state = { ...link.state, gardenReturnKey: state.gardenReturnKey };
+  }
+  return link;
+}
+
 export function returnToExplore (navigate, origin) {
   if (origin?.backSteps > 0) navigate(-origin.backSteps);
   else if (origin) navigate(origin.path, { replace: true, state: { exploreEntry: origin.key } });
@@ -88,6 +96,14 @@ function exploreSnapshots () {
 
 export function readExploreSnapshot (key) {
   return exploreSnapshots().get(key) ?? {};
+}
+
+export function readGardenReturn (plotId, entryKey, sourceKey) {
+  const snapshots = exploreSnapshots();
+  const entry = snapshots.get(entryKey)?.gardenReturn;
+  if (entry?.plotId === plotId) return entry;
+  const source = snapshots.get(sourceKey)?.gardenReturn;
+  if (source?.plotId === plotId) return source;
 }
 
 export function saveExploreSnapshot (key, patch) {

@@ -19,9 +19,9 @@ import 'leaflet/dist/leaflet.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition, SAN_FRANCISCO_BOUNDS } from '../map-location';
-import { currentMapView, isMapView, readExploreView, saveExploreView } from '../map-view';
+import { currentMapView, isMapView } from '../map-view';
 import GardenIdentity from './GardenIdentity';
-import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
+import { readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from '../explore';
 
 const defaultCenter = [37.7749, -122.4194];
 const defaultZoom = 13;
@@ -375,8 +375,9 @@ function NearbyGardens ({ position }) {
   );
 }
 
-function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled = false, viewportSize, viewportPlotId, exploreControls, onListArea, scheduleCamera, rememberLocation }) {
-  const { key: routeKey } = useLocation();
+function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot, mode, disabled = false, viewportSize, exploreControls, onListArea, scheduleCamera, rememberLocation }) {
+  const { key: routeKey, state } = useLocation();
+  const gardenReturnKey = state?.gardenReturnKey;
   const focusedPlotId = useRef(null);
   const [message, setMessage] = useState('');
   const [locating, setLocating] = useState(false);
@@ -412,12 +413,7 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
     }
     setLocating(false);
   });
-  const persistView = useCallback(() => {
-    if (!viewportPlotId || !selectedPlot?.id || focusedPlotId.current !== selectedPlot.id) return;
-    saveExploreView({ ...currentMapView(map), plotId: viewportPlotId });
-  }, [map, selectedPlot?.id, viewportPlotId]);
   useMapEvents({
-    moveend: persistView,
     dblclick: ({ latlng, originalEvent }) => {
       // Markers stop bubbling in Leaflet; also exclude controls and popup content.
       if (originalEvent?.target?.closest?.('.leaflet-marker-icon, .leaflet-control, .leaflet-popup, .garden-map-controls')) return;
@@ -473,16 +469,13 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       return;
     }
     if (selectedPlot.id === focusedPlotId.current) return;
-    const entryCamera = readExploreSnapshot(routeKey).detailCamera;
-    const saved = !focusedPlotId.current && (
-      entryCamera?.plotId === selectedPlot.id && isMapView(entryCamera) ? entryCamera : readExploreView(viewportPlotId)
-    );
+    const camera = readGardenReturn(selectedPlot.id, routeKey, gardenReturnKey)?.camera;
+    const saved = isMapView(camera) ? camera : null;
     return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
     });
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, viewportPlotId, routeKey, scheduleCamera]);
-  useEffect(persistView, [persistView]);
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, routeKey, gardenReturnKey, scheduleCamera]);
   useLayoutEffect(() => {
     // A route can reveal the mobile map before ResizeObserver reports its new dimensions.
     map.invalidateSize();
