@@ -28,8 +28,11 @@ export function mountGardenVectorBasemap (map, onLoad, onFallback) {
     viewreset: () => { if (layer._zooming) layer._zoomEnd(); },
   });
 
+  let attribution;
   function removeLayer () {
     if (!map.hasLayer(layer)) return;
+    // The adapter clears its renderer before Leaflet asks for the layer's attribution.
+    if (attribution) map.attributionControl?.removeAttribution(attribution);
     // Older adapters assume WebGL initialized, even if the constructor threw.
     if (!layer.getMaplibreMap()) layer.onRemove = () => layer.getContainer()?.remove();
     map.removeLayer(layer);
@@ -46,10 +49,11 @@ export function mountGardenVectorBasemap (map, onLoad, onFallback) {
   let ready = false;
   renderer.once('load', () => {
     ready = true;
+    attribution = layer.getAttribution();
     onLoad();
   });
   renderer.on('error', () => { if (!ready) queueMicrotask(onFallback); });
-  renderer.once('webglcontextlost', () => onFallback(true));
+  renderer.once('webglcontextlost', () => queueMicrotask(() => onFallback(true)));
 
   return removeLayer;
 }

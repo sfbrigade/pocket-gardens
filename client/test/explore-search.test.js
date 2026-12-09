@@ -49,6 +49,19 @@ test('Explore garden results and navigation', async (t) => {
     await waitFor(() => assert.doesNotMatch(view.container.textContent, /Unable to load garden/));
   });
 
+  await t.test('retries a missing thumbnail with the original garden photo', async (t) => {
+    const photo = '/api/assets/plot_photos/legacy/file/garden.jpg';
+    t.mock.method(Api.plots, 'index', async () => plotResponse([{ ...garden, Photos: [photo] }]));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    const card = await waitFor(() => result(view, garden.id));
+    const image = () => card.querySelector('img');
+    assert.equal(image().getAttribute('src'), `${photo}?variant=thumbnail`);
+    await interact(() => image().dispatchEvent(new dom.window.Event('error')));
+    assert.equal(image().getAttribute('src'), photo);
+    await interact(() => image().dispatchEvent(new dom.window.Event('error')));
+    assert.equal(image(), null);
+  });
+
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
     const next = { ...garden, id: 'recNext', 'Pocket Garden Name': 'Next Garden' };
     const index = t.mock.method(Api.plots, 'index', async ({ search, offset, north }) => {

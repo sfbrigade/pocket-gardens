@@ -5,7 +5,7 @@ export default async function (fastify, opts) {
   fastify.get('/*',
     {
       schema: {
-        description: 'Redirects to a signed url for the specified asset in storage',
+        description: 'Redirects to a signed asset URL. Request ?variant=thumbnail for a WebP preview of a saved garden photo. If a preview is unavailable, the response is 404.',
       }
     },
     async function (request, reply) {
