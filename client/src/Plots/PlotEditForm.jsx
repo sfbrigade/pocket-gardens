@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
@@ -170,11 +170,15 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     ...section,
     fields: Object.keys(section.fields).filter((field) => Object.hasOwn(baseline, field)),
   })).filter(({ fields }) => fields.length > 0);
+  const requestedSection = new URLSearchParams(search).get('section');
+  const requestedSectionRef = useRef(null);
   const [expanded, setExpanded] = useState(() => {
-    const requested = new URLSearchParams(search).get('section');
-    if (sections.some(({ id }) => id === requested)) return [requested];
+    if (sections.some(({ id }) => id === requestedSection)) return [requestedSection];
     return sections.length === 1 ? [sections[0].id] : [];
   });
+  useEffect(() => {
+    requestedSectionRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [requestedSection]);
 
   function revealErrors (errors) {
     const affected = sections.filter(({ fields }) => fields.some((field) => Object.hasOwn(errors, field)));
@@ -298,7 +302,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
                 const summary = !expanded.includes(section.id) && sectionSummary(section, form.values);
                 const descriptionId = summary ? `${summaryId}-${section.id}` : undefined;
                 return (
-                  <Accordion.Item key={section.id} value={section.id}>
+                  <Accordion.Item key={section.id} value={section.id} ref={section.id === requestedSection ? requestedSectionRef : undefined}>
                     <Accordion.Control aria-label={section.label} aria-describedby={descriptionId}>
                       <Text span fw={700}>{section.label}</Text>
                       {summary && <Text span id={descriptionId} size='sm' c='dimmed' lineClamp={2}>{summary}</Text>}

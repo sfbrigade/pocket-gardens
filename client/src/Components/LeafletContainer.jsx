@@ -183,12 +183,14 @@ function searchPadding (map) {
   const container = map.getContainer();
   const layout = container.closest('.garden-map-layout');
   const legend = layout?.querySelector('.garden-map-legend');
-  const legendInset = legend ? legend.getBoundingClientRect().right - container.getBoundingClientRect().left : 0;
   const areaButton = layout?.querySelector('.explore-map-area');
-  // Leave a pin's 12px hit radius beyond the legend and the right-side controls.
+  const viewport = container.getBoundingClientRect();
+  const legendInset = legend ? legend.getBoundingClientRect().right - viewport.left : 0;
+  const areaInset = areaButton ? viewport.bottom - areaButton.getBoundingClientRect().top : 0;
+  // Leave a pin's 12px hit radius beyond the surrounding controls.
   return {
     paddingTopLeft: [Math.max(24, legendInset + 12), 44],
-    paddingBottomRight: [66, areaButton ? 81 : 24],
+    paddingBottomRight: [66, Math.max(24, areaInset + 12)],
   };
 }
 

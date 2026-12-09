@@ -210,6 +210,34 @@
   overflow: visible;
 }
 
+@media (width < 60em) {
+  /* Give the area button its own row so it cannot cover pins or attribution. */
+  .explore-map-controls:has(.explore-map-area) {
+    display: contents;
+  }
+
+  .explore-map-actions:has(.explore-map-area) {
+    position: static;
+    order: 1;
+    padding: 6px 10px;
+    border-top: 1px solid var(--garden-line);
+    background: var(--garden-surface);
+  }
+
+  .explore-map-frame:has(.explore-map-area) {
+    min-height: 286px;
+  }
+
+  .explore-map-locate {
+    z-index: 1;
+  }
+
+  /* The preview and its close button share space with the overlay controls. */
+  .garden-map-layout:has(.garden-map-preview) :is(.garden-map-legend, .explore-map-locate, .explore-map-actions:not(:has(.explore-map-area)), .leaflet-control-zoom) {
+    visibility: hidden;
+  }
+}
+
 @media (min-width: 60em) {
   .garden-map-legend button {
     display: none;

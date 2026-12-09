@@ -40,7 +40,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
             <Button
               type='button' variant='subtle' onClick={() => {
                 setInput('');
-                onSearch('');
+                if (query) onSearch('');
                 inputRef.current?.focus();
               }}
             >Clear search

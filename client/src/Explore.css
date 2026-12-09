@@ -542,6 +542,16 @@
   line-height: 1.2;
 }
 
+@media (width <= 22.5em) {
+  .garden-detail-toolbar {
+    padding-inline: 8px;
+  }
+
+  .garden-detail-toolbar .garden-toolbar-action {
+    padding-inline: 4px;
+  }
+}
+
 .garden-care-note .mantine-Button-root {
   color: var(--garden-accent-deep);
 }

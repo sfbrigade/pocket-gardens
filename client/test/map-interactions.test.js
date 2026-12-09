@@ -137,6 +137,11 @@ test('map viewport interactions', async (t) => {
     assert.deepEqual(index.mock.calls.find(({ arguments: [params] }) => params.sort).arguments[0], {
       north: 37.8, south: 37.76, east: -122.4, west: -122.44, search: undefined, sort: 'name', offset: 0, pageSize: 25,
     });
+    const areaSearch = view.location.search;
+    await view.change('Search gardens', 'Unsubmitted search');
+    await view.click('Clear search');
+    assert.equal(view.location.search, areaSearch);
+    assert.equal(view.field('Search gardens').value, '');
     await view.click('Map');
     await waitFor(() => view.button('List this map area'));
     visible = latLngBounds([[37.77, -122.49], [37.79, -122.47]]);
