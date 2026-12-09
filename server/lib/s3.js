@@ -165,22 +165,6 @@ async function readObjectHeader (Key, IfMatch) {
   return Buffer.from(await Body.transformToByteArray());
 }
 
-async function readObjectBytes (Key, maxBytes) {
-  init();
-  try {
-    const { Body, ContentLength } = await client.send(new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key, Range: `bytes=0-${maxBytes}` }));
-    if (ContentLength > maxBytes) {
-      Body.destroy();
-      return null;
-    }
-    const bytes = Buffer.from(await Body.transformToByteArray());
-    return bytes.length <= maxBytes ? bytes : null;
-  } catch (error) {
-    if (error.$metadata?.httpStatusCode === 404 || error.name === 'InvalidRange') return null;
-    throw error;
-  }
-}
-
 async function objectExists (Key) {
   return !!(await headObject(Key));
 }
@@ -209,6 +193,5 @@ export default {
   objectExists,
   headObject,
   readObjectHeader,
-  readObjectBytes,
   putObject,
 };

@@ -49,17 +49,17 @@ test('Explore garden results and navigation', async (t) => {
     await waitFor(() => assert.doesNotMatch(view.container.textContent, /Unable to load garden/));
   });
 
-  await t.test('retries a missing thumbnail with the original garden photo', async (t) => {
-    const photo = '/api/assets/plot_photos/legacy/file/garden.jpg';
+  await t.test('lazy-loads the original garden photo and shows a placeholder if it fails', async (t) => {
+    const photo = '/api/assets/plot_photos/11111111-1111-4111-8111-111111111111/file/garden.jpg';
     t.mock.method(Api.plots, 'index', async () => plotResponse([{ ...garden, Photos: [photo] }]));
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     const card = await waitFor(() => result(view, garden.id));
-    const image = () => card.querySelector('img');
-    assert.equal(image().getAttribute('src'), `${photo}?variant=thumbnail`);
-    await interact(() => image().dispatchEvent(new dom.window.Event('error')));
-    assert.equal(image().getAttribute('src'), photo);
-    await interact(() => image().dispatchEvent(new dom.window.Event('error')));
-    assert.equal(image(), null);
+    const image = card.querySelector('img');
+    assert.equal(image.getAttribute('src'), photo);
+    assert.equal(image.getAttribute('loading'), 'lazy');
+    await interact(() => image.dispatchEvent(new dom.window.Event('error')));
+    assert.equal(card.querySelector('img'), null);
+    assert.ok(card.querySelector('.garden-leaf'));
   });
 
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
