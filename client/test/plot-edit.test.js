@@ -45,6 +45,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));
     t.mock.method(Api.plots, 'getForEdit', async () => ({ data: { ...garden, editableFields: ['gardenCareNote'] } }));
     const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => ({ data: { ...garden, ...changes } }));
+    const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
     const key = `pocket-gardens:plot-edit:v1:${author.id}:${garden.id}`;
     dom.window.sessionStorage.setItem(key, JSON.stringify({ 'Pocket Garden Name': 'An old unauthorized draft' }));
     const view = await mount(t, { initialEntry: gardenPath, user: author, queryData, showHome: true });
@@ -63,6 +64,9 @@ test('garden editing uses an authorized Info action and separate draft', async (
     await view.submit();
     await waitFor(() => assert.equal(view.path, gardenPath));
     assert.deepEqual(patch.mock.calls[0].arguments[1], { gardenCareNote: 'Water weekly' });
+    const returnedLink = view.button('Edit care note');
+    assert.equal(dom.window.document.activeElement, returnedLink);
+    assert.deepEqual(focus.mock.calls.findLast((call) => call.this === returnedLink)?.arguments, []);
   });
 
   await t.test('restores only this account and garden’s changes, retries a validation failure, and refreshes Info', async (t) => {

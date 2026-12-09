@@ -122,6 +122,28 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.deepEqual(create.mock.calls[0].arguments[0], attempt);
   });
 
+  await t.test('restores focus to the edited visit after history reloads', async (t) => {
+    const plot = { id: 'recPlotFocus', stage: 'active' };
+    const record = { id: 'edited-visit', version: 1, gardenId: plot.id, date: null, activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
+    const history = { data: [record], headers: {} };
+    const reload = Promise.withResolvers();
+    const index = t.mock.method(Api.maintenance, 'index', async () => history);
+    t.mock.method(Api.maintenance, 'get', async () => ({ data: record }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}?tab=updates`, showHome: true, queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => view.button('Edit update'));
+    await view.click('Edit update');
+    await waitFor(() => view.button('Cancel'));
+
+    index.mock.mockImplementation(() => reload.promise);
+    view.client.removeQueries({ queryKey: ['maintenance', plot.id], exact: true });
+    await view.click('Cancel');
+    assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
+    await interact(() => reload.resolve(history));
+    await waitFor(() => assert.equal(dom.window.document.activeElement, view.button('Edit update')));
+  });
+
   await t.test('a deleted edit draft can be opened from history and discarded', async (t) => {
     const plot = { id: 'recPlotDeletedDraft', stage: 'active', plants: [] };
     const record = { id: 'deleted-record', version: 1, gardenId: plot.id, date: null, notes: 'Original note', activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };

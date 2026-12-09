@@ -67,6 +67,7 @@ export async function setupPlotTests (t) {
   t.after(() => vite.close());
   const { default: PlotForm } = await vite.ssrLoadModule('/src/Plots/PlotForm.jsx');
   const { default: PlotEditForm } = await vite.ssrLoadModule('/src/Plots/PlotEditForm.jsx');
+  const { default: PlotSign } = await vite.ssrLoadModule('/src/Plots/PlotSign.jsx');
   const { default: Home } = await vite.ssrLoadModule('/src/Home.jsx');
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
@@ -124,6 +125,7 @@ export async function setupPlotTests (t) {
               h(Routes, null,
                 h(Route, { path: '/plots/new', element: h(PlotForm) }),
                 h(Route, { path: '/plots/:plotId/edit', element: h(PlotEditForm) }),
+                h(Route, { path: '/plots/:plotId/sign', element: h(PlotSign) }),
                 h(Route, { path: '/plots/:plotId/updates/new', element: h(MaintenanceForm) }),
                 h(Route, { path: '/plots/:plotId/updates/:recordId/edit', element: h(MaintenanceForm) }),
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),

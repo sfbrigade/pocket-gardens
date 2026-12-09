@@ -35,7 +35,7 @@ export default function MaintenanceForm () {
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
 
   const gardenId = garden.data.id;
-  const updatesLink = { to: `${publicPlotPath(gardenId)}?tab=updates`, ...gardenReturnOptions(state) };
+  const updatesLink = { to: publicPlotPath(gardenId, 'updates'), ...gardenReturnOptions(state) };
   const allowed = recordId ? capabilities.data.canManage : capabilities.data.canCreate;
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;

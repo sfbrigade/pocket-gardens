@@ -238,10 +238,13 @@ it('opens a one-garden sign from the public garden page and prints it on request
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
   expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden');
+  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden?tab=updates');
   expect(print).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Print', exact: true }));
   expect(print).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('link', { name: 'Back to garden' }));
+  expect(await screen.findByRole('tab', { name: 'History', selected: true })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Print sign' }));
 });
 
 it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {

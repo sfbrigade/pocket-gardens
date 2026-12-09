@@ -11,7 +11,7 @@ import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
 import { gardenReturnOptions } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, gardenDetailTab, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
 const editorSections = [
@@ -37,12 +37,6 @@ const editorSections = [
 ];
 const fieldLabels = Object.assign({}, ...editorSections.map(({ fields }) => fields));
 const publicFields = Object.keys(fieldLabels).filter((field) => field !== 'staffPermissionNotes');
-
-function editorReturnPath (plotId, sourceTab) {
-  const path = publicPlotPath(plotId);
-  const tab = gardenDetailTab(sourceTab);
-  return tab === 'info' ? path : `${path}?tab=${tab}`;
-}
 
 function editorField (field, form) {
   const props = { label: fieldLabels[field], ...form.getInputProps(field) };
@@ -98,7 +92,7 @@ export default function PlotEditForm () {
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
   const { plotId } = useParams();
   const location = useLocation();
-  const backPath = editorReturnPath(plotId, location.state?.gardenTab);
+  const backPath = publicPlotPath(plotId, location.state?.gardenTab);
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
@@ -164,7 +158,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const backOptions = gardenReturnOptions(state, { replace: true });
   const modalId = useId();
   const summaryId = useId();
-  const backPath = editorReturnPath(plot.id, state?.gardenTab);
+  const backPath = publicPlotPath(plot.id, state?.gardenTab);
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
   const sections = editorSections.map((section) => ({
     ...section,

@@ -20,12 +20,14 @@ export function plotAddress (plot) {
   return plot['Street City Address (for Maps)'] || plot['Street Address'];
 }
 
-export function publicPlotPath (id) {
-  return `/plots/${encodeURIComponent(id)}`;
-}
-
 export function gardenDetailTab (value) {
   return value === 'plants' || value === 'updates' ? value : 'info';
+}
+
+export function publicPlotPath (id, detailTab) {
+  const path = `/plots/${encodeURIComponent(id)}`;
+  const tab = gardenDetailTab(detailTab);
+  return tab === 'info' ? path : `${path}?tab=${tab}`;
 }
 
 export function publicPlotUrl (id) {

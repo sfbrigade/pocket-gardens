@@ -90,7 +90,8 @@ export default function Home ({ unavailableLink = false }) {
   }, [entryKey, focusId]);
 
   useLayoutEffect(() => {
-    if (mounted && showGardenPanel) detailsRef.current?.focus({ preventScroll: true });
+    const panel = detailsRef.current;
+    if (mounted && showGardenPanel && panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   }, [mounted, showGardenPanel, location.pathname]);
 
   function changeExplore (patch, replace = false) {
@@ -126,14 +127,17 @@ export default function Home ({ unavailableLink = false }) {
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
 
-  useLayoutEffect(() => {
-    const panel = detailsRef.current;
-    if (!mounted || !gardenId || (document.activeElement !== panel && document.activeElement !== document.body)) return;
-    const saved = readGardenReturn(gardenId, location.key, navigationState?.gardenReturnKey);
-    if (!saved?.action) return;
-    const action = [...panel.querySelectorAll('[data-garden-action]')].find((element) => element.dataset.gardenAction === saved.action);
-    (action ?? panel.querySelector('[role="tab"][aria-selected="true"]'))?.focus({ preventScroll: true });
-  }, [mounted, gardenId, location.key, navigationState?.gardenReturnKey, editAccess.canEdit, maintenanceAccess]);
+  const returnKey = navigationState?.gardenReturnKey;
+  const returnAction = useMemo(
+    () => mounted && gardenId ? readGardenReturn(gardenId, location.key, returnKey)?.action : undefined,
+    [mounted, gardenId, location.key, returnKey]
+  );
+  const restoreDetailFocus = useCallback((element) => {
+    if (returnAction && element?.dataset.gardenAction === returnAction &&
+      (document.activeElement === document.body || document.activeElement === detailsRef.current)) {
+      element.focus();
+    }
+  }, [returnAction]);
 
   function rememberDetailReturn (event) {
     if (!plainLinkClick(event)) return;
@@ -142,9 +146,10 @@ export default function Home ({ unavailableLink = false }) {
     if (map) gardenReturn.camera = currentMapView(map);
     saveExploreSnapshot(location.key, { gardenReturn });
   }
-  const gardenFormLink = {
+  const actionLink = {
     state: { ...exploreLinkOptions(origin).state, gardenReturnKey: location.key },
     onClick: rememberDetailReturn,
+    ref: restoreDetailFocus,
   };
 
   return (
@@ -160,7 +165,7 @@ export default function Home ({ unavailableLink = false }) {
             <Button component={Link} {...backLink} variant='subtle' className='garden-toolbar-action garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
               <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
             </Button>
-            {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} formLink={gardenFormLink} />}
+            {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} actionLink={actionLink} />}
           </Group>
           <div className='garden-detail-scroll' key={plotId}>
             {!plot && <h1 className='garden-visually-hidden'>Garden details</h1>}
@@ -180,14 +185,14 @@ export default function Home ({ unavailableLink = false }) {
                     <Tabs.Tab value='plants'>Plants</Tabs.Tab>
                     <Tabs.Tab value='updates'>History</Tabs.Tab>
                   </Tabs.List>
-                  <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={gardenFormLink} /></Tabs.Panel>
+                  <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
-                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} account={account} capabilities={maintenanceAccess} formLink={gardenFormLink} /></Tabs.Panel>
+                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} /></Tabs.Panel>
                 </Tabs>
               </>
             )}
           </div>
-          {plot && <MaintenanceActions plot={plot} account={account} capabilities={maintenanceAccess} formLink={gardenFormLink} />}
+          {plot && <MaintenanceActions plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
         </Box>
       )}
       <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>

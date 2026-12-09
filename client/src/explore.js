@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router';
 import { EXPLORE_PAGE_SIZE } from './plots.js';
 
 export const MAX_SEARCH_LENGTH = 200;
@@ -51,10 +50,6 @@ export function exploreLinkOptions (origin, { replace = false } = {}) {
   if (!origin) return { replace };
   const backSteps = replace || !origin.backSteps ? origin.backSteps : origin.backSteps + 1;
   return { replace, state: { exploreReturn: { ...origin, backSteps } } };
-}
-
-export function useExploreLinkOptions () {
-  return exploreLinkOptions(exploreOrigin(useLocation().state));
 }
 
 export function gardenReturnOptions (state, options) {

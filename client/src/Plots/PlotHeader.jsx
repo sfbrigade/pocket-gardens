@@ -2,13 +2,12 @@ import { useId, useState } from 'react';
 import { Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
-import { useExploreLinkOptions } from '../explore';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
 import { formatVisitDate } from '../visit-date';
 import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
 
-export function PlotHeaderActions ({ plot, canEdit, activeTab, formLink }) {
-  const exploreLink = useExploreLinkOptions();
+export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
+  const link = { ...actionLink, state: { ...actionLink.state, gardenTab: activeTab } };
   const url = publicPlotUrl(plot.id);
   const sharePanelId = useId();
   const [showShareLink, setShowShareLink] = useState(false);
@@ -47,7 +46,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, formLink }) {
     <>
       <Group gap={4} className='garden-detail-links'>
         {canEdit && (
-          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...formLink} state={{ ...formLink.state, gardenTab: activeTab }} data-garden-action='edit' variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
+          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...link} data-garden-action='edit' variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
             <Pencil size={19} aria-hidden='true' /><span>Edit</span>
           </Button>
         )}
@@ -61,7 +60,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, formLink }) {
             </Menu.Dropdown>
           </Menu>
         )}
-        <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...exploreLink} variant='subtle' className='garden-toolbar-action'><Printer size={19} aria-hidden='true' /><span>Print sign</span></Button>
+        <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...link} data-garden-action='sign' variant='subtle' className='garden-toolbar-action'><Printer size={19} aria-hidden='true' /><span>Print sign</span></Button>
       </Group>
       {showShareLink && (
         <Stack gap='xs' id={sharePanelId} className='garden-share-panel'>
