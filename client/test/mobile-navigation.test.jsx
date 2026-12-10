@@ -39,6 +39,7 @@ it('provides account, admin and logout actions in the mobile navigation', async 
   expect(navigation.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
   expect(navigation.getByRole('link', { name: 'Invites' }).getAttribute('href')).toBe('/admin/invites');
   expect(navigation.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
+  expect(navigation.getByRole('link', { name: 'Plant Library' }).getAttribute('href')).toBe('/admin/plants');
   await user.click(navigation.getByRole('button', { name: 'Log out' }));
   expect(await screen.findByRole('heading', { name: 'Home', exact: true })).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Open navigation' }));
@@ -81,4 +82,28 @@ it('finishes logout after the mobile drawer closes while the request is pending'
   expect(await navigation.findByRole('link', { name: 'Log in' })).toBeTruthy();
   expect(navigation.queryByRole('link', { name: 'Admin!' })).toBeNull();
   expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
+});
+
+it('hides admin navigation and redirects inactive administrators away from /admin/plants', async () => {
+  for (const profile of [
+    { id: 'unverified-admin', firstName: 'Pending', lastName: 'Admin', email: 'pending@example.com', isAdmin: true, emailVerified: false, banned: false, picture: null },
+    { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, picture: null },
+  ]) {
+    setSession(profile);
+    Api.users.me.mockResolvedValue({ status: 200, data: profile });
+    const view = render(
+      <StaticContextProvider value={{ authContext: { user: profile }, env: {} }}>
+        <UnheadProvider head={createHead()}>
+          <MemoryRouter initialEntries={['/admin/plants']}><App /></MemoryRouter>
+        </UnheadProvider>
+      </StaticContextProvider>
+    );
+    const user = userEvent.setup();
+    expect(await screen.findByRole('heading', { name: 'Home', exact: true })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
+    expect(navigation.queryByRole('link', { name: 'Plant Library' })).toBeNull();
+    expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
+    view.unmount();
+  }
 });

@@ -20,12 +20,12 @@ _Avoid_: Permission, review status, or an imported source status as a synonym fo
 What is known about permission to garden at a particular plot. An active garden can have unknown or unconfirmed permission.
 _Avoid_: Garden stage as a synonym for permission status.
 
-**Plant directory**:
+**Plant library**:
 The catalogue of named plants available to select when recording what is planned or growing in a plot.
-_Avoid_: A plot's planting inventory or planting history as a synonym for the directory.
+_Avoid_: A plot's planting inventory or planting history as a synonym for the plant library.
 
 **Plot planting**:
-A plant selected from the plant directory and recorded once as planned or currently growing in a particular plot, with an optional quantity and notes.
+A plant selected from the plant library and recorded once as planned or currently growing in a particular plot, with an optional quantity and notes.
 _Avoid_: An unlinked typed plant name as a completed plot planting.
 
 **Planting history**:
