@@ -1,36 +1,24 @@
 import { useState } from 'react';
-import { Box, Image, Text } from '@mantine/core';
+import { Center, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
-
-function placeholderStyle (hasPhoto) {
-  return {
-    border: `1px ${hasPhoto ? 'solid var(--garden-line-soft)' : 'dashed var(--garden-line)'}`,
-    backgroundColor: 'var(--garden-tint)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  };
-}
 
 export function PlantThumbnail ({ src, alt = '', size = 44 }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src && src !== failedSrc);
 
   return (
-    <Box
+    <Center
       w={size}
       h={size}
-      style={{
-        ...placeholderStyle(showImage),
-        flexShrink: 0,
-        borderRadius: 'var(--mantine-radius-md)',
-        overflow: 'hidden',
-      }}
+      bg='var(--garden-tint)'
+      bd={showImage ? '1px solid var(--mantine-color-default-border)' : '1px dashed var(--mantine-color-default-border)'}
+      bdrs='md'
+      style={{ flexShrink: 0, overflow: 'hidden' }}
     >
       {showImage
         ? <Image src={src} alt={alt} w={size} h={size} fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
-        : <Leaf size={Math.round(size * 0.42)} color='var(--garden-muted)' aria-hidden='true' />}
-    </Box>
+        : <Leaf size={Math.round(size * 0.42)} color='var(--mantine-color-dimmed)' aria-hidden='true' />}
+    </Center>
   );
 }
 
@@ -40,14 +28,16 @@ export function PlantDetailPhoto ({ src, alt }) {
 
   if (!showImage) {
     return (
-      <Box
+      <Center
         w={220}
         h={165}
         p='sm'
-        style={{ ...placeholderStyle(false), borderRadius: 'var(--mantine-radius-md)' }}
+        bg='var(--garden-tint)'
+        bd='1px dashed var(--mantine-color-default-border)'
+        bdrs='md'
       >
-        <Text size='sm' className='plant-library-unknown'>Photo unavailable</Text>
-      </Box>
+        <Text size='sm' c='dimmed' fs='italic'>Photo unavailable</Text>
+      </Center>
     );
   }
 
@@ -60,7 +50,7 @@ export function PlantDetailPhoto ({ src, alt }) {
       radius='md'
       fit='cover'
       loading='lazy'
-      style={{ border: '1px solid var(--garden-line-soft)' }}
+      bd='1px solid var(--mantine-color-default-border)'
       onError={() => setFailedSrc(src)}
     />
   );

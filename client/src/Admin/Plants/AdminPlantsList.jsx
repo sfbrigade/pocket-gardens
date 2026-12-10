@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
-import { Alert, Anchor, Box, Button, Container, Group, Loader, Table, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Container, Group, Loader, Paper, Table, Text, TextInput, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 import { Search } from 'lucide-react';
 
 import Api from 'src/Api';
-import './AdminPlants.css';
 import {
   cleanPlantValue,
   MAX_PLANT_LIBRARY_PAGE,
@@ -19,6 +18,11 @@ import {
   plantLibrarySearch,
 } from './admin-plants';
 import { PlantThumbnail } from './PlantPhoto';
+
+const TABLE_STYLES = {
+  thead: { backgroundColor: 'var(--garden-tint)' },
+  th: { color: 'var(--mantine-color-dimmed)', whiteSpace: 'nowrap' },
+};
 
 function AdminPlantsList () {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -63,8 +67,8 @@ function AdminPlantsList () {
       </Head>
       <Container pb='xl'>
         <Box mb='md'>
-          <Title className='plant-library-title' mb={4}>Plant Library</Title>
-          <Text size='sm' className='plant-library-subtitle'>
+          <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb={4}>Plant Library</Title>
+          <Text size='sm' c='dimmed'>
             Internal reference of plants recorded across Pocket Gardens.
           </Text>
         </Box>
@@ -119,9 +123,9 @@ function AdminPlantsList () {
             </Alert>
             )
           : (
-            <Box className='plant-library-surface'>
+            <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
               <Table.ScrollContainer minWidth={600}>
-                <Table className='plant-library-table' verticalSpacing='sm' horizontalSpacing='md'>
+                <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md' styles={TABLE_STYLES}>
                   <Table.Thead>
                     <Table.Tr>
                       <Table.Th>Plant</Table.Th>
@@ -145,7 +149,7 @@ function AdminPlantsList () {
                             ? (
                               <Group gap='xs'>
                                 <Text>No plants on this page.</Text>
-                                <Anchor component={Link} to={plantLibraryHref(search, 1)} c='var(--garden-accent)' fw={600} underline='always'>Go to page 1</Anchor>
+                                <Anchor component={Link} to={plantLibraryHref(search, 1)} c='leaf.7' fw={600} underline='always'>Go to page 1</Anchor>
                               </Group>
                               )
                             : search
@@ -162,20 +166,20 @@ function AdminPlantsList () {
                           <Table.Td>
                             <Group gap='sm' wrap='nowrap'>
                               <PlantThumbnail src={plant.photos?.[0]?.url} alt='' />
-                              <Anchor component={Link} to={plant.id} state={plantListState} c='var(--garden-accent)' fw={600} underline='always'>
+                              <Anchor component={Link} to={plant.id} state={plantListState} c='leaf.7' fw={600} underline='always'>
                                 {plantDisplayTitle(plant)}
                               </Anchor>
                             </Group>
                           </Table.Td>
                           <Table.Td>
-                            {commonName || <Text component='span' size='sm' className='plant-library-unknown'>Not recorded</Text>}
+                            {commonName || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                           </Table.Td>
                           <Table.Td>
                             {latinName
                               ? <Text component='span' fs='italic'>{latinName}</Text>
-                              : <Text component='span' size='sm' className='plant-library-unknown'>Not recorded</Text>}
+                              : <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                           </Table.Td>
-                          <Table.Td className='plant-library-count'>
+                          <Table.Td style={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                             {plant.gardenCount === 1 ? '1 garden' : `${plant.gardenCount} gardens`}
                           </Table.Td>
                         </Table.Tr>
@@ -184,7 +188,7 @@ function AdminPlantsList () {
                   </Table.Tbody>
                 </Table>
               </Table.ScrollContainer>
-            </Box>
+            </Paper>
             )}
 
         {(page > 1 || canGoNext) && (
@@ -201,7 +205,7 @@ function AdminPlantsList () {
                 </Button>
                 )}
 
-            <Text size='sm' className='plant-library-subtitle plant-library-count'>Page {page}</Text>
+            <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>Page {page}</Text>
 
             {canGoNext
               ? (

@@ -1,26 +1,50 @@
 import { Link, useLocation, useParams } from 'react-router';
-import { Alert, Anchor, Badge, Box, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Badge, Box, Button, Container, Flex, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 import { ChevronLeft } from 'lucide-react';
 
 import Api from 'src/Api';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
-import './AdminPlants.css';
 import { cleanPlantValue, isValidPlantId, plantDisplayTitle } from './admin-plants';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
-function ReferenceField ({ label, value, italic = false }) {
+const TABLE_STYLES = {
+  thead: { backgroundColor: 'var(--garden-tint)' },
+  th: { color: 'var(--mantine-color-dimmed)', whiteSpace: 'nowrap' },
+};
+
+const STAGE_BADGE_COLORS = {
+  active: 'leaf',
+  preparing: 'blue',
+  potential: 'yellow',
+};
+
+function ReferenceField ({ label, value, italic = false, first = false }) {
   const cleaned = cleanPlantValue(value);
   return (
-    <div className='plant-detail-fact'>
-      <dt>{label}</dt>
-      <dd>
-        {cleaned
-          ? <Text component='span' fs={italic ? 'italic' : undefined}>{cleaned}</Text>
-          : <Text component='span' size='sm' className='plant-library-unknown'>Not recorded</Text>}
-      </dd>
-    </div>
+    <Flex
+      direction={{ base: 'column', xs: 'row' }}
+      gap={{ base: 2, xs: 'md' }}
+      align={{ xs: 'baseline' }}
+      px='md'
+      py='sm'
+      style={first ? undefined : { borderTop: '1px solid var(--mantine-color-default-border)' }}
+    >
+      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} style={{ flexShrink: 0 }}>
+        {label}
+      </Text>
+      <Text
+        component='dd'
+        m={0}
+        size={cleaned ? undefined : 'sm'}
+        c={cleaned ? undefined : 'dimmed'}
+        fs={cleaned ? (italic ? 'italic' : undefined) : 'italic'}
+        style={{ overflowWrap: 'anywhere' }}
+      >
+        {cleaned || 'Not recorded'}
+      </Text>
+    </Flex>
   );
 }
 
@@ -51,8 +75,8 @@ function AdminPlantDetail () {
   if (unavailable) {
     body = (
       <Box mt='sm'>
-        <Title className='plant-library-title' mb='xs'>Plant not found</Title>
-        <Text className='plant-library-subtitle'>This plant record is unavailable or could not be found.</Text>
+        <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb='xs'>Plant not found</Title>
+        <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
       </Box>
     );
   } else if (query.isError) {
@@ -79,9 +103,9 @@ function AdminPlantDetail () {
         <Group align='flex-start' gap='md' wrap='nowrap' mt='sm' mb='lg'>
           <PlantThumbnail src={photos[0]?.url} alt='' size={56} />
           <Box style={{ minWidth: 0 }}>
-            <Title className='plant-library-title'>{title}</Title>
+            <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em'>{title}</Title>
             {showLatinSubtitle && (
-              <Text size='md' fs='italic' className='plant-library-subtitle' mt={2}>
+              <Text size='md' fs='italic' c='dimmed' mt={2}>
                 {latinSubtitle}
               </Text>
             )}
@@ -89,25 +113,29 @@ function AdminPlantDetail () {
         </Group>
 
         <Box mb='xl'>
-          <Title order={2} size='h3' className='plant-library-heading' mb='xs'>Reference information</Title>
-          <Box className='plant-library-surface'>
-            <dl className='plant-detail-facts'>
-              <ReferenceField label='Plant name' value={plant.plantName} />
+          <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb='xs'>Reference information</Title>
+          <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
+            <Stack component='dl' gap={0} m={0}>
+              <ReferenceField label='Plant name' value={plant.plantName} first />
               <ReferenceField label='Common name' value={plant.commonName} />
               <ReferenceField label='Scientific name' value={plant.latinName} italic />
-            </dl>
-          </Box>
+            </Stack>
+          </Paper>
         </Box>
 
         <Box mb='xl'>
           <Group align='baseline' gap='xs' mb='xs'>
-            <Title order={2} size='h3' className='plant-library-heading'>Photos</Title>
+            <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em'>Photos</Title>
             {photos.length > 0 && (
-              <Text size='sm' className='plant-library-subtitle plant-library-count'>{photos.length}</Text>
+              <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>{photos.length}</Text>
             )}
           </Group>
           {photos.length === 0
-            ? <Box className='plant-library-empty'>No photos recorded.</Box>
+            ? (
+              <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
+                <Text size='sm' c='dimmed'>No photos recorded.</Text>
+              </Paper>
+              )
             : (
               <Group gap='md'>
                 {photos.map((photo, index) => (
@@ -123,17 +151,21 @@ function AdminPlantDetail () {
 
         <Box>
           <Group align='baseline' gap='xs' mb='xs'>
-            <Title order={2} size='h3' className='plant-library-heading'>Recorded gardens</Title>
-            <Text size='sm' className='plant-library-subtitle plant-library-count'>
+            <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em'>Recorded gardens</Title>
+            <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>
               {gardens.length === 1 ? '1 garden' : `${gardens.length} gardens`}
             </Text>
           </Group>
           {gardens.length === 0
-            ? <Box className='plant-library-empty'>No garden links recorded.</Box>
+            ? (
+              <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
+                <Text size='sm' c='dimmed'>No garden links recorded.</Text>
+              </Paper>
+              )
             : (
-              <Box className='plant-library-surface'>
+              <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
                 <Table.ScrollContainer minWidth={560}>
-                  <Table className='plant-library-table' verticalSpacing='sm' horizontalSpacing='md'>
+                  <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md' styles={TABLE_STYLES}>
                     <Table.Thead>
                       <Table.Tr>
                         <Table.Th>Garden</Table.Th>
@@ -149,20 +181,20 @@ function AdminPlantDetail () {
                         return (
                           <Table.Tr key={garden.plotId}>
                             <Table.Td>
-                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} c='var(--garden-accent)' fw={600} underline='always'>
+                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} c='leaf.7' fw={600} underline='always'>
                                 {gardenName}
                               </Anchor>
                             </Table.Td>
                             <Table.Td>
-                              {address || <Text component='span' size='sm' className='plant-library-unknown'>Not recorded</Text>}
+                              {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' autoContrast={false} className='plant-library-stage' data-stage={garden.stage || undefined}>
+                              <Badge radius='xl' variant='light' tt='none' fw={600} color={STAGE_BADGE_COLORS[garden.stage] || 'gray'}>
                                 {plotStageLabel(garden.stage)}
                               </Badge>
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' autoContrast={false} className='plant-library-status' data-state={garden.state}>
+                              <Badge radius='xl' variant='light' tt='none' fw={600} color={garden.state === 'planned' ? 'blue' : 'leaf'}>
                                 {garden.state === 'planned' ? 'Planned' : 'Current'}
                               </Badge>
                             </Table.Td>
@@ -172,7 +204,7 @@ function AdminPlantDetail () {
                     </Table.Tbody>
                   </Table>
                 </Table.ScrollContainer>
-              </Box>
+              </Paper>
               )}
         </Box>
       </>
@@ -185,10 +217,18 @@ function AdminPlantDetail () {
         <title>{title}</title>
       </Head>
       <Container pb='xl'>
-        <Anchor component={Link} to={backToLibrary} className='plant-library-back'>
-          <ChevronLeft size={16} aria-hidden='true' />
-          <span>Back to Plant Library</span>
-        </Anchor>
+        <Button
+          component={Link}
+          to={backToLibrary}
+          variant='subtle'
+          color='leaf'
+          size='compact-sm'
+          px='xs'
+          ml='-xs'
+          leftSection={<ChevronLeft size={16} aria-hidden='true' />}
+        >
+          Back to Plant Library
+        </Button>
         {body}
       </Container>
     </>
