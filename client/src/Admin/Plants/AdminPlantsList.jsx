@@ -59,7 +59,7 @@ function AdminPlantsList () {
       <Head>
         <title>Plant Library</title>
       </Head>
-      <Container>
+      <Container pb='xl'>
         <Title mb='md'>Plant Library</Title>
         <form
           role='search'
@@ -70,15 +70,16 @@ function AdminPlantsList () {
             setSearchParams(plantLibrarySearch(submitted, 1));
           }}
         >
-          <TextInput
-            ref={inputRef}
-            value={searchInput}
-            onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
-            label='Search plants'
-            placeholder='Plant, common, or scientific name'
-            maxLength={MAX_PLANT_SEARCH_LENGTH}
-          />
-          <Group mt='xs' mb='md'>
+          <Group align='flex-end' gap='xs' wrap='wrap' mb='md'>
+            <TextInput
+              ref={inputRef}
+              style={{ flex: '1 1 240px' }}
+              value={searchInput}
+              onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
+              label='Search plants'
+              placeholder='Plant, common, or scientific name'
+              maxLength={MAX_PLANT_SEARCH_LENGTH}
+            />
             <Button type='submit'>Search</Button>
             {(searchInput || search) && (
               <Button
@@ -133,7 +134,7 @@ function AdminPlantsList () {
                           ? (
                             <Group gap='xs'>
                               <Text>No plants on this page.</Text>
-                              <Anchor component={Link} to={plantLibraryHref(search, 1)}>Go to page 1</Anchor>
+                              <Anchor component={Link} to={plantLibraryHref(search, 1)} c='var(--garden-accent)' fw={500} underline='always'>Go to page 1</Anchor>
                             </Group>
                             )
                           : search
@@ -150,7 +151,7 @@ function AdminPlantsList () {
                         <Table.Td>
                           <Group gap='sm' wrap='nowrap'>
                             <PlantThumbnail src={plant.photos?.[0]?.url} alt='' />
-                            <Anchor component={Link} to={plant.id} state={plantListState} fw={500}>
+                            <Anchor component={Link} to={plant.id} state={plantListState} c='var(--garden-accent)' fw={500} underline='always'>
                               {plantDisplayTitle(plant)}
                             </Anchor>
                           </Group>

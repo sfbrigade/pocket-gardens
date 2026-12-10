@@ -3,8 +3,8 @@ import { Box, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 
 const PLACEHOLDER_STYLE = {
-  border: '1px solid var(--mantine-color-gray-3)',
-  backgroundColor: 'var(--mantine-color-gray-1)',
+  border: '1px solid var(--garden-line)',
+  backgroundColor: 'var(--garden-tint)',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
@@ -27,7 +27,7 @@ export function PlantThumbnail ({ src, alt = '' }) {
     >
       {showImage
         ? <Image src={src} alt={alt} w={44} h={44} fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
-        : <Leaf size={18} color='var(--mantine-color-gray-6)' aria-hidden='true' />}
+        : <Leaf size={18} color='var(--garden-muted)' aria-hidden='true' />}
     </Box>
   );
 }
