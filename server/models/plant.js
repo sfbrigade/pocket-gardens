@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { orderBy } from 'es-toolkit';
 import { z } from 'zod';
 
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
@@ -112,6 +111,11 @@ export const ADMIN_PLANT_LIST_INCLUDE = {
 export const ADMIN_PLANT_DETAIL_INCLUDE = {
   ...PLANT_PHOTOS_INCLUDE,
   plots: {
+    orderBy: [
+      { state: 'asc' },
+      { plot: { name: { sort: 'asc', nulls: 'last' } } },
+      { plot: { airtableId: 'asc' } },
+    ],
     select: {
       state: true,
       plot: {
@@ -155,22 +159,13 @@ export function formatAdminPlant (plant) {
  */
 export function formatAdminPlantDetail (plant) {
   if (!plant) return plant;
-  const gardens = orderBy(
-    (plant.plots ?? []).map(({ state, plot }) => ({
-      plotId: plot.airtableId || plot.id,
-      name: plot.name ?? null,
-      streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
-      stage: plot.stage ?? null,
-      state,
-    })),
-    [
-      (garden) => (garden.state === 'current' ? 0 : 1),
-      (garden) => (garden.name?.trim() ? 0 : 1),
-      (garden) => garden.name?.trim().toLowerCase() ?? '',
-      'plotId',
-    ],
-    ['asc', 'asc', 'asc', 'asc']
-  );
+  const gardens = (plant.plots ?? []).map(({ state, plot }) => ({
+    plotId: plot.airtableId || plot.id,
+    name: plot.name ?? null,
+    streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
+    stage: plot.stage ?? null,
+    state,
+  }));
 
   return {
     ...formatAdminPlantBase(plant),
