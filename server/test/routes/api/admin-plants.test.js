@@ -48,13 +48,13 @@ test('/api/admin/plants', async (t) => {
 
   await t.test('GET / browses alphabetically across fallback names, puts unnamed plants last, and omits legacy fields', async () => {
     const onlyCommon = await prisma.plant.create({
-      data: { airtableId: 'recOnlyCommon', plantName: '   ', commonName: 'Aloe Vera', latinName: null },
+      data: { airtableId: 'recOnlyCommon', plantName: '   ', commonName: '\tAloe Vera\n', latinName: null },
     });
     const onlyLatin = await prisma.plant.create({
-      data: { airtableId: 'recOnlyLatin', plantName: null, commonName: '', latinName: 'Ceanothus griseus' },
+      data: { airtableId: 'recOnlyLatin', plantName: '\t\n ', commonName: '\r\n', latinName: 'Ceanothus griseus' },
     });
     const unnamed = await prisma.plant.create({
-      data: { airtableId: 'recUnnamed', plantName: '  ', commonName: null, latinName: '' },
+      data: { airtableId: 'recUnnamed', plantName: '\t\r\n', commonName: null, latinName: '' },
     });
     const plot = await prisma.plot.findFirst({ where: { name: 'Alpha Garden' } });
     await prisma.plotPlant.create({

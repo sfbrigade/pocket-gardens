@@ -11,14 +11,16 @@ async function loadPlantsInOrder (prisma, rows, include) {
   return rows.map(({ id }) => byId.get(id)).filter(Boolean);
 }
 
+const TRIM_WHITESPACE = ' \t\r\n';
+
 export async function browsePlantsAlphabetically (prisma, { skip, take, include = PLANT_PHOTOS_INCLUDE }) {
   const rows = await prisma.$queryRaw(Prisma.sql`
     SELECT id FROM "Plant"
     ORDER BY
       lower(coalesce(
-        nullif(btrim("plantName"), ''),
-        nullif(btrim("commonName"), ''),
-        nullif(btrim("latinName"), '')
+        nullif(btrim("plantName", ${TRIM_WHITESPACE}), ''),
+        nullif(btrim("commonName", ${TRIM_WHITESPACE}), ''),
+        nullif(btrim("latinName", ${TRIM_WHITESPACE}), '')
       )) ASC NULLS LAST,
       id ASC
     LIMIT ${take} OFFSET ${skip}
