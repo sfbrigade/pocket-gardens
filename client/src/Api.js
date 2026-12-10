@@ -218,6 +218,14 @@ const Api = {
       });
     },
   },
+  adminPlants: {
+    index (params, signal) {
+      return instance.get('/api/admin/plants', { params, signal });
+    },
+    get (id, signal) {
+      return instance.get(`/api/admin/plants/${encodeURIComponent(id)}`, { signal });
+    },
+  },
   plants: {
     index (params, signal) {
       return instance.get('/api/plants', { params, signal });
