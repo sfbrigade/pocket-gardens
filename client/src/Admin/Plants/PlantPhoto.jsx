@@ -42,8 +42,6 @@ export function PlantDetailPhoto ({ src, alt }) {
         w={220}
         h={165}
         p='sm'
-        role='img'
-        aria-label='Photo unavailable'
         style={{ ...PLACEHOLDER_STYLE, borderRadius: 'var(--mantine-radius-md)' }}
       >
         <Text size='sm' c='dimmed'>Photo unavailable</Text>

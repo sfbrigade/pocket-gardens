@@ -49,7 +49,7 @@ export default async function (fastify, opts) {
 
     const hasMore = records.length > pageSize;
     const page = hasMore ? records.slice(0, pageSize) : records;
-    if (hasMore) {
+    if (hasMore && skip + pageSize <= MAX_OFFSET) {
       reply.header('X-Next-Offset', String(skip + pageSize));
     }
     reply.send(page.map(formatAdminPlant));
