@@ -160,6 +160,8 @@ test('current location on the map', async (t) => {
   });
 
   await t.test('ignores a late recenter after opening a garden and still allows a fresh request', async (t) => {
+    const matchMedia = dom.window.matchMedia;
+    t.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === '(min-width: 60em)' }));
     t.mock.method(Map.prototype, 'getSize', () => point(800, 600));
     const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));

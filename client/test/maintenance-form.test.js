@@ -30,19 +30,20 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const view = await mount(t, { initialEntry: `/plots/${plot.id}/updates/new`, queryData: [[['plot', plot.id], plot]] });
     await waitFor(() => assert.equal(view.field('When did this happen?').value, '2026-11-15'));
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
-    const quiet = view.field('Nothing stood out');
-    const dry = view.field('Plants look dry');
+    const { getByRole } = view;
+    const quiet = getByRole('checkbox', { name: 'Nothing stood out' });
+    const dry = getByRole('checkbox', { name: 'Plants look dry' });
     const canUnload = () => dom.window.dispatchEvent(new dom.window.Event('beforeunload', { cancelable: true }));
 
     assert.equal(canUnload(), true);
     await interact(() => dry.click());
     assert.equal(canUnload(), false);
     await interact(() => quiet.click());
-    assert.equal(quiet.checked, true);
-    assert.equal(dry.checked, false);
+    assert.equal(quiet.getAttribute('aria-checked'), 'true');
+    assert.equal(dry.getAttribute('aria-checked'), 'false');
     await interact(() => dry.click());
-    assert.equal(quiet.checked, false);
-    assert.equal(dry.checked, true);
+    assert.equal(quiet.getAttribute('aria-checked'), 'false');
+    assert.equal(dry.getAttribute('aria-checked'), 'true');
     await view.click('Add this update');
     await waitFor(() => assert.match(view.container.textContent, /Update saved/));
     assert.equal(canUnload(), true);
@@ -52,8 +53,8 @@ test('maintenance composer recovers interrupted saves', async (t) => {
 
     await view.click('Add another update');
     assert.doesNotMatch(view.container.textContent, /Update saved/);
-    assert.equal(view.field('Plants look dry').checked, false);
-    await interact(() => view.field('Nothing stood out').click());
+    getByRole('checkbox', { name: 'Plants look dry', checked: false });
+    await interact(() => getByRole('checkbox', { name: 'Nothing stood out' }).click());
     await view.click('Add this update');
     await waitFor(() => assert.match(view.container.textContent, /Update saved/));
     const [second] = create.mock.calls[1].arguments;
@@ -151,7 +152,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const first = await mount(t, options);
     await waitFor(() => assert.equal(first.field('When did this happen?').value, '2026-11-15'));
     await first.change('Anything to add?', 'A note for the paused garden');
-    await interact(() => first.field('Watered').click());
+    await interact(() => first.getByRole('checkbox', { name: 'Watered' }).click());
     await first.unmount();
 
     const second = await mount(t, {
@@ -330,8 +331,8 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     t.mock.method(Api.plants, 'index', async () => ({ data: [{ id: plantId, plantName: 'Golden yarrow' }], headers: {} }));
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { id: 'plant-save', ...payload } }));
     const view = await mount(t, { initialEntry: '/plots/recPlotPlants/updates/new', queryData: [[['plot', plot.id], plot]] });
-    await waitFor(() => assert.ok(view.field('Planted')));
-    await interact(() => view.field('Planted').click());
+    const planted = await waitFor(() => view.getByRole('checkbox', { name: 'Planted' }));
+    await interact(() => planted.click());
     await view.change('Find a plant', 'Golden');
     await waitFor(() => assert.match(dom.window.document.body.textContent, /Golden yarrow/));
     await view.selectPlantOption('Golden yarrow');

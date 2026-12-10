@@ -31,23 +31,42 @@ test('garden editing uses an authorized Info action and separate draft', async (
     }
   });
 
+  await t.test('returns to the garden tab that opened the toolbar editor', async (t) => {
+    const view = await mount(t, { initialEntry: `${gardenPath}?tab=plants`, user: admin, queryData, showHome: true });
+    await view.click('Edit garden details');
+    await waitFor(() => view.button('Save garden details'));
+    await view.click('Cancel');
+    await waitFor(() => assert.equal(view.location.search, '?tab=plants'));
+    assert.equal(view.path, gardenPath);
+  });
+
   await t.test('contributors can open the editor and submit only fields the server marks as editable', async (t) => {
     const author = { ...admin, id: 'author', isAdmin: false };
-    t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true } }));
+    t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));
     t.mock.method(Api.plots, 'getForEdit', async () => ({ data: { ...garden, editableFields: ['gardenCareNote'] } }));
     const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => ({ data: { ...garden, ...changes } }));
+    const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
     const key = `pocket-gardens:plot-edit:v1:${author.id}:${garden.id}`;
     dom.window.sessionStorage.setItem(key, JSON.stringify({ 'Pocket Garden Name': 'An old unauthorized draft' }));
     const view = await mount(t, { initialEntry: gardenPath, user: author, queryData, showHome: true });
     await waitFor(() => view.button('Edit garden details'));
     assert.doesNotMatch(view.container.textContent, /Move to Preparing/);
-    await view.click('Edit garden details');
+    const careAction = await waitFor(() => {
+      const link = view.container.querySelector('a[href$="/edit?section=care"]');
+      assert.ok(link);
+      return link;
+    });
+    await interact(() => careAction.click());
     await waitFor(() => view.field('Garden care note'));
+    assert.equal(view.container.querySelector('button[aria-label="Care note"]').getAttribute('aria-expanded'), 'true');
     assert.doesNotMatch(view.container.textContent, /Garden title|Staff-only permission notes/);
     await view.change('Garden care note', 'Water weekly');
     await view.submit();
     await waitFor(() => assert.equal(view.path, gardenPath));
     assert.deepEqual(patch.mock.calls[0].arguments[1], { gardenCareNote: 'Water weekly' });
+    const returnedLink = view.button('Edit care note');
+    assert.equal(dom.window.document.activeElement, returnedLink);
+    assert.deepEqual(focus.mock.calls.findLast((call) => call.this === returnedLink)?.arguments, []);
   });
 
   await t.test('restores only this account and garden’s changes, retries a validation failure, and refreshes Info', async (t) => {

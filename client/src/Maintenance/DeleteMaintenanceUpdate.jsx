@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Api from '../Api';
+import { plotDetailQueries } from '../plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();
@@ -20,6 +21,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
       }));
       client.resetQueries({ queryKey: ['maintenance-record', id], exact: true });
       client.invalidateQueries(historyQuery);
+      client.invalidateQueries(plotDetailQueries(plotId));
     },
   });
   const saving = mutation.isPending;

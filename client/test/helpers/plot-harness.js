@@ -29,7 +29,7 @@ export async function setupPlotTests (t) {
   const globals = Object.fromEntries([
     'window', 'document', 'Document', 'navigator', 'HTMLElement', 'HTMLInputElement',
     'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'ShadowRoot', 'Node',
-    'CustomEvent', 'File', 'FormData',
+    'CustomEvent', 'File', 'FormData', 'MutationObserver',
   ].map((key) => [key, dom.window[key]]));
   Object.assign(globals, {
     ResizeObserver: class { observe () {} unobserve () {} disconnect () {} },
@@ -54,6 +54,7 @@ export async function setupPlotTests (t) {
   const revokePreview = t.mock.method(URL, 'revokeObjectURL', () => {});
   // Import the client renderer after installing the DOM so React enables input events.
   const { createRoot } = await import('react-dom/client');
+  const { within } = await import('@testing-library/react');
   const { MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -67,6 +68,7 @@ export async function setupPlotTests (t) {
   t.after(() => vite.close());
   const { default: PlotForm } = await vite.ssrLoadModule('/src/Plots/PlotForm.jsx');
   const { default: PlotEditForm } = await vite.ssrLoadModule('/src/Plots/PlotEditForm.jsx');
+  const { default: PlotSign } = await vite.ssrLoadModule('/src/Plots/PlotSign.jsx');
   const { default: Home } = await vite.ssrLoadModule('/src/Home.jsx');
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
@@ -88,8 +90,8 @@ export async function setupPlotTests (t) {
     },
   };
 
-  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null } = {}) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { gcTime: Infinity } } });
+  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
     client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');
@@ -124,17 +126,14 @@ export async function setupPlotTests (t) {
               h(Routes, null,
                 h(Route, { path: '/plots/new', element: h(PlotForm) }),
                 h(Route, { path: '/plots/:plotId/edit', element: h(PlotEditForm) }),
+                h(Route, { path: '/plots/:plotId/sign', element: h(PlotSign) }),
                 h(Route, { path: '/plots/:plotId/updates/new', element: h(MaintenanceForm) }),
                 h(Route, { path: '/plots/:plotId/updates/:recordId/edit', element: h(MaintenanceForm) }),
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),
                 showHome && h(Route, { path: '/plots/:plotId', element: h(Home) }),
                 h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') }))))))))));
-    const field = (label) => {
-      const element = [...dom.window.document.querySelectorAll('label')].find((element) => element.textContent.replace(/\s*\*$/, '').trim() === label);
-      const input = element && dom.window.document.getElementById(element.htmlFor);
-      assert.ok(input, `Field not found: ${label}`);
-      return input;
-    };
+    const { getByLabelText } = within(dom.window.document.body);
+    const field = (label) => getByLabelText((text) => text.replace(/\s*\*$/, '').trim() === label, { selector: 'input, textarea, select' });
     const button = (text) => {
       const element = [...dom.window.document.querySelectorAll('button, a')].find((element) => element.textContent.trim() === text || element.getAttribute('aria-label') === text);
       assert.ok(element, `Button not found: ${text}`);
@@ -145,6 +144,7 @@ export async function setupPlotTests (t) {
       container,
       field,
       button,
+      getByRole: within(container).getByRole,
       unmount,
       get path () { return path; },
       get location () { return location; },

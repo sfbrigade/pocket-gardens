@@ -47,7 +47,7 @@ export default async function (fastify, opts) {
       description: 'Checks whether the signed-in account can edit a plot or its notes.',
       params,
       response: {
-        [StatusCodes.OK]: z.object({ canEdit: z.boolean() }),
+        [StatusCodes.OK]: z.object({ canEdit: z.boolean(), canEditCareNote: z.boolean() }),
         [StatusCodes.NOT_FOUND]: z.null(),
       },
     },
@@ -56,7 +56,8 @@ export default async function (fastify, opts) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findPlotByPublicId(fastify.prisma, request.params.id, { select: plotAuthorshipSelect });
     if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
-    return { canEdit: editablePlotFields(request.user, record).length > 0 };
+    const fields = editablePlotFields(request.user, record);
+    return { canEdit: fields.length > 0, canEditCareNote: fields.includes('gardenCareNote') };
   });
 
   fastify.get('/:id/edit', {

@@ -83,6 +83,21 @@ test('/api/plots', async (t) => {
     }
   });
 
+  await t.test('GET /:id reports the latest public visit that has already occurred', async () => {
+    const garden = await prisma.plot.create({ data: { airtableId: 'latest-visit-garden' } });
+    const records = [
+      { airtableId: 'earlier-visit', date: new Date('2026-08-01'), createdAt: new Date('2026-09-01') },
+      { airtableId: 'latest-visit', date: new Date('2026-08-10'), createdAt: new Date('2026-08-11') },
+      { airtableId: 'deleted-visit', date: new Date('2026-08-20'), deletedAt: new Date('2026-08-21') },
+      { airtableId: 'future-visit', date: new Date('2998-01-01') },
+      { airtableId: 'undated-visit', createdAt: new Date('2026-09-05') },
+    ];
+    await prisma.maintenanceRecord.createMany({ data: records.map((record) => ({ ...record, activity: [], plotId: garden.id })) });
+    const response = await app.inject({ url: '/api/plots/latest-visit-garden' });
+    assert.equal(response.statusCode, StatusCodes.OK);
+    assert.equal(response.json().latestVisitDate, '2026-08-10');
+  });
+
   await t.test('GET /:id returns a plot by airtable id', async () => {
     const plot = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
     const photo = await prisma.plotPhoto.create({
@@ -337,6 +352,7 @@ test('/api/plots', async (t) => {
     const viewport = await app.inject({ url: '/api/plots?north=37.78&south=37.76&east=-122.42&west=-122.44' });
     const marker = viewport.json().find(({ id }) => id === plot.id);
     assert.equal(marker.stage, 'active');
+    assert.equal(marker['Location Description'], validPlot['Location Description']);
     assert.equal(marker.environmentalNotes, undefined);
     assert.equal(marker.assignedVolunteers, undefined);
   });
@@ -506,8 +522,8 @@ test('/api/plots', async (t) => {
     const getEdit = (headers) => app.inject({ url: `${url}/edit`, headers });
     const access = (headers) => app.inject({ url: `${url}/edit-access`, headers });
     const patch = (headers, payload) => app.inject({ method: 'PATCH', url, headers, payload });
-    assert.deepEqual((await access(owner)).json(), { canEdit: true });
-    assert.deepEqual((await access(stranger)).json(), { canEdit: false });
+    assert.deepEqual((await access(owner)).json(), { canEdit: true, canEditCareNote: true });
+    assert.deepEqual((await access(stranger)).json(), { canEdit: false, canEditCareNote: false });
     assert.equal((await getEdit(stranger)).statusCode, StatusCodes.FORBIDDEN);
     assert.equal((await patch(stranger, { gardenCareNote: 'Not mine' })).statusCode, StatusCodes.FORBIDDEN);
     assert.equal((await patch(owner, { staffPermissionNotes: 'Restricted' })).statusCode, StatusCodes.FORBIDDEN);
@@ -527,7 +543,7 @@ test('/api/plots', async (t) => {
     assert.deepEqual((await getEdit(staff)).json().editableFields, ['permissionAdditionalNote']);
     assert.equal((await patch(staff, { 'Pocket Garden Name': 'Other account' })).statusCode, StatusCodes.FORBIDDEN);
     assert.equal((await patch(staff, { permissionAdditionalNote: '' })).statusCode, StatusCodes.OK);
-    assert.deepEqual((await access(staff)).json(), { canEdit: false });
+    assert.deepEqual((await access(staff)).json(), { canEdit: false, canEditCareNote: false });
     assert.equal((await patch(owner, { permissionAdditionalNote: 'New note in an empty field' })).statusCode, StatusCodes.OK);
   });
 

@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useMatch } from 'react-router';
 import { Alert, Anchor, Avatar, Group, Menu, Stack, Text } from '@mantine/core';
 
 import { useAuthContext } from './AuthContext';
@@ -6,11 +6,12 @@ import PocketGardensLinks from './Components/PocketGardensLinks';
 
 export default function NavigationLinks ({ close, mobile = false }) {
   const { user, signOut } = useAuthContext();
+  const gardenRoute = useMatch('/plots/*');
   const Layout = mobile ? Stack : Group;
 
   return (
-    <Layout p={mobile ? 'md' : undefined} gap='md' visibleFrom={mobile ? undefined : 'md'}>
-      <Anchor component={NavLink} to='/' onClick={close}>Home</Anchor>
+    <Layout className='site-navigation' component={mobile ? undefined : 'nav'} aria-label={mobile ? undefined : 'Site navigation'} p={mobile ? 'md' : undefined} gap={mobile ? 'xs' : 'sm'} visibleFrom={mobile ? undefined : 'md'}>
+      <Anchor component={NavLink} to='/' end data-section-active={!!gardenRoute || undefined} onClick={close}>Explore</Anchor>
       <PocketGardensLinks onClick={close} />
       {user
         ? (

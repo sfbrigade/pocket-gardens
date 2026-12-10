@@ -1,3 +1,39 @@
+:root {
+  --garden-ground: #edefe9;
+  --garden-surface: #fff;
+  --garden-tint: #f5f7f1;
+  --garden-ink: #16201a;
+  --garden-muted: #505c53;
+  --garden-line: #d6dbcf;
+  --garden-line-soft: #e5e9df;
+  --garden-line-strong: #858f83;
+  --garden-accent: #2e6b4b;
+  --garden-accent-deep: #1f4c35;
+  --garden-accent-soft: #dce8dd;
+  --garden-shadow: 0 1px 2px #16201a12, 0 6px 18px #16201a19;
+  --garden-display-font: "Fraunces Variable", Georgia, serif;
+  --garden-tap: 48px;
+  --garden-stage-potential: #7e6520;
+  --garden-stage-preparing: #3b6a85;
+  --garden-stage-active: #2e6b4b;
+  --garden-stage-paused: #697369;
+  --garden-stage-archived: #a9b1a6;
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --garden-ground: #19211b;
+  --garden-surface: #242d26;
+  --garden-tint: #303a32;
+  --garden-ink: #eef2e9;
+  --garden-muted: #c0c9bf;
+  --garden-line: #566258;
+  --garden-line-soft: #414c43;
+  --garden-line-strong: #929e93;
+  --garden-accent: #a7c9af;
+  --garden-accent-deep: #cbe0d0;
+  --garden-accent-soft: #324d3a;
+}
+
 a {
   text-decoration: none;
   &:hover {
@@ -9,131 +45,59 @@ a {
   cursor: pointer;
 }
 
-.explore-page {
-  --explore-link-color: var(--mantine-color-blue-9);
-  --explore-muted-color: var(--mantine-color-gray-7);
-  display: flex;
-  flex-direction: column;
-  height: calc(100dvh - var(--app-shell-header-offset) - 2 * var(--app-shell-padding));
-  min-height: 360px;
+.site-shell-header {
+  --app-shell-border-color: var(--garden-line);
+  background: var(--garden-surface);
 }
 
-:root[data-mantine-color-scheme='dark'] .explore-page {
-  --explore-link-color: var(--mantine-color-blue-4);
-  --explore-muted-color: var(--mantine-color-dark-1);
+.site-header {
+  padding-inline: 14px;
 }
 
-.explore-toolbar {
-  display: grid;
-  gap: var(--mantine-spacing-xs);
-  padding: 0 var(--mantine-spacing-md) var(--mantine-spacing-xs);
-}
-
-.explore-search-input {
-  flex: 1;
-  min-width: min(100%, 15rem);
-  max-width: 30rem;
-}
-
-.explore-body, .explore-content {
-  display: flex;
-  flex: 1;
+.site-brand {
   min-width: 0;
-  min-height: 0;
 }
 
-.explore-content {
-  flex-direction: column;
-  position: relative;
-  z-index: 0;
+.site-wordmark {
+  color: var(--garden-ink);
+  font: 650 1.2rem/1.2 var(--garden-display-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.explore-details {
-  width: 400px;
-  max-width: 45%;
-  overflow-y: auto;
+.site-place, .garden-id {
+  font-family: var(--mantine-font-family-monospace);
+  color: var(--garden-muted);
 }
 
-.explore-map-frame {
-  flex: 1;
-  min-height: 270px;
+.site-place {
+  white-space: nowrap;
 }
 
-.explore-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 var(--mantine-spacing-md);
+.site-header .site-burger {
+  flex: 0 0 44px;
+  height: 44px;
 }
 
-.explore-gardens {
-  display: grid;
-  gap: var(--mantine-spacing-xs);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-width: 48rem;
-  overflow-wrap: anywhere;
+.site-navigation > a, .site-navigation > button {
+  padding: 8px 10px;
+  color: var(--garden-muted);
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 600;
 }
 
-.explore-result-status {
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+.site-navigation > a[aria-current='page'], .site-navigation > a[data-section-active],
+.site-navigation > a:hover, .site-navigation > button:hover {
+  background: var(--garden-tint);
+  color: var(--garden-ink);
+  text-decoration: none;
 }
 
-.explore-pagination[data-single-page]:not(:focus-within) {
-  display: none;
+.site-navigation > a[href='/login'] {
+  color: var(--garden-accent-deep);
 }
 
-.explore-toolbar :focus-visible, .explore-content :focus-visible {
-  outline: 2px solid var(--mantine-primary-color-filled);
-  outline-offset: 2px;
-}
-
-.leaflet-container {
-  height: 100%;
-  width: 100%;
-  min-height: 0;
-  position: relative;
-  z-index: 0;
-  container-type: inline-size;
-}
-
-.leaflet-popup-content {
-  /* Leave room for Leaflet's content margins and auto-pan padding. */
-  max-width: calc(100cqw - 64px);
-  overflow-wrap: anywhere;
-}
-
-.leaflet-pane,
-.leaflet-top,
-.leaflet-bottom,
-.leaflet-control-container {
-  z-index: 0;
-}
-
-.garden-map-layout {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.garden-map-viewport {
-  flex: 1;
-  min-height: 0;
-}
-
-.map-status {
-  position: absolute;
-  bottom: 30px;
-  left: 10px;
-  right: 10px;
-  width: fit-content;
-  max-width: calc(100% - 20px);
-  padding: 8px 12px;
-  background: white;
-  color: #222;
-  border-radius: 4px;
-  box-shadow: 0 1px 4px #0003;
-  z-index: 1;
-  pointer-events: none;
+.site-main:has(> .explore-page) {
+  padding-block: var(--app-shell-header-offset) 0;
 }
