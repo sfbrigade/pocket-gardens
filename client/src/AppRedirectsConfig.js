@@ -7,6 +7,10 @@ export const REDIRECTS = [
   ['/passwords', '/passwords/forgot'],
 ];
 
+export function isActiveAdmin (user) {
+  return Boolean(user?.isAdmin && user.emailVerified && !user.banned);
+}
+
 export function handleRedirects (authContext, location, pathname, handler) {
   let match;
   for (const pattern of ADMIN_AUTH_PROTECTED_PATHS) {
@@ -14,7 +18,7 @@ export function handleRedirects (authContext, location, pathname, handler) {
     if (match) {
       if (!authContext.user) {
         return handler('/login', { from: location });
-      } else if (!authContext.user.isAdmin) {
+      } else if (!isActiveAdmin(authContext.user)) {
         return handler('/');
       }
       break;

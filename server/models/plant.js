@@ -24,6 +24,28 @@ export const PlantSchema = z.object({
   photos: z.array(PlantPhotoSchema),
 });
 
+export const AdminPlantGardenSchema = z.strictObject({
+  plotId: z.string(),
+  name: z.string().nullable(),
+  streetAddress: z.string().nullable(),
+  stage: z.string().nullable(),
+  state: z.enum(['planned', 'current']),
+});
+
+export const AdminPlantSchema = z.strictObject({
+  id: z.string().uuid(),
+  createdAt: z.string(),
+  plantName: z.string().nullable(),
+  latinName: z.string().nullable(),
+  commonName: z.string().nullable(),
+  photos: z.array(PlantPhotoSchema),
+  gardenCount: z.number().int().nonnegative(),
+});
+
+export const AdminPlantDetailSchema = AdminPlantSchema.omit({ gardenCount: true }).extend({
+  gardens: z.array(AdminPlantGardenSchema),
+});
+
 export const PlantCreateFieldsSchema = z.strictObject({
   plantName: NameSchema,
   latinName: NameSchema.optional(),
@@ -81,6 +103,70 @@ export const PLANT_PHOTOS_INCLUDE = {
   photos: { orderBy: { position: 'asc' } },
 };
 
+export const ADMIN_PLANT_LIST_INCLUDE = {
+  ...PLANT_PHOTOS_INCLUDE,
+  _count: { select: { plots: true } },
+};
+
+export const ADMIN_PLANT_DETAIL_INCLUDE = {
+  ...PLANT_PHOTOS_INCLUDE,
+  plots: {
+    orderBy: [
+      { state: 'asc' },
+      { plot: { name: { sort: 'asc', nulls: 'last' } } },
+      { plot: { airtableId: 'asc' } },
+    ],
+    select: {
+      state: true,
+      plot: {
+        select: {
+          id: true,
+          airtableId: true,
+          name: true,
+          streetAddress: true,
+          streetCityAddress: true,
+          stage: true,
+        },
+      },
+    },
+  },
+};
+
+function formatAdminPlantBase (plant) {
+  return {
+    id: plant.id,
+    createdAt: isoDate(plant.createdAt),
+    plantName: plant.plantName ?? null,
+    latinName: plant.latinName ?? null,
+    commonName: plant.commonName ?? null,
+    photos: formatPlantPhotos(plant.photos),
+  };
+}
+
+export function formatAdminPlant (plant) {
+  if (!plant) return plant;
+  return {
+    ...formatAdminPlantBase(plant),
+    gardenCount: plant._count?.plots ?? 0,
+  };
+}
+
+export function formatAdminPlantDetail (plant) {
+  if (!plant) return plant;
+  const gardens = (plant.plots ?? []).map(({ state, plot }) => ({
+    plotId: plot.airtableId || plot.id,
+    name: plot.name ?? null,
+    streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
+    stage: plot.stage ?? null,
+    state,
+  }));
+
+  return {
+    ...formatAdminPlantBase(plant),
+    gardens,
+  };
+}
+
 function formatPlantPhotos (photos) {
   if (!Array.isArray(photos)) return [];
   return photos.flatMap((row) => {
@@ -106,10 +192,10 @@ export async function syncPlantPhotos (tx, plantId, photos) {
 /**
  * Look up a Plant by Postgres UUID.
  */
-export function findPlantById (prisma, id) {
+export function findPlantById (prisma, id, include = PLANT_PHOTOS_INCLUDE) {
   return prisma.plant.findUnique({
     where: { id },
-    include: PLANT_PHOTOS_INCLUDE,
+    include,
   });
 }
 

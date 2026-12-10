@@ -1,7 +1,34 @@
 import { Prisma } from '#prisma/client.js';
 import { PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
 
-export async function searchPlants (prisma, { search, skip, take }) {
+async function loadPlantsInOrder (prisma, rows, include) {
+  if (rows.length === 0) return [];
+  const records = await prisma.plant.findMany({
+    where: { id: { in: rows.map(({ id }) => id) } },
+    include,
+  });
+  const byId = new Map(records.map((record) => [record.id, record]));
+  return rows.map(({ id }) => byId.get(id)).filter(Boolean);
+}
+
+const TRIM_WHITESPACE = ' \t\r\n';
+
+export async function browsePlantsAlphabetically (prisma, { skip, take, include = PLANT_PHOTOS_INCLUDE }) {
+  const rows = await prisma.$queryRaw(Prisma.sql`
+    SELECT id FROM "Plant"
+    ORDER BY
+      lower(coalesce(
+        nullif(btrim("plantName", ${TRIM_WHITESPACE}), ''),
+        nullif(btrim("commonName", ${TRIM_WHITESPACE}), ''),
+        nullif(btrim("latinName", ${TRIM_WHITESPACE}), '')
+      )) ASC NULLS LAST,
+      id ASC
+    LIMIT ${take} OFFSET ${skip}
+  `);
+  return loadPlantsInOrder(prisma, rows, include);
+}
+
+export async function searchPlants (prisma, { search, skip, take, include = PLANT_PHOTOS_INCLUDE }) {
   // Matching and ranking happen before pagination, across the whole directory.
   const literal = search.replace(/[\\%_]/g, '\\$&').toLowerCase();
   const contains = `%${literal}%`;
@@ -20,10 +47,5 @@ export async function searchPlants (prisma, { search, skip, take }) {
       coalesce("plantName", "commonName", "latinName", '') ASC, id ASC
     LIMIT ${take} OFFSET ${skip}
   `);
-  const records = await prisma.plant.findMany({
-    where: { id: { in: matches.map(({ id }) => id) } },
-    include: PLANT_PHOTOS_INCLUDE,
-  });
-  const byId = new Map(records.map((record) => [record.id, record]));
-  return matches.map(({ id }) => byId.get(id));
+  return loadPlantsInOrder(prisma, matches, include);
 }
