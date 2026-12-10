@@ -143,9 +143,6 @@ function formatAdminPlantBase (plant) {
   };
 }
 
-/**
- * Format a Prisma Plant row for the staff Plant Library list.
- */
 export function formatAdminPlant (plant) {
   if (!plant) return plant;
   return {
@@ -154,9 +151,6 @@ export function formatAdminPlant (plant) {
   };
 }
 
-/**
- * Format a Prisma Plant row for the staff Plant Library detail view.
- */
 export function formatAdminPlantDetail (plant) {
   if (!plant) return plant;
   const gardens = (plant.plots ?? []).map(({ state, plot }) => ({

@@ -8,7 +8,6 @@ import { Search } from 'lucide-react';
 import Api from 'src/Api';
 import {
   cleanPlantValue,
-  MAX_PLANT_LIBRARY_PAGE,
   MAX_PLANT_SEARCH_LENGTH,
   normalizePlantSearch,
   parsePlantLibraryParams,
@@ -53,7 +52,7 @@ function AdminPlantsList () {
   });
 
   const plants = results?.plants;
-  const canGoNext = !isError && Boolean(results?.hasMore) && page < MAX_PLANT_LIBRARY_PAGE;
+  const canGoNext = !isError && Boolean(results?.hasMore);
 
   return (
     <>
@@ -62,7 +61,7 @@ function AdminPlantsList () {
       </Head>
       <Container pb='xl'>
         <Box mb='md'>
-          <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb={4}>Plant Library</Title>
+          <Title mb={4}>Plant Library</Title>
           <Text size='sm' c='dimmed'>
             Internal reference of plants recorded across Pocket Gardens.
           </Text>
@@ -80,7 +79,7 @@ function AdminPlantsList () {
           <Group align='flex-end' gap='xs' wrap='wrap' mb='md'>
             <TextInput
               ref={inputRef}
-              style={{ flex: '1 1 240px' }}
+              flex='1 1 240px'
               leftSection={<Search size={16} aria-hidden='true' />}
               value={searchInput}
               onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}

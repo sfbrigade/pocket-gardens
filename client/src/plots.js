@@ -1,5 +1,6 @@
 import { keepPreviousData } from '@tanstack/react-query';
 import Api from './Api.js';
+import { isActiveAdmin } from './AppRedirectsConfig.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
 const explorePlotsKey = ['plots', 'explore'];
@@ -56,7 +57,7 @@ export function canContributeToPlots (user) {
 }
 
 export function canAdministerPlots (user) {
-  return canContributeToPlots(user) && Boolean(user.isAdmin);
+  return isActiveAdmin(user);
 }
 
 export function plotQueryOptions (id) {

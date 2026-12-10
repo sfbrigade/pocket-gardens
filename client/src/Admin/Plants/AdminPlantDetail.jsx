@@ -66,7 +66,7 @@ function AdminPlantDetail () {
   if (unavailable) {
     body = (
       <Box mt='sm'>
-        <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb='xs'>Plant not found</Title>
+        <Title mb='xs'>Plant not found</Title>
         <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
       </Box>
     );
@@ -93,8 +93,8 @@ function AdminPlantDetail () {
       <>
         <Group align='flex-start' gap='md' wrap='nowrap' mt='sm' mb='lg'>
           <PlantThumbnail src={photos[0]?.url} alt='' size={56} />
-          <Box style={{ minWidth: 0 }}>
-            <Title ff='var(--garden-display-font)' fw={600} lts='-0.015em'>{title}</Title>
+          <Box miw={0}>
+            <Title>{title}</Title>
             {showLatinSubtitle && (
               <Text size='md' fs='italic' c='dimmed' mt={2}>
                 {latinSubtitle}
@@ -104,7 +104,7 @@ function AdminPlantDetail () {
         </Group>
 
         <Box mb='xl'>
-          <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em' mb='xs'>Reference information</Title>
+          <Title order={2} size='h3' mb='xs'>Reference information</Title>
           <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
             <Stack component='dl' gap={0} m={0}>
               <ReferenceField label='Plant name' value={plant.plantName} first />
@@ -116,7 +116,7 @@ function AdminPlantDetail () {
 
         <Box mb='xl'>
           <Group align='baseline' gap='xs' mb='xs'>
-            <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em'>Photos</Title>
+            <Title order={2} size='h3'>Photos</Title>
             {photos.length > 0 && (
               <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>{photos.length}</Text>
             )}
@@ -142,7 +142,7 @@ function AdminPlantDetail () {
 
         <Box>
           <Group align='baseline' gap='xs' mb='xs'>
-            <Title order={2} size='h3' ff='var(--garden-display-font)' fw={600} lts='-0.015em'>Recorded gardens</Title>
+            <Title order={2} size='h3'>Recorded gardens</Title>
             <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>
               {gardens.length === 1 ? '1 garden' : `${gardens.length} gardens`}
             </Text>

@@ -1,6 +1,5 @@
 export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
-export const MAX_PLANT_LIBRARY_PAGE = Math.floor(2147483647 / PLANT_LIBRARY_PAGE_SIZE) + 1;
 
 export function cleanPlantValue (value) {
   if (typeof value !== 'string') return null;
@@ -17,14 +16,14 @@ export function plantDisplayTitle (plant) {
 
 export function normalizePlantSearch (value) {
   const cleaned = (value ?? '').replaceAll('\0', '').trim();
-  // Truncation can split a surrogate pair and break URL encoding.
+  // Drop a dangling high surrogate if slice() split a surrogate pair.
   return cleaned.slice(0, MAX_PLANT_SEARCH_LENGTH).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
 }
 
 export function parsePlantLibraryParams (searchParams) {
   const search = normalizePlantSearch(searchParams.get('search'));
   const rawPage = Number(searchParams.get('page'));
-  const page = Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= MAX_PLANT_LIBRARY_PAGE ? rawPage : 1;
+  const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
   return { search, page };
 }
 
