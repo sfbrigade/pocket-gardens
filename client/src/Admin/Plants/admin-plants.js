@@ -2,12 +2,6 @@ export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
 export const MAX_PLANT_LIBRARY_PAGE = Math.floor(2147483647 / PLANT_LIBRARY_PAGE_SIZE) + 1;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isValidPlantId (id) {
-  return typeof id === 'string' && UUID_RE.test(id);
-}
-
 export function cleanPlantValue (value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();

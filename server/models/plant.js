@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { orderBy } from 'es-toolkit';
 import { z } from 'zod';
 
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
@@ -127,19 +128,6 @@ export const ADMIN_PLANT_DETAIL_INCLUDE = {
   },
 };
 
-function compareAdminPlantGardens (a, b) {
-  const byState = (a.state === 'current' ? 0 : 1) - (b.state === 'current' ? 0 : 1);
-  if (byState !== 0) return byState;
-  const aName = a.name?.trim().toLowerCase() || '';
-  const bName = b.name?.trim().toLowerCase() || '';
-  if (aName !== bName) {
-    if (!aName) return 1;
-    if (!bName) return -1;
-    return aName < bName ? -1 : 1;
-  }
-  return a.plotId < b.plotId ? -1 : a.plotId > b.plotId ? 1 : 0;
-}
-
 function formatAdminPlantBase (plant) {
   return {
     id: plant.id,
@@ -167,15 +155,22 @@ export function formatAdminPlant (plant) {
  */
 export function formatAdminPlantDetail (plant) {
   if (!plant) return plant;
-  const gardens = (plant.plots ?? [])
-    .map(({ state, plot }) => ({
+  const gardens = orderBy(
+    (plant.plots ?? []).map(({ state, plot }) => ({
       plotId: plot.airtableId || plot.id,
       name: plot.name ?? null,
       streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
       stage: plot.stage ?? null,
       state,
-    }))
-    .sort(compareAdminPlantGardens);
+    })),
+    [
+      (garden) => (garden.state === 'current' ? 0 : 1),
+      (garden) => (garden.name?.trim() ? 0 : 1),
+      (garden) => garden.name?.trim().toLowerCase() ?? '',
+      'plotId',
+    ],
+    ['asc', 'asc', 'asc', 'asc']
+  );
 
   return {
     ...formatAdminPlantBase(plant),

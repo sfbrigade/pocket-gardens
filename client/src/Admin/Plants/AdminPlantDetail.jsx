@@ -2,11 +2,13 @@ import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Anchor, Badge, Box, Button, Container, Flex, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
+import { StatusCodes } from 'http-status-codes';
 import { ChevronLeft } from 'lucide-react';
+import { validate as isUuid } from 'uuid';
 
 import Api from 'src/Api';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
-import { cleanPlantValue, isValidPlantId, plantDisplayTitle } from './admin-plants';
+import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
 const TABLE_STYLES = {
@@ -55,7 +57,7 @@ function AdminPlantDetail () {
     pathname: '/admin/plants',
     search: typeof plantListState?.plantListQueryString === 'string' ? plantListState.plantListQueryString : '',
   };
-  const validId = isValidPlantId(id);
+  const validId = typeof id === 'string' && isUuid(id);
 
   const query = useQuery({
     queryKey: ['admin-plants', 'detail', id],
@@ -67,7 +69,7 @@ function AdminPlantDetail () {
     },
   });
 
-  const unavailable = !validId || [404, 422].includes(query.error?.response?.status);
+  const unavailable = !validId || [StatusCodes.NOT_FOUND, StatusCodes.UNPROCESSABLE_ENTITY].includes(query.error?.response?.status);
   const plant = query.data;
   const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';
 
