@@ -21,7 +21,7 @@ What is known about permission to garden at a particular plot. An active garden 
 _Avoid_: Garden stage as a synonym for permission status.
 
 **Plant directory**:
-The catalogue of named plants available to select when recording what is planned or growing in a plot.
+The catalogue of named plants available to select when recording what is planned or growing in a plot. “Plant Library” is the staff-facing name for the same catalogue.
 _Avoid_: A plot's planting inventory or planting history as a synonym for the directory.
 
 **Plot planting**:
