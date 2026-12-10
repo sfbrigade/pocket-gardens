@@ -90,28 +90,35 @@ it('offers program information and volunteering from the map entry point', () =>
   expect(screen.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
 });
 
-it('opens a signed-out garden deep link in the mobile details drawer', async () => {
-  const matchMedia = window.matchMedia.getMockImplementation();
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
-    ...matchMedia(query),
-    matches: query === '(max-width: 48em)',
-  }));
+it('includes the garden ID in the result link name when gardens share a title', async () => {
+  Api.plots.index.mockResolvedValue({ data: [plot, { ...plot, id: 'recSecondGarden' }], headers: {} });
+  openGarden('/?view=list');
+
+  const first = await screen.findByRole('link', { name: /Oak Street Garden recGarden/ });
+  expect(within(first).getByText(plot['Street Address'])).toBeTruthy();
+  expect(within(first).getByText(plot['Location Description'])).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Oak Street Garden recSecondGarden/ })).toBeTruthy();
+});
+
+it('opens a signed-out garden deep link in the full-height details panel', async () => {
   Api.plots.get.mockResolvedValue({ data: { ...plot, Latitude: 37.775, Longitude: -122.49 } });
   const user = openGarden();
-  const garden = within(await screen.findByRole('dialog', { name: 'Garden details' }));
+  const garden = within(await screen.findByRole('complementary', { name: 'Garden details' }));
 
   expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(garden.getByText(plot['Street Address'])).toBeTruthy();
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
   expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
-  await user.click(garden.getByRole('button', { name: 'Get directions' }));
+  const directions = garden.getByRole('button', { name: 'Get directions' });
+  await user.click(directions);
+  expect(directions.getAttribute('aria-expanded')).toBe('true');
   const directionsLinks = [
     ['Google Maps', 'https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49'],
     ['Apple Maps', 'https://maps.apple.com/directions?destination=37.775%2C-122.49'],
   ];
   for (const [name, href] of directionsLinks) {
-    const link = (await garden.findByText(name)).closest('a');
+    const link = (await screen.findByText(name)).closest('a');
     expect(link.getAttribute('href')).toBe(href);
     expect(link.target).toBe('_blank');
     expect(link.relList.contains('noopener')).toBe(true);
@@ -136,7 +143,8 @@ it('keeps an archived garden accessible from a direct link to its updates', asyn
   Api.plots.get.mockResolvedValue({ data: { ...plot, stage: 'archived' } });
   openGarden('/plots/recGarden?tab=updates');
 
-  expect(await screen.findByText('Archived')).toBeTruthy();
+  expect(await screen.findByRole('tab', { name: 'History', selected: true })).toBeTruthy();
+  expect(within(screen.getByRole('complementary', { name: 'Garden details' })).getByText('Archived')).toBeTruthy();
   expect(await screen.findByText('No updates recorded yet.')).toBeTruthy();
   await waitFor(() => expect(Api.maintenance.capabilities).toHaveBeenCalled());
   expect(screen.queryByRole('link', { name: 'Add an update' })).toBeNull();
@@ -230,10 +238,13 @@ it('opens a one-garden sign from the public garden page and prints it on request
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
   expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
-  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden');
+  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe('/plots/recGarden?tab=updates');
   expect(print).not.toHaveBeenCalled();
   await user.click(screen.getByRole('button', { name: 'Print', exact: true }));
   expect(print).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole('link', { name: 'Back to garden' }));
+  expect(await screen.findByRole('tab', { name: 'History', selected: true })).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Print sign' }));
 });
 
 it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {

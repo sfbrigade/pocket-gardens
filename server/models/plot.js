@@ -2,6 +2,7 @@ import { errorCodes } from 'fastify';
 import { z } from 'zod';
 
 import { parseMapCoordinates } from '#lib/airtable-schema.js';
+import { today as maintenanceToday } from '#lib/maintenance-policy.js';
 import { firstPlantedIssue, PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { plotEditorFields } from '#lib/plot-editing.js';
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
@@ -25,6 +26,7 @@ export const PlotSchema = z.strictObject({
   'Street Address': z.string().optional().nullable(),
   'Street City Address (for Maps)': z.string().optional(),
   'Map Coordinates': z.string().optional().nullable(),
+  'Location Description': z.string().optional(),
   Photos: z.array(z.string()).optional(),
 });
 
@@ -33,13 +35,13 @@ export const PlotDetailSchema = PlotSchema.extend({
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
   'Est. Area (Sq. Ft)': z.number().optional(),
-  'Location Description': z.string().optional(),
   permissionStatus: PermissionStatusSchema.nullable(),
   permissionAdditionalNote: z.string().nullable(),
   gardenCareNote: z.string().nullable(),
   sunExposure: SunExposureSchema.nullable(),
   environmentalNotes: z.string().nullable(),
   firstPlanted: z.iso.date().nullable(),
+  latestVisitDate: z.iso.date().nullable(),
   Alert: z.string().optional(),
   'Next Visit': z.string().optional(),
   assignedVolunteers: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string() })),
@@ -141,25 +143,27 @@ export function formatPlotSummary (plot) {
     'Street Address': plot.streetAddress ?? undefined,
     'Street City Address (for Maps)': plot.streetCityAddress ?? undefined,
     'Map Coordinates': plot.mapCoordinates ?? undefined,
+    'Location Description': plot.locationDescription ?? undefined,
     Photos: formatPlotPhotos(plot.photos),
   };
 }
 
 export function formatPlot (plot) {
   if (!plot) return plot;
+  const latestVisit = plot.maintenanceRecords?.[0]?.date;
   return {
     ...formatPlotSummary(plot),
     'Soil Type': plot.soilType ?? undefined,
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
     'Est. Area (Sq. Ft)': plot.estAreaSqFt ?? undefined,
-    'Location Description': plot.locationDescription ?? undefined,
     permissionStatus: plot.permissionStatus ?? null,
     permissionAdditionalNote: plot.permissionAdditionalNote ?? null,
     gardenCareNote: plot.gardenCareNote ?? null,
     sunExposure: plot.sunExposure ?? null,
     environmentalNotes: plot.environmentalNotes ?? null,
     firstPlanted: plot.originalPlantDate ? new Date(plot.originalPlantDate).toISOString().slice(0, 10) : null,
+    latestVisitDate: latestVisit ? latestVisit.toISOString().slice(0, 10) : null,
     Alert: plot.alert ?? undefined,
     'Next Visit': plot.nextVisit ?? undefined,
     assignedVolunteers: (plot.assignedVolunteers ?? []).map(({ person }) => ({
@@ -184,14 +188,23 @@ export const PLOT_PHOTOS_INCLUDE = {
   photos: { orderBy: { position: 'asc' } },
 };
 
-export const PLOT_DETAIL_INCLUDE = {
-  ...PLOT_PHOTOS_INCLUDE,
-  plants: { orderBy: { id: 'asc' }, include: { plant: true } },
-  assignedVolunteers: {
-    orderBy: { personId: 'asc' },
-    include: { person: { select: { id: true, name: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
-  },
-};
+export function plotDetailInclude () {
+  return {
+    ...PLOT_PHOTOS_INCLUDE,
+    maintenanceRecords: {
+      // Legacy imports can contain future dates. History keeps those records visible.
+      where: { deletedAt: null, date: { lte: new Date(`${maintenanceToday()}T23:59:59.999Z`) } },
+      orderBy: { date: 'desc' },
+      take: 1,
+      select: { date: true },
+    },
+    plants: { orderBy: { id: 'asc' }, include: { plant: true } },
+    assignedVolunteers: {
+      orderBy: { personId: 'asc' },
+      include: { person: { select: { id: true, name: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
+    },
+  };
+}
 
 function formatPlotPhotos (photos) {
   if (!Array.isArray(photos) || photos.length === 0) return undefined;
@@ -217,7 +230,7 @@ export async function syncPlotPhotos (tx, plotId, filenames, assetOptions) {
 export function reloadPlotDetails (tx, id) {
   return tx.plot.findUnique({
     where: { id },
-    include: PLOT_DETAIL_INCLUDE,
+    include: plotDetailInclude(),
   });
 }
 
@@ -230,7 +243,7 @@ export function isUuid (value) {
 /**
  * Look up a Plot by public id (Airtable record id or internal UUID).
  */
-export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_INCLUDE } = {}) {
+export function findPlotByPublicId (prisma, id, { select, include } = {}) {
   return prisma.plot.findFirst({
     where: {
       OR: [
@@ -238,7 +251,7 @@ export function findPlotByPublicId (prisma, id, { select, include = PLOT_DETAIL_
         ...(isUuid(id) ? [{ id }] : []),
       ],
     },
-    ...(select ? { select } : { include }),
+    ...(select ? { select } : { include: include === undefined ? plotDetailInclude() : include }),
   });
 }
 

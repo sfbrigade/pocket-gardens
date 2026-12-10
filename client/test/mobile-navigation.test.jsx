@@ -34,7 +34,7 @@ it('provides account, admin and logout actions in the mobile navigation', async 
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Open navigation' }));
-  const navigation = within(screen.getByRole('navigation', { hidden: true }));
+  const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
   expect(navigation.getByRole('link', { name: 'Admin!' }).getAttribute('href')).toBe('/account');
   expect(navigation.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
   expect(navigation.getByRole('link', { name: 'Invites' }).getAttribute('href')).toBe('/admin/invites');
@@ -63,7 +63,7 @@ it('finishes logout after the mobile drawer closes while the request is pending'
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Open navigation' }));
-  const navigation = within(screen.getByRole('navigation', { hidden: true }));
+  const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
   await user.click(await navigation.findByRole('button', { name: 'Log out' }));
   expect(Api.auth.logout).toHaveBeenCalledTimes(1);
   expect(navigation.getByRole('button', { name: 'Logging out…' }).disabled).toBe(true);

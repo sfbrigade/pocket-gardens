@@ -1,69 +1,101 @@
-import { Alert, Button, Divider, Group, Image, List, Menu, Stack, Text, Title } from '@mantine/core';
-import { useQuery } from '@tanstack/react-query';
+import { Button, Group, Image, List, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router';
 
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
 import PocketGardensLinks from '../Components/PocketGardensLinks';
-import { useExploreLinkOptions } from '../explore';
-import { canAdministerPlots, canContributeToPlots, hasCoordinates, plotPermissionLabels, publicPlotPath } from '../plots.js';
+import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
 import PlotStage from './PlotStage';
 
-export default function PlotDetails ({ plot }) {
-  const exploreLink = useExploreLinkOptions();
-  const { user, isPending } = useAuthContext();
-  const isStaff = !isPending && canAdministerPlots(user);
-  const access = useQuery({
-    queryKey: ['plot-edit-access', plot.id, user?.id],
-    queryFn: ({ signal }) => Api.plots.editAccess(plot.id, signal).then(({ data }) => data),
-    enabled: !isPending && !isStaff && canContributeToPlots(user),
-    retry: false,
-  });
-  const canEdit = isStaff || (!isPending && canContributeToPlots(user) && access.data?.canEdit);
-  const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude] : null;
-  const destination = coordinates && encodeURIComponent(coordinates.join(','));
+function GardenFacts ({ facts }) {
+  const recorded = facts.filter(([, value]) => value != null && value !== '');
+  if (!recorded.length) return <Text c='dimmed'>No details recorded yet.</Text>;
+  return (
+    <dl className='garden-facts'>
+      {recorded.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>
+  );
+}
+
+export function PlotPlants ({ plot }) {
+  const plants = plot.plants ?? [];
+  if (!plants.length) {
+    return <section className='garden-detail-section'><Title order={2}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
+  }
+  const planned = plants.filter(({ state }) => state === 'planned');
+  const current = plants.filter(({ state }) => state !== 'planned');
+  return (
+    <div className='garden-plants'>
+      {[[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0).map(([items, label]) => (
+        <section className='garden-detail-section' key={label}>
+          <Title order={2}>{label}</Title>
+          <ul className='garden-plant-list' role='list'>
+            {items.map((plant) => (
+              <li key={plant.plantId}>
+                <Group justify='space-between' gap='xs'>
+                  <Text fw={600}>{plant.plantName || plant.commonName || plant.latinName || 'Plant name not recorded'}</Text>
+                  <Text c='dimmed' size='sm'>{plant.quantity == null ? 'Quantity not recorded' : `× ${plant.quantity}`}</Text>
+                </Group>
+                {plant.notes && <Text size='sm' c='dimmed'>{plant.notes}</Text>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+export default function PlotDetails ({ plot, editAccess, formLink }) {
+  const { staffAccountId, canEditCareNote } = editAccess;
+  const coordinates = hasCoordinates(plot) ? [plot.Latitude, plot.Longitude].join(', ') : undefined;
   const facts = [
-    ['Coordinates', coordinates?.join(', ')],
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
     ['Additional permission note', plot.permissionAdditionalNote],
-    ['Garden care note', plot.gardenCareNote],
     ['First planted', plot.firstPlanted],
     ['Bed type', plot['Bed Type']], ['Area', plot['Est. Area (Sq. Ft)'] != null ? `${plot['Est. Area (Sq. Ft)']} sq ft` : null],
     ['Sun', plot.sunExposure], ['Soil', plot['Soil Type']], ['Environmental notes', plot.environmentalNotes],
   ];
   return (
-    <Stack gap='md'>
-      {isStaff && <Group><PlotStage key={`${user.id}:${plot.id}`} plot={plot} accountId={user.id} /></Group>}
-      {canEdit && (
-        <Group><Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...exploreLink} variant='light'>Edit garden details</Button></Group>
+    <>
+      {staffAccountId && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
+      {(plot.gardenCareNote || canEditCareNote) && (
+        <section className='garden-care-note'>
+          <Title order={2}>Care note</Title>
+          {plot.gardenCareNote
+            ? <Text>{plot.gardenCareNote}</Text>
+            : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
+          {canEditCareNote && (
+            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' variant='subtle' size='compact-sm' mt='xs'>
+              {plot.gardenCareNote ? 'Edit care note' : 'Add care note'}
+            </Button>
+          )}
+        </section>
       )}
-      <Group gap='sm'>
-        {destination && (
-          <Menu withinPortal={false} position='bottom-start'>
-            <Menu.Target>
-              <Button variant='default' size='sm'>Get directions</Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target='_blank' rel='noopener noreferrer'>Google Maps</Menu.Item>
-              <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`} target='_blank' rel='noopener noreferrer'>Apple Maps</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+      <section className='garden-detail-section'>
+        <Title order={2}>Location</Title>
+        <GardenFacts facts={[
+          ['Address', plotAddress(plot)], ['Look for', plot['Location Description']], ['Coordinates', coordinates],
+        ]}
+        />
+      </section>
+      <section className='garden-detail-section'>
+        <Title order={2}>Carers</Title>
+        {plot.assignedVolunteers?.length
+          ? <List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List>
+          : <Text c='dimmed'>No carers assigned yet.</Text>}
+      </section>
+      <section className='garden-detail-section'>
+        <Title order={2}>Garden information</Title>
+        <GardenFacts facts={facts} />
+        {plot.Photos?.length > 1 && (
+          <details className='garden-reference-photos'>
+            <summary>More reference photos</summary>
+            <Stack mt='sm'>
+              {plot.Photos.slice(1).map((url, index) => <Image key={url} src={url} alt={`Garden reference photo ${index + 2}`} radius='md' mah={260} fit='contain' loading='lazy' />)}
+            </Stack>
+          </details>
         )}
-        <PocketGardensLinks size='sm' />
-      </Group>
-      {plot.Photos?.map((url) => <Image key={url} src={url} alt='Garden reference photo' radius='md' mah={240} fit='cover' />)}
-      <Stack gap='xs'>
-        {facts.filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-          <div key={label}><Text size='sm' c='dimmed'>{label}</Text><Text style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{value}</Text></div>
-        ))}
-      </Stack>
-      <Divider />
-      <Title order={3} size='h4'>Plants</Title>
-      {plot.plants?.length
-        ? <List>{plot.plants.map((plant) => <List.Item key={plant.plantId}><Text>{plant.quantity != null ? `${plant.quantity} × ` : ''}{plant.plantName || plant.commonName || plant.latinName} · {plant.state}</Text>{plant.notes && <Text size='sm' c='dimmed'>{plant.notes}</Text>}</List.Item>)}</List>
-        : <Text c='dimmed'>No planned or current plants recorded.</Text>}
-      {!!plot.assignedVolunteers?.length && <><Title order={3} size='h4'>Who looks after it</Title><List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List></>}
-      <Alert color='gray' title='Garden ID'>{plot.id}</Alert>
-    </Stack>
+      </section>
+      <Group className='garden-detail-section' gap='md'><PocketGardensLinks size='sm' /></Group>
+    </>
   );
 }

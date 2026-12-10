@@ -1,6 +1,9 @@
 import { Suspense, lazy, useState } from 'react';
 import { Routes, Route } from 'react-router';
 import '@mantine/core/styles.css';
+import '@fontsource-variable/public-sans';
+import '@fontsource-variable/fraunces';
+import '@fontsource/ibm-plex-mono/latin-400.css';
 import { AppShell, Container, Loader, MantineProvider } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { ModalsProvider } from '@mantine/modals';
@@ -8,6 +11,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import './App.css';
+import './GardenForms.css';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';
@@ -45,17 +49,17 @@ function App () {
         <ModalsProvider>
           <AuthContextProvider>
             <AppShell
-              header={{ height: 60 }}
+              header={{ height: 56 }}
               navbar={{ width: 300, breakpoint: 'md', collapsed: { desktop: true, mobile: !opened } }}
               padding='md'
             >
-              <AppShell.Header>
-                <Header opened={opened} close={close} toggle={toggle} />
+              <AppShell.Header className='site-shell-header'>
+                <Header opened={opened} close={close} toggle={toggle} siteTitle={siteTitle} />
               </AppShell.Header>
               <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='md'>
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
-              <AppShell.Main px={0}>
+              <AppShell.Main px={0} className='site-main'>
                 <Routes>
                   <Route
                     path='*'

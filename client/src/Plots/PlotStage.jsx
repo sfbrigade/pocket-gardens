@@ -1,5 +1,5 @@
 import { useEffect, useId } from 'react';
-import { Alert, Button, Text } from '@mantine/core';
+import { Alert, Button, Group, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
@@ -69,7 +69,7 @@ export default function PlotStage ({ plot, accountId }) {
   }
 
   return (
-    <>
+    <Group className='garden-detail-section'>
       {plot.stage === 'potential' && !blocked && !needsCheck && (
         <Button variant='light' loading={saving} onClick={confirmMove}>Move to Preparing</Button>
       )}
@@ -83,6 +83,6 @@ export default function PlotStage ({ plot, accountId }) {
             : (plot.stage === 'potential' ? 'This garden is still a Potential site. Try moving it again.' : 'The garden stage has changed. Review its current stage above.')}
         </Alert>
       )}
-    </>
+    </Group>
   );
 }

@@ -1,0 +1,295 @@
+.garden-map-layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  isolation: isolate;
+}
+
+.garden-map-viewport {
+  flex: 1;
+  min-height: 0;
+}
+
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  z-index: 0;
+  container-type: size;
+}
+
+.leaflet-popup-content {
+  max-width: calc(100cqw - 64px);
+  overflow-wrap: anywhere;
+}
+
+.garden-map-preview .leaflet-popup-content-wrapper, .garden-map-preview .leaflet-popup-tip {
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+}
+
+.garden-map-preview .leaflet-popup-content {
+  margin: 15px 18px;
+  font-family: var(--mantine-font-family);
+}
+
+.garden-map-preview .garden-summary {
+  /* Reserve space for the popup margins, tip and details link. */
+  max-height: max(3rem, calc(100cqh - 116px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.garden-map-preview .garden-summary-name {
+  font: 650 1.2rem/1.15 var(--garden-display-font);
+}
+
+.garden-map-preview .garden-photo {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+
+.garden-map-preview .mantine-Button-root {
+  color: var(--button-color);
+}
+
+.leaflet-marker-icon.garden-pin {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.garden-pin-dot {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--garden-stage-paused);
+  box-shadow: 0 1px 4px #16201a66;
+}
+
+[data-stage='active'] > .garden-pin-dot { background: var(--garden-stage-active); }
+[data-stage='paused'] > .garden-pin-dot { background: var(--garden-stage-paused); border-radius: 4px; }
+[data-stage='archived'] > .garden-pin-dot { background: var(--garden-stage-archived); border-radius: 3px; transform: rotate(45deg) scale(.78); }
+[data-stage='preparing'] > .garden-pin-dot { background: #fff; border-color: var(--garden-stage-preparing); }
+[data-stage='potential'] > .garden-pin-dot { background: #fff; border: 2px dashed var(--garden-stage-potential); }
+
+.garden-pin[data-selected='true'] .garden-pin-dot {
+  outline: 2px solid var(--garden-ink);
+  outline-offset: 3px;
+}
+
+.garden-map-legend, .explore-map-controls {
+  position: absolute;
+  z-index: 1;
+}
+
+.garden-map-legend {
+  inset: 10px auto auto 10px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-md);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+}
+
+.garden-map-legend button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.garden-map-legend ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.garden-map-legend[data-expanded='false'] ul {
+  display: none;
+}
+
+.garden-map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.garden-map-legend .garden-pin-dot {
+  width: 12px;
+  height: 12px;
+  box-shadow: none;
+}
+
+.explore-map-controls {
+  inset: 0;
+  pointer-events: none;
+}
+
+.explore-map-controls button {
+  pointer-events: auto;
+  box-shadow: var(--garden-shadow);
+}
+
+.explore-map-locate {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+
+.explore-map-frame .leaflet-top.leaflet-right {
+  top: 50px;
+}
+
+.explore-map-actions {
+  position: absolute;
+  inset: auto 10px 25px;
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.explore-map-area {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: 44px;
+}
+
+.explore-location-status, .map-status {
+  min-width: 0;
+  width: fit-content;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+  pointer-events: none;
+}
+
+.explore-location-status {
+  overflow-wrap: anywhere;
+}
+
+.map-status {
+  max-width: calc(100% - 20px);
+  position: absolute;
+  bottom: 72px;
+  left: 10px;
+  z-index: 600;
+}
+
+.garden-map-layout .leaflet-control-zoom.leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
+
+.garden-map-layout .leaflet-control-zoom {
+  border-radius: var(--mantine-radius-md);
+  overflow: visible;
+}
+
+@media (width < 60em) {
+  /* Give the area button its own row so it cannot cover pins or attribution. */
+  .explore-map-controls:has(.explore-map-area) {
+    display: contents;
+  }
+
+  .explore-map-actions:has(.explore-map-area) {
+    position: static;
+    order: 1;
+    padding: 6px 10px;
+    border-top: 1px solid var(--garden-line);
+    background: var(--garden-surface);
+  }
+
+  .explore-map-frame:has(.explore-map-area) {
+    min-height: 286px;
+  }
+
+  .explore-map-locate {
+    z-index: 1;
+  }
+
+  /* The preview and its close button share space with the overlay controls. */
+  .garden-map-layout:has(.garden-map-preview) :is(.garden-map-legend, .explore-map-locate, .explore-map-actions:not(:has(.explore-map-area)), .leaflet-control-zoom) {
+    visibility: hidden;
+  }
+}
+
+@media (min-width: 60em) {
+  .garden-map-legend button {
+    display: none;
+  }
+
+  .garden-map-legend[data-expanded='false'] ul {
+    display: grid;
+  }
+}
+
+.garden-map-controls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  /* Keep the panel clear of the zoom controls in the top-left corner. */
+  max-width: min(260px, calc(100% - 76px));
+}
+
+.garden-map-controls .mantine-Button-root {
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 4px;
+}
+
+.garden-map-layout .leaflet-tooltip.garden-selected-pin-label {
+  max-width: min(15rem, calc(100cqw - 28px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: var(--mantine-radius-xs);
+  background: #16201a;
+  color: #fff;
+  font: 600 .75rem/1.35 var(--mantine-font-family);
+}
+
+.garden-selected-pin-label::before {
+  display: none;
+}
+
+.explore-map-locate, .garden-map-layout .leaflet-control-zoom.leaflet-bar a {
+  border: 1px solid var(--garden-line-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+}
+
+.garden-map-layout .leaflet-control-zoom.leaflet-bar {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  box-shadow: none;
+}
+
+.garden-map-layout .leaflet-control-zoom a.leaflet-disabled {
+  opacity: .58;
+}

@@ -175,7 +175,7 @@ export default function PlotForm () {
   if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
 
   return (
-    <Container size='xl' py='md'>
+    <Container size='xl' py='md' className='garden-form'>
       {dirty && <DraftRefreshGuard />}
       <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group>
       {pendingPosition && (
@@ -236,22 +236,30 @@ export default function PlotForm () {
             <Stack gap='lg'>
               {restored && <Alert color='green' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
               {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? savedGardenOptions : undefined)}>View saved garden</Button>}</Alert>}
-              <Fieldset legend='1 · Garden stage'><Select label='What stage is this garden in?' data={stages} allowDeselect={false} {...form.getInputProps('stage')} /><Text size='sm' c='dimmed' mt='xs'>Potential sites are being considered. Preparing gardens have planned plants. Active gardens are already established.</Text></Fieldset>
-              <Fieldset legend='2 · Location and identification'>
+              <Fieldset className='garden-form-section' legend='Location'>
                 <Stack>
-                  <Button onClick={openMap} variant='light'>Choose or adjust the map location</Button>
+                  <Button onClick={openMap} variant='default' className='garden-form-location'>Choose or adjust the map location</Button>
                   {values.position ? <Paper withBorder p='sm'><Text fw={600}>Location set</Text><Text size='sm'>{values.position.latitude.toFixed(5)}, {values.position.longitude.toFixed(5)}{values.position.accuracy != null && ` · ±${Math.round(values.position.accuracy)} m`}</Text></Paper> : <Text c='dimmed'>A map pin is required. Use your location or tap the map.</Text>}
                   {form.errors.position && <Text c='red' role='alert'>{form.errors.position}</Text>}
                   <TextInput label='Address or cross street' description={previousAttempt && !values.addressEdited ? 'Retained from your last save attempt. You can edit it.' : suggestions.addressNote} {...form.getInputProps('address')} value={values.address} onChange={(event) => { form.setFieldValue('addressEdited', true); form.setFieldValue('address', event.currentTarget.value); }} />
                   <Text size='xs' c='dimmed'>Address suggestions use Photon and <Anchor href='https://www.openstreetmap.org/copyright' target='_blank' rel='noopener'>OpenStreetMap data</Anchor>. Confirm the address before saving.</Text>
                   <Textarea label='Where exactly is it?' description='Street side, plot order, or a fixed landmark, such as the second tree well north of the blue gate.' required autosize minRows={2} {...form.getInputProps('locator')} />
+                </Stack>
+              </Fieldset>
+              <Fieldset className='garden-form-section' legend='Garden identity'>
+                <Stack>
                   <TextInput label='Garden title' description={values.nameEdited ? 'Custom title. Other changes will keep it.' : 'Suggested from the address and exact location. You can edit it.'} {...form.getInputProps('name')} value={values.name} onChange={(event) => { form.setFieldValue('nameEdited', true); form.setFieldValue('name', event.currentTarget.value); }} />
                   {values.nameEdited && suggestions.title && <Button variant='subtle' size='compact-sm' onClick={() => form.setFieldValue('nameEdited', false)}>Reset to suggested title</Button>}
+                  <Select
+                    label='What stage is this garden in?'
+                    description='Potential sites are being considered. Preparing gardens have planned plants. Active gardens are already established.'
+                    data={stages} allowDeselect={false} {...form.getInputProps('stage')}
+                  />
                   <PhotoInput key={`${values.submissionId}:${photoReset}`} label='Reference photo' deferred description='Optional. The photo uploads when you create the garden. Reattach it after refresh if you have not submitted yet.' disabled={mutation.isPending || !!pendingPosition} {...form.getInputProps('photo')} onChange={(filename) => { if (form.getValues().submissionId === photoSubmissionId) form.setValues(changePlotPhoto(form.getValues(), filename)); }} onFileChange={photoSelected} />
                   {needsPhoto && <Alert color='yellow' title='Reattach your photo'>Your other fields are restored. Choose the photo again or continue without it.<Button variant='subtle' onClick={() => { form.setFieldValue('photoWasSelected', false); form.clearFieldError('photo'); }}>Continue without photo</Button></Alert>}
                 </Stack>
               </Fieldset>
-              <Fieldset legend='3 · Permission and care'>
+              <Fieldset className='garden-form-section' legend='Permission and carers'>
                 <Stack><Select label='Permission' data={permissions} allowDeselect={false} {...form.getInputProps('permissionStatus')} />
                   {values.stage !== 'potential' && !['confirmed', 'not_required'].includes(values.permissionStatus) && <Alert color='yellow'>Permission has not been confirmed. You can still record this garden’s current stage.</Alert>}
                   <Textarea label='Additional permission note' description='Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('permissionAdditionalNote')} />
@@ -263,7 +271,7 @@ export default function PlotForm () {
                   {values.stage === 'active' && <TextInput type='date' label='First planted' description='Optional. An approximate date is fine.' {...form.getInputProps('firstPlanted')} />}
                 </Stack>
               </Fieldset>
-              <Fieldset legend='4 · Growing conditions'>
+              <Fieldset className='garden-form-section' legend='Growing conditions'>
                 <Stack>
                   <Select label='Bed type' clearable data={beds} value={values.bedType || null} onChange={(value) => form.setFieldValue('bedType', value || '')} />
                   <NumberInput label='Approximate area (sq ft)' min={0} {...form.getInputProps('area')} />
@@ -273,7 +281,7 @@ export default function PlotForm () {
                 </Stack>
               </Fieldset>
               {values.stage !== 'potential' && (
-                <Fieldset legend={values.stage === 'active' ? '5 · Plants growing here' : '5 · Planned plants'}>
+                <Fieldset className='garden-form-section' legend={values.stage === 'active' ? 'Plants growing here' : 'Planned plants'}>
                   <Stack>
                     <Text size='sm' c='dimmed'>Optional. Select a directory plant, or explicitly add a new one after searching.</Text>
                     <PlantPicker onSelect={addPlant} disabled={mutation.isPending} />
@@ -290,7 +298,7 @@ export default function PlotForm () {
                   </Stack>
                 </Fieldset>
               )}
-              <Fieldset legend='Review'>
+              <Fieldset className='garden-form-section garden-form-review' legend='Review'>
                 <Stack gap='xs'>
                   <Text fw={600}>{values.name || values.address || 'Garden ID assigned on save'}</Text>
                   <Text>Stage: {stageLabel}</Text><Text>Look for: {values.locator || 'Required'}</Text>
@@ -305,9 +313,11 @@ export default function PlotForm () {
                   <Button type='button' variant='subtle' onClick={continueWithoutStaffNote}>Continue without the staff note</Button>
                 </Alert>
               )}
-              <Button type='submit' color='green' size='lg' loading={mutation.isPending} disabled={submissionBlocked}>{checkSavedGarden ? 'Check for saved garden' : 'Create garden'}</Button>
               {uploadingPhoto && <Text role='status'>Uploading photo before saving your garden.</Text>}
-              <Button variant='subtle' onClick={discard}>Cancel and discard draft</Button>
+              <Group className='garden-form-actions' gap='xs'>
+                <Button type='submit' loading={mutation.isPending} disabled={submissionBlocked}>{checkSavedGarden ? 'Check for saved garden' : 'Create garden'}</Button>
+                <Button variant='subtle' onClick={discard}>Cancel and discard draft</Button>
+              </Group>
             </Stack>
           </Fieldset>
         </form>

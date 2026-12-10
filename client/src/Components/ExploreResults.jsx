@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Alert, Anchor, Box, Button, Group, Paper, Text, TextInput } from '@mantine/core';
+import { Alert, Box, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { ChevronRight, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { EXPLORE_PAGE_SIZE, plotAddress, plotDisplayName, plotStageLabel } from '../plots';
+import { EXPLORE_PAGE_SIZE } from '../plots';
+import GardenIdentity from './GardenIdentity';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, createProps }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
   const [input, setInput] = useState(query);
   const inputRef = useRef(null);
   useLayoutEffect(() => setInput(query), [query]);
@@ -12,42 +14,56 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, cr
   return (
     <Box className='explore-toolbar'>
       <form
-        role='search' onSubmit={(event) => {
+        role='search' className='explore-search' onSubmit={(event) => {
           event.preventDefault();
           const value = input.trim();
           setInput(value);
           onSearch(value);
         }}
       >
-        <Group align='end' gap='xs'>
-          <TextInput
-            ref={inputRef} label='Search gardens' placeholder='Name, address, or Garden ID'
-            type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
-            className='explore-search-input' onChange={(event) => setInput(event.currentTarget.value)}
-          />
-          <Button type='submit' color='blue.8'>Search</Button>
+        <TextInput
+          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, or Garden ID'
+          type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
+          className='explore-search-input'
+          onChange={(event) => setInput(event.currentTarget.value)}
+        />
+        <Button type='submit' variant='default' aria-label='Search' className='explore-search-submit'>
+          <Search size={20} aria-hidden='true' />
+        </Button>
+      </form>
+      <SegmentedControl
+        aria-label='Explore view' value={view} onChange={onView}
+        data={[{ label: 'Map', value: 'map' }, { label: 'List', value: 'list' }]}
+        size='sm' radius='md' p={3} bd='1px solid var(--garden-line)' bg='var(--garden-tint)'
+        color='var(--garden-surface)' withItemsBorders={false}
+        classNames={{ label: 'explore-view-label' }}
+      />
+      {(input || query || onClearArea) && (
+        <Group gap='xs' className='explore-search-actions'>
           {(input || query) && (
             <Button
-              type='button' variant='subtle' c='var(--explore-link-color)' onClick={() => {
+              type='button' variant='subtle' onClick={() => {
                 setInput('');
-                onSearch('');
+                if (query) onSearch('');
                 inputRef.current?.focus();
               }}
-            >
-              Clear search
+            >Clear search
             </Button>
           )}
-        </Group>
-      </form>
-      <Group gap='xs' justify='space-between'>
-        <Group role='group' aria-label='Explore view' gap='xs'>
-          <Button color='blue.8' variant={view === 'map' ? 'filled' : 'default'} aria-pressed={view === 'map'} onClick={() => onView('map')}>Map</Button>
-          <Button color='blue.8' variant={view === 'list' ? 'filled' : 'default'} aria-pressed={view === 'list'} onClick={() => onView('list')}>List</Button>
           {onClearArea && <Button variant='subtle' onClick={onClearArea}>Show all gardens</Button>}
         </Group>
-        {createProps && <Button component={Link} {...createProps} color='green' autoContrast>Create a garden</Button>}
-      </Group>
+      )}
     </Box>
+  );
+}
+
+export function ExploreCreateLink (props) {
+  return (
+    <Link {...props} className='explore-create' aria-label='Start a Pocket Garden'>
+      <span className='explore-create-icon' aria-hidden='true'>+</span>
+      <span><strong>Start a Pocket Garden</strong><small>Put a spot on the map and tell us what you know.</small></span>
+      <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
+    </Link>
   );
 }
 
@@ -108,19 +124,16 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
         <ul className='explore-gardens' role='list' aria-label='Gardens'>
           {plots.map((plot) => {
             const link = plotLink(plot.id);
-            const address = plotAddress(plot);
             return (
               <li key={plot.id}>
-                <Paper withBorder p='sm' radius='md'>
-                  <Anchor
-                    ref={plot.id === focusId ? restoreFocus : undefined} component={Link} {...link} data-explore-result={plot.id} fw={650} c='var(--explore-link-color)'
-                    onClick={(event) => link.onClick?.(event, { scrollTop: list.current.scrollTop })}
-                  >{plotDisplayName(plot)}
-                  </Anchor>
-                  {address && <Text size='sm'>{address}</Text>}
-                  <Text size='sm' c='var(--explore-muted-color)'>{plotStageLabel(plot.stage)}</Text>
-                  <Text size='xs' c='var(--explore-muted-color)'>Garden ID {plot.id}</Text>
-                </Paper>
+                <Link
+                  ref={plot.id === focusId ? restoreFocus : undefined} {...link} data-explore-result={plot.id}
+                  className='garden-result-card'
+                  onClick={(event) => link.onClick?.(event, { scrollTop: list.current.scrollTop, source: 'list' })}
+                >
+                  <GardenIdentity plot={plot} />
+                  <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
+                </Link>
               </li>
             );
           })}

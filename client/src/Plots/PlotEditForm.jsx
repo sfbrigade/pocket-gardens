@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useState } from 'react';
-import { Alert, Button, Container, Fieldset, Group, List, Loader, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -10,21 +10,53 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
-import { exploreLinkOptions, exploreOrigin } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotPermissionLabels, publicPlotPath } from '../plots';
+import { gardenReturnOptions } from '../explore';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
-const fieldLabels = {
-  'Pocket Garden Name': 'Garden title',
-  'Location Description': 'Where exactly is it?',
-  permissionStatus: 'Permission',
-  permissionAdditionalNote: 'Additional permission note',
-  staffPermissionNotes: 'Staff-only permission notes',
-  gardenCareNote: 'Garden care note',
-  environmentalNotes: 'Environmental notes',
-};
-const fields = Object.keys(fieldLabels);
-const publicFields = fields.filter((field) => field !== 'staffPermissionNotes');
+const editorSections = [
+  {
+    id: 'identity',
+    label: 'Location and identification',
+    fields: {
+      'Pocket Garden Name': 'Garden title',
+      'Location Description': 'Where exactly is it?',
+    },
+  },
+  {
+    id: 'permission',
+    label: 'Permission',
+    fields: {
+      permissionStatus: 'Permission',
+      permissionAdditionalNote: 'Additional permission note',
+      staffPermissionNotes: 'Staff-only permission notes',
+    },
+  },
+  { id: 'care', label: 'Care note', fields: { gardenCareNote: 'Garden care note' } },
+  { id: 'conditions', label: 'Garden information', fields: { environmentalNotes: 'Environmental notes' } },
+];
+const fieldLabels = Object.assign({}, ...editorSections.map(({ fields }) => fields));
+const publicFields = Object.keys(fieldLabels).filter((field) => field !== 'staffPermissionNotes');
+
+function editorField (field, form) {
+  const props = { label: fieldLabels[field], ...form.getInputProps(field) };
+  if (field === 'Pocket Garden Name') return <TextInput key={field} {...props} />;
+  if (field === 'permissionStatus') return <Select key={field} {...props} value={form.values[field] || null} data={permissions} allowDeselect={false} />;
+  return (
+    <Textarea
+      key={field} {...props} autosize minRows={2}
+      description={field === 'Location Description' ? undefined : field === 'staffPermissionNotes' ? 'Visible to verified administrators. Unsaved text stays in this form.' : 'Visible on the public garden page.'}
+    />
+  );
+}
+
+function sectionSummary (section, values) {
+  return section.fields.flatMap((field) => {
+    if (field === 'staffPermissionNotes') return [];
+    const value = values[field]?.trim();
+    return value ? [field === 'permissionStatus' ? plotPermissionLabels[value] ?? value : value] : [];
+  }).join(' · ');
+}
 
 function changedFields (values, baseline) {
   return Object.fromEntries(Object.keys(baseline).flatMap((field) => {
@@ -60,7 +92,7 @@ export default function PlotEditForm () {
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
   const { plotId } = useParams();
   const location = useLocation();
-  const backPath = publicPlotPath(plotId);
+  const backPath = publicPlotPath(plotId, location.state?.gardenTab);
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
@@ -96,7 +128,7 @@ export default function PlotEditForm () {
         <Group>
           {!user && <Button component={Link} to={authPath('/login', location)}>Sign in</Button>}
           {canEdit && !message && <Button loading={garden.isFetching} onClick={() => garden.refetch()}>Try again</Button>}
-          <Button component={Link} to={backPath} {...exploreLinkOptions(exploreOrigin(location.state))} variant='subtle'>Back to garden</Button>
+          <Button component={Link} to={backPath} {...gardenReturnOptions(location.state)} variant='subtle'>Back to garden</Button>
         </Group>
       </Stack>
     </Container>
@@ -122,11 +154,30 @@ function GardenDetailsDraft ({ plot, routeId, storageKey }) {
 function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { state } = useLocation();
-  const backOptions = exploreLinkOptions(exploreOrigin(state), { replace: true });
+  const { state, search } = useLocation();
+  const backOptions = gardenReturnOptions(state, { replace: true });
   const modalId = useId();
-  const backPath = publicPlotPath(plot.id);
+  const summaryId = useId();
+  const backPath = publicPlotPath(plot.id, state?.gardenTab);
   const [baseline] = useState(() => Object.fromEntries(plot.editableFields.map((field) => [field, plot[field] ?? ''])));
+  const sections = editorSections.map((section) => ({
+    ...section,
+    fields: Object.keys(section.fields).filter((field) => Object.hasOwn(baseline, field)),
+  })).filter(({ fields }) => fields.length > 0);
+  const requestedSection = new URLSearchParams(search).get('section');
+  const requestedSectionRef = useRef(null);
+  const [expanded, setExpanded] = useState(() => {
+    if (sections.some(({ id }) => id === requestedSection)) return [requestedSection];
+    return sections.length === 1 ? [sections[0].id] : [];
+  });
+  useEffect(() => {
+    requestedSectionRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [requestedSection]);
+
+  function revealErrors (errors) {
+    const affected = sections.filter(({ fields }) => fields.some((field) => Object.hasOwn(errors, field)));
+    if (affected.length) setExpanded((opened) => [...new Set([...opened, ...affected.map(({ id }) => id)])]);
+  }
   const [draft] = useState(() => {
     const snapshot = readDraft(storageKey);
     const stored = parseDraft(snapshot);
@@ -189,7 +240,9 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
         if (error.response?.status === 422) {
           const errors = error.response.data?.errors;
           if (Array.isArray(errors)) {
-            form.setErrors(Object.fromEntries(errors.filter((issue) => fields.includes(issue?.path)).map(({ path, message }) => [path, message])));
+            const fieldErrors = Object.fromEntries(errors.filter((issue) => Object.hasOwn(fieldLabels, issue?.path)).map(({ path, message }) => [path, message]));
+            form.setErrors(fieldErrors);
+            revealErrors(fieldErrors);
           }
         }
       },
@@ -218,12 +271,12 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }[status] || 'Unable to save garden details. Try again.';
 
   return (
-    <Container size='sm' py='md'>
+    <Container size='sm' py='md' className='garden-form garden-editor'>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
-      <form onSubmit={form.onSubmit(save)}>
-        <Stack>
+      <form onSubmit={form.onSubmit(save, revealErrors)}>
+        <Stack className='garden-editor-content'>
           <Title order={1}>Edit garden details</Title>
-          <Text>{plot['Pocket Garden Name'] || 'Pocket garden'} · {plot.id}</Text>
+          <div className='garden-form-identity'><Text fw={700}>{plotDisplayName(plot)}</Text><Text className='garden-id'>{plot.id}</Text></div>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}
@@ -238,16 +291,25 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
             </Alert>
           )}
           <Fieldset variant='unstyled' disabled={saving || unavailable}>
-            <Stack>
-              {Object.hasOwn(baseline, 'Pocket Garden Name') && <TextInput label={fieldLabels['Pocket Garden Name']} {...form.getInputProps('Pocket Garden Name')} />}
-              {Object.hasOwn(baseline, 'Location Description') && <Textarea label={fieldLabels['Location Description']} autosize minRows={2} {...form.getInputProps('Location Description')} />}
-              {Object.hasOwn(baseline, 'permissionStatus') && <Select label={fieldLabels.permissionStatus} data={permissions} allowDeselect={false} {...form.getInputProps('permissionStatus')} value={form.values.permissionStatus || null} />}
-              {['permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'].filter((field) => Object.hasOwn(baseline, field)).map((field) => (
-                <Textarea key={field} label={fieldLabels[field]} description={field === 'staffPermissionNotes' ? 'Visible to verified administrators. Unsaved text stays in this form.' : 'Visible on the public garden page.'} autosize minRows={2} {...form.getInputProps(field)} />
-              ))}
-            </Stack>
+            <Accordion multiple value={expanded} onChange={setExpanded} className='garden-editor-sections'>
+              {sections.map((section) => {
+                const summary = !expanded.includes(section.id) && sectionSummary(section, form.values);
+                const descriptionId = summary ? `${summaryId}-${section.id}` : undefined;
+                return (
+                  <Accordion.Item key={section.id} value={section.id} ref={section.id === requestedSection ? requestedSectionRef : undefined}>
+                    <Accordion.Control aria-label={section.label} aria-describedby={descriptionId}>
+                      <Text span fw={700}>{section.label}</Text>
+                      {summary && <Text span id={descriptionId} size='sm' c='dimmed' lineClamp={2}>{summary}</Text>}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <Stack>{section.fields.map((field) => editorField(field, form))}</Stack>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                );
+              })}
+            </Accordion>
           </Fieldset>
-          <Group>
+          <Group className='garden-form-actions garden-editor-actions'>
             <Button type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
               ? <Button component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>

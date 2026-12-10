@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router';
 import { EXPLORE_PAGE_SIZE } from './plots.js';
 
 export const MAX_SEARCH_LENGTH = 200;
@@ -53,8 +52,12 @@ export function exploreLinkOptions (origin, { replace = false } = {}) {
   return { replace, state: { exploreReturn: { ...origin, backSteps } } };
 }
 
-export function useExploreLinkOptions () {
-  return exploreLinkOptions(exploreOrigin(useLocation().state));
+export function gardenReturnOptions (state, options) {
+  const link = exploreLinkOptions(exploreOrigin(state), options);
+  if (typeof state?.gardenReturnKey === 'string') {
+    link.state = { ...link.state, gardenReturnKey: state.gardenReturnKey };
+  }
+  return link;
 }
 
 export function returnToExplore (navigate, origin) {
@@ -88,6 +91,14 @@ function exploreSnapshots () {
 
 export function readExploreSnapshot (key) {
   return exploreSnapshots().get(key) ?? {};
+}
+
+export function readGardenReturn (plotId, entryKey, sourceKey) {
+  const snapshots = exploreSnapshots();
+  const entry = snapshots.get(entryKey)?.gardenReturn;
+  if (entry?.plotId === plotId) return entry;
+  const source = snapshots.get(sourceKey)?.gardenReturn;
+  if (source?.plotId === plotId) return source;
 }
 
 export function saveExploreSnapshot (key, patch) {

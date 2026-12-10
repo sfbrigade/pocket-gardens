@@ -3,23 +3,70 @@ import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 
-test('garden history loads on the Updates tab and preserves the selected garden', async (t) => {
+test('garden history loads on the History tab and preserves the selected garden', async (t) => {
   const { Api, dom, mount } = await setupPlotTests(t);
+  await t.test('uses one capabilities request when switching garden tabs', async (t) => {
+    const plot = { id: 'recPlotAlpha', stage: 'active' };
+    t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    const capabilities = t.mock.method(Api.maintenance, 'capabilities', async () => ({ data: { canCreate: true } }));
+    const view = await mount(t, { initialEntry: `/plots/${plot.id}`, showHome: true, staleTime: 0 });
+
+    await waitFor(() => view.button('Add an update'));
+    await view.click('History');
+    await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    await view.click('Info');
+    await view.click('History');
+    await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    assert.equal(capabilities.mock.calls.length, 1);
+  });
+
   await t.test('tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
     const load = t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotAlpha', search: '?source=map', state: { created: true } }, showHome: true, queryData: [[['plot', plot.id], plot]] });
-    assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
+    assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls.length, 0);
-    await view.click('Updates');
+    await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
-    assert.equal(view.container.querySelector('h2')?.textContent, 'Alpha Garden');
+    assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls[0].arguments[0].plotId, plot.id);
     assert.equal(view.location.search, '?source=map&tab=updates');
     assert.match(view.container.textContent, /Garden created/);
     await view.click('Info');
     assert.equal(view.path, '/plots/recPlotAlpha');
     assert.equal(view.location.search, '?source=map');
+  });
+
+  await t.test('shows a placeholder instead of a link for a missing visit photo', async (t) => {
+    const plot = { id: 'recPlotAlpha', stage: 'active' };
+    const record = {
+      id: 'visit-with-photos',
+      date: '2026-09-02',
+      credit: 'Contributor',
+      activity: [],
+      observations: [],
+      plants: [],
+      photos: [{ id: 'missing-photo', url: '/missing.jpg' }, { id: 'available-photo', url: '/available.jpg' }],
+      createdAt: '2026-09-02T12:00:00Z',
+    };
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [record], headers: {} }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}?tab=updates`,
+      showHome: true,
+      queryData: [[['plot', plot.id], plot]],
+    });
+
+    const missing = await waitFor(() => {
+      const image = view.container.querySelector('img[src="/missing.jpg"]');
+      assert.ok(image);
+      return image;
+    });
+    await interact(() => missing.dispatchEvent(new dom.window.Event('error')));
+
+    assert.match(view.container.textContent, /Photo unavailable/);
+    assert.equal(view.container.querySelector('a[href="/missing.jpg"]'), null);
+    assert.ok(view.container.querySelector('a[href="/available.jpg"] img'));
   });
 
   await t.test('retrying a failed next page appends older updates', async (t) => {
@@ -49,6 +96,7 @@ test('garden history loads on the Updates tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
+    assert.equal(view.container.querySelector('.garden-history-entry time').dateTime, record.createdAt);
     await view.click('Load more updates');
     await waitFor(() => view.button('Try again'));
     assert.match(view.container.textContent, /Newer visit/);
@@ -72,6 +120,28 @@ test('garden history loads on the Updates tab and preserves the selected garden'
     await view.click('Try again');
     await waitFor(() => assert.match(view.container.textContent, /Update saved/));
     assert.deepEqual(create.mock.calls[0].arguments[0], attempt);
+  });
+
+  await t.test('restores focus to the edited visit after history reloads', async (t) => {
+    const plot = { id: 'recPlotFocus', stage: 'active' };
+    const record = { id: 'edited-visit', version: 1, gardenId: plot.id, date: null, activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
+    const history = { data: [record], headers: {} };
+    const reload = Promise.withResolvers();
+    const index = t.mock.method(Api.maintenance, 'index', async () => history);
+    t.mock.method(Api.maintenance, 'get', async () => ({ data: record }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}?tab=updates`, showHome: true, queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => view.button('Edit update'));
+    await view.click('Edit update');
+    await waitFor(() => view.button('Cancel'));
+
+    index.mock.mockImplementation(() => reload.promise);
+    view.client.removeQueries({ queryKey: ['maintenance', plot.id], exact: true });
+    await view.click('Cancel');
+    assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
+    await interact(() => reload.resolve(history));
+    await waitFor(() => assert.equal(dom.window.document.activeElement, view.button('Edit update')));
   });
 
   await t.test('a deleted edit draft can be opened from history and discarded', async (t) => {

@@ -22,8 +22,8 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
   }
 
   return (
-    <Stack gap='xs'>
-      <Text fw={500}>Photos — up to four, 10 MiB each</Text>
+    <Stack gap='xs' className='garden-form-photos'>
+      <Text fw={700}>Photos — up to four, 10 MiB each</Text>
       <DropzoneUploader
         multiple
         maxFiles={Math.max(0, 4 - restoredCount)}
@@ -64,7 +64,7 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
                 </Group>
               );
             })}
-            {!disabled && statuses.length + restoredCount < 4 && <Button type='button' variant='light'>Take or choose photos (JPEG, PNG, WebP, GIF)</Button>}
+            {!disabled && statuses.length + restoredCount < 4 && <Button type='button' variant='default'>Take or choose photos (JPEG, PNG, WebP, GIF)</Button>}
             {statuses.filter(({ status }) => status !== 'uploaded').map((status) => (
               <Group key={status.id}>
                 <Image src={status.file.preview} alt='Selected visit photo' w={100} h={80} fit='cover' />
