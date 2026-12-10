@@ -7,20 +7,9 @@ import { ChevronLeft } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
 
 import Api from 'src/Api';
-import { plotStageLabel, publicPlotPath } from 'src/plots';
+import { plotStageColor, plotStageLabel, publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
-
-const TABLE_STYLES = {
-  thead: { backgroundColor: 'var(--garden-tint)' },
-  th: { color: 'var(--mantine-color-dimmed)', whiteSpace: 'nowrap' },
-};
-
-const STAGE_BADGE_COLORS = {
-  active: 'leaf',
-  preparing: 'blue',
-  potential: 'yellow',
-};
 
 function ReferenceField ({ label, value, italic = false, first = false }) {
   const cleaned = cleanPlantValue(value);
@@ -167,8 +156,8 @@ function AdminPlantDetail () {
             : (
               <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
                 <Table.ScrollContainer minWidth={560}>
-                  <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md' styles={TABLE_STYLES}>
-                    <Table.Thead>
+                  <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
+                    <Table.Thead bg='var(--garden-tint)' c='dimmed' style={{ whiteSpace: 'nowrap' }}>
                       <Table.Tr>
                         <Table.Th>Garden</Table.Th>
                         <Table.Th>Address</Table.Th>
@@ -191,7 +180,7 @@ function AdminPlantDetail () {
                               {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' tt='none' fw={600} color={STAGE_BADGE_COLORS[garden.stage] || 'gray'}>
+                              <Badge radius='xl' variant='light' tt='none' fw={600} color={plotStageColor(garden.stage)}>
                                 {plotStageLabel(garden.stage)}
                               </Badge>
                             </Table.Td>

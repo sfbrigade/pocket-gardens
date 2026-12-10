@@ -19,11 +19,6 @@ import {
 } from './admin-plants';
 import { PlantThumbnail } from './PlantPhoto';
 
-const TABLE_STYLES = {
-  thead: { backgroundColor: 'var(--garden-tint)' },
-  th: { color: 'var(--mantine-color-dimmed)', whiteSpace: 'nowrap' },
-};
-
 function AdminPlantsList () {
   const [searchParams, setSearchParams] = useSearchParams();
   const { key: locationKey, search: plantListQueryString } = useLocation();
@@ -125,8 +120,8 @@ function AdminPlantsList () {
           : (
             <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
               <Table.ScrollContainer minWidth={600}>
-                <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md' styles={TABLE_STYLES}>
-                  <Table.Thead>
+                <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
+                  <Table.Thead bg='var(--garden-tint)' c='dimmed' style={{ whiteSpace: 'nowrap' }}>
                     <Table.Tr>
                       <Table.Th>Plant</Table.Th>
                       <Table.Th>Common name</Table.Th>
