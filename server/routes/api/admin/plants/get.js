@@ -2,8 +2,9 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import {
+  ADMIN_PLANT_DETAIL_INCLUDE,
   AdminPlantDetailSchema,
-  findAdminPlantById,
+  findPlantById,
   formatAdminPlantDetail,
 } from '#models/plant.js';
 
@@ -24,7 +25,7 @@ export default async function (fastify, opts) {
     onRequest: fastify.requireAdmin,
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
-    const record = await findAdminPlantById(fastify.prisma, request.params.id);
+    const record = await findPlantById(fastify.prisma, request.params.id, ADMIN_PLANT_DETAIL_INCLUDE);
     if (!record) {
       return reply.code(StatusCodes.NOT_FOUND).send(null);
     }

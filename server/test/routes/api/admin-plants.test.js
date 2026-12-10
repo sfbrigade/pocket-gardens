@@ -126,7 +126,7 @@ test('/api/admin/plants', async (t) => {
       data: {
         airtableId: 'recUnnamedPlot',
         name: null,
-        streetAddress: null,
+        streetAddress: '   ',
         streetCityAddress: '999 Fallback Ave, SF',
         stage: 'preparing',
       },

@@ -127,23 +127,28 @@ export const ADMIN_PLANT_DETAIL_INCLUDE = {
   },
 };
 
-function compareText (a, b) {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-}
-
 function compareAdminPlantGardens (a, b) {
-  const rank = (state) => (state === 'current' ? 0 : 1);
-  const byState = rank(a.state) - rank(b.state);
+  const byState = (a.state === 'current' ? 0 : 1) - (b.state === 'current' ? 0 : 1);
   if (byState !== 0) return byState;
   const aName = a.name?.trim().toLowerCase() || '';
   const bName = b.name?.trim().toLowerCase() || '';
-  if (aName && !bName) return -1;
-  if (!aName && bName) return 1;
-  const byName = compareText(aName, bName);
-  if (byName !== 0) return byName;
-  return compareText(a.plotId, b.plotId);
+  if (aName !== bName) {
+    if (!aName) return 1;
+    if (!bName) return -1;
+    return aName < bName ? -1 : 1;
+  }
+  return a.plotId < b.plotId ? -1 : a.plotId > b.plotId ? 1 : 0;
+}
+
+function formatAdminPlantBase (plant) {
+  return {
+    id: plant.id,
+    createdAt: isoDate(plant.createdAt),
+    plantName: plant.plantName ?? null,
+    latinName: plant.latinName ?? null,
+    commonName: plant.commonName ?? null,
+    photos: formatPlantPhotos(plant.photos),
+  };
 }
 
 /**
@@ -152,12 +157,7 @@ function compareAdminPlantGardens (a, b) {
 export function formatAdminPlant (plant) {
   if (!plant) return plant;
   return {
-    id: plant.id,
-    createdAt: isoDate(plant.createdAt),
-    plantName: plant.plantName ?? null,
-    latinName: plant.latinName ?? null,
-    commonName: plant.commonName ?? null,
-    photos: formatPlantPhotos(plant.photos),
+    ...formatAdminPlantBase(plant),
     gardenCount: plant._count?.plots ?? 0,
   };
 }
@@ -171,19 +171,14 @@ export function formatAdminPlantDetail (plant) {
     .map(({ state, plot }) => ({
       plotId: plot.airtableId || plot.id,
       name: plot.name ?? null,
-      streetAddress: plot.streetAddress ?? plot.streetCityAddress ?? null,
+      streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
       stage: plot.stage ?? null,
       state,
     }))
     .sort(compareAdminPlantGardens);
 
   return {
-    id: plant.id,
-    createdAt: isoDate(plant.createdAt),
-    plantName: plant.plantName ?? null,
-    latinName: plant.latinName ?? null,
-    commonName: plant.commonName ?? null,
-    photos: formatPlantPhotos(plant.photos),
+    ...formatAdminPlantBase(plant),
     gardens,
   };
 }
@@ -213,20 +208,10 @@ export async function syncPlantPhotos (tx, plantId, photos) {
 /**
  * Look up a Plant by Postgres UUID.
  */
-export function findPlantById (prisma, id) {
+export function findPlantById (prisma, id, include = PLANT_PHOTOS_INCLUDE) {
   return prisma.plant.findUnique({
     where: { id },
-    include: PLANT_PHOTOS_INCLUDE,
-  });
-}
-
-/**
- * Look up a Plant for the staff Plant Library detail view.
- */
-export function findAdminPlantById (prisma, id) {
-  return prisma.plant.findUnique({
-    where: { id },
-    include: ADMIN_PLANT_DETAIL_INCLUDE,
+    include,
   });
 }
 

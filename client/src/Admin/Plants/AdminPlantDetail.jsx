@@ -5,13 +5,7 @@ import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
-import {
-  cleanPlantValue,
-  isUnavailablePlant,
-  isValidPlantId,
-  plantDisplayTitle,
-  plantingStateLabel,
-} from './admin-plants';
+import { cleanPlantValue, isValidPlantId, plantDisplayTitle } from './admin-plants';
 import { PlantDetailPhoto } from './PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false }) {
@@ -31,7 +25,7 @@ function AdminPlantDetail () {
   const { state: plantListState } = useLocation();
   const backToLibrary = {
     pathname: '/admin/plants',
-    search: plantListState?.plantListQueryString ?? '',
+    search: typeof plantListState?.plantListQueryString === 'string' ? plantListState.plantListQueryString : '',
   };
   const validId = isValidPlantId(id);
 
@@ -45,65 +39,36 @@ function AdminPlantDetail () {
     },
   });
 
-  const unavailable = !validId || isUnavailablePlant(query.error);
-
-  if (validId && query.isLoading) {
-    return (
-      <Container>
-        <Anchor component={Link} to={backToLibrary}>Back to Plant Library</Anchor>
-        <Group mt='md'><Loader aria-label='Loading plant' /></Group>
-      </Container>
-    );
-  }
-
-  if (unavailable) {
-    return (
-      <>
-        <Head>
-          <title>Plant Not Found</title>
-        </Head>
-        <Container>
-          <Anchor component={Link} to={backToLibrary}>Back to Plant Library</Anchor>
-          <Title mt='sm' mb='xs'>Plant not found</Title>
-          <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
-        </Container>
-      </>
-    );
-  }
-
-  if (query.isError) {
-    return (
-      <>
-        <Head>
-          <title>Plant Library</title>
-        </Head>
-        <Container>
-          <Anchor component={Link} to={backToLibrary}>Back to Plant Library</Anchor>
-          <Alert color='red' role='alert' mt='md'>
-            <Group justify='space-between' gap='sm'>
-              <Text size='sm'>Unable to load plant record.</Text>
-              <Button variant='default' size='xs' disabled={query.isFetching} onClick={() => query.refetch()}>
-                Try again
-              </Button>
-            </Group>
-          </Alert>
-        </Container>
-      </>
-    );
-  }
-
+  const unavailable = !validId || [403, 404, 422].includes(query.error?.response?.status);
   const plant = query.data;
-  const title = plantDisplayTitle(plant);
-  const photos = plant.photos ?? [];
-  const gardens = plant.gardens ?? [];
+  const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';
 
-  return (
-    <>
-      <Head>
-        <title>{title}</title>
-      </Head>
-      <Container>
-        <Anchor component={Link} to={backToLibrary}>Back to Plant Library</Anchor>
+  let body;
+  if (unavailable) {
+    body = (
+      <>
+        <Title mt='sm' mb='xs'>Plant not found</Title>
+        <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
+      </>
+    );
+  } else if (query.isError) {
+    body = (
+      <Alert color='red' role='alert' mt='md'>
+        <Group justify='space-between' gap='sm'>
+          <Text size='sm'>Unable to load plant record.</Text>
+          <Button variant='default' size='xs' disabled={query.isFetching} onClick={() => query.refetch()}>
+            Try again
+          </Button>
+        </Group>
+      </Alert>
+    );
+  } else if (query.isPending) {
+    body = <Group mt='md'><Loader aria-label='Loading plant' /></Group>;
+  } else {
+    const photos = plant.photos ?? [];
+    const gardens = plant.gardens ?? [];
+    body = (
+      <>
         <Title mt='sm' mb='md'>{title}</Title>
 
         <Title order={2} size='h3' mb='xs'>Reference information</Title>
@@ -147,7 +112,7 @@ function AdminPlantDetail () {
                     const gardenName = cleanPlantValue(garden.name) || 'Pocket garden';
                     const address = cleanPlantValue(garden.streetAddress);
                     return (
-                      <Table.Tr key={`${garden.plotId}-${garden.state}`}>
+                      <Table.Tr key={garden.plotId}>
                         <Table.Td>
                           <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')}>
                             {gardenName}
@@ -161,7 +126,7 @@ function AdminPlantDetail () {
                         </Table.Td>
                         <Table.Td>
                           <Badge variant='light' color={garden.state === 'planned' ? 'blue' : 'green'}>
-                            {plantingStateLabel(garden.state)}
+                            {garden.state === 'planned' ? 'Planned' : 'Current'}
                           </Badge>
                         </Table.Td>
                       </Table.Tr>
@@ -171,6 +136,18 @@ function AdminPlantDetail () {
               </Table>
             </Table.ScrollContainer>
             )}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Head>
+        <title>{title}</title>
+      </Head>
+      <Container>
+        <Anchor component={Link} to={backToLibrary}>Back to Plant Library</Anchor>
+        {body}
       </Container>
     </>
   );

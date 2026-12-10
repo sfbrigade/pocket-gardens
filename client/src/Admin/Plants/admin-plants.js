@@ -45,16 +45,3 @@ export function plantLibraryHref (search, page = 1) {
   const query = plantLibrarySearch(search, page).toString();
   return query ? `?${query}` : '/admin/plants';
 }
-
-export function isUnavailablePlant (error) {
-  return [403, 404, 422].includes(error?.response?.status);
-}
-
-export function plantingStateLabel (state) {
-  return state === 'planned' ? 'Planned' : 'Current';
-}
-
-export function gardenCountLabel (count) {
-  const total = Number.isInteger(count) && count >= 0 ? count : 0;
-  return total === 1 ? '1 garden' : `${total} gardens`;
-}

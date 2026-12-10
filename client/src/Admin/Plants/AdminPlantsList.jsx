@@ -7,7 +7,6 @@ import { Head } from '@unhead/react';
 import Api from 'src/Api';
 import {
   cleanPlantValue,
-  gardenCountLabel,
   MAX_PLANT_LIBRARY_PAGE,
   MAX_PLANT_SEARCH_LENGTH,
   normalizePlantSearch,
@@ -36,7 +35,7 @@ function AdminPlantsList () {
   }
   const searchInput = draft?.value ?? search;
 
-  const { data: results, isLoading, isError, isFetching, refetch } = useQuery({
+  const { data: results, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['admin-plants', 'list', search, page],
     retry: false,
     queryFn: async ({ signal }) => {
@@ -87,7 +86,7 @@ function AdminPlantsList () {
                 variant='subtle'
                 onClick={() => {
                   setDraft(null);
-                  if (search || page > 1) setSearchParams({});
+                  if (search) setSearchParams({});
                   inputRef.current?.focus();
                 }}
               >
@@ -97,80 +96,81 @@ function AdminPlantsList () {
           </Group>
         </form>
 
-        {isError && (
-          <Alert color='red' role='alert' mb='md'>
-            <Group justify='space-between' gap='sm'>
-              <Text size='sm'>Unable to load Plant Library.</Text>
-              <Button variant='default' size='xs' disabled={isFetching} onClick={() => refetch()}>
-                Try again
-              </Button>
-            </Group>
-          </Alert>
-        )}
-
-        <Table.ScrollContainer minWidth={600}>
-          <Table striped highlightOnHover>
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Plant</Table.Th>
-                <Table.Th>Common name</Table.Th>
-                <Table.Th>Scientific name</Table.Th>
-                <Table.Th>Recorded gardens</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {isLoading && (
-                <Table.Tr>
-                  <Table.Td colSpan={4}>
-                    <Group justify='center' py='lg'><Loader aria-label='Loading plants' /></Group>
-                  </Table.Td>
-                </Table.Tr>
-              )}
-              {!isLoading && !isError && plants?.length === 0 && (
-                <Table.Tr>
-                  <Table.Td colSpan={4}>
-                    {page > 1
-                      ? (
-                        <Group gap='xs'>
-                          <Text>No plants on this page.</Text>
-                          <Anchor component={Link} to={plantLibraryHref(search, 1)}>Go to page 1</Anchor>
-                        </Group>
-                        )
-                      : search
-                        ? 'No plants match your search.'
-                        : 'No plants in the library yet.'}
-                  </Table.Td>
-                </Table.Tr>
-              )}
-              {!isLoading && !isError && plants?.map((plant) => {
-                const title = plantDisplayTitle(plant);
-                const commonName = cleanPlantValue(plant.commonName);
-                const latinName = cleanPlantValue(plant.latinName);
-                return (
-                  <Table.Tr key={plant.id}>
-                    <Table.Td>
-                      <Group gap='sm' wrap='nowrap'>
-                        <PlantThumbnail src={plant.photos?.[0]?.url} alt='' />
-                        <Anchor component={Link} to={plant.id} state={plantListState} fw={500}>
-                          {title}
-                        </Anchor>
-                      </Group>
-                    </Table.Td>
-                    <Table.Td>
-                      {commonName || <Text component='span' c='dimmed' size='sm'>Not recorded</Text>}
-                    </Table.Td>
-                    <Table.Td>
-                      {latinName
-                        ? <Text component='span' fs='italic'>{latinName}</Text>
-                        : <Text component='span' c='dimmed' size='sm'>Not recorded</Text>}
-                    </Table.Td>
-                    <Table.Td>{gardenCountLabel(plant.gardenCount)}</Table.Td>
+        {isError
+          ? (
+            <Alert color='red' role='alert' mb='md'>
+              <Group justify='space-between' gap='sm'>
+                <Text size='sm'>Unable to load Plant Library.</Text>
+                <Button variant='default' size='xs' disabled={isFetching} onClick={() => refetch()}>
+                  Try again
+                </Button>
+              </Group>
+            </Alert>
+            )
+          : (
+            <Table.ScrollContainer minWidth={600}>
+              <Table striped highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Plant</Table.Th>
+                    <Table.Th>Common name</Table.Th>
+                    <Table.Th>Scientific name</Table.Th>
+                    <Table.Th>Recorded gardens</Table.Th>
                   </Table.Tr>
-                );
-              })}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+                </Table.Thead>
+                <Table.Tbody>
+                  {isPending && (
+                    <Table.Tr>
+                      <Table.Td colSpan={4}>
+                        <Group justify='center' py='lg'><Loader aria-label='Loading plants' /></Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  )}
+                  {!isPending && plants?.length === 0 && (
+                    <Table.Tr>
+                      <Table.Td colSpan={4}>
+                        {page > 1
+                          ? (
+                            <Group gap='xs'>
+                              <Text>No plants on this page.</Text>
+                              <Anchor component={Link} to={plantLibraryHref(search, 1)}>Go to page 1</Anchor>
+                            </Group>
+                            )
+                          : search
+                            ? 'No plants match your search.'
+                            : 'No plants in the library yet.'}
+                      </Table.Td>
+                    </Table.Tr>
+                  )}
+                  {!isPending && plants?.map((plant) => {
+                    const commonName = cleanPlantValue(plant.commonName);
+                    const latinName = cleanPlantValue(plant.latinName);
+                    return (
+                      <Table.Tr key={plant.id}>
+                        <Table.Td>
+                          <Group gap='sm' wrap='nowrap'>
+                            <PlantThumbnail src={plant.photos?.[0]?.url} alt='' />
+                            <Anchor component={Link} to={plant.id} state={plantListState} fw={500}>
+                              {plantDisplayTitle(plant)}
+                            </Anchor>
+                          </Group>
+                        </Table.Td>
+                        <Table.Td>
+                          {commonName || <Text component='span' c='dimmed' size='sm'>Not recorded</Text>}
+                        </Table.Td>
+                        <Table.Td>
+                          {latinName
+                            ? <Text component='span' fs='italic'>{latinName}</Text>
+                            : <Text component='span' c='dimmed' size='sm'>Not recorded</Text>}
+                        </Table.Td>
+                        <Table.Td>{plant.gardenCount === 1 ? '1 garden' : `${plant.gardenCount} gardens`}</Table.Td>
+                      </Table.Tr>
+                    );
+                  })}
+                </Table.Tbody>
+              </Table>
+            </Table.ScrollContainer>
+            )}
 
         {(page > 1 || canGoNext) && (
           <Group mt='md'>

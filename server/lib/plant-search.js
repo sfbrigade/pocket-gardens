@@ -1,6 +1,16 @@
 import { Prisma } from '#prisma/client.js';
 import { PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
 
+async function loadPlantsInOrder (prisma, rows, include) {
+  if (rows.length === 0) return [];
+  const records = await prisma.plant.findMany({
+    where: { id: { in: rows.map(({ id }) => id) } },
+    include,
+  });
+  const byId = new Map(records.map((record) => [record.id, record]));
+  return rows.map(({ id }) => byId.get(id)).filter(Boolean);
+}
+
 export async function browsePlantsAlphabetically (prisma, { skip, take, include = PLANT_PHOTOS_INCLUDE }) {
   const rows = await prisma.$queryRaw(Prisma.sql`
     SELECT id FROM "Plant"
@@ -13,13 +23,7 @@ export async function browsePlantsAlphabetically (prisma, { skip, take, include 
       id ASC
     LIMIT ${take} OFFSET ${skip}
   `);
-  if (rows.length === 0) return [];
-  const records = await prisma.plant.findMany({
-    where: { id: { in: rows.map(({ id }) => id) } },
-    include,
-  });
-  const byId = new Map(records.map((record) => [record.id, record]));
-  return rows.map(({ id }) => byId.get(id)).filter(Boolean);
+  return loadPlantsInOrder(prisma, rows, include);
 }
 
 export async function searchPlants (prisma, { search, skip, take, include = PLANT_PHOTOS_INCLUDE }) {
@@ -41,11 +45,5 @@ export async function searchPlants (prisma, { search, skip, take, include = PLAN
       coalesce("plantName", "commonName", "latinName", '') ASC, id ASC
     LIMIT ${take} OFFSET ${skip}
   `);
-  if (matches.length === 0) return [];
-  const records = await prisma.plant.findMany({
-    where: { id: { in: matches.map(({ id }) => id) } },
-    include,
-  });
-  const byId = new Map(records.map((record) => [record.id, record]));
-  return matches.map(({ id }) => byId.get(id)).filter(Boolean);
+  return loadPlantsInOrder(prisma, matches, include);
 }
