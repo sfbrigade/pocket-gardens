@@ -132,12 +132,8 @@ export async function setupPlotTests (t) {
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),
                 showHome && h(Route, { path: '/plots/:plotId', element: h(Home) }),
                 h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') }))))))))));
-    const field = (label) => {
-      const element = [...dom.window.document.querySelectorAll('label')].find((element) => element.textContent.replace(/\s*\*$/, '').trim() === label);
-      const input = element && dom.window.document.getElementById(element.htmlFor);
-      assert.ok(input, `Field not found: ${label}`);
-      return input;
-    };
+    const { getByLabelText } = within(dom.window.document.body);
+    const field = (label) => getByLabelText((text) => text.replace(/\s*\*$/, '').trim() === label, { selector: 'input, textarea, select' });
     const button = (text) => {
       const element = [...dom.window.document.querySelectorAll('button, a')].find((element) => element.textContent.trim() === text || element.getAttribute('aria-label') === text);
       assert.ok(element, `Button not found: ${text}`);

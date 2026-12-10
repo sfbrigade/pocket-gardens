@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ActionIcon, Button, Paper, Stack, Text } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { useDebouncedCallback, useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { MapContainer } from 'react-leaflet/MapContainer';
@@ -129,17 +129,20 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
       if ((isError || isStale) && !isFetching) refetch();
     } else setBounds(bufferedBounds(next));
   });
+  const debounceRefresh = useDebouncedCallback((refresh) => refresh(), 250);
 
   useEffect(() => {
-    let timer;
     let dragging = false;
     let zooming = false;
-    const cancelUpdate = () => clearTimeout(timer);
+    const cancelUpdate = () => debounceRefresh.cancel();
     const moving = () => dragging || zooming || map.getPane('mapPane')?.classList.contains('leaflet-pan-anim');
+    const refreshWhenSettled = () => {
+      if (!moving()) refreshViewport();
+    };
     const scheduleUpdate = () => {
-      cancelUpdate();
       // A resize can emit moveend before an inertial pan has settled.
-      if (!moving()) timer = setTimeout(() => { if (!moving()) refreshViewport(); }, 250);
+      if (moving()) cancelUpdate();
+      else debounceRefresh(refreshWhenSettled);
     };
     const events = {
       movestart: cancelUpdate,
@@ -154,7 +157,7 @@ function PlotMarkers ({ selectedPlot, plotLink, focusId, restoreFocus }) {
     map.on(events);
     scheduleUpdate();
     return () => { cancelUpdate(); map.off(events); };
-  }, [map]);
+  }, [map, debounceRefresh]);
 
   const status = isError
     ? 'Unable to load gardens. Please try again by moving the map.'

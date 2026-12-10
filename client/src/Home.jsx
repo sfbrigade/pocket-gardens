@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { Alert, Box, Button, Group, Tabs } from '@mantine/core';
+import { Alert, Box, Button, Group, Tabs, VisuallyHidden } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
@@ -158,7 +158,7 @@ export default function Home ({ unavailableLink = false }) {
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >
-      {!showGardenPanel && <h1 className='garden-visually-hidden'>Explore gardens</h1>}
+      {!showGardenPanel && <VisuallyHidden component='h1'>Explore gardens</VisuallyHidden>}
       {showGardenPanel && (
         <Box component='aside' ref={detailsRef} tabIndex={-1} className='explore-details' aria-label='Garden details'>
           <Group className='garden-detail-toolbar' gap='xs' justify='space-between'>
@@ -168,7 +168,7 @@ export default function Home ({ unavailableLink = false }) {
             {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} actionLink={actionLink} />}
           </Group>
           <div className='garden-detail-scroll' key={plotId}>
-            {!plot && <h1 className='garden-visually-hidden'>Garden details</h1>}
+            {!plot && <VisuallyHidden component='h1'>Garden details</VisuallyHidden>}
             {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
               <div className='garden-detail-message'>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}

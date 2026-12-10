@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { ChevronRight, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
@@ -21,13 +22,13 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         }}
       >
         <TextInput
-          ref={inputRef} label='Search gardens' placeholder='Name, address, or Garden ID'
+          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, or Garden ID'
           type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
-          classNames={{ root: 'explore-search-input', label: 'garden-visually-hidden' }}
+          className='explore-search-input'
           onChange={(event) => setInput(event.currentTarget.value)}
         />
         <Button type='submit' variant='default' aria-label='Search' className='explore-search-submit'>
-          <span className='garden-search-icon' aria-hidden='true' />
+          <Search size={20} aria-hidden='true' />
         </Button>
       </form>
       <SegmentedControl
@@ -61,7 +62,7 @@ export function ExploreCreateLink (props) {
     <Link {...props} className='explore-create' aria-label='Start a Pocket Garden'>
       <span className='explore-create-icon' aria-hidden='true'>+</span>
       <span><strong>Start a Pocket Garden</strong><small>Put a spot on the map and tell us what you know.</small></span>
-      <span className='garden-chevron' aria-hidden='true' />
+      <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
     </Link>
   );
 }
@@ -131,7 +132,7 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
                   onClick={(event) => link.onClick?.(event, { scrollTop: list.current.scrollTop, source: 'list' })}
                 >
                   <GardenIdentity plot={plot} />
-                  <span className='garden-chevron' aria-hidden='true' />
+                  <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
                 </Link>
               </li>
             );
