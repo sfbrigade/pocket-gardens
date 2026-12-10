@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Badge, Button, Group, Image, Loader, Stack, Text } from '@mantine/core';
+import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
@@ -12,11 +12,19 @@ import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './mai
 function HistoryPhoto ({ url, number }) {
   const [failedUrl, setFailedUrl] = useState();
   if (!url || url === failedUrl) {
-    return <Text className='garden-history-photo-unavailable' size='sm'>Photo unavailable</Text>;
+    return (
+      <AspectRatio ratio={4 / 3}>
+        <Center bdrs='md' bg='var(--garden-tint)' p={8} ta='center'>
+          <Text size='sm' c='dimmed'>Photo unavailable</Text>
+        </Center>
+      </AspectRatio>
+    );
   }
   return (
     <a href={url} target='_blank' rel='noopener noreferrer' aria-label={`Open visit photo ${number}`}>
-      <Image src={url} alt={`Visit photo ${number}`} loading='lazy' onError={() => setFailedUrl(url)} />
+      <AspectRatio ratio={4 / 3}>
+        <Image src={url} alt={`Visit photo ${number}`} loading='lazy' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
+      </AspectRatio>
     </a>
   );
 }
@@ -79,9 +87,9 @@ export default function MaintenanceHistory ({ plot, account, capabilities, formL
             {record.planting && <Text size='sm'>{record.planting}</Text>}
             {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
             {!!record.photos.length && (
-              <div className='garden-history-photos'>
+              <SimpleGrid cols={2} spacing={8}>
                 {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
-              </div>
+              </SimpleGrid>
             )}
             {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>

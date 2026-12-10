@@ -144,7 +144,7 @@ test('map viewport interactions', async (t) => {
     await view.click('Clear search');
     assert.equal(view.location.search, areaSearch);
     assert.equal(view.field('Search gardens').value, '');
-    await view.click('Map');
+    await interact(() => view.field('Map').click());
     await waitFor(() => view.button('List this map area'));
     visible = latLngBounds([[37.77, -122.49], [37.79, -122.47]]);
     await view.click('List this map area');
@@ -288,14 +288,14 @@ test('map viewport interactions', async (t) => {
     await waitForPins();
     await waitFor(() => assert.equal(map.getMinZoom(), 10));
     await interact(() => map.setView([37.775, -122.49], 17, { animate: false }));
-    await view.click('List');
-    await view.click('Map');
+    await interact(() => view.field('List').click());
+    await interact(() => view.field('Map').click());
     await waitForPins();
     await waitFor(() => assert.equal(map.getZoom(), 17));
 
-    await view.click('List');
+    await interact(() => view.field('List').click());
     size = point(375, 400);
-    await view.click('Map');
+    await interact(() => view.field('Map').click());
     await waitForPins();
     await waitFor(() => {
       for (const { Latitude, Longitude } of gardens) {

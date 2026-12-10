@@ -80,31 +80,19 @@
   margin-top: 8px;
 }
 
-.garden-choice-grid .mantine-Checkbox-body {
-  height: 100%;
-  min-width: 0;
-  align-items: center;
-  padding-inline-start: 10px;
-  border: 1px solid var(--garden-line);
-  border-radius: var(--mantine-radius-md);
+.garden-choice-card {
+  border-color: var(--garden-line);
+  overflow-wrap: anywhere;
 }
 
-.garden-choice-grid .mantine-Checkbox-body:has(input:checked) {
+.garden-choice-card[data-checked] {
   border-color: var(--garden-accent);
   background: var(--garden-accent-soft);
 }
 
-.garden-choice-grid .mantine-Checkbox-labelWrapper {
-  flex: 1;
-  min-width: 0;
-}
-
-.garden-choice-grid .mantine-Checkbox-label {
-  display: flex;
-  align-items: center;
-  min-height: var(--garden-tap);
-  padding: 6px 8px;
-  overflow-wrap: anywhere;
+.garden-choice-card:disabled {
+  color: var(--mantine-color-disabled-color);
+  cursor: not-allowed;
 }
 
 .garden-editor-sections {

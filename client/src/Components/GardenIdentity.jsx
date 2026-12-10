@@ -31,8 +31,8 @@ export default function GardenIdentity ({ plot, preview = false }) {
           <Text component='span' className='garden-id'>{plot.id}</Text>
           <GardenStageBadge stage={plot.stage} />
         </div>
-        {address && <Text component='span' className='garden-summary-location'>{address}</Text>}
-        {locator && locator !== address && <Text component='span' className='garden-summary-location'><strong>Look for</strong> {locator}</Text>}
+        {address && <Text component='span' c='dimmed' lineClamp={2} className='garden-summary-location'>{address}</Text>}
+        {locator && locator !== address && <Text component='span' c='dimmed' lineClamp={2} className='garden-summary-location'><strong>Look for</strong> {locator}</Text>}
       </div>
     </div>
   );

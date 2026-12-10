@@ -29,7 +29,7 @@ export async function setupPlotTests (t) {
   const globals = Object.fromEntries([
     'window', 'document', 'Document', 'navigator', 'HTMLElement', 'HTMLInputElement',
     'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'ShadowRoot', 'Node',
-    'CustomEvent', 'File', 'FormData',
+    'CustomEvent', 'File', 'FormData', 'MutationObserver',
   ].map((key) => [key, dom.window[key]]));
   Object.assign(globals, {
     ResizeObserver: class { observe () {} unobserve () {} disconnect () {} },
@@ -54,6 +54,7 @@ export async function setupPlotTests (t) {
   const revokePreview = t.mock.method(URL, 'revokeObjectURL', () => {});
   // Import the client renderer after installing the DOM so React enables input events.
   const { createRoot } = await import('react-dom/client');
+  const { within } = await import('@testing-library/react');
   const { MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -147,6 +148,7 @@ export async function setupPlotTests (t) {
       container,
       field,
       button,
+      getByRole: within(container).getByRole,
       unmount,
       get path () { return path; },
       get location () { return location; },

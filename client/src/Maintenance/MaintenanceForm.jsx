@@ -21,6 +21,17 @@ function maintenanceRecordQuery (recordId) {
   };
 }
 
+function ChoiceCard ({ value, disabled }) {
+  return (
+    <Checkbox.Card value={value} disabled={disabled} className='garden-choice-card' radius='md' mih='var(--garden-tap)' px={10} py={6}>
+      <Group component='span' wrap='nowrap' gap={8}>
+        <Checkbox.Indicator component='span' aria-hidden='true' disabled={disabled} />
+        <Text component='span' size='sm'>{value}</Text>
+      </Group>
+    </Checkbox.Card>
+  );
+}
+
 export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
   const { state } = useLocation();
@@ -317,7 +328,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
             <Checkbox.Group label='What did you do?' {...form.getInputProps('activity')}>
               <div className='garden-choice-grid'>
                 {[...new Set([...capabilities.data.activities, ...draft.activity])].map((activity) => (
-                  <Checkbox key={activity} label={activity} value={activity} disabled={locked} />
+                  <ChoiceCard key={activity} value={activity} disabled={locked} />
                 ))}
               </div>
             </Checkbox.Group>
@@ -326,7 +337,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           {!quick && (
             <Checkbox.Group label='What did you see?' value={draft.observations} disabled={locked} onChange={(observations) => setFieldValue('observations', (previous) => selectObservations(previous, observations))}>
               <div className='garden-choice-grid'>
-                {capabilities.data.observations.map((observation) => <Checkbox key={observation} label={observation} value={observation} />)}
+                {capabilities.data.observations.map((observation) => <ChoiceCard key={observation} value={observation} disabled={locked} />)}
               </div>
             </Checkbox.Group>
           )}

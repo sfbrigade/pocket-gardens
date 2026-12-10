@@ -116,23 +116,14 @@
   transform-origin: left;
 }
 
-.explore-view-toggle {
-  padding: 3px;
-  background: var(--garden-tint);
-  border: 1px solid var(--garden-line);
-  border-radius: var(--mantine-radius-md);
-}
-
-.explore-view-toggle button {
-  height: 36px;
-  padding-inline: 8px;
+.explore-view-label {
+  padding: 0 8px;
+  line-height: 36px;
   color: var(--garden-muted);
 }
 
-.explore-view-toggle button[aria-pressed='true'] {
-  background: var(--garden-surface);
+.explore-view-label[data-active] {
   color: var(--garden-ink);
-  box-shadow: 0 1px 3px #16201a1c;
 }
 
 .explore-search-actions {
@@ -269,14 +260,6 @@
 .garden-id, .garden-summary-location {
   font-size: .8125rem;
   overflow-wrap: anywhere;
-}
-
-.garden-summary-location {
-  color: var(--garden-muted);
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 
 .garden-stage {
@@ -461,34 +444,6 @@
   padding: 9px 0;
 }
 
-.garden-history-photos {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.garden-history-photos a, .garden-history-photo-unavailable {
-  border-radius: var(--mantine-radius-md);
-  overflow: hidden;
-  background: var(--garden-tint);
-}
-
-.garden-history-photos img, .garden-history-photo-unavailable {
-  aspect-ratio: 4 / 3;
-}
-
-.garden-history-photos img {
-  object-fit: cover;
-}
-
-.garden-history-photo-unavailable {
-  display: grid;
-  place-items: center;
-  padding: 8px;
-  color: var(--garden-muted);
-  text-align: center;
-}
-
 .garden-detail-actions {
   flex: 0 0 auto;
   padding: 9px 14px calc(9px + env(safe-area-inset-bottom));
@@ -523,7 +478,7 @@
     border-radius: 0;
   }
 
-  .explore-view-toggle button {
+  .explore-view-label {
     padding-inline: 12px;
   }
 }

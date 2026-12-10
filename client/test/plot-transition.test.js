@@ -45,7 +45,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     assert.doesNotMatch(doc.body.textContent, /Edit garden details|Move to Preparing/);
     await contributor.click('History');
     await contributor.click('Add an update');
-    const watered = await waitFor(() => contributor.field('Watered'));
+    const watered = await waitFor(() => contributor.getByRole('checkbox', { name: 'Watered' }));
     await interact(() => watered.click());
     await contributor.click('Add this update');
     await waitFor(() => contributor.button('Back to updates'));

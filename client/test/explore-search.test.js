@@ -78,7 +78,7 @@ test('Explore garden results and navigation', async (t) => {
     const searchCalls = () => index.mock.calls.filter(({ arguments: [query] }) => query.search);
     assert.deepEqual(searchCalls()[0].arguments[0], { search: 'Balboa', offset: 0, pageSize: 25, sort: 'name' });
 
-    await view.click('List');
+    await interact(() => view.field('List').click());
     assert.deepEqual(resultIds(view), [garden.id, unpinned.id]);
     assert.match(view.container.textContent, /20 Balboa Street, San Francisco/);
     assert.equal(searchCalls().length, 1);
@@ -107,7 +107,7 @@ test('Explore garden results and navigation', async (t) => {
     await view.navigate(-1);
     assert.equal(dom.window.document.activeElement.dataset.exploreResult, next.id);
 
-    await view.click('Map');
+    await interact(() => view.field('Map').click());
     await waitFor(() => assert.deepEqual(pinIds(view), [next.id]));
     assert.deepEqual(params(view), { q: 'Balboa', page: '2' });
     assert.equal(searchCalls().length, 2);
@@ -233,12 +233,12 @@ test('Explore garden results and navigation', async (t) => {
     const index = t.mock.method(Api.plots, 'index', async () => plotResponse([garden]));
     const view = await mount(t, { initialEntry: '/?view=list&page=2', showHome: true });
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
-    await view.click('List');
+    await interact(() => view.field('List').click());
     assert.deepEqual(params(view), { view: 'list', page: '2' });
-    await view.click('Map');
+    await interact(() => view.field('Map').click());
     assert.deepEqual(params(view), { page: '2' });
     await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [query] }) => query.north !== undefined)));
-    await view.click('List');
+    await interact(() => view.field('List').click());
     assert.deepEqual(params(view), { view: 'list', page: '2' });
     assert.deepEqual(resultIds(view), [garden.id]);
   });

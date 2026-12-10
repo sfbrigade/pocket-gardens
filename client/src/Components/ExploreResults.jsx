@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Alert, Box, Button, Group, Text, TextInput } from '@mantine/core';
+import { Alert, Box, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
@@ -30,10 +30,13 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
           <span className='garden-search-icon' aria-hidden='true' />
         </Button>
       </form>
-      <Group role='group' aria-label='Explore view' className='explore-view-toggle' gap={0} wrap='nowrap'>
-        <Button variant='subtle' aria-pressed={view === 'map'} onClick={() => onView('map')}>Map</Button>
-        <Button variant='subtle' aria-pressed={view === 'list'} onClick={() => onView('list')}>List</Button>
-      </Group>
+      <SegmentedControl
+        aria-label='Explore view' value={view} onChange={onView}
+        data={[{ label: 'Map', value: 'map' }, { label: 'List', value: 'list' }]}
+        size='sm' radius='md' p={3} bd='1px solid var(--garden-line)' bg='var(--garden-tint)'
+        color='var(--garden-surface)' withItemsBorders={false}
+        classNames={{ label: 'explore-view-label' }}
+      />
       {(input || query || onClearArea) && (
         <Group gap='xs' className='explore-search-actions'>
           {(input || query) && (
