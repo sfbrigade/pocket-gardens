@@ -20,10 +20,6 @@
   container-type: size;
 }
 
-.garden-basemap-fallback {
-  filter: saturate(.22) sepia(.08) contrast(.88) brightness(1.08);
-}
-
 .leaflet-popup-content {
   max-width: calc(100cqw - 64px);
   overflow-wrap: anywhere;
@@ -246,14 +242,6 @@
   .garden-map-legend[data-expanded='false'] ul {
     display: grid;
   }
-}
-
-.garden-map-layout .leaflet-container {
-  background: var(--garden-ground);
-}
-
-.leaflet-gl-layer {
-  pointer-events: none;
 }
 
 .garden-map-controls {

@@ -33,15 +33,17 @@ test('map viewport interactions', async (t) => {
     assert.equal(index.mock.calls.length, 0);
   });
 
-  await t.test('retains the zoom limit without a raster layer', async (t) => {
+  await t.test('uses one OpenStreetMap tile layer with its native zoom limit', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     await mount(t, { initialEntry: '/', showHome: true });
-    const raster = await waitFor(() => {
-      const layer = Object.values(map?._layers ?? {}).find((candidate) => candidate instanceof TileLayer);
-      assert.ok(layer);
-      return layer;
+    const tiles = await waitFor(() => {
+      const layers = [];
+      map?.eachLayer((layer) => { if (layer instanceof TileLayer) layers.push(layer); });
+      assert.equal(layers.length, 1);
+      return layers[0];
     });
-    await interact(() => map.removeLayer(raster));
+    assert.equal(tiles.getTileUrl({ x: 0, y: 0, z: 13 }), 'https://tile.openstreetmap.org/13/0/0.png');
+    assert.match(tiles.getAttribution(), /OpenStreetMap/);
     assert.equal(map.getMaxZoom(), 18);
   });
 

@@ -570,68 +570,6 @@ function MapContents ({ cameraKey, searchPlots, selectedPlot, plotLink, focusId,
   );
 }
 
-const vectorStartupTimeout = 4000;
-let vectorUnavailable = false;
-
-function canStartVectorBasemap () {
-  if (vectorUnavailable || !window.WebGL2RenderingContext) return false;
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2');
-    if (gl) {
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      return true;
-    }
-  } catch { /* A browser can expose the interface without allocating a context. */ }
-  vectorUnavailable = true;
-  return false;
-}
-
-function GardenBasemap () {
-  const map = useMap();
-  const [showRaster, setShowRaster] = useState(false);
-
-  useEffect(() => {
-    let disposed = false;
-    let timeout;
-    let unmount;
-
-    function dispose () {
-      disposed = true;
-      clearTimeout(timeout);
-      unmount?.();
-    }
-
-    function useFallback (contextLost = false) {
-      if (disposed) return;
-      if (contextLost) vectorUnavailable = true;
-      dispose();
-      setShowRaster(true);
-    }
-
-    async function loadVector () {
-      timeout = setTimeout(useFallback, vectorStartupTimeout);
-      try {
-        const { mountGardenVectorBasemap } = await import('./GardenVectorBasemap');
-        if (disposed) return;
-        unmount = mountGardenVectorBasemap(map, () => clearTimeout(timeout), useFallback);
-        if (!unmount) useFallback(true);
-      } catch { useFallback(); }
-    }
-
-    if (canStartVectorBasemap()) loadVector();
-    else useFallback();
-    return dispose;
-  }, [map]);
-
-  return showRaster && (
-    <TileLayer
-      className='garden-basemap-fallback'
-      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-      url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-    />
-  );
-}
-
 function LeafletContainer ({ mode = 'explore', mapRef, ...props }) {
   return (
     <MapContainer
@@ -641,14 +579,16 @@ function LeafletContainer ({ mode = 'explore', mapRef, ...props }) {
       zoomAnimation={mode !== 'pick'}
       whenReady={cancelZoomOnUnload}
       minZoom={defaultZoom}
-      maxZoom={18}
       maxBounds={SAN_FRANCISCO_BOUNDS}
       maxBoundsViscosity={1}
       scrollWheelZoom
       zoomControl={false}
       style={{ height: '100%', width: '100%' }}
     >
-      <GardenBasemap />
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        url='https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+      />
       <ZoomControl position={mode === 'pick' ? 'topleft' : 'topright'} />
       <MapContents mode={mode} {...props} />
     </MapContainer>
