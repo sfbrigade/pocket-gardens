@@ -2,32 +2,34 @@ import { useState } from 'react';
 import { Box, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 
-const PLACEHOLDER_STYLE = {
-  border: '1px solid var(--garden-line)',
-  backgroundColor: 'var(--garden-tint)',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-};
+function placeholderStyle (hasPhoto) {
+  return {
+    border: `1px ${hasPhoto ? 'solid var(--garden-line-soft)' : 'dashed var(--garden-line)'}`,
+    backgroundColor: 'var(--garden-tint)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  };
+}
 
-export function PlantThumbnail ({ src, alt = '' }) {
+export function PlantThumbnail ({ src, alt = '', size = 44 }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src && src !== failedSrc);
 
   return (
     <Box
-      w={44}
-      h={44}
+      w={size}
+      h={size}
       style={{
-        ...PLACEHOLDER_STYLE,
+        ...placeholderStyle(showImage),
         flexShrink: 0,
-        borderRadius: 'var(--mantine-radius-sm)',
+        borderRadius: 'var(--mantine-radius-md)',
         overflow: 'hidden',
       }}
     >
       {showImage
-        ? <Image src={src} alt={alt} w={44} h={44} fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
-        : <Leaf size={18} color='var(--garden-muted)' aria-hidden='true' />}
+        ? <Image src={src} alt={alt} w={size} h={size} fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
+        : <Leaf size={Math.round(size * 0.42)} color='var(--garden-muted)' aria-hidden='true' />}
     </Box>
   );
 }
@@ -42,12 +44,24 @@ export function PlantDetailPhoto ({ src, alt }) {
         w={220}
         h={165}
         p='sm'
-        style={{ ...PLACEHOLDER_STYLE, borderRadius: 'var(--mantine-radius-md)' }}
+        style={{ ...placeholderStyle(false), borderRadius: 'var(--mantine-radius-md)' }}
       >
-        <Text size='sm' c='dimmed'>Photo unavailable</Text>
+        <Text size='sm' className='plant-library-unknown'>Photo unavailable</Text>
       </Box>
     );
   }
 
-  return <Image src={src} alt={alt} w={220} h={165} radius='md' fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />;
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      w={220}
+      h={165}
+      radius='md'
+      fit='cover'
+      loading='lazy'
+      style={{ border: '1px solid var(--garden-line-soft)' }}
+      onError={() => setFailedSrc(src)}
+    />
+  );
 }
