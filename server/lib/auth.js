@@ -1,13 +1,13 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { getCurrentAdapter } from '@better-auth/core/context';
+import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import User from '#models/user.js';
 import mailer from '#lib/mailer.js';
 import { magicRegistrationProfile, registrationMagicLink } from '#lib/auth-magic-registration.js';
-import { prismaStore, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
+import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
 async function sendAuthEmail (email, template, locals) {
   if (process.env.SMTP_ENABLED !== 'true') {
@@ -129,8 +129,16 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     emailVerification: {
       sendVerificationEmail: ({ user, token, url }, request) => sendEmail(user, 'verification', appLink('verify-email', token, emailReturnDestination(url)), request),
       async afterEmailVerification (user) {
-        const { logger } = await auth.$context;
-        await prisma.$transaction((tx) => resolvePersonForVerifiedUser(prismaStore(tx), user, { logger }));
+        const { adapter, logger } = await auth.$context;
+        try {
+          await runWithTransaction(adapter, async () => {
+            const tx = await getCurrentAdapter(adapter);
+            await resolvePersonForVerifiedUser(tx, user, { logger });
+          });
+        } catch (error) {
+          // Concurrent verification requests can race on creating/linking the same user's Person.
+          if (error?.code !== 'P2002') throw error;
+        }
       },
     },
     hooks: {
@@ -196,12 +204,8 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
               ],
               update: { acceptedAt: new Date(), acceptedById: account.userId },
             });
-            if (!invite) throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
-            if (invite.personId) {
-              const target = await adapter.findOne({ model: 'person', where: [{ field: 'id', value: invite.personId }] });
-              if (!target || target.userId !== null) {
-                throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
-              }
+            if (!invite || !await isInvitePersonAvailable(adapter, invite)) {
+              throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
             }
           },
         },

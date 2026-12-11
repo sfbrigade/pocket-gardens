@@ -1,13 +1,14 @@
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, isNotEmpty, useForm } from '@mantine/form';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from '../../Api';
 
 function InviteFormFields ({ person }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const personName = person ? (person.name || [person.firstName, person.lastName].filter(Boolean).join(' ') || 'this person') : null;
 
   const form = useForm({
@@ -24,14 +25,24 @@ function InviteFormFields ({ person }) {
   });
 
   const onSubmitMutation = useMutation({
-    mutationFn: (values) => Api.invites.create({
-      firstName: values.firstName,
-      ...(values.lastName ? { lastName: values.lastName } : {}),
-      email: values.email,
-      ...(values.message ? { message: values.message } : {}),
-      ...(person ? { personId: person.id } : {}),
-    }),
-    onSuccess: () => navigate('/admin/invites', { flash: 'Invite sent!' }),
+    mutationFn: (values) => {
+      const firstName = values.firstName.trim();
+      const lastName = values.lastName.trim();
+      const email = values.email.trim();
+      const message = values.message.trim();
+      return Api.invites.create({
+        firstName,
+        ...(lastName ? { lastName } : {}),
+        email,
+        ...(message ? { message } : {}),
+        ...(person ? { personId: person.id } : {}),
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invites'] });
+      if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
+      navigate('/admin/invites', { flash: 'Invite sent!' });
+    },
     onError: (errors) => form.setErrors(errors),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });

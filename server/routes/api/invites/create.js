@@ -12,7 +12,7 @@ export default async function (fastify, opts) {
         response: {
           [StatusCodes.CREATED]: Invite.ResponseSchema,
           [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
-          [StatusCodes.NOT_FOUND]: z.object({ message: z.string() }).nullable(),
+          [StatusCodes.NOT_FOUND]: z.object({ message: z.string() }),
         },
       },
       onRequest: fastify.requireAdmin

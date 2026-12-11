@@ -35,11 +35,6 @@ export default async function (fastify, opts) {
             select: {
               id: true,
               email: true,
-              firstName: true,
-              lastName: true,
-              role: true,
-              emailVerified: true,
-              banned: true,
             },
           },
           invites: {

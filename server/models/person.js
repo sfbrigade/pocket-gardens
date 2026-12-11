@@ -17,11 +17,6 @@ const PersonResponseSchema = z.object({
 const PersonAccountSchema = z.object({
   id: z.string().uuid(),
   email: z.string(),
-  firstName: z.string(),
-  lastName: z.string(),
-  role: z.string(),
-  emailVerified: z.boolean(),
-  banned: z.boolean(),
 });
 
 const PersonPendingInviteSchema = z.object({

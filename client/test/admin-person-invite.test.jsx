@@ -111,11 +111,6 @@ it('shows linked account details on Person Detail and blocks inviting an already
     account: {
       id: 'u-1',
       email: 'seth@example.com',
-      firstName: 'Seth',
-      lastName: 'Thomas',
-      role: 'user',
-      emailVerified: true,
-      banned: false,
     },
     pendingInvite: null,
     assignedPlots: [],

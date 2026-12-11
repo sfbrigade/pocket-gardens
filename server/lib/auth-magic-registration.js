@@ -2,7 +2,7 @@ import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context
 import { APIError, createAuthEndpoint, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { magicLink } from 'better-auth/plugins';
 import User from '#models/user.js';
-import { adapterStore, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
+import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
 export function magicRegistrationProfile (user, source, ctx) {
   if (source.method !== 'magic-link') return user;
@@ -19,11 +19,7 @@ export function registrationMagicLink ({ sendMagicLink }) {
     if (!registration.inviteId) return;
     const adapter = await getCurrentAdapter(ctx.context.adapter);
     const invite = await adapter.findOne({ model: 'invite', where: inviteWhere(registration) });
-    if (!invite) throw invalidInvite();
-    if (invite.personId) {
-      const target = await adapter.findOne({ model: 'person', where: [{ field: 'id', value: invite.personId }] });
-      if (!target || target.userId !== null) throw invalidInvite();
-    }
+    if (!invite || !await isInvitePersonAvailable(adapter, invite)) throw invalidInvite();
   }
 
   function inviteWhere ({ inviteId, email }) {
@@ -161,7 +157,7 @@ export function registrationMagicLink ({ sendMagicLink }) {
             invitePersonId = invite.personId ?? null;
           }
           if (ctx.context.magicRegistrationCreated || ctx.context.magicEmailVerified) {
-            const linking = await resolvePersonForVerifiedUser(adapterStore(adapter), verifiedUser, {
+            const linking = await resolvePersonForVerifiedUser(adapter, verifiedUser, {
               invitePersonId,
               logger: ctx.context.logger,
             });

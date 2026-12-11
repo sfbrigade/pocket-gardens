@@ -102,8 +102,12 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal((await prisma.person.findUnique({ where: { id: existing.id } })).userId, null);
     assert.equal(await prisma.person.count(), personCountBefore);
 
-    const verified = await app.inject(`/api/auth/verify-email?token=${encodeURIComponent(await mailToken(mail))}`);
-    assert.equal(verified.statusCode, 200, verified.body);
+    const token = await mailToken(mail);
+    const verified = await Promise.all([
+      app.inject(`/api/auth/verify-email?token=${encodeURIComponent(token)}`),
+      app.inject(`/api/auth/verify-email?token=${encodeURIComponent(token)}`),
+    ]);
+    assert.ok(verified.every((r) => r.statusCode === 200), verified.map((r) => r.body).join('\n'));
 
     assert.equal(await prisma.person.count(), personCountBefore);
     const linked = await prisma.person.findUnique({ where: { id: existing.id } });
@@ -330,7 +334,10 @@ test('verified accounts connect to existing people without creating duplicates',
       payload: { firstName: 'Ghost', lastName: 'User', email: 'ghost@example.com', personId: crypto.randomUUID() },
     })).statusCode, StatusCodes.NOT_FOUND);
 
-    // Previously issued invite is now GONE for GET and resend, and rejected during signup.
+    // Previously issued invite is hidden from active invites list, GONE for GET/resend, and rejected during signup.
+    const activeInvites = await app.inject({ url: '/api/invites', headers: adminHeaders });
+    assert.equal(activeInvites.statusCode, StatusCodes.OK);
+    assert.equal(activeInvites.json().some((inv) => inv.id === staleInviteId), false);
     assert.equal((await app.inject(`/api/invites/${staleInviteId}`)).statusCode, StatusCodes.GONE);
     assert.equal((await app.inject({ method: 'PATCH', url: `/api/invites/${staleInviteId}/resend`, headers: adminHeaders })).statusCode, StatusCodes.GONE);
     assert.equal((await postAuth('/sign-up/email', {

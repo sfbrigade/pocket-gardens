@@ -42,6 +42,7 @@ function AdminInvitesList () {
         const response = await Api.invites.revoke(invite.id);
         if (response.status === 200) {
           queryClient.setQueryData(['invites', page], invites.filter((i) => i.id !== invite.id));
+          if (invite.personId) queryClient.invalidateQueries({ queryKey: ['people'] });
         }
       }
     });
