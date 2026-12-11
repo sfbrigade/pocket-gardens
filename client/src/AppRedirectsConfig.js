@@ -2,6 +2,7 @@ import { matchPath } from 'react-router';
 
 export const ADMIN_AUTH_PROTECTED_PATHS = ['/admin/*'];
 export const AUTH_PROTECTED_PATHS = ['/account/*'];
+const PROTECTED_PATHS = [...ADMIN_AUTH_PROTECTED_PATHS, ...AUTH_PROTECTED_PATHS];
 export const REDIRECTS = [
   ['/admin', '/admin/users'],
   ['/passwords', '/passwords/forgot'],
@@ -9,6 +10,10 @@ export const REDIRECTS = [
 
 export function isActiveAdmin (user) {
   return Boolean(user?.isAdmin && user.emailVerified && !user.banned);
+}
+
+export function isProtectedPath (pathname) {
+  return PROTECTED_PATHS.some(pattern => matchPath(pattern, pathname));
 }
 
 export function handleRedirects (authContext, location, pathname, handler) {

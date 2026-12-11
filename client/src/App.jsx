@@ -60,39 +60,32 @@ function App () {
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
               <AppShell.Main px={0} className='site-main'>
-                <Routes>
-                  <Route
-                    path='*'
-                    element={
-                      <AppRedirects>
-                        <Routes>
-                          <Route path='/' element={<Home />} />
-                          <Route path='/plots/new' element={<PlotForm />} />
-                          <Route path='/plots/:plotId' element={<Home />} />
-                          <Route path='/plots/:plotId/edit' element={<PlotEditForm />} />
-                          <Route path='/plots/:plotId/sign' element={<PlotSign />} />
-                          <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
-                          <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
-                          <Route path='/plots/*' element={<Home unavailableLink />} />
-                          <Route path='/login' element={<Login />} />
-                          <Route path='/auth/verify-email' element={<EmailLink key='verify-email' action='verify-email' />} />
-                          <Route path='/auth/magic-link' element={<EmailLink key='magic-link' action='magic-link' />} />
-                          <Route path='/passwords/*' element={<PasswordsRoutes />} />
-                          <Route path='/invites/*' element={<InvitesRoutes />} />
-                          {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && <Route path='/register' element={<Register />} />}
-                          <Route path='/account/*' element={<UsersRoutes />} />
-                          <Route
-                            path='/admin/*' element={
-                              <Suspense fallback={<Container ta='center'><Loader /></Container>}>
-                                <AdminRoutes />
-                              </Suspense>
-                            }
-                          />
-                        </Routes>
-                      </AppRedirects>
-                    }
-                  />
-                </Routes>
+                <AppRedirects>
+                  <Routes>
+                    <Route path='/' element={<Home />} />
+                    <Route path='/plots/new' element={<PlotForm />} />
+                    <Route path='/plots/:plotId' element={<Home />} />
+                    <Route path='/plots/:plotId/edit' element={<PlotEditForm />} />
+                    <Route path='/plots/:plotId/sign' element={<PlotSign />} />
+                    <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
+                    <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
+                    <Route path='/plots/*' element={<Home unavailableLink />} />
+                    <Route path='/login' element={<Login />} />
+                    <Route path='/auth/verify-email' element={<EmailLink key='verify-email' action='verify-email' />} />
+                    <Route path='/auth/magic-link' element={<EmailLink key='magic-link' action='magic-link' />} />
+                    <Route path='/passwords/*' element={<PasswordsRoutes />} />
+                    <Route path='/invites/*' element={<InvitesRoutes />} />
+                    {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && <Route path='/register' element={<Register />} />}
+                    <Route path='/account/*' element={<UsersRoutes />} />
+                    <Route
+                      path='/admin/*' element={
+                        <Suspense fallback={<Container ta='center'><Loader /></Container>}>
+                          <AdminRoutes />
+                        </Suspense>
+                      }
+                    />
+                  </Routes>
+                </AppRedirects>
               </AppShell.Main>
             </AppShell>
           </AuthContextProvider>

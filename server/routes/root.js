@@ -16,7 +16,9 @@ function readIndexFile () {
 }
 const HTML = readIndexFile();
 
-export default async function (fastify, opts) {
+export default async function (fastify, opts = {}) {
+  const htmlTemplate = opts.html ?? HTML;
+
   fastify.register(fastifyStatic, {
     root: path.resolve(__dirname, '../../client/dist/client/assets'),
     prefix: '/assets/',
@@ -31,30 +33,37 @@ export default async function (fastify, opts) {
     },
     async function (request, reply) {
       const accept = accepts(request.raw);
-      if (accept.types(['html'])) {
-        try {
-          const { render } = await import('../../client/dist/server/entry-server.js');
-          const staticContext = { context: { env: {} } };
-          Object.keys(process.env).forEach((key) => {
-            if (key.startsWith('VITE_')) {
-              staticContext.context.env[key] = process.env[key];
-            }
-          });
-          const { head, html } = await render(request, reply, staticContext);
-          if (head && html) {
-            reply.header('Content-Type', 'text/html');
-            reply.send(
-              HTML.replace(/<title\b[^>]*>(.*?)<\/title>/i, head.headTags)
-                .replace('window.STATIC_CONTEXT = {}', `window.STATIC_CONTEXT=${JSON.stringify(staticContext.context)}`)
-                .replace('<div id="root"></div>', `<div id="root">${html}</div>`)
-            );
+      if (!accept.types(['html'])) {
+        return reply.code(StatusCodes.NOT_ACCEPTABLE).send();
+      }
+      reply.header('Cache-Control', 'private, no-store');
+      try {
+        const render = opts.render ?? (await import('../../client/dist/server/entry-server.js')).render;
+        const staticContext = { context: { env: {} } };
+        Object.keys(process.env).forEach((key) => {
+          if (key.startsWith('VITE_')) {
+            staticContext.context.env[key] = process.env[key];
           }
-        } catch (error) {
-          console.error(error);
-          reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send();
+        });
+        const rendered = await render(request, reply, staticContext);
+        if (reply.sent) {
+          return reply;
         }
-      } else {
-        reply.code(StatusCodes.NOT_ACCEPTABLE).send();
+        if (!rendered?.head || !rendered?.html) {
+          return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send();
+        }
+        reply.header('Content-Type', 'text/html');
+        return reply.send(
+          htmlTemplate.replace(/<title\b[^>]*>(.*?)<\/title>/i, rendered.head.headTags)
+            .replace('window.STATIC_CONTEXT = {}', `window.STATIC_CONTEXT=${JSON.stringify(staticContext.context)}`)
+            .replace('<div id="root"></div>', `<div id="root">${rendered.html}</div>`)
+        );
+      } catch (error) {
+        console.error(error);
+        if (!reply.sent) {
+          return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send();
+        }
+        return reply;
       }
     });
 }

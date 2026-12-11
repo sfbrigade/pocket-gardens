@@ -22,7 +22,7 @@
   width: 3rem;
 }
 
-.preview--uploading {
+.preview[data-uploading] {
   img {
     opacity: 50%;
   }
