@@ -1,0 +1,149 @@
+import { expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { MantineProvider } from '@mantine/core';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createHead, UnheadProvider } from '@unhead/react/client';
+
+import Api from '../src/Api';
+import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
+import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
+
+function renderAdmin (initialEntry) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const user = userEvent.setup();
+  window.scrollTo = vi.fn();
+
+  render(
+    <UnheadProvider head={createHead()}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <QueryClientProvider client={queryClient}>
+          <MantineProvider>
+            <Routes>
+              <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
+              <Route path='/admin/invites/*' element={<AdminInvitesRoutes />} />
+            </Routes>
+          </MantineProvider>
+        </QueryClientProvider>
+      </MemoryRouter>
+    </UnheadProvider>
+  );
+
+  return { user };
+}
+
+it('shows Linked, Invited, and None account statuses on the People list', async () => {
+  vi.spyOn(Api.people, 'index').mockResolvedValue({
+    data: [
+      { id: 'p1', firstName: 'Seth', lastName: 'Thomas', email: 'seth@example.com', phone: '555-0001', hasAccount: true, hasPendingInvite: false },
+      { id: 'p2', firstName: 'Alex', lastName: 'Jones', email: null, phone: '555-0002', hasAccount: false, hasPendingInvite: true },
+      { id: 'p3', firstName: 'Ann', lastName: 'Shepherd', email: 'ann@example.com', phone: '555-0003', hasAccount: false, hasPendingInvite: false },
+    ],
+  });
+
+  renderAdmin('/admin/people');
+
+  expect(await screen.findByRole('cell', { name: 'Linked' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'Invited' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'None' })).toBeTruthy();
+});
+
+it('navigates from an unlinked email-less Person Detail to a prefilled person-bound Invite form', async () => {
+  const alex = {
+    id: 'a3cfa407-ab0d-44ed-b347-3baea0da9ce1',
+    firstName: 'Alex',
+    lastName: 'Jones',
+    name: 'Alex Jones',
+    email: null,
+    phone: '(415) 555-0100',
+    homeZipCode: null,
+    hasAccount: false,
+    hasPendingInvite: false,
+    account: null,
+    pendingInvite: null,
+    assignedPlots: [],
+  };
+
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: alex });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+  vi.spyOn(Api.invites, 'index').mockResolvedValue({ data: [] });
+  const createInvite = vi.spyOn(Api.invites, 'create').mockResolvedValue({ data: { id: 'inv-1' } });
+
+  const { user } = renderAdmin(`/admin/people/${alex.id}`);
+
+  const inviteButton = await screen.findByRole('link', { name: 'Invite to create account' });
+  await user.click(inviteButton);
+
+  expect(await screen.findByText(/Inviting existing person/)).toBeTruthy();
+  const firstNameInput = screen.getByLabelText('First name');
+  const lastNameInput = screen.getByLabelText('Last name');
+  const emailInput = screen.getByLabelText('Email');
+
+  expect(firstNameInput.value).toBe('Alex');
+  expect(lastNameInput.value).toBe('Jones');
+  expect(emailInput.value).toBe('');
+
+  await user.type(emailInput, 'alex.jones@example.com');
+  await user.click(screen.getByRole('button', { name: 'Submit' }));
+
+  await waitFor(() => {
+    expect(createInvite).toHaveBeenCalledWith({
+      firstName: 'Alex',
+      lastName: 'Jones',
+      email: 'alex.jones@example.com',
+      personId: alex.id,
+    });
+  });
+});
+
+it('shows linked account details on Person Detail and blocks inviting an already-linked person', async () => {
+  const seth = {
+    id: '6dfa9e71-ed3b-43f6-960d-6d03428e560c',
+    firstName: 'Seth',
+    lastName: 'Thomas',
+    name: 'Seth Thomas',
+    email: 'seth@example.com',
+    phone: '415-555-0101',
+    homeZipCode: '94110',
+    hasAccount: true,
+    hasPendingInvite: false,
+    account: {
+      id: 'u-1',
+      email: 'seth@example.com',
+      firstName: 'Seth',
+      lastName: 'Thomas',
+      role: 'user',
+      emailVerified: true,
+      banned: false,
+    },
+    pendingInvite: null,
+    assignedPlots: [],
+  };
+
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: seth });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  renderAdmin(`/admin/people/${seth.id}`);
+
+  expect(await screen.findByText('Linked account: seth@example.com')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'View Account' }).getAttribute('href')).toBe('/admin/users/u-1');
+  expect(screen.queryByRole('link', { name: 'Invite to create account' })).toBeNull();
+});
+
+it('prevents submitting a person-bound invite when the person already has a linked account', async () => {
+  const seth = {
+    id: '6dfa9e71-ed3b-43f6-960d-6d03428e560c',
+    firstName: 'Seth',
+    lastName: 'Thomas',
+    name: 'Seth Thomas',
+    email: 'seth@example.com',
+    account: { id: 'u-1', email: 'seth@example.com' },
+  };
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: seth });
+
+  renderAdmin(`/admin/invites/new?personId=${seth.id}`);
+
+  expect(await screen.findByText(/This person already has a linked account/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+});

@@ -86,7 +86,7 @@ async function claimCandidate (store, candidate, user, { outcome, backfillEmail 
     return { outcome: 'already_linked', personId: candidate.id };
   }
   if (candidate.userId !== null) {
-    logger?.warn?.({ userId: user.id, personId: candidate.id, outcome: 'conflict' }, 'Skipped automatic person linking because matching person is already linked.');
+    logger?.warn?.('Skipped automatic person linking because matching person is already linked.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
     return { outcome: 'conflict', personId: null };
   }
   const patch = buildLinkPatch(candidate, user, { backfillEmail });
@@ -101,7 +101,7 @@ async function claimCandidate (store, candidate, user, { outcome, backfillEmail 
   const alreadyLinked = await store.findPersonByUserId(user.id);
   if (alreadyLinked) return { outcome: 'already_linked', personId: alreadyLinked.id };
 
-  logger?.warn?.({ userId: user.id, personId: candidate.id, outcome: 'conflict' }, 'Skipped automatic person linking after concurrent update.');
+  logger?.warn?.('Skipped automatic person linking after concurrent update.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
   return { outcome: 'conflict', personId: null };
 }
 
@@ -136,7 +136,7 @@ export async function resolvePersonForVerifiedUser (store, user, { invitePersonI
   if (email) {
     const matches = await store.findPeopleByEmail(email);
     if (matches.length > 1) {
-      logger?.warn?.({ userId: user.id, matchCount: matches.length, outcome: 'ambiguous' }, 'Skipped automatic person linking due to multiple matching person records.');
+      logger?.warn?.('Skipped automatic person linking due to multiple matching person records.', { userId: user.id, matchCount: matches.length, outcome: 'ambiguous' });
       return { outcome: 'ambiguous', personId: null };
     }
     if (matches.length === 1) {
