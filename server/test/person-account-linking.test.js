@@ -24,7 +24,6 @@ test('verified accounts connect to existing people without creating duplicates',
         airtableId: 'recImportedMixedCase',
         firstName: 'Megan',
         lastName: 'Patel',
-        name: 'Megan Patel',
         email: 'Megan.Patel@Example.COM',
         phone: '(415) 555-0199',
         homeZipId: zip.id,
@@ -148,7 +147,6 @@ test('verified accounts connect to existing people without creating duplicates',
         airtableId: 'recNoEmailVolunteer',
         firstName: 'Alex',
         lastName: 'Jones',
-        name: 'Alex Jones',
         email: null,
         phone: '(415) 555-0144',
       },
@@ -257,7 +255,6 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal(magicPerson.airtableId, null);
     assert.equal(magicPerson.firstName, 'New');
     assert.equal(magicPerson.lastName, 'Magic');
-    assert.equal(magicPerson.name, 'New Magic');
     assert.equal(magicPerson.email, 'brand.new.magic@example.com');
 
     // Password + email verification new user

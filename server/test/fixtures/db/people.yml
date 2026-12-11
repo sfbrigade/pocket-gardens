@@ -6,7 +6,6 @@ items:
     airtableId: recPersonA
     firstName: Alice
     lastName: Smith
-    name: Alice Smith
     email: alice@example.com
     phone: 555-111-1111
 
@@ -15,20 +14,19 @@ items:
     airtableId: recPersonB
     firstName: Bob
     lastName: Jones
-    name: Bob Jones
     email: bob@example.com
 
   person3:
     id: 66666666-6666-4666-8666-666666666666
     airtableId: recPersonC
-    name: Community Volunteer
+    firstName: Community
+    lastName: Volunteer
 
   person4:
     id: b1111111-1111-4111-8111-111111111111
     airtableId: recPersonAlpha
     firstName: Alex
     lastName: Gardener
-    name: Alex Gardener
     email: alex@example.com
 
   person5:
@@ -36,4 +34,3 @@ items:
     airtableId: recPersonBeta
     firstName: Bailey
     lastName: Volunteer
-    name: Bailey Volunteer

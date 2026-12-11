@@ -27,7 +27,7 @@ export default async function (fastify, opts) {
       const options = {
         page,
         perPage,
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }],
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
         include: {
           invites: {
             where: { acceptedAt: null, revokedAt: null },
@@ -37,15 +37,17 @@ export default async function (fastify, opts) {
         },
       };
 
-      if (search) {
+      const terms = search?.trim().split(/\s+/).filter(Boolean) ?? [];
+      if (terms.length > 0) {
         options.where = {
-          OR: [
-            { firstName: { contains: search, mode: 'insensitive' } },
-            { lastName: { contains: search, mode: 'insensitive' } },
-            { name: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } },
-            { phone: { contains: search } },
-          ],
+          AND: terms.map((term) => ({
+            OR: [
+              { firstName: { contains: term, mode: 'insensitive' } },
+              { lastName: { contains: term, mode: 'insensitive' } },
+              { email: { contains: term, mode: 'insensitive' } },
+              { phone: { contains: term } },
+            ],
+          })),
         };
       }
 
@@ -56,7 +58,6 @@ export default async function (fastify, opts) {
           id: data.id,
           firstName: data.firstName,
           lastName: data.lastName,
-          name: data.name,
           email: data.email,
           phone: data.phone,
           hasAccount: Boolean(data.userId),

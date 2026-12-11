@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
+import { derivePersonDisplayName } from '#models/person.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
 const PlantQuantitySchema = z.number().int().positive().max(2147483647);
@@ -125,7 +126,7 @@ export const MAINTENANCE_RECORD_SELECT = {
   creditKind: true,
   version: true,
   editedAt: true,
-  volunteer: { select: { name: true, firstName: true, lastName: true } },
+  volunteer: { select: { firstName: true, lastName: true } },
   date: true,
   activity: true,
   notes: true,
@@ -164,7 +165,7 @@ function maintenanceCredit ({ creditKind, volunteer }) {
   if (creditKind === 'admin') return 'Pocket Gardens team';
   if (creditKind === 'community') return 'Community contributor';
   if (creditKind === 'anonymous') return 'Anonymous';
-  return volunteer?.name || [volunteer?.firstName, volunteer?.lastName].filter(Boolean).join(' ') || 'Contributor';
+  return derivePersonDisplayName(volunteer, 'Contributor');
 }
 
 export function formatMaintenanceRecord (record) {

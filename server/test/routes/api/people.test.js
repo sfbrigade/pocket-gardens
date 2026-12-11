@@ -25,6 +25,7 @@ test('/api/people', async (t) => {
       assert.deepStrictEqual(data.id, person.id);
       assert.deepStrictEqual(data.firstName, 'Alice');
       assert.deepStrictEqual(data.lastName, 'Smith');
+      assert.strictEqual(Object.hasOwn(data, 'name'), false);
       assert.deepStrictEqual(data.homeZipCode, null);
       assert.deepStrictEqual(data.assignedPlots, []);
     });
@@ -147,7 +148,9 @@ test('/api/people', async (t) => {
       assert.deepStrictEqual(data[1].firstName, 'Bob');
       assert.deepStrictEqual(data[2].firstName, 'Alice');
       assert.deepStrictEqual(data[3].firstName, 'Bailey');
-      assert.deepStrictEqual(data[4].name, 'Community Volunteer');
+      assert.deepStrictEqual(data[4].firstName, 'Community');
+      assert.deepStrictEqual(data[4].lastName, 'Volunteer');
+      assert.ok(data.every((person) => !Object.hasOwn(person, 'name')));
     });
   });
 
@@ -162,6 +165,39 @@ test('/api/people', async (t) => {
     assert.deepStrictEqual(data.length, 1);
     assert.deepStrictEqual(data[0].firstName, 'Alice');
     assert.deepStrictEqual(data[0].lastName, 'Smith');
+  });
+
+  await t.test('filters People by multi-word full name searches', async (t) => {
+    for (const query of ['Alice Smith', 'Smith Alice', '  alice   smith  ']) {
+      const response = await app.inject({
+        url: `/api/people?search=${encodeURIComponent(query)}`
+      }).headers(adminHeaders);
+
+      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+
+      const data = JSON.parse(response.payload);
+      assert.deepStrictEqual(data.length, 1);
+      assert.deepStrictEqual(data[0].firstName, 'Alice');
+      assert.deepStrictEqual(data[0].lastName, 'Smith');
+    }
+
+    const community = await app.inject({
+      url: '/api/people?search=Community%20Volunteer'
+    }).headers(adminHeaders);
+    assert.deepStrictEqual(community.statusCode, StatusCodes.OK);
+    const communityData = JSON.parse(community.payload);
+    assert.deepStrictEqual(communityData.length, 1);
+    assert.deepStrictEqual(communityData[0].firstName, 'Community');
+    assert.deepStrictEqual(communityData[0].lastName, 'Volunteer');
+  });
+
+  await t.test('treats whitespace-only search as unfiltered', async (t) => {
+    const response = await app.inject({
+      url: '/api/people?search=%20%20%20'
+    }).headers(adminHeaders);
+
+    assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+    assert.deepStrictEqual(JSON.parse(response.payload).length, 5);
   });
 
   await t.test('searches People case-insensitively', async (t) => {
