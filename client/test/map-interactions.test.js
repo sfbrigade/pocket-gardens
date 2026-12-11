@@ -577,11 +577,11 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(map.getZoom(), 11));
   });
 
-  await t.test('Browser Back restores the viewport and focus after a garden switches to its UUID', async (t) => {
+  await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
     desktopDetailMap(t);
     dom.window.sessionStorage.clear();
-    const alias = '11111111-1111-4111-8111-111111111111';
-    const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
+    const alias = 'recGarden';
+    const plot = { id: '11111111-1111-4111-8111-111111111111', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
     const reload = Promise.withResolvers();
     const get = t.mock.method(Api.plots, 'get', () => reload.promise);
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
@@ -600,7 +600,7 @@ test('map viewport interactions', async (t) => {
     await view.navigate(-1);
     await waitFor(() => assert.notStrictEqual(map, originalMap));
     await waitFor(() => assert.equal(get.mock.calls.length, 1));
-    await interact(() => reload.resolve({ data: { ...plot, id: alias, legacyGardenId: plot.id } }));
+    await interact(() => reload.resolve({ data: plot }));
     await waitFor(() => assert.equal(map.getZoom(), 16));
     assert.ok(map.getCenter().equals(center, 0.00002));
     assert.equal(dom.window.document.activeElement, view.button('Add an update'));

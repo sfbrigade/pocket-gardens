@@ -121,7 +121,6 @@ export default function Home ({ unavailableLink = false }) {
   const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
   const plot = unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
-  const legacyGardenId = plot?.legacyGardenId;
   const editAccess = usePlotEditAccess(gardenId);
   const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
@@ -130,8 +129,8 @@ export default function Home ({ unavailableLink = false }) {
 
   const returnKey = navigationState?.gardenReturnKey;
   const returnAction = useMemo(
-    () => mounted && gardenId ? readGardenReturn(gardenId, location.key, returnKey, legacyGardenId)?.action : undefined,
-    [mounted, gardenId, location.key, returnKey, legacyGardenId]
+    () => mounted && gardenId ? readGardenReturn(gardenId, location.key, returnKey)?.action : undefined,
+    [mounted, gardenId, location.key, returnKey]
   );
   const restoreDetailFocus = useCallback((element) => {
     if (returnAction && element?.dataset.gardenAction === returnAction &&

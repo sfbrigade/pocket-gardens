@@ -7,7 +7,7 @@ import Api from '../Api';
 import { publicPlotPath } from '../plots';
 import { formatVisitDate } from '../visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
-import { draftKey, maintenanceDraftPlotIds, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
+import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 
 function HistoryPhoto ({ url, number }) {
   const [failedUrl, setFailedUrl] = useState();
@@ -35,8 +35,7 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   const storageKey = draftKey(account, plot.id);
   // A save can clear the stored draft after the composer has closed.
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
-  const resumeCreate = mounted && capabilities?.canCreate && maintenanceDraftPlotIds(plot)
-    .some((id) => readMaintenanceDraft(draftKey(account, id)));
+  const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(storageKey);
   if (!capabilities?.canCreate || (!eligible && !resumeCreate)) return null;
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
@@ -57,7 +56,7 @@ export default function MaintenanceHistory ({ plot, account, capabilities, formL
   });
   const records = query.data?.pages.flatMap(({ data }) => data) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
-  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, maintenanceDraftPlotIds(plot)) : [];
+  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
   return (
     <Stack className='garden-history' gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (

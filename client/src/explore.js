@@ -93,10 +93,12 @@ export function readExploreSnapshot (key) {
   return exploreSnapshots().get(key) ?? {};
 }
 
-export function readGardenReturn (plotId, entryKey, sourceKey, legacyGardenId) {
+export function readGardenReturn (plotId, entryKey, sourceKey) {
   const snapshots = exploreSnapshots();
-  return [entryKey, sourceKey].map((key) => snapshots.get(key)?.gardenReturn)
-    .find((entry) => entry?.plotId && (entry.plotId === plotId || entry.plotId === legacyGardenId));
+  const entry = snapshots.get(entryKey)?.gardenReturn;
+  if (entry?.plotId === plotId) return entry;
+  const source = snapshots.get(sourceKey)?.gardenReturn;
+  if (source?.plotId === plotId) return source;
 }
 
 export function saveExploreSnapshot (key, patch) {

@@ -105,13 +105,13 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => assert.match(view.container.textContent, /Newer visit.*Older visit/s));
   });
 
-  await t.test('an archived garden links back to a save attempt stored under its legacy ID', async (t) => {
-    const plot = { id: '11111111-1111-4111-8111-111111111111', legacyGardenId: 'recPlotArchived', stage: 'archived', plants: [] };
+  await t.test('an archived garden links back to its original save attempt', async (t) => {
+    const plot = { id: '11111111-1111-4111-8111-111111111111', stage: 'archived', plants: [] };
     const draft = { ...newMaintenanceDraft('2026-11-15'), notes: 'A visit before the garden closed' };
-    const attempt = { submissionId: draft.submissionId, plotId: plot.legacyGardenId, date: draft.date, notes: draft.notes };
+    const attempt = { submissionId: draft.submissionId, plotId: plot.id, date: draft.date, notes: draft.notes };
     t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { id: 'saved', activity: [], observations: [], ...payload } }));
-    dom.window.sessionStorage.setItem(draftKey(testAccount, plot.legacyGardenId), JSON.stringify({ ...draft, attempt }));
+    dom.window.sessionStorage.setItem(draftKey(testAccount, plot.id), JSON.stringify({ ...draft, attempt }));
     const view = await mount(t, {
       initialEntry: `/plots/${plot.id}?tab=updates`, showHome: true, queryData: [[['plot', plot.id], plot]],
     });
@@ -124,7 +124,7 @@ test('garden history loads on the History tab and preserves the selected garden'
 
   await t.test('restores focus to the edited visit after history reloads', async (t) => {
     const plot = { id: 'recPlotFocus', stage: 'active' };
-    const record = { id: 'edited-visit', version: 1, gardenId: plot.id, date: null, activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
+    const record = { id: 'edited-visit', version: 1, plotId: plot.id, date: null, activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
     const history = { data: [record], headers: {} };
     const reload = Promise.withResolvers();
     const index = t.mock.method(Api.maintenance, 'index', async () => history);
@@ -146,7 +146,7 @@ test('garden history loads on the History tab and preserves the selected garden'
 
   await t.test('a deleted edit draft can be opened from history and discarded', async (t) => {
     const plot = { id: 'recPlotDeletedDraft', stage: 'active', plants: [] };
-    const record = { id: 'deleted-record', version: 1, gardenId: plot.id, date: null, notes: 'Original note', activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
+    const record = { id: 'deleted-record', version: 1, plotId: plot.id, date: null, notes: 'Original note', activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };
     let deleted = false;
     t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
     t.mock.method(Api.maintenance, 'get', async () => {

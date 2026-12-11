@@ -25,7 +25,7 @@ export const PlantSchema = z.object({
 });
 
 export const AdminPlantGardenSchema = z.strictObject({
-  plotId: z.string(),
+  plotId: z.string().uuid(),
   name: z.string().nullable(),
   streetAddress: z.string().nullable(),
   stage: z.string().nullable(),
@@ -114,14 +114,13 @@ export const ADMIN_PLANT_DETAIL_INCLUDE = {
     orderBy: [
       { state: 'asc' },
       { plot: { name: { sort: 'asc', nulls: 'last' } } },
-      { plot: { airtableId: 'asc' } },
+      { plot: { id: 'asc' } },
     ],
     select: {
       state: true,
       plot: {
         select: {
           id: true,
-          airtableId: true,
           name: true,
           streetAddress: true,
           streetCityAddress: true,
@@ -154,7 +153,7 @@ export function formatAdminPlant (plant) {
 export function formatAdminPlantDetail (plant) {
   if (!plant) return plant;
   const gardens = (plant.plots ?? []).map(({ state, plot }) => ({
-    plotId: plot.airtableId || plot.id,
+    plotId: plot.id,
     name: plot.name ?? null,
     streetAddress: plot.streetAddress?.trim() || plot.streetCityAddress?.trim() || null,
     stage: plot.stage ?? null,

@@ -177,21 +177,21 @@ test('/api/admin/plants', async (t) => {
     ]);
     assert.deepEqual(data.gardens, [
       {
-        plotId: alphaPlot.airtableId,
+        plotId: alphaPlot.id,
         name: 'Alpha Garden',
         streetAddress: '100 Test St',
         stage: 'active',
         state: 'current',
       },
       {
-        plotId: betaPlot.airtableId,
+        plotId: betaPlot.id,
         name: 'Beta Garden',
         streetAddress: betaPlot.streetAddress ?? betaPlot.streetCityAddress ?? null,
         stage: betaPlot.stage,
         state: 'planned',
       },
       {
-        plotId: 'recUnnamedPlot',
+        plotId: unnamedPlot.id,
         name: null,
         streetAddress: '999 Fallback Ave, SF',
         stage: 'preparing',

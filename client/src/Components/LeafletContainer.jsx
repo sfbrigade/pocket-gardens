@@ -461,7 +461,6 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
   useEffect(() => {
     if (controls.current) { DomEvent.disableClickPropagation(controls.current); DomEvent.disableScrollPropagation(controls.current); }
   }, []);
-  const legacyGardenId = selectedPlot?.legacyGardenId;
   useEffect(() => {
     if (position && isMapPosition(position)) {
       map.setView([position.latitude, position.longitude], 17);
@@ -475,13 +474,13 @@ function MapSelection ({ position, onPositionChange, onCreatePlot, selectedPlot,
       return;
     }
     if (selectedPlot.id === focusedPlotId.current) return;
-    const camera = readGardenReturn(selectedPlot.id, routeKey, gardenReturnKey, legacyGardenId)?.camera;
+    const camera = readGardenReturn(selectedPlot.id, routeKey, gardenReturnKey)?.camera;
     const saved = isMapView(camera) ? camera : null;
     return scheduleCamera('garden', () => {
       focusedPlotId.current = selectedPlot.id;
       map.setView(saved?.center ?? [latitude, longitude], saved?.zoom ?? 17, { animate: false });
     });
-  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, routeKey, gardenReturnKey, legacyGardenId, scheduleCamera]);
+  }, [map, position?.latitude, position?.longitude, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, routeKey, gardenReturnKey, scheduleCamera]);
   useLayoutEffect(() => {
     // A route can reveal the mobile map before ResizeObserver reports its new dimensions.
     map.invalidateSize();

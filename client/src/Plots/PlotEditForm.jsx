@@ -66,7 +66,6 @@ function changedFields (values, baseline) {
 }
 
 function readDraft (key) {
-  if (!key) return null;
   try {
     return window.sessionStorage.getItem(key);
   } catch {
@@ -113,11 +112,8 @@ export default function PlotEditForm () {
     return <Container py='md'><Alert color='red'>Unable to check garden editing access. <Button onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
   }
   if (canEdit && garden.data) {
-    const prefix = `pocket-gardens:plot-edit:v1:${user.id}:`;
-    const storageKey = prefix + garden.data.id;
-    const legacyId = garden.data.legacyGardenId;
-    const previousKey = legacyId && legacyId !== garden.data.id ? prefix + legacyId : null;
-    return <GardenDetailsDraft key={`${storageKey}:${isStaff}`} plot={garden.data} routeId={plotId} storageKey={storageKey} previousKey={previousKey} />;
+    const storageKey = `pocket-gardens:plot-edit:v1:${user.id}:${garden.data.id}`;
+    return <GardenDetailsDraft key={`${user.id}:${plotId}:${isStaff}`} plot={garden.data} routeId={plotId} storageKey={storageKey} />;
   }
 
   const message = {
@@ -139,7 +135,7 @@ export default function PlotEditForm () {
   );
 }
 
-function GardenDetailsDraft ({ plot, routeId, storageKey, previousKey }) {
+function GardenDetailsDraft ({ plot, routeId, storageKey }) {
   const mutationKey = ['plot-edit', storageKey];
   const saves = useMutationState({
     filters: { mutationKey, exact: true },
@@ -152,10 +148,10 @@ function GardenDetailsDraft ({ plot, routeId, storageKey, previousKey }) {
 
   // A reopened editor may have read the garden before its previous save completed.
   const savedFields = priorSave?.status === 'success' ? priorSave.changes : {};
-  return <GardenDetailsFields plot={{ ...plot, ...savedFields }} routeId={routeId} storageKey={storageKey} previousKey={previousKey} mutationKey={mutationKey} />;
+  return <GardenDetailsFields plot={{ ...plot, ...savedFields }} routeId={routeId} storageKey={storageKey} mutationKey={mutationKey} />;
 }
 
-function GardenDetailsFields ({ plot, routeId, storageKey, previousKey, mutationKey }) {
+function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state, search } = useLocation();
@@ -183,12 +179,10 @@ function GardenDetailsFields ({ plot, routeId, storageKey, previousKey, mutation
     if (affected.length) setExpanded((opened) => [...new Set([...opened, ...affected.map(({ id }) => id)])]);
   }
   const [draft] = useState(() => {
-    const current = readDraft(storageKey);
-    const sourceKey = current === null ? previousKey : storageKey;
-    const snapshot = current ?? readDraft(previousKey);
+    const snapshot = readDraft(storageKey);
     const stored = parseDraft(snapshot);
     const changes = changedFields({ ...baseline, ...stored.changes }, baseline);
-    return { sourceKey, snapshot, baseline: stored.baseline, values: { ...baseline, ...changes } };
+    return { snapshot, baseline: stored.baseline, values: { ...baseline, ...changes } };
   });
   const [storageFailed, setStorageFailed] = useState(false);
   const persistDraft = useCallback((values) => {
@@ -198,9 +192,6 @@ function GardenDetailsFields ({ plot, routeId, storageKey, previousKey, mutation
         const original = Object.fromEntries(Object.keys(changes).map((field) => [field, draft.baseline[field] ?? baseline[field].trim()]));
         window.sessionStorage.setItem(storageKey, JSON.stringify({ changes, baseline: original }));
       } else window.sessionStorage.removeItem(storageKey);
-      if (draft.snapshot !== null && draft.sourceKey !== storageKey && readDraft(draft.sourceKey) === draft.snapshot) {
-        window.sessionStorage.removeItem(draft.sourceKey);
-      }
       setStorageFailed(false);
     } catch {
       setStorageFailed(true);
@@ -208,8 +199,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, previousKey, mutation
   }, [baseline, draft, storageKey]);
   useEffect(() => {
     // A lost response or another save may have already applied some of the draft.
-    if (draft.snapshot === null || readDraft(draft.sourceKey) !== draft.snapshot) return;
-    if (draft.sourceKey === storageKey || readDraft(storageKey) === null) persistDraft(draft.values);
+    if (draft.snapshot !== null && readDraft(storageKey) === draft.snapshot) persistDraft(draft.values);
   }, [draft, persistDraft, storageKey]);
   const form = useForm({
     initialValues: draft.values,

@@ -16,7 +16,7 @@ export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', '
 const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']);
 
 export const PlotSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.string().uuid(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -31,7 +31,6 @@ export const PlotSchema = z.strictObject({
 });
 
 export const PlotDetailSchema = PlotSchema.extend({
-  legacyGardenId: z.string().optional(),
   'Soil Type': z.string().optional(),
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
@@ -149,7 +148,6 @@ export function formatPlot (plot) {
   const latestVisit = plot.maintenanceRecords?.[0]?.date;
   return {
     ...formatPlotSummary(plot),
-    legacyGardenId: plot.airtableId ?? undefined,
     'Soil Type': plot.soilType ?? undefined,
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
@@ -240,10 +238,8 @@ export function isUuid (value) {
 export async function findPlotByPublicId (prisma, id, { select, include } = {}) {
   if (id.includes('\0')) return null;
   const options = select ? { select } : { include: include === undefined ? plotDetailInclude() : include };
-  const uuid = id.replace(/^pg_/, '');
-  if (isUuid(uuid)) {
-    const plot = await prisma.plot.findUnique({ where: { id: uuid }, ...options });
-    if (plot) return plot;
+  if (isUuid(id)) {
+    return prisma.plot.findUnique({ where: { id }, ...options });
   }
   return prisma.plot.findUnique({ where: { airtableId: id }, ...options });
 }

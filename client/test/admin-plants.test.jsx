@@ -15,6 +15,8 @@ afterEach(() => vi.restoreAllMocks());
 const POPPY_ID = 'a1111111-1111-4111-8111-111111111111';
 const LAVENDER_ID = 'a2222222-2222-4222-8222-222222222222';
 const SPARSE_ID = 'a3333333-3333-4333-8333-333333333333';
+const ALPHA_PLOT_ID = '11111111-1111-4111-8111-111111111111';
+const BETA_PLOT_ID = '22222222-2222-4222-8222-222222222222';
 
 function renderPlants (initialEntry = '/admin/plants') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -220,8 +222,8 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
         { id: 'p2', url: '/api/assets/plant_photos/p2/file/broken.jpg' },
       ],
       gardens: [
-        { plotId: 'recAlpha', name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active', state: 'current' },
-        { plotId: 'recBeta', name: null, streetAddress: null, stage: 'preparing', state: 'planned' },
+        { plotId: ALPHA_PLOT_ID, name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active', state: 'current' },
+        { plotId: BETA_PLOT_ID, name: null, streetAddress: null, stage: 'preparing', state: 'planned' },
       ],
     },
   });
@@ -240,12 +242,12 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
   expect(screen.getByText('Photo unavailable')).toBeTruthy();
 
   const alphaLink = screen.getByRole('link', { name: 'Alpha Garden' });
-  expect(alphaLink.getAttribute('href')).toBe('/plots/recAlpha?tab=plants');
+  expect(alphaLink.getAttribute('href')).toBe(`/plots/${ALPHA_PLOT_ID}?tab=plants`);
   expect(screen.getByText('Active')).toBeTruthy();
   expect(screen.getByText('Current')).toBeTruthy();
 
   const betaLink = screen.getByRole('link', { name: 'Pocket garden' });
-  expect(betaLink.getAttribute('href')).toBe('/plots/recBeta?tab=plants');
+  expect(betaLink.getAttribute('href')).toBe(`/plots/${BETA_PLOT_ID}?tab=plants`);
   expect(screen.getByText('Preparing')).toBeTruthy();
   expect(screen.getByText('Planned')).toBeTruthy();
 

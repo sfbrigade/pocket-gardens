@@ -111,6 +111,7 @@ test('/api/plots', async (t) => {
     assert.strictEqual(response.statusCode, StatusCodes.OK);
     const data = JSON.parse(response.payload);
     assert.strictEqual(data.id, alphaId);
+    assert.strictEqual(data.legacyGardenId, undefined);
     assert.strictEqual(data.stage, 'active');
     assert.strictEqual(data.Latitude, 37.78);
     assert.strictEqual(data.Photo, undefined);
@@ -125,7 +126,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('GET /:id returns 404 for malformed IDs', async () => {
-    for (const id of ['xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'recPlotAlpha%00']) {
+    for (const id of ['xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx', 'recPlotAlpha%00', `pg_${alphaId}`]) {
       const response = await app.inject({ url: `/api/plots/${id}` });
       assert.strictEqual(response.statusCode, StatusCodes.NOT_FOUND);
     }
@@ -214,6 +215,7 @@ test('/api/plots', async (t) => {
 
     const row = await prisma.plot.findUnique({ where: { id: data.id } });
     assert.strictEqual(data.id, row?.id);
+    assert.strictEqual(row.airtableId, null);
     assert.strictEqual(row.latitude, 37.77);
   });
 

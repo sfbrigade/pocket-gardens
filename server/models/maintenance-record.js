@@ -56,7 +56,6 @@ export const MaintenanceRecordSchema = z.strictObject({
   id: z.string().uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
-  gardenId: z.uuid().nullable(),
   version: z.number().int(),
   editedAt: z.iso.datetime().nullable(),
   date: DateSchema.nullable(),
@@ -111,7 +110,7 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 export const MaintenanceRecordListQuerySchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
   offset: z.coerce.number().int().nonnegative().optional(),
-  plotId: z.union([z.uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
+  plotId: z.union([z.string().uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
   volunteerId: z.string().uuid().optional(),
   from: DateSchema.optional(),
   to: DateSchema.optional(),
@@ -173,7 +172,6 @@ export function formatMaintenanceRecord (record) {
   return {
     id: record.id,
     observations: record.observations,
-    gardenId: record.plotId,
     credit: maintenanceCredit(record),
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
