@@ -567,7 +567,11 @@ test('map viewport interactions', async (t) => {
     });
     await interact(() => pin.click());
     await view.click('View garden details');
-    await waitFor(() => assert.equal(map.getZoom(), 17));
+    // Wait for the detail camera update itself; the single-pin search fit already uses zoom 17 with search padding.
+    await waitFor(() => {
+      assert.equal(map.getZoom(), 17);
+      assert.ok(map.getCenter().equals([plot.Latitude, plot.Longitude], 0.00002));
+    });
     await interact(() => map.setZoom(11, { animate: false }));
     await waitFor(() => assert.equal(map.getZoom(), 11));
 
@@ -580,8 +584,8 @@ test('map viewport interactions', async (t) => {
   await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
     desktopDetailMap(t);
     dom.window.sessionStorage.clear();
-    const alias = '11111111-1111-4111-8111-111111111111';
-    const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
+    const alias = 'recGarden';
+    const plot = { id: '11111111-1111-4111-8111-111111111111', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
     const reload = Promise.withResolvers();
     const get = t.mock.method(Api.plots, 'get', () => reload.promise);
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
@@ -603,6 +607,7 @@ test('map viewport interactions', async (t) => {
     await interact(() => reload.resolve({ data: plot }));
     await waitFor(() => assert.equal(map.getZoom(), 16));
     assert.ok(map.getCenter().equals(center, 0.00002));
+    assert.equal(dom.window.document.activeElement, view.button('Add an update'));
   });
 
   await t.test('batches viewport changes and reuses buffered coverage', async (t) => {

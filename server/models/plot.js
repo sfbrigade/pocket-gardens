@@ -16,7 +16,7 @@ export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', '
 const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']);
 
 export const PlotSchema = z.strictObject({
-  id: z.string(),
+  id: z.string().uuid(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -122,18 +122,13 @@ export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
 }
 
-/**
- * Format a Prisma Plot row for the public API.
- * `id` remains the Airtable record id for transition compatibility.
- * API-created plots use a synthetic `pg_<uuid>` airtableId.
- */
 export function formatPlotSummary (plot) {
   if (!plot) return plot;
   const createdTime = plot.createdAt instanceof Date
     ? plot.createdAt.toISOString()
     : (plot.createdTime || plot.createdAt);
   return {
-    id: plot.airtableId || plot.id,
+    id: plot.id,
     createdTime,
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
@@ -240,19 +235,13 @@ export function isUuid (value) {
   return typeof value === 'string' && UUID_RE.test(value);
 }
 
-/**
- * Look up a Plot by public id (Airtable record id or internal UUID).
- */
-export function findPlotByPublicId (prisma, id, { select, include } = {}) {
-  return prisma.plot.findFirst({
-    where: {
-      OR: [
-        { airtableId: id },
-        ...(isUuid(id) ? [{ id }] : []),
-      ],
-    },
-    ...(select ? { select } : { include: include === undefined ? plotDetailInclude() : include }),
-  });
+export async function findPlotByPublicId (prisma, id, { select, include } = {}) {
+  if (typeof id !== 'string' || !id || id.includes('\0')) return null;
+  const options = select ? { select } : { include: include === undefined ? plotDetailInclude() : include };
+  if (isUuid(id)) {
+    return prisma.plot.findUnique({ where: { id }, ...options });
+  }
+  return prisma.plot.findUnique({ where: { airtableId: id }, ...options });
 }
 
 /**

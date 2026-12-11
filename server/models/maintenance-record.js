@@ -56,7 +56,6 @@ export const MaintenanceRecordSchema = z.strictObject({
   id: z.string().uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
-  gardenId: z.string().nullable(),
   version: z.number().int(),
   editedAt: z.iso.datetime().nullable(),
   date: DateSchema.nullable(),
@@ -135,7 +134,6 @@ export const MAINTENANCE_RECORD_SELECT = {
   plotId: true,
   plot: {
     select: {
-      airtableId: true,
       name: true,
       streetAddress: true,
     },
@@ -174,7 +172,6 @@ export function formatMaintenanceRecord (record) {
   return {
     id: record.id,
     observations: record.observations,
-    gardenId: record.plot?.airtableId || null,
     credit: maintenanceCredit(record),
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,

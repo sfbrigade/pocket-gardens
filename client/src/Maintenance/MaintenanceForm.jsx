@@ -266,7 +266,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       },
     });
   }
-  if (editing && initialRecord.gardenId !== plotId) return <Container><Alert>This update is no longer available in this garden.</Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
+  if (editing && initialRecord.plotId !== plotId) return <Container><Alert>This update is no longer available in this garden.</Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
   if (editing && (deleted || recordUnavailable)) return <UnavailableMaintenanceUpdate updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} currentDraft={draft} />;
   if (deleted) return <Container>{refreshGuard}<Alert>This update is no longer available in this garden.</Alert><Button variant='light' onClick={discard}>Discard local draft</Button><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
   if (saved) {

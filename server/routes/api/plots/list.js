@@ -68,8 +68,8 @@ export default async function (fastify) {
     }
     const where = search ? searchWhere(search) : north === undefined ? {} : buildViewportWhere(request.query);
     const orderBy = search || sort === 'name'
-      ? [{ name: { sort: 'asc', nulls: 'last' } }, { airtableId: 'asc' }]
-      : { airtableId: 'asc' };
+      ? [{ name: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
+      : { id: 'asc' };
 
     const records = await fastify.prisma.plot.findMany({
       where,

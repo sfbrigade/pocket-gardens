@@ -185,6 +185,8 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(response.statusCode, 200);
     const data = JSON.parse(response.payload);
     assert.deepStrictEqual(data.map(({ id }) => id), [RECORD_ALPHA_ID]);
+    assert.strictEqual(data[0].plotId, PLOT_ALPHA_ID);
+    assert.strictEqual(data[0].gardenId, undefined);
     assert.deepStrictEqual(data[0].photos, []);
     assert.ok(data[0].credit);
     assert.ok(data[0].plants[0].name);

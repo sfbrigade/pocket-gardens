@@ -88,6 +88,7 @@ async function migrateTarget (target, apiKey, baseId) {
   const byAirtableId = new Map(airtableRecords.map((r) => [r.id, r]));
 
   let dbRows = await prisma[target.prismaModel].findMany({
+    ...(target.prismaModel === 'plot' && { where: { airtableId: { not: null } } }),
     select: {
       id: true,
       airtableId: true,
@@ -95,6 +96,10 @@ async function migrateTarget (target, apiKey, baseId) {
     },
     orderBy: { airtableId: 'asc' },
   });
+
+  if (target.prismaModel === 'plot') {
+    dbRows = dbRows.filter((row) => !row.airtableId.startsWith('pg_'));
+  }
 
   if (limit != null && Number.isFinite(limit)) {
     dbRows = dbRows.slice(0, limit);
