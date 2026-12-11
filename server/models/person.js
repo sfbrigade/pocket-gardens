@@ -10,6 +10,19 @@ const PersonResponseSchema = z.object({
   name: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
+  hasAccount: z.boolean(),
+  hasPendingInvite: z.boolean(),
+});
+
+const PersonAccountSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string(),
+});
+
+const PersonPendingInviteSchema = z.object({
+  id: z.string().uuid(),
+  email: z.string(),
+  createdAt: z.coerce.date(),
 });
 
 const AssignedPlotSchema = z.object({
@@ -22,6 +35,8 @@ const AssignedPlotSchema = z.object({
 const PersonDetailResponseSchema = PersonResponseSchema.extend({
   homeZipCode: z.string().nullable(),
   assignedPlots: z.array(AssignedPlotSchema),
+  account: PersonAccountSchema.nullable(),
+  pendingInvite: PersonPendingInviteSchema.nullable(),
 });
 
 class Person extends Base {

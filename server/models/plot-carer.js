@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { errorCodes } from 'fastify';
 import { z } from 'zod';
 
@@ -10,7 +9,7 @@ export async function createPlotCarers (tx, plotId, userIds = []) {
   if (!userIds.length) return;
   const users = await tx.user.findMany({
     where: { id: { in: userIds }, banned: false, emailVerified: true },
-    select: { id: true, firstName: true, lastName: true },
+    select: { id: true, firstName: true, lastName: true, email: true },
     orderBy: { id: 'asc' },
   });
   if (users.length !== userIds.length) {
@@ -24,7 +23,13 @@ export async function createPlotCarers (tx, plotId, userIds = []) {
     // volunteer's account from matching names or unverified contact details.
     const person = await tx.person.upsert({
       where: { userId: user.id },
-      create: { userId: user.id, airtableId: `pg_${crypto.randomUUID()}`, firstName: user.firstName, lastName: user.lastName },
+      create: {
+        userId: user.id,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+      },
       update: { userId: user.id },
     });
     assignments.push({ plotId, personId: person.id });

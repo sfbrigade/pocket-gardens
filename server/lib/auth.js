@@ -1,12 +1,13 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
-import { getCurrentAdapter } from '@better-auth/core/context';
+import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import User from '#models/user.js';
 import mailer from '#lib/mailer.js';
 import { magicRegistrationProfile, registrationMagicLink } from '#lib/auth-magic-registration.js';
+import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
 async function sendAuthEmail (email, template, locals) {
   if (process.env.SMTP_ENABLED !== 'true') {
@@ -19,17 +20,27 @@ async function sendAuthEmail (email, template, locals) {
   }
 }
 
-// Declaring the existing Invite table lets hooks update it on Better Auth's
-// transaction adapter. No invitation endpoints or credential writes are added.
+// Declaring the existing Invite and Person tables lets hooks update them on
+// Better Auth's transaction adapter without adding extra auth endpoints.
 const invitations = {
   id: 'invitations',
   schema: {
     invite: {
       fields: {
         email: { type: 'string' },
+        personId: { type: 'string', required: false },
         acceptedById: { type: 'string', required: false },
         acceptedAt: { type: 'date', required: false },
         revokedAt: { type: 'date', required: false },
+      },
+    },
+    person: {
+      fields: {
+        userId: { type: 'string', required: false },
+        firstName: { type: 'string', required: false },
+        lastName: { type: 'string', required: false },
+        name: { type: 'string', required: false },
+        email: { type: 'string', required: false },
       },
     },
   },
@@ -116,6 +127,18 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     },
     emailVerification: {
       sendVerificationEmail: ({ user, token, url }, request) => sendEmail(user, 'verification', appLink('verify-email', token, emailReturnDestination(url)), request),
+      async afterEmailVerification (user) {
+        const { adapter, logger } = await auth.$context;
+        try {
+          await runWithTransaction(adapter, async () => {
+            const tx = await getCurrentAdapter(adapter);
+            await resolvePersonForVerifiedUser(tx, user, { logger });
+          });
+        } catch (error) {
+          // Concurrent verification requests can race on creating/linking the same user's Person.
+          if (error?.code !== 'P2002' && error?.cause?.code !== 'P2002') throw error;
+        }
+      },
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
@@ -128,10 +151,14 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           throw new APIError('FORBIDDEN', { message: 'A valid invitation is required.' });
         }
         // Reject invalid invitations before Better Auth's duplicate-email response.
-        if (inviteId && !await prisma.invite.findFirst({
-          where: { id: inviteId, email: result.data.email.toLowerCase(), acceptedAt: null, revokedAt: null },
-        })) {
-          throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
+        if (inviteId) {
+          const invite = await prisma.invite.findFirst({
+            where: { id: inviteId, email: result.data.email.toLowerCase(), acceptedAt: null, revokedAt: null },
+            include: { person: { select: { id: true, userId: true } } },
+          });
+          if (!invite || invite.person?.userId) {
+            throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
+          }
         }
         return { context: { body: { ...ctx.body, name: `${firstName} ${lastName}` } } };
       }),
@@ -176,7 +203,9 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
               ],
               update: { acceptedAt: new Date(), acceptedById: account.userId },
             });
-            if (!invite) throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
+            if (!invite || !await isInvitePersonAvailable(adapter, invite)) {
+              throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
+            }
           },
         },
       },

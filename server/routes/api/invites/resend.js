@@ -23,12 +23,17 @@ export default async function (fastify, opts) {
       const { id } = request.params;
       let data = await fastify.prisma.invite.findUnique({
         where: { id },
+        include: {
+          person: {
+            select: { userId: true },
+          },
+        },
       });
       if (!data) {
         return reply.code(StatusCodes.NOT_FOUND).send();
       }
       const invite = new Invite(data);
-      if (!invite.isValid) {
+      if (!invite.isValid || data.person?.userId) {
         return reply.code(StatusCodes.GONE).send();
       }
       await invite.sendInviteEmail();

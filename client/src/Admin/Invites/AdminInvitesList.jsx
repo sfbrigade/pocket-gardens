@@ -42,6 +42,7 @@ function AdminInvitesList () {
         const response = await Api.invites.revoke(invite.id);
         if (response.status === 200) {
           queryClient.setQueryData(['invites', page], invites.filter((i) => i.id !== invite.id));
+          if (invite.personId) queryClient.invalidateQueries({ queryKey: ['people'] });
         }
       }
     });
@@ -122,6 +123,14 @@ function AdminInvitesList () {
                     <Anchor component='button' onClick={() => revoke(invite)}>
                       Revoke&nbsp;Invite
                     </Anchor>
+                    {invite.personId && (
+                      <>
+                        &nbsp;|&nbsp;
+                        <Anchor component={Link} to={`/admin/people/${invite.personId}`}>
+                          View&nbsp;Person
+                        </Anchor>
+                      </>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}

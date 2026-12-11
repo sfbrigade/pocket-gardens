@@ -38,11 +38,10 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     ('555740af-17e9-48a3-93b8-d5236dfd2c29', 'Existing', 'Admin', 'Existing.Admin@example.com', 'legacy-placeholder', true, NULL, 'avatar.jpg', '2025-01-01', '2025-01-02'),
     ('dab5dff3-360d-4dbb-98dd-1990dfb5c4c5', 'Existing', 'Member', 'member@example.com', 'unused-placeholder', false, '2025-02-01', NULL, '2025-01-01', '2025-02-01')
     RETURNING *`;
-  const invite = await prisma.invite.create({
-    data: {
-      firstName: 'Existing', email: member.email, createdById: admin.id, acceptedById: member.id, acceptedAt: new Date('2025-01-03'),
-    }
-  });
+  const [invite] = await prisma.$queryRaw`INSERT INTO "Invite"
+    ("firstName", email, "createdById", "acceptedById", "acceptedAt", "updatedAt")
+    VALUES ('Existing', ${member.email}, ${admin.id}::uuid, ${member.id}::uuid, ${new Date('2025-01-03')}, now())
+    RETURNING *`;
   const person = await prisma.person.create({ data: { airtableId: 'existing-person', userId: member.id, firstName: 'Existing' } });
   const [plot] = await prisma.$queryRaw`INSERT INTO "Plot"
     ("airtableId", "lastVolunteerId", "sethsNotes", "updatedAt")
@@ -51,7 +50,7 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   await prisma.plotAssignedVolunteer.create({ data: { plotId: plot.id, personId: person.id } });
   const record = await prisma.maintenanceRecord.create({ data: { airtableId: 'existing-visit', plotId: plot.id, volunteerId: person.id, activity: ['Watering'] } });
   const before = {
-    invite: await prisma.invite.findUnique({ where: { id: invite.id } }),
+    invite,
     person: await prisma.person.findUnique({ where: { id: person.id } }),
     plot,
     record: await prisma.maintenanceRecord.findUnique({ where: { id: record.id } }),
@@ -82,7 +81,10 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     assert.deepEqual(user.createdAt, old.createdAt);
     assert.deepEqual(user.updatedAt, old.updatedAt);
   }
-  assert.deepEqual(await prisma.invite.findUnique({ where: { id: invite.id } }), before.invite);
+  assert.deepEqual(await prisma.invite.findUnique({ where: { id: invite.id } }), {
+    ...before.invite,
+    personId: null,
+  });
   assert.deepEqual(await prisma.person.findUnique({ where: { id: person.id } }), before.person);
   const { sethsNotes, ...oldPlot } = before.plot;
   assert.deepEqual(await prisma.plot.findUnique({ where: { id: plot.id } }), {

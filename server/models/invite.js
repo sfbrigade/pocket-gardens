@@ -16,11 +16,13 @@ const InviteAttributesSchema = z.object({
     .optional(),
   email: z.string().email('Please enter a valid email address.'),
   message: z.string().optional(),
+  personId: z.string().uuid().optional(),
 });
 
 const InviteResponseSchema = InviteAttributesSchema.extend({
   lastName: InviteAttributesSchema.shape.lastName.nullable(),
   message: InviteAttributesSchema.shape.message.nullable(),
+  personId: z.string().uuid().nullable(),
   id: z.string().uuid(),
   updatedAt: z.coerce.date(),
   createdAt: z.coerce.date(),

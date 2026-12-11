@@ -2,6 +2,7 @@ import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context
 import { APIError, createAuthEndpoint, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { magicLink } from 'better-auth/plugins';
 import User from '#models/user.js';
+import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
 export function magicRegistrationProfile (user, source, ctx) {
   if (source.method !== 'magic-link') return user;
@@ -18,7 +19,7 @@ export function registrationMagicLink ({ sendMagicLink }) {
     if (!registration.inviteId) return;
     const adapter = await getCurrentAdapter(ctx.context.adapter);
     const invite = await adapter.findOne({ model: 'invite', where: inviteWhere(registration) });
-    if (!invite) throw invalidInvite();
+    if (!invite || !await isInvitePersonAvailable(adapter, invite)) throw invalidInvite();
   }
 
   function inviteWhere ({ inviteId, email }) {
@@ -99,6 +100,12 @@ export function registrationMagicLink ({ sendMagicLink }) {
               ctx.context.magicRegistrationCreated = true;
               return { data: { firstName, lastName, name: `${firstName} ${lastName}` } };
             }
+          },
+          update: {
+            before (data, ctx) {
+              if (ctx?.path !== '/magic-link/verify' || data.emailVerified !== true) return;
+              ctx.context.magicEmailVerified = true;
+            }
           }
         },
       }
@@ -136,14 +143,26 @@ export function registrationMagicLink ({ sendMagicLink }) {
           result = { error };
         }
         const registration = ctx.context.magicRegistration;
-        if (registration?.inviteId && ctx.context.magicRegistrationCreated) {
+        if (ctx.context.newSession?.user) {
           const adapter = await getCurrentAdapter(ctx.context.adapter);
-          const invite = await adapter.update({
-            model: 'invite',
-            where: inviteWhere(registration),
-            update: { acceptedAt: new Date(), acceptedById: ctx.context.newSession.user.id },
-          });
-          if (!invite) throw invalidInvite();
+          const verifiedUser = ctx.context.newSession.user;
+          let invitePersonId = null;
+          if (registration?.inviteId && ctx.context.magicRegistrationCreated) {
+            const invite = await adapter.update({
+              model: 'invite',
+              where: inviteWhere(registration),
+              update: { acceptedAt: new Date(), acceptedById: verifiedUser.id },
+            });
+            if (!invite) throw invalidInvite();
+            invitePersonId = invite.personId ?? null;
+          }
+          if (ctx.context.magicRegistrationCreated || ctx.context.magicEmailVerified) {
+            const linking = await resolvePersonForVerifiedUser(adapter, verifiedUser, {
+              invitePersonId,
+              logger: ctx.context.logger,
+            });
+            if (invitePersonId && linking.outcome === 'conflict') throw invalidInvite();
+          }
         }
         return result;
       });

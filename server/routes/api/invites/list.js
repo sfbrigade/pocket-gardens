@@ -26,6 +26,10 @@ export default async function (fastify, opts) {
       where: {
         acceptedAt: null,
         revokedAt: null,
+        OR: [
+          { personId: null },
+          { person: { userId: null } },
+        ],
       },
       orderBy: [
         { createdAt: 'desc' },
