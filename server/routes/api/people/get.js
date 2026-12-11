@@ -31,6 +31,27 @@ export default async function (fastify, opts) {
               code: true,
             },
           },
+          user: {
+            select: {
+              id: true,
+              email: true,
+              firstName: true,
+              lastName: true,
+              role: true,
+              emailVerified: true,
+              banned: true,
+            },
+          },
+          invites: {
+            where: { acceptedAt: null, revokedAt: null },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              email: true,
+              createdAt: true,
+            },
+          },
           assignedPlots: {
             select: {
               plot: {
@@ -50,6 +71,8 @@ export default async function (fastify, opts) {
         return reply.code(StatusCodes.NOT_FOUND).send();
       }
 
+      const pendingInvite = data.user ? null : (data.invites[0] ?? null);
+
       reply.send({
         id: data.id,
         firstName: data.firstName,
@@ -57,7 +80,11 @@ export default async function (fastify, opts) {
         name: data.name,
         email: data.email,
         phone: data.phone,
+        hasAccount: Boolean(data.user),
+        hasPendingInvite: Boolean(pendingInvite),
         homeZipCode: data.homeZip?.code ?? null,
+        account: data.user ?? null,
+        pendingInvite,
         assignedPlots: data.assignedPlots.map(({ plot }) => ({
           id: plot.id,
           name: plot.name,

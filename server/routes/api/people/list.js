@@ -28,6 +28,13 @@ export default async function (fastify, opts) {
         page,
         perPage,
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }],
+        include: {
+          invites: {
+            where: { acceptedAt: null, revokedAt: null },
+            select: { id: true },
+            take: 1,
+          },
+        },
       };
 
       if (search) {
@@ -45,7 +52,16 @@ export default async function (fastify, opts) {
       const { records, total } = await fastify.prisma.person.paginate(options);
       reply
         .setPaginationHeaders(page, perPage, total)
-        .send(records.map((data) => new Person(data)));
+        .send(records.map((data) => ({
+          id: data.id,
+          firstName: data.firstName,
+          lastName: data.lastName,
+          name: data.name,
+          email: data.email,
+          phone: data.phone,
+          hasAccount: Boolean(data.userId),
+          hasPendingInvite: !data.userId && data.invites.length > 0,
+        })));
     }
   );
 }
