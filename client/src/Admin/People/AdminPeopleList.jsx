@@ -63,19 +63,20 @@ function AdminPeopleList () {
                 <Table.Th>Last name</Table.Th>
                 <Table.Th>Email</Table.Th>
                 <Table.Th>Phone</Table.Th>
+                <Table.Th>Account</Table.Th>
                 <Table.Th>Actions</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
               {isLoading &&
                 <Table.Tr>
-                  <Table.Td colSpan={5}>
+                  <Table.Td colSpan={6}>
                     <Group justify='center' py='lg'><Loader /></Group>
                   </Table.Td>
                 </Table.Tr>}
               {!isLoading && people?.length === 0 &&
                 <Table.Tr>
-                  <Table.Td colSpan={5}>
+                  <Table.Td colSpan={6}>
                     No people found.
                   </Table.Td>
                 </Table.Tr>}
@@ -91,6 +92,7 @@ function AdminPeopleList () {
                     )}
                   </Table.Td>
                   <Table.Td>{person.phone}</Table.Td>
+                  <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
                   <Table.Td>
                     <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
                   </Table.Td>

@@ -121,7 +121,12 @@ const Api = {
       return instance.get('/api/invites', { params: { page } });
     },
     create (data) {
-      return instance.post('/api/invites', data).catch(handleError);
+      return instance.post('/api/invites', data).catch((error) => {
+        if (error.response?.data?.message && [StatusCodes.CONFLICT, StatusCodes.NOT_FOUND].includes(error.response.status)) {
+          throw { _form: error.response.data.message };
+        }
+        return handleError(error);
+      });
     },
     get (id) {
       return instance.get(`/api/invites/${id}`);

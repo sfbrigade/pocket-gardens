@@ -122,6 +122,14 @@ function AdminInvitesList () {
                     <Anchor component='button' onClick={() => revoke(invite)}>
                       Revoke&nbsp;Invite
                     </Anchor>
+                    {invite.personId && (
+                      <>
+                        &nbsp;|&nbsp;
+                        <Anchor component={Link} to={`/admin/people/${invite.personId}`}>
+                          View&nbsp;Person
+                        </Anchor>
+                      </>
+                    )}
                   </Table.Td>
                 </Table.Tr>
               ))}

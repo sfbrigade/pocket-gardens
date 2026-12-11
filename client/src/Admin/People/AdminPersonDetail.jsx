@@ -70,6 +70,32 @@ function AdminPersonDetail () {
         <Text>Phone: {person.phone || 'Not provided'}</Text>
         <Text>Home ZIP Code: {person.homeZipCode || 'Not provided'}</Text>
 
+        <Title order={2} mt='lg' mb='sm'>Account</Title>
+        {person.account && (
+          <Group>
+            <Text>Linked account: {person.account.email}</Text>
+            <Anchor component={Link} to={`/admin/users/${person.account.id}`}>View Account</Anchor>
+          </Group>
+        )}
+        {!person.account && person.pendingInvite && (
+          <Group>
+            <Text>Invitation pending for {person.pendingInvite.email}</Text>
+            <Anchor component={Link} to='/admin/invites'>Manage Invites</Anchor>
+          </Group>
+        )}
+        {!person.account && !person.pendingInvite && (
+          <Group>
+            <Text>No linked account.</Text>
+            <Button
+              component={Link}
+              to={`/admin/invites/new?personId=${encodeURIComponent(person.id)}`}
+              variant='default'
+            >
+              Invite to create account
+            </Button>
+          </Group>
+        )}
+
         <Title order={2} mt='lg' mb='sm'>Assigned Plots</Title>
 
         <Table.ScrollContainer>
