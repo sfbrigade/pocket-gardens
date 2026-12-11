@@ -44,8 +44,36 @@ including existing users without a role change. The [plot API guide](../server/R
 covers editing permissions and note visibility.
 
 Carer assignment requires an administrator and a verified, unbanned assignee.
-Accounts and Person records remain separate. Existing links are preserved, and
-matching names or emails do not claim imported Person records.
+Accounts and Person records remain separate. Carer assignment itself only reuses
+an account's existing `Person.userId` link and never guesses from names or
+contact fields.
+
+## Connecting accounts to existing people
+
+Person records (including Airtable-imported volunteers with existing plot
+assignments and participation history) connect to platform accounts only after
+email ownership is verified (`emailVerified: true`):
+
+- **Explicit person-bound invitations**: Administrators can invite an existing
+  unlinked Person from **Admin → People → Person Detail**, storing
+  `Invite.personId`. Once the invitee confirms their email (via magic link or
+  password verification), the new account links directly to that Person without
+  creating a duplicate, backfilling `Person.email` only when it was empty.
+  Invitations targeting a Person who has since been linked are rejected.
+- **Verified exact email match**: On magic-link confirmation or email
+  verification without an explicit `Invite.personId`, the server performs a
+  case-insensitive lookup on `Person.email` (`CITEXT`). If exactly one unlinked
+  Person matches, the account links to it automatically while preserving all
+  imported fields, plot assignments, and maintenance history.
+- **New people**: If no existing Person matches, a new app-owned Person record
+  is created with `airtableId: null` and linked to the account.
+- **Ambiguous or conflicting matches**: If multiple Person records share the
+  same email, or the matched Person is already linked to another account, the
+  system does not silently link and does not create a duplicate Person; the
+  account remains usable and unlinked for safe manual resolution.
+- Unverified password signups never claim or create a Person record until email
+  verification completes (or the mailbox owner proves ownership with a magic
+  link).
 
 Create the first administrator with the [bootstrap script](../README.md#one-time-setup).
 For subsequent administrators, invite a user, wait for email verification, then use
