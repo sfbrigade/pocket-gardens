@@ -26,9 +26,6 @@ export async function isInvitePersonAvailable (adapter, invite) {
 }
 
 async function claimCandidate (adapter, candidate, user, { outcome, backfillEmail = false, logger } = {}) {
-  if (candidate.userId === user.id) {
-    return { outcome: 'already_linked', personId: candidate.id };
-  }
   if (candidate.userId !== null) {
     logger?.warn?.('Skipped automatic person linking because matching person is already linked.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
     return { outcome: 'conflict', personId: null };

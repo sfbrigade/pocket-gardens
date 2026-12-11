@@ -37,7 +37,6 @@ const invitations = {
     person: {
       fields: {
         userId: { type: 'string', required: false },
-        airtableId: { type: 'string', required: false },
         firstName: { type: 'string', required: false },
         lastName: { type: 'string', required: false },
         name: { type: 'string', required: false },
@@ -137,7 +136,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           });
         } catch (error) {
           // Concurrent verification requests can race on creating/linking the same user's Person.
-          if (error?.code !== 'P2002') throw error;
+          if (error?.code !== 'P2002' && error?.cause?.code !== 'P2002') throw error;
         }
       },
     },
@@ -157,7 +156,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
             where: { id: inviteId, email: result.data.email.toLowerCase(), acceptedAt: null, revokedAt: null },
             include: { person: { select: { id: true, userId: true } } },
           });
-          if (!invite || (invite.personId && (!invite.person || invite.person.userId !== null))) {
+          if (!invite || invite.person?.userId) {
             throw new APIError('BAD_REQUEST', { message: 'Invitation is invalid or no longer available.' });
           }
         }
