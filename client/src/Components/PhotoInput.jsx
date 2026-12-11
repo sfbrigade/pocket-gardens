@@ -39,7 +39,8 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
                 return statuses.map((s) => (
                   <Box
                     key={s.id}
-                    className={s.status === 'pending' || s.status === 'uploading' ? `${classes.preview} ${classes['preview--uploading']}` : classes.preview}
+                    className={classes.preview}
+                    mod={{ uploading: s.status === 'pending' || s.status === 'uploading' }}
                   >
                     <Image src={s.file.preview} alt='' />
                     <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />
