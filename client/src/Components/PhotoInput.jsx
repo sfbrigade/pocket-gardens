@@ -1,6 +1,5 @@
 import { Box, Button, CloseButton, Image, Input, Loader, Text } from '@mantine/core';
 import { useUncontrolled } from '@mantine/hooks';
-import classNames from 'classnames';
 
 import DropzoneUploader from './DropzoneUploader';
 import classes from './PhotoInput.module.css';
@@ -40,9 +39,7 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
                 return statuses.map((s) => (
                   <Box
                     key={s.id}
-                    className={classNames(classes.preview, {
-                      [classes['preview--uploading']]: s.status === 'pending' || s.status === 'uploading',
-                    })}
+                    className={s.status === 'pending' || s.status === 'uploading' ? `${classes.preview} ${classes['preview--uploading']}` : classes.preview}
                   >
                     <Image src={s.file.preview} alt='' />
                     <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />

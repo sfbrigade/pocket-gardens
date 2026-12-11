@@ -1,8 +1,4 @@
-/* eslint-disable no-throw-literal */
-
 import axios from 'axios';
-import { StatusCodes } from 'http-status-codes';
-import { capitalize } from 'inflection';
 import { authPath } from './LoginDestination.js';
 import { authClient } from './auth-client.js';
 
@@ -15,7 +11,7 @@ const instance = axios.create({
 instance.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === StatusCodes.UNAUTHORIZED && !error.config?.url?.startsWith('/api/auth/') && typeof window !== 'undefined') {
+    if (error.response?.status === 401 && !error.config?.url?.startsWith('/api/auth/') && typeof window !== 'undefined') {
       window.location = authPath('/login', window.location);
     }
     return Promise.reject(error);
@@ -42,16 +38,25 @@ function calculateLastPage (response, page) {
   let newLastPage = page;
   if (linkHeader?.last) {
     const match = linkHeader.last.match(/page=(\d+)/);
-    newLastPage = parseInt(match[1], 10);
+    if (match) newLastPage = parseInt(match[1], 10);
   } else if (linkHeader?.next) {
     newLastPage = page + 1;
   }
   return newLastPage;
 }
 
+function capitalize (value) {
+  return value ? value[0].toUpperCase() + value.slice(1).toLowerCase() : '';
+}
+
+function formError (errors) {
+  const message = errors._form || Object.values(errors)[0] || 'Request failed';
+  return Object.assign(new Error(message), errors);
+}
+
 function handleError (error) {
   const errors = {};
-  if (error.response?.status === StatusCodes.UNPROCESSABLE_ENTITY) {
+  if (error.response?.status === 422 && Array.isArray(error.response.data?.errors)) {
     for (const err of error.response.data.errors) {
       errors[err.path] ||= new Set();
       errors[err.path].add(err.message);
@@ -62,17 +67,17 @@ function handleError (error) {
   } else {
     errors._form = error.message;
   }
-  throw errors;
+  throw formError(errors);
 }
 
 function handleAuthError (error) {
   const code = error.code;
-  if (code === 'INVALID_EMAIL_OR_PASSWORD') throw { _form: 'Invalid email and/or password.' };
-  if (code === 'EMAIL_NOT_VERIFIED') throw { _form: 'Please verify your email before logging in.', _code: code };
-  if (code === 'BANNED_USER') throw { _form: 'Your account has been deactivated.' };
-  if (code === 'INVALID_TOKEN' || code === 'TOKEN_EXPIRED') throw { _form: 'This link is invalid or has expired. Please request a new one.' };
-  if (error.status === StatusCodes.TOO_MANY_REQUESTS) throw { _form: 'Too many attempts. Please try again in a few minutes.' };
-  throw { _form: error.message };
+  if (code === 'INVALID_EMAIL_OR_PASSWORD') throw formError({ _form: 'Invalid email and/or password.' });
+  if (code === 'EMAIL_NOT_VERIFIED') throw formError({ _form: 'Please verify your email before logging in.', _code: code });
+  if (code === 'BANNED_USER') throw formError({ _form: 'Your account has been deactivated.' });
+  if (code === 'INVALID_TOKEN' || code === 'TOKEN_EXPIRED') throw formError({ _form: 'This link is invalid or has expired. Please request a new one.' });
+  if (error.status === 429) throw formError({ _form: 'Too many attempts. Please try again in a few minutes.' });
+  throw formError({ _form: error.message });
 }
 
 async function authResult (request) {
@@ -83,7 +88,6 @@ async function authResult (request) {
 
 const Api = {
   calculateLastPage,
-  parseLinkHeader,
   assets: {
     create (data, signal) {
       return instance.post('/api/assets', data, { signal });
@@ -122,8 +126,8 @@ const Api = {
     },
     create (data) {
       return instance.post('/api/invites', data).catch((error) => {
-        if (error.response?.data?.message && [StatusCodes.CONFLICT, StatusCodes.NOT_FOUND].includes(error.response.status)) {
-          throw { _form: error.response.data.message };
+        if (error.response?.data?.message && [409, 404].includes(error.response.status)) {
+          throw formError({ _form: error.response.data.message });
         }
         return handleError(error);
       });
@@ -153,7 +157,7 @@ const Api = {
     remove (id, version) {
       return instance.delete(`/api/maintenance-records/${id}`, {
         data: { version },
-        validateStatus: (status) => (status >= 200 && status < 300) || status === StatusCodes.NOT_FOUND,
+        validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
       });
     },
     update (id, data) {
@@ -198,9 +202,8 @@ const Api = {
     },
     getSubmission (id) {
       return instance.get(`/api/plots/submissions/${encodeURIComponent(id)}`).catch((error) => {
-        if (error.response?.status === StatusCodes.NOT_FOUND) {
-          const message = 'No saved garden was found for this draft. Re-enter the staff note or continue without it.';
-          throw Object.assign(new Error(message), { _form: message });
+        if (error.response?.status === 404) {
+          throw formError({ _form: 'No saved garden was found for this draft. Re-enter the staff note or continue without it.' });
         }
         return handleError(error);
       });
@@ -210,8 +213,8 @@ const Api = {
     },
     create (data) {
       return instance.post('/api/plots', data).catch((error) => {
-        if (error.response?.status === StatusCodes.CONFLICT) {
-          throw { _form: error.response.data.message, plotId: error.response.data.plotId };
+        if (error.response?.status === 409) {
+          throw formError({ _form: error.response.data.message, plotId: error.response.data.plotId });
         }
         return handleError(error);
       });

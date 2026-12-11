@@ -3,7 +3,6 @@ import { Link, useLocation } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { DateTime } from 'luxon';
 import { Head } from '@unhead/react';
 
 import Api from '../../Api';
@@ -114,7 +113,7 @@ function AdminInvitesList () {
                   <Table.Td>
                     <Anchor href={`mailto:${invite.email}`}>{invite.email}</Anchor>
                   </Table.Td>
-                  <Table.Td>{DateTime.fromISO(invite.updatedAt).toLocaleString()}</Table.Td>
+                  <Table.Td>{new Date(invite.updatedAt).toLocaleDateString()}</Table.Td>
                   <Table.Td>
                     <Anchor component='button' onClick={() => resend(invite)}>
                       Resend&nbsp;Invite
