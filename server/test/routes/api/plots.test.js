@@ -111,7 +111,7 @@ test('/api/plots', async (t) => {
     assert.strictEqual(response.statusCode, StatusCodes.OK);
     const data = JSON.parse(response.payload);
     assert.strictEqual(data.id, alphaId);
-    assert.strictEqual(data.legacyGardenId, undefined);
+    assert.strictEqual(data.airtableId, undefined);
     assert.strictEqual(data.stage, 'active');
     assert.strictEqual(data.Latitude, 37.78);
     assert.strictEqual(data.Photo, undefined);

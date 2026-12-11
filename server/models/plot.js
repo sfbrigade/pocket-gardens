@@ -236,7 +236,7 @@ export function isUuid (value) {
 }
 
 export async function findPlotByPublicId (prisma, id, { select, include } = {}) {
-  if (id.includes('\0')) return null;
+  if (typeof id !== 'string' || !id || id.includes('\0')) return null;
   const options = select ? { select } : { include: include === undefined ? plotDetailInclude() : include };
   if (isUuid(id)) {
     return prisma.plot.findUnique({ where: { id }, ...options });

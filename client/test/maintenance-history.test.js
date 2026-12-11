@@ -106,7 +106,7 @@ test('garden history loads on the History tab and preserves the selected garden'
   });
 
   await t.test('an archived garden links back to its original save attempt', async (t) => {
-    const plot = { id: '11111111-1111-4111-8111-111111111111', stage: 'archived', plants: [] };
+    const plot = { id: 'recPlotArchived', stage: 'archived', plants: [] };
     const draft = { ...newMaintenanceDraft('2026-11-15'), notes: 'A visit before the garden closed' };
     const attempt = { submissionId: draft.submissionId, plotId: plot.id, date: draft.date, notes: draft.notes };
     t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
