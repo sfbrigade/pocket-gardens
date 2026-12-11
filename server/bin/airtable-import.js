@@ -29,9 +29,9 @@ import {
 } from '#lib/airtable-photos.js';
 import {
   parseAirtableDate,
+  parseAirtablePersonName,
   parseMapCoordinates,
 } from '#lib/airtable-schema.js';
-import { normalizePersonNameFields } from '#models/person.js';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -290,7 +290,7 @@ async function main () {
   }, idMaps.zipCode);
 
   await upsertMany('Person', fetched.people, async (rec) => {
-    const { firstName, lastName } = normalizePersonNameFields({
+    const { firstName, lastName } = parseAirtablePersonName({
       firstName: stringifyMaybe(rec.fields['First Name']),
       lastName: stringifyMaybe(rec.fields['Last Name']),
       name: stringifyMaybe(rec.fields.Name),

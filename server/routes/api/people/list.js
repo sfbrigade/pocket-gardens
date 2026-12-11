@@ -37,10 +37,10 @@ export default async function (fastify, opts) {
         },
       };
 
-      const terms = search?.trim().split(/\s+/).filter(Boolean) ?? [];
-      if (terms.length > 0) {
+      const trimmedSearch = search?.trim();
+      if (trimmedSearch) {
         options.where = {
-          AND: terms.map((term) => ({
+          AND: trimmedSearch.split(/\s+/).map((term) => ({
             OR: [
               { firstName: { contains: term, mode: 'insensitive' } },
               { lastName: { contains: term, mode: 'insensitive' } },

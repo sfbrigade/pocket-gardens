@@ -81,7 +81,7 @@ function AdminPeopleList () {
                 </Table.Tr>}
               {!isLoading && people?.map((person) => (
                 <Table.Tr key={person.id}>
-                  <Table.Td>{[person.firstName, person.lastName].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
+                  <Table.Td>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
                   <Table.Td>
                     {person.email && (
                       <Anchor href={`mailto:${person.email}`}>

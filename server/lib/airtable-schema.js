@@ -31,3 +31,29 @@ export function parseAirtableDate (value) {
   }
   return null;
 }
+
+function cleanName (value) {
+  if (typeof value !== 'string') return null;
+  return value.trim().replace(/\s+/g, ' ') || null;
+}
+
+export function parseAirtablePersonName ({ firstName, lastName, name } = {}) {
+  const fn = cleanName(firstName);
+  const ln = cleanName(lastName);
+  const fullName = cleanName(name);
+
+  if (fn && ln) return { firstName: fn, lastName: ln };
+  if (fn && fullName && fullName.slice(0, fn.length + 1).toLowerCase() === `${fn.toLowerCase()} `) {
+    return { firstName: fn, lastName: fullName.slice(fn.length + 1) };
+  }
+  if (ln && fullName && fullName.slice(-(ln.length + 1)).toLowerCase() === ` ${ln.toLowerCase()}`) {
+    return { firstName: fullName.slice(0, -(ln.length + 1)), lastName: ln };
+  }
+  if (!fn && !ln && fullName) {
+    const spaceIndex = fullName.indexOf(' ');
+    return spaceIndex > 0
+      ? { firstName: fullName.slice(0, spaceIndex), lastName: fullName.slice(spaceIndex + 1) }
+      : { firstName: fullName, lastName: null };
+  }
+  return { firstName: fn, lastName: ln };
+}

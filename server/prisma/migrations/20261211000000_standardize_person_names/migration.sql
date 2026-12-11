@@ -3,8 +3,8 @@ BEGIN;
 WITH normalized AS (
   SELECT
     id,
-    NULLIF(btrim("firstName"), '') AS fn,
-    NULLIF(btrim("lastName"), '') AS ln,
+    NULLIF(btrim(regexp_replace(COALESCE("firstName", ''), '\s+', ' ', 'g')), '') AS fn,
+    NULLIF(btrim(regexp_replace(COALESCE("lastName", ''), '\s+', ' ', 'g')), '') AS ln,
     NULLIF(btrim(regexp_replace(COALESCE("name", ''), '\s+', ' ', 'g')), '') AS full_name
   FROM "Person"
 )
