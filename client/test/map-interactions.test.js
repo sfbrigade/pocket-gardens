@@ -567,7 +567,11 @@ test('map viewport interactions', async (t) => {
     });
     await interact(() => pin.click());
     await view.click('View garden details');
-    await waitFor(() => assert.equal(map.getZoom(), 17));
+    // Wait for the detail camera update itself; the single-pin search fit already uses zoom 17 with search padding.
+    await waitFor(() => {
+      assert.equal(map.getZoom(), 17);
+      assert.ok(map.getCenter().equals([plot.Latitude, plot.Longitude], 0.00002));
+    });
     await interact(() => map.setZoom(11, { animate: false }));
     await waitFor(() => assert.equal(map.getZoom(), 11));
 
