@@ -54,7 +54,6 @@ it('navigates from an unlinked email-less Person Detail to a prefilled person-bo
     id: 'a3cfa407-ab0d-44ed-b347-3baea0da9ce1',
     firstName: 'Alex',
     lastName: 'Jones',
-    name: 'Alex Jones',
     email: null,
     phone: '(415) 555-0100',
     homeZipCode: null,
@@ -102,7 +101,6 @@ it('shows linked account details on Person Detail and blocks inviting an already
     id: '6dfa9e71-ed3b-43f6-960d-6d03428e560c',
     firstName: 'Seth',
     lastName: 'Thomas',
-    name: 'Seth Thomas',
     email: 'seth@example.com',
     phone: '415-555-0101',
     homeZipCode: '94110',
@@ -131,7 +129,6 @@ it('prevents submitting a person-bound invite when the person already has a link
     id: '6dfa9e71-ed3b-43f6-960d-6d03428e560c',
     firstName: 'Seth',
     lastName: 'Thomas',
-    name: 'Seth Thomas',
     email: 'seth@example.com',
     account: { id: 'u-1', email: 'seth@example.com' },
   };
@@ -141,4 +138,29 @@ it('prevents submitting a person-bound invite when the person already has a link
 
   expect(await screen.findByText(/This person already has a linked account/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
+});
+
+it('falls back to default labels for an unnamed person on detail and invite pages', async () => {
+  const unnamed = {
+    id: '7dfa9e71-ed3b-43f6-960d-6d03428e560c',
+    firstName: null,
+    lastName: null,
+    email: null,
+    phone: null,
+    homeZipCode: null,
+    hasAccount: false,
+    hasPendingInvite: false,
+    account: null,
+    pendingInvite: null,
+    assignedPlots: [],
+  };
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: unnamed });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  const { user } = renderAdmin(`/admin/people/${unnamed.id}`);
+
+  expect(await screen.findByRole('heading', { name: 'Unnamed Person' })).toBeTruthy();
+  await user.click(screen.getByRole('link', { name: 'Invite to create account' }));
+  expect(await screen.findByText(/Inviting existing person/)).toBeTruthy();
+  expect(screen.getByText('this person')).toBeTruthy();
 });

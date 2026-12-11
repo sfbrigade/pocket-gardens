@@ -59,7 +59,7 @@ it('keeps pagination with the displayed People results when an earlier search fi
   await user.clear(search);
   await user.type(search, 'Alice Smith');
   await user.click(screen.getByRole('button', { name: 'Search', exact: true }));
-  await screen.findByRole('cell', { name: 'Alice' });
+  await screen.findByRole('cell', { name: 'Alice Smith' });
 
   await act(async () => {
     earlierSearch.resolve({
@@ -69,8 +69,8 @@ it('keeps pagination with the displayed People results when an earlier search fi
   });
 
   expect(queryClient.getQueryState(['people', 1, 'Smith'])?.status).toBe('success');
-  expect(screen.getByRole('cell', { name: 'Alice' })).toBeTruthy();
-  expect(screen.queryByRole('cell', { name: 'Bob' })).toBeNull();
+  expect(screen.getByRole('cell', { name: 'Alice Smith' })).toBeTruthy();
+  expect(screen.queryByRole('cell', { name: 'Bob Smith' })).toBeNull();
   expect(screen.getByRole('link', { name: '1' }).getAttribute('href')).toBe('/admin/people?search=Alice+Smith&page=1');
   expect(screen.queryByRole('link', { name: '4' })).toBeNull();
 });
@@ -89,8 +89,8 @@ it('restores the submitted search and results on browser Back and Forward', asyn
     return waitFor(() => {
       expect(view.path).toBe(term ? `/admin/people?search=${term}&page=1` : initialPath);
       expect(search.value).toBe(term);
-      const visiblePeople = [alice, bob].filter(({ firstName }) =>
-        screen.queryByRole('cell', { name: firstName })
+      const visiblePeople = [alice, bob].filter(({ firstName, lastName }) =>
+        screen.queryByRole('cell', { name: `${firstName} ${lastName}` })
       );
       expect(visiblePeople).toEqual(peopleBySearch[term]);
     });
@@ -193,7 +193,7 @@ it('returns to the unfiltered list from a direct participation history link', as
   await screen.findByText('Page 2');
   expect(history).toHaveBeenCalledWith({ volunteerId: 'alice', offset: 25, pageSize: 25 }, expect.anything());
   await view.user.click(screen.getByRole('link', { name: 'Back to People' }));
-  await screen.findByRole('cell', { name: 'Alice' });
+  await screen.findByRole('cell', { name: 'Alice Smith' });
   expect(view.path).toBe('/admin/people');
   expect(screen.getByRole('textbox', { name: 'Search people' }).value).toBe('');
   expect(index).toHaveBeenCalledWith(1, '');
@@ -209,6 +209,22 @@ it('preserves list context in the return link when the person fails to load', as
   await view.user.click(await screen.findByRole('link', { name: 'View Person' }));
   await screen.findByText('Unable to load person.');
   await view.user.click(screen.getByRole('link', { name: 'Back to People' }));
-  await screen.findByRole('cell', { name: 'Alice' });
+  await screen.findByRole('cell', { name: 'Alice Smith' });
   expect(view.path).toBe(listPath);
+});
+
+it('renders joined names, single names, and fallback text for unnamed people', async () => {
+  vi.spyOn(Api.people, 'index').mockResolvedValue({
+    data: [
+      { id: 'p1', firstName: 'Community', lastName: 'Volunteer', email: null, phone: null, hasAccount: false, hasPendingInvite: false },
+      { id: 'p2', firstName: 'Madonna', lastName: null, email: null, phone: null, hasAccount: false, hasPendingInvite: false },
+      { id: 'p3', firstName: null, lastName: null, email: 'mystery@example.com', phone: null, hasAccount: false, hasPendingInvite: false },
+    ],
+  });
+
+  renderPeople('/admin/people');
+
+  expect(await screen.findByRole('cell', { name: 'Community Volunteer' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'Madonna' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: 'Unnamed Person' })).toBeTruthy();
 });

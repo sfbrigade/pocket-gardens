@@ -59,8 +59,7 @@ function AdminPeopleList () {
           <Table striped highlightOnHover>
             <Table.Thead>
               <Table.Tr>
-                <Table.Th>First name</Table.Th>
-                <Table.Th>Last name</Table.Th>
+                <Table.Th>Name</Table.Th>
                 <Table.Th>Email</Table.Th>
                 <Table.Th>Phone</Table.Th>
                 <Table.Th>Account</Table.Th>
@@ -70,20 +69,19 @@ function AdminPeopleList () {
             <Table.Tbody>
               {isLoading &&
                 <Table.Tr>
-                  <Table.Td colSpan={6}>
+                  <Table.Td colSpan={5}>
                     <Group justify='center' py='lg'><Loader /></Group>
                   </Table.Td>
                 </Table.Tr>}
               {!isLoading && people?.length === 0 &&
                 <Table.Tr>
-                  <Table.Td colSpan={6}>
+                  <Table.Td colSpan={5}>
                     No people found.
                   </Table.Td>
                 </Table.Tr>}
               {!isLoading && people?.map((person) => (
                 <Table.Tr key={person.id}>
-                  <Table.Td>{person.firstName}</Table.Td>
-                  <Table.Td>{person.lastName}</Table.Td>
+                  <Table.Td>{[person.firstName, person.lastName].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
                   <Table.Td>
                     {person.email && (
                       <Anchor href={`mailto:${person.email}`}>
