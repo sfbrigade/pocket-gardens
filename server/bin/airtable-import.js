@@ -294,7 +294,7 @@ async function main () {
       firstName: stringifyMaybe(rec.fields['First Name']),
       lastName: stringifyMaybe(rec.fields['Last Name']),
       name: stringifyMaybe(rec.fields.Name),
-      email: stringifyMaybe(rec.fields.Email),
+      email: stringifyMaybe(rec.fields.Email)?.trim() || null,
       phone: stringifyMaybe(rec.fields.Phone),
       createdAt: new Date(rec.createdTime),
     };
