@@ -29,6 +29,7 @@ import {
 } from '#lib/airtable-photos.js';
 import {
   parseAirtableDate,
+  parseAirtablePersonName,
   parseMapCoordinates,
 } from '#lib/airtable-schema.js';
 
@@ -289,11 +290,15 @@ async function main () {
   }, idMaps.zipCode);
 
   await upsertMany('Person', fetched.people, async (rec) => {
-    const data = {
-      airtableId: rec.id,
+    const { firstName, lastName } = parseAirtablePersonName({
       firstName: stringifyMaybe(rec.fields['First Name']),
       lastName: stringifyMaybe(rec.fields['Last Name']),
       name: stringifyMaybe(rec.fields.Name),
+    });
+    const data = {
+      airtableId: rec.id,
+      firstName,
+      lastName,
       email: stringifyMaybe(rec.fields.Email)?.trim() || null,
       phone: stringifyMaybe(rec.fields.Phone),
       createdAt: new Date(rec.createdTime),
@@ -304,7 +309,6 @@ async function main () {
       update: {
         firstName: data.firstName,
         lastName: data.lastName,
-        name: data.name,
         email: data.email,
         phone: data.phone,
       },

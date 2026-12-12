@@ -3,19 +3,12 @@ function normalizeEmail (email) {
   return trimmed || null;
 }
 
-function fullNameForUser (user) {
-  const combined = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
-  return combined || user.name?.trim() || null;
-}
-
 function buildLinkPatch (person, user, { backfillEmail = false } = {}) {
   const patch = { userId: user.id };
   const email = normalizeEmail(user.email);
-  const fullName = fullNameForUser(user);
   if (backfillEmail && !person.email?.trim() && email) patch.email = email;
   if (!person.firstName?.trim() && user.firstName?.trim()) patch.firstName = user.firstName.trim();
   if (!person.lastName?.trim() && user.lastName?.trim()) patch.lastName = user.lastName.trim();
-  if (!person.name?.trim() && fullName) patch.name = fullName;
   return patch;
 }
 
@@ -109,7 +102,6 @@ export async function resolvePersonForVerifiedUser (adapter, user, { invitePerso
       userId: user.id,
       firstName: user.firstName?.trim() || null,
       lastName: user.lastName?.trim() || null,
-      name: fullNameForUser(user),
       email,
     },
   });

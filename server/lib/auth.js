@@ -39,7 +39,6 @@ const invitations = {
         userId: { type: 'string', required: false },
         firstName: { type: 'string', required: false },
         lastName: { type: 'string', required: false },
-        name: { type: 'string', required: false },
         email: { type: 'string', required: false },
       },
     },

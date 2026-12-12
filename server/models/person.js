@@ -7,7 +7,6 @@ const PersonResponseSchema = z.object({
   id: z.string().uuid(),
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
-  name: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   hasAccount: z.boolean(),
@@ -38,6 +37,13 @@ const PersonDetailResponseSchema = PersonResponseSchema.extend({
   account: PersonAccountSchema.nullable(),
   pendingInvite: PersonPendingInviteSchema.nullable(),
 });
+
+export function derivePersonDisplayName (person, fallback = null) {
+  const parts = [person?.firstName, person?.lastName]
+    .map((part) => (typeof part === 'string' ? part.trim() : ''))
+    .filter(Boolean);
+  return parts.length ? parts.join(' ') : fallback;
+}
 
 class Person extends Base {
   static ResponseSchema = PersonResponseSchema;

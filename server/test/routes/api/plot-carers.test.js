@@ -98,7 +98,7 @@ test('registered carer selection and plot assignments', async (t) => {
     await prisma.person.update({ where: { id: person.id }, data: { userId: regularId } });
     await prisma.plotAssignedVolunteer.create({ data: { personId: person.id, plotId: originalPlot.id } });
     // An unlinked imported record with a matching name is never claimed.
-    await prisma.person.create({ data: { airtableId: 'recUnlinkedSameName', name: 'Another User', email: 'another.user@test.com' } });
+    await prisma.person.create({ data: { airtableId: 'recUnlinkedSameName', firstName: 'Another', lastName: 'User', email: 'another.user@test.com' } });
     const before = await prisma.person.count();
     const response = await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, carerUserIds: [regularId, anotherId] } });
     assert.equal(response.statusCode, 201, response.body);

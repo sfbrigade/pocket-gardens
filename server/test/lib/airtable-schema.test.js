@@ -3,6 +3,7 @@ import * as assert from 'node:assert';
 
 import {
   parseAirtableDate,
+  parseAirtablePersonName,
   parseMapCoordinates,
 } from '#lib/airtable-schema.js';
 import {
@@ -27,6 +28,57 @@ test('parseAirtableDate handles ISO and US formats', () => {
   assert.strictEqual(parseAirtableDate('2025-03-21')?.toISOString().startsWith('2025-03-21'), true);
   assert.strictEqual(parseAirtableDate('3/07/2025')?.toISOString().startsWith('2025-03-07'), true);
   assert.strictEqual(parseAirtableDate(null), null);
+});
+
+test('parseAirtablePersonName normalizes legacy firstName, lastName, and name inputs', () => {
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: ' Alice ', lastName: ' Smith ', name: 'Ignored Name' }),
+    { firstName: 'Alice', lastName: 'Smith' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ name: 'Community Volunteer' }),
+    { firstName: 'Community', lastName: 'Volunteer' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ name: 'Madonna' }),
+    { firstName: 'Madonna', lastName: null }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ name: '  Mary   Jane   Watson  ' }),
+    { firstName: 'Mary', lastName: 'Jane Watson' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: 'Mary  Jane', name: 'mary jane Smith' }),
+    { firstName: 'Mary Jane', lastName: 'Smith' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: 'Alice', name: 'Alice' }),
+    { firstName: 'Alice', lastName: null }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: 'Alice', name: 'Bob Jones' }),
+    { firstName: 'Alice', lastName: null }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: 'A_B', name: 'A_B Test' }),
+    { firstName: 'A_B', lastName: 'Test' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ lastName: 'Smith', name: 'Alice   smith' }),
+    { firstName: 'Alice', lastName: 'Smith' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ lastName: 'Smith', name: 'Bob Jones' }),
+    { firstName: null, lastName: 'Smith' }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName({ firstName: '  ', lastName: '', name: '   ' }),
+    { firstName: null, lastName: null }
+  );
+  assert.deepStrictEqual(
+    parseAirtablePersonName(),
+    { firstName: null, lastName: null }
+  );
 });
 
 test('formatPlot exposes the public garden ID, coords, and Photos from related rows', () => {

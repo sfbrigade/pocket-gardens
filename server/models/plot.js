@@ -10,6 +10,7 @@ import { UploadFilenameSchema } from '#lib/upload-policy.js';
 import PlotPhoto from '#models/plot-photo.js';
 import { PlotPlantsInputSchema, PlotPlantSchema } from '#models/plot-plant.js';
 import { CarerUserIdsSchema } from '#models/plot-carer.js';
+import { derivePersonDisplayName } from '#models/person.js';
 
 export const PlotStageSchema = z.enum(PLOT_STAGES);
 export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', 'confirmed', 'not_required', 'not_granted']);
@@ -163,9 +164,7 @@ export function formatPlot (plot) {
     'Next Visit': plot.nextVisit ?? undefined,
     assignedVolunteers: (plot.assignedVolunteers ?? []).map(({ person }) => ({
       id: person.id,
-      displayName: person.user
-        ? [person.user.firstName, person.user.lastName].join(' ')
-        : person.name || [person.firstName, person.lastName].filter(Boolean).join(' ') || 'Volunteer',
+      displayName: derivePersonDisplayName(person.user) || derivePersonDisplayName(person) || 'Volunteer',
     })),
     plants: (plot.plants ?? []).map(({ plant, quantity, notes, state }) => ({
       plantId: plant.id,
@@ -196,7 +195,7 @@ export function plotDetailInclude () {
     plants: { orderBy: { id: 'asc' }, include: { plant: true } },
     assignedVolunteers: {
       orderBy: { personId: 'asc' },
-      include: { person: { select: { id: true, name: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
+      include: { person: { select: { id: true, firstName: true, lastName: true, user: { select: { firstName: true, lastName: true } } } } },
     },
   };
 }

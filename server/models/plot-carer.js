@@ -27,7 +27,6 @@ export async function createPlotCarers (tx, plotId, userIds = []) {
         userId: user.id,
         firstName: user.firstName,
         lastName: user.lastName,
-        name: `${user.firstName} ${user.lastName}`,
         email: user.email,
       },
       update: { userId: user.id },

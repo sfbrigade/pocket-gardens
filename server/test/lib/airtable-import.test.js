@@ -20,8 +20,8 @@ test('Airtable plot import validates dry-runs and writes before changing data', 
       return new Response(JSON.stringify({ records: JSON.parse(process.env.TEST_PLOT_RECORDS) }));
     };
   `);
-  const run = (records, args = []) => promisify(execFile)(process.execPath, [
-    '--import', mockFetch, 'bin/airtable-import.js', '--tables=Plots', ...args,
+  const run = (records, args = [], table = 'Plots') => promisify(execFile)(process.execPath, [
+    '--import', mockFetch, 'bin/airtable-import.js', `--tables=${table}`, ...args,
   ], {
     cwd: fileURLToPath(new URL('../../', import.meta.url)),
     env: { ...process.env, AIRTABLE_API_KEY: 'test', AIRTABLE_BASE_ID: 'test', TEST_PLOT_RECORDS: JSON.stringify(records) },
@@ -70,5 +70,33 @@ test('Airtable plot import validates dry-runs and writes before changing data', 
     assert.equal(saved.stage, 'paused');
     assert.equal(saved.permissionStatus, 'not_granted');
     assert.equal(saved.originalPlantDate.toISOString(), '2024-12-05T00:00:00.000Z');
+  });
+
+  await t.test('people import normalizes legacy Name-only and partial name fields', async () => {
+    const personRecord = (id, fields) => ({ id, createdTime: '2024-12-05T00:00:00.000Z', fields });
+    const expected = {
+      recImportFull: ['Jane', 'Doe'],
+      recImportNameTwo: ['Community', 'Volunteer'],
+      recImportNameOne: ['Madonna', null],
+      recImportNameMulti: ['Mary', 'Jane Watson'],
+      recImportPartialFirst: ['Sam', 'Gardener'],
+      recImportBlank: [null, null],
+    };
+    await run([
+      personRecord('recImportFull', { 'First Name': ' Jane ', 'Last Name': ' Doe ', Name: 'Other Name' }),
+      personRecord('recImportNameTwo', { Name: 'Community Volunteer' }),
+      personRecord('recImportNameOne', { Name: 'Madonna' }),
+      personRecord('recImportNameMulti', { Name: '  Mary   Jane   Watson ' }),
+      personRecord('recImportPartialFirst', { 'First Name': 'Sam', Name: 'Sam Gardener' }),
+      personRecord('recImportBlank', { 'First Name': ' ', 'Last Name': '', Name: '   ' }),
+    ], [], 'People');
+
+    const imported = await app.prisma.person.findMany({
+      where: { airtableId: { in: Object.keys(expected) } },
+    });
+    assert.deepEqual(
+      Object.fromEntries(imported.map(({ airtableId, firstName, lastName }) => [airtableId, [firstName, lastName]])),
+      expected
+    );
   });
 });

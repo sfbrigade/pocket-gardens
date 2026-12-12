@@ -9,7 +9,7 @@ import Api from '../../Api';
 function InviteFormFields ({ person }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const personName = person ? (person.name || [person.firstName, person.lastName].filter(Boolean).join(' ') || 'this person') : null;
+  const personName = person ? ([person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'this person') : null;
 
   const form = useForm({
     initialValues: {

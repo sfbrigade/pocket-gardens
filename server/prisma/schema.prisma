@@ -167,7 +167,6 @@ model Person {
   airtableId String?  @unique
   firstName  String?
   lastName   String?
-  name       String?
   email      String?  @db.Citext
   phone      String?
   homeZipId  String?  @db.Uuid

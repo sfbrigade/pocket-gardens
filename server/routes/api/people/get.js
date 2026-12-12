@@ -72,7 +72,6 @@ export default async function (fastify, opts) {
         id: data.id,
         firstName: data.firstName,
         lastName: data.lastName,
-        name: data.name,
         email: data.email,
         phone: data.phone,
         hasAccount: Boolean(data.user),
