@@ -1,8 +1,8 @@
-import { omit, pick } from 'es-toolkit';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import User from '#models/user.js';
+import { replaceAsset } from '#lib/assets.js';
+import { UserResponseSchema, UserUpdateSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
   fastify.patch('/:id',
@@ -12,9 +12,9 @@ export default async function (fastify, opts) {
         params: z.object({
           id: z.string().uuid()
         }),
-        body: User.UpdateSchema,
+        body: UserUpdateSchema,
         response: {
-          [StatusCodes.OK]: User.ResponseSchema,
+          [StatusCodes.OK]: UserResponseSchema,
           [StatusCodes.FORBIDDEN]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },
@@ -32,19 +32,23 @@ export default async function (fastify, opts) {
       if (data.id !== request.user.id && !request.user.isAdmin) {
         return reply.code(StatusCodes.FORBIDDEN).send();
       }
-      const user = new User(data);
-      user.update(omit(request.body, ['picture']));
-      if ('firstName' in request.body || 'lastName' in request.body) {
-        user.name = `${user.firstName} ${user.lastName}`;
+      const { firstName, lastName, picture } = request.body;
+      const updates = {};
+      if (firstName !== undefined && firstName !== data.firstName) updates.firstName = firstName;
+      if (lastName !== undefined && lastName !== data.lastName) updates.lastName = lastName;
+      if (firstName !== undefined || lastName !== undefined) {
+        const name = `${firstName ?? data.firstName} ${lastName ?? data.lastName}`;
+        if (name !== data.name) updates.name = name;
       }
-      const pictureHandler = 'picture' in request.body ? user.setAsset('picture', request.body.picture) : undefined;
+      const previousPicture = data.picture;
+      if (picture !== undefined && picture !== previousPicture) updates.picture = picture;
+
       await fastify.prisma.$transaction(async (tx) => {
-        data = await tx.user.update({
-          where: { id },
-          data: pick(data, [...user.changes])
-        });
-        await pictureHandler?.();
+        data = await tx.user.update({ where: { id }, data: updates });
+        if ('picture' in updates) {
+          await replaceAsset({ table: 'users', id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
+        }
       });
-      return reply.send(new User(data));
+      return reply.send(formatUser(data));
     });
 }

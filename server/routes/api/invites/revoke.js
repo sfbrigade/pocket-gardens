@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Invite from '#models/invite.js';
+import { InviteResponseSchema } from '#models/invite.js';
 
 export default async function (fastify, opts) {
   fastify.delete('/:id',
@@ -12,7 +12,7 @@ export default async function (fastify, opts) {
           id: z.string().uuid()
         }),
         response: {
-          [StatusCodes.OK]: Invite.ResponseSchema,
+          [StatusCodes.OK]: InviteResponseSchema,
           [StatusCodes.GONE]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },

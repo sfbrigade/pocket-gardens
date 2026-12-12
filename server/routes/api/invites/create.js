@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Invite from '#models/invite.js';
+import { InviteAttributesSchema, InviteResponseSchema, sendInviteEmail } from '#models/invite.js';
 
 const deliveryError = { message: 'Unable to send invitation email. Please try again.' };
 
@@ -10,12 +10,12 @@ export default async function (fastify, opts) {
     {
       schema: {
         description: 'Creates a new Invite and sends it via email.',
-        body: Invite.AttibutesSchema.refine(
+        body: InviteAttributesSchema.refine(
           ({ personId, intendedRole }) => intendedRole !== 'admin' || personId,
           { path: ['intendedRole'], message: 'Select a Person before inviting them as Staff/Admin.' }
         ),
         response: {
-          [StatusCodes.CREATED]: Invite.ResponseSchema,
+          [StatusCodes.CREATED]: InviteResponseSchema,
           [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
           [StatusCodes.NOT_FOUND]: z.object({ message: z.string() }),
           [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
@@ -44,9 +44,8 @@ export default async function (fastify, opts) {
       const data = await fastify.prisma.invite.create({
         data: { firstName, lastName, email, message, personId, intendedRole, createdById: request.user.id },
       });
-      const invite = new Invite(data);
       try {
-        await invite.sendInviteEmail();
+        await sendInviteEmail(data);
       } catch {
         request.log.warn('Invitation email delivery failed.');
         await fastify.prisma.invite.deleteMany({

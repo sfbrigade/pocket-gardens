@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Invite from '#models/invite.js';
+import { InvitePublicResponseSchema, isInviteValid } from '#models/invite.js';
 
 export default async function (fastify, opts) {
   fastify.get(
@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
           id: z.string().uuid()
         }),
         response: {
-          [StatusCodes.OK]: Invite.PublicResponseSchema,
+          [StatusCodes.OK]: InvitePublicResponseSchema,
           [StatusCodes.GONE]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },
@@ -32,8 +32,7 @@ export default async function (fastify, opts) {
       if (!data) {
         return reply.code(StatusCodes.NOT_FOUND).send();
       }
-      const invite = new Invite(data);
-      if (!invite.isValid || data.person?.userId) {
+      if (!isInviteValid(data) || data.person?.userId) {
         return reply.code(StatusCodes.GONE).send();
       }
       reply.send(data);

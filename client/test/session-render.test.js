@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import User from '../../server/models/user.js';
+import { createRequestUser } from '../../server/models/user.js';
 
 test('server-side rendering handles session serialization and redirects', async (t) => {
   const vite = await createServer({
@@ -12,7 +12,7 @@ test('server-side rendering handles session serialization and redirects', async 
   });
   t.after(() => vite.close());
   const { render } = await vite.ssrLoadModule('/src/entry-server.jsx');
-  const user = new User({
+  const user = createRequestUser({
     id: '555740af-17e9-48a3-93b8-d5236dfd2c29',
     firstName: 'Demo',
     lastName: 'Gardener',
@@ -70,7 +70,7 @@ test('server-side rendering handles session serialization and redirects', async 
   });
 
   await t.test('non-admin requests to admin routes redirect home and return undefined', async () => {
-    const member = new User({
+    const member = createRequestUser({
       id: '11111111-1111-4111-8111-111111111111',
       firstName: 'Regular',
       lastName: 'Gardener',

@@ -1,7 +1,7 @@
 import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context';
 import { APIError, createAuthEndpoint, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { magicLink } from 'better-auth/plugins';
-import User from '#models/user.js';
+import { UserRegisterSchema } from '#models/user.js';
 import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
 export function magicRegistrationProfile (user, source, ctx) {
@@ -55,7 +55,7 @@ export function registrationMagicLink ({ sendMagicLink }) {
         if (process.env.SMTP_ENABLED !== 'true') {
           throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email delivery is unavailable.' });
         }
-        const result = User.RegisterSchema.safeParse({ ...ctx.body.metadata.registration, email: ctx.body.email });
+        const result = UserRegisterSchema.safeParse({ ...ctx.body.metadata.registration, email: ctx.body.email });
         if (!result.success) throw new APIError('BAD_REQUEST', { message: result.error.issues[0].message });
         const registration = { ...result.data, email: result.data.email.toLowerCase() };
         await admit(registration, ctx);
@@ -85,7 +85,7 @@ export function registrationMagicLink ({ sendMagicLink }) {
               // token lookup or knowledge of Better Auth's identifiers is needed.
               if (!data.registration) return;
               const { email } = JSON.parse(data.value);
-              const result = User.RegisterSchema.safeParse(data.registration);
+              const result = UserRegisterSchema.safeParse(data.registration);
               if (!result.success || result.data.email !== email) throw invalidInvite();
               ctx.context.magicRegistration = result.data;
               await admit(result.data, ctx);

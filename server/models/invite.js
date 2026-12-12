@@ -1,10 +1,8 @@
 import { z } from 'zod';
 
-import Base from './base.js';
 import mailer from '#lib/mailer.js';
-import { Prisma } from '#prisma/client.js';
 
-const InviteAttributesSchema = z.object({
+export const InviteAttributesSchema = z.object({
   firstName: z
     .string()
     .trim()
@@ -22,7 +20,7 @@ const InviteAttributesSchema = z.object({
   personId: z.string().uuid().optional(),
 });
 
-const InviteResponseSchema = InviteAttributesSchema.extend({
+export const InviteResponseSchema = InviteAttributesSchema.extend({
   lastName: InviteAttributesSchema.shape.lastName.nullable(),
   message: InviteAttributesSchema.shape.message.nullable(),
   personId: z.string().uuid().nullable(),
@@ -37,50 +35,38 @@ const InviteResponseSchema = InviteAttributesSchema.extend({
   revokedById: z.string().uuid().nullable(),
 });
 
-class Invite extends Base {
-  static AttibutesSchema = InviteAttributesSchema;
-  static ResponseSchema = InviteResponseSchema;
-  static PublicResponseSchema = InviteResponseSchema.omit({ intendedRole: true });
+export const InvitePublicResponseSchema = InviteResponseSchema.omit({ intendedRole: true });
 
-  constructor (data) {
-    super(Prisma.InviteScalarFieldEnum, data);
-  }
-
-  get isValid () {
-    return !this.isAccepted && !this.isRevoked;
-  }
-
-  get isAccepted () {
-    return !!this.acceptedAt;
-  }
-
-  get isRevoked () {
-    return !!this.revokedAt;
-  }
-
-  get fullNameAndEmail () {
-    return `${this.firstName ?? ''} ${this.lastName ?? ''} <${this.email}>`
-      .trim()
-      .replace(/ {2,}/g, ' ');
-  }
-
-  async sendInviteEmail () {
-    const { firstName, message } = this;
-    const url = new URL(`/invites/${this.id}`, process.env.BASE_URL);
-    return mailer.send({
-      message: {
-        to: this.fullNameAndEmail,
-      },
-      template: 'invite',
-      locals: {
-        firstName,
-        message,
-        url: url.toString(),
-      },
-    });
-  }
+export function isInviteAccepted (invite) {
+  return !!invite.acceptedAt;
 }
 
-export { Invite };
+export function isInviteRevoked (invite) {
+  return !!invite.revokedAt;
+}
 
-export default Invite;
+export function isInviteValid (invite) {
+  return !isInviteAccepted(invite) && !isInviteRevoked(invite);
+}
+
+export function inviteFullNameAndEmail (invite) {
+  return `${invite.firstName ?? ''} ${invite.lastName ?? ''} <${invite.email}>`
+    .trim()
+    .replace(/ {2,}/g, ' ');
+}
+
+export async function sendInviteEmail (invite) {
+  const { firstName, message } = invite;
+  const url = new URL(`/invites/${invite.id}`, process.env.BASE_URL);
+  return mailer.send({
+    message: {
+      to: inviteFullNameAndEmail(invite),
+    },
+    template: 'invite',
+    locals: {
+      firstName,
+      message,
+      url: url.toString(),
+    },
+  });
+}

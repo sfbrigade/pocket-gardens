@@ -1,15 +1,15 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Person from '#models/person.js';
+import { PersonCreateSchema, PersonDetailResponseSchema } from '#models/person.js';
 
 export default async function (fastify) {
   fastify.post('/', {
     schema: {
       description: 'Creates a Person without an account.',
-      body: Person.CreateSchema,
+      body: PersonCreateSchema,
       response: {
-        [StatusCodes.CREATED]: Person.DetailResponseSchema,
+        [StatusCodes.CREATED]: PersonDetailResponseSchema,
         [StatusCodes.FORBIDDEN]: z.null(),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

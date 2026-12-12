@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Invite from '#models/invite.js';
+import { InviteResponseSchema, isInviteValid, sendInviteEmail } from '#models/invite.js';
 
 export default async function (fastify, opts) {
   fastify.patch('/:id/resend',
@@ -12,7 +12,7 @@ export default async function (fastify, opts) {
           id: z.string().uuid()
         }),
         response: {
-          [StatusCodes.OK]: Invite.ResponseSchema,
+          [StatusCodes.OK]: InviteResponseSchema,
           [StatusCodes.GONE]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },
@@ -32,11 +32,10 @@ export default async function (fastify, opts) {
       if (!data) {
         return reply.code(StatusCodes.NOT_FOUND).send();
       }
-      const invite = new Invite(data);
-      if (!invite.isValid || data.person?.userId) {
+      if (!isInviteValid(data) || data.person?.userId) {
         return reply.code(StatusCodes.GONE).send();
       }
-      await invite.sendInviteEmail();
+      await sendInviteEmail(data);
       data = await fastify.prisma.invite.update({
         where: { id },
         data: { updatedAt: new Date() },

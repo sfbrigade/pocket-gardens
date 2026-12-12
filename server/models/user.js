@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import Base from './base.js';
-import { Prisma } from '#prisma/client.js';
+import { assetUrl } from '#lib/assets.js';
 
 const UserAttributesSchema = z.object({
   firstName: z
@@ -15,11 +14,11 @@ const UserAttributesSchema = z.object({
   email: z.string().email('Please enter a valid email address.'),
 });
 
-const UserRegisterSchema = UserAttributesSchema.extend({
+export const UserRegisterSchema = UserAttributesSchema.extend({
   inviteId: z.string().uuid().optional(),
 });
 
-const UserResponseSchema = UserAttributesSchema.extend({
+export const UserResponseSchema = UserAttributesSchema.extend({
   id: z.string().uuid(),
   picture: z.string().nullable(),
   pictureUrl: z.string().nullable(),
@@ -30,38 +29,53 @@ const UserResponseSchema = UserAttributesSchema.extend({
   banned: z.boolean(),
 });
 
-const UserUpdateSchema = UserAttributesSchema.pick({ firstName: true, lastName: true }).extend({
+export const UserUpdateSchema = UserAttributesSchema.pick({ firstName: true, lastName: true }).extend({
   picture: z.string().nullable(),
 }).partial().strict();
 
-export class User extends Base {
-  static RegisterSchema = UserRegisterSchema;
-  static ResponseSchema = UserResponseSchema;
-  static UpdateSchema = UserUpdateSchema;
-
-  constructor (data) {
-    super(Prisma.UserScalarFieldEnum, data);
-  }
-
-  get pictureUrl () {
-    return this.getAssetUrl('picture');
-  }
-
-  get isAdmin () {
-    return this.role?.split(',').includes('admin') ?? false;
-  }
-
-  get isActive () {
-    return this.emailVerified && !this.banned;
-  }
-
-  get canContribute () {
-    return this.isActive && (this.isAdmin || (this.role?.split(',').includes('user') ?? false));
-  }
-
-  toJSON () {
-    return UserResponseSchema.parse(this);
-  }
+export function userPictureUrl (user) {
+  return assetUrl('users', user.id, 'picture', user.picture);
 }
 
-export default User;
+export function isUserAdmin (user) {
+  return user.role?.split(',').includes('admin') ?? false;
+}
+
+export function isUserActive (user) {
+  return user.emailVerified && !user.banned;
+}
+
+export function canUserContribute (user) {
+  return isUserActive(user) && (isUserAdmin(user) || (user.role?.split(',').includes('user') ?? false));
+}
+
+export function formatUser (data) {
+  if (!data) return null;
+  const { id, firstName, lastName, email, picture, emailVerified, createdAt, updatedAt, banned } = data;
+  return {
+    id,
+    firstName,
+    lastName,
+    email,
+    picture,
+    pictureUrl: userPictureUrl(data),
+    isAdmin: isUserAdmin(data),
+    emailVerified,
+    createdAt,
+    updatedAt,
+    banned,
+  };
+}
+
+export function createRequestUser (data) {
+  if (!data) return null;
+  const formatted = formatUser(data);
+  return {
+    ...formatted,
+    isActive: isUserActive(data),
+    canContribute: canUserContribute(data),
+    toJSON () {
+      return UserResponseSchema.parse(formatted);
+    },
+  };
+}

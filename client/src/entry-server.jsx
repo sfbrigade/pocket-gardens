@@ -24,7 +24,7 @@ export async function render (request, reply, staticContext) {
     ...staticContext.context,
     env: { ...defaultValue.env, ...staticContext.context.env },
     authContext: {
-      user: request.user?.toJSON() ?? null,
+      user: request.user?.toJSON ? request.user.toJSON() : (request.user ?? null),
       session: request.authSession
         ? {
             user: { id: request.user.id },

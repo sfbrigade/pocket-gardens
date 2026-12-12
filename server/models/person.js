@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import Base from './base.js';
-import { Prisma } from '#prisma/client.js';
-
-const PersonCreateSchema = z.strictObject({
+export const PersonCreateSchema = z.strictObject({
   firstName: z.string().trim().min(1, 'Enter a first name.').max(100),
   lastName: z.string().trim().max(100).optional(),
   email: z.string().trim().toLowerCase().pipe(z.union([z.literal(''), z.email()])).optional(),
@@ -18,7 +15,7 @@ const PersonCreateSchema = z.strictObject({
   message: 'Enter an email address or phone number.',
 });
 
-const PersonResponseSchema = z.object({
+export const PersonResponseSchema = z.object({
   id: z.string().uuid(),
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
@@ -47,7 +44,7 @@ const AssignedPlotSchema = z.object({
   stage: z.string().nullable(),
 });
 
-const PersonDetailResponseSchema = PersonResponseSchema.extend({
+export const PersonDetailResponseSchema = PersonResponseSchema.extend({
   homeZipCode: z.string().nullable(),
   participationAreas: z.string().nullable(),
   assignedPlots: z.array(AssignedPlotSchema),
@@ -61,17 +58,3 @@ export function derivePersonDisplayName (person, fallback = null) {
     .filter(Boolean);
   return parts.length ? parts.join(' ') : fallback;
 }
-
-class Person extends Base {
-  static CreateSchema = PersonCreateSchema;
-  static ResponseSchema = PersonResponseSchema;
-  static DetailResponseSchema = PersonDetailResponseSchema;
-
-  constructor (data) {
-    super(Prisma.PersonScalarFieldEnum, data);
-  }
-}
-
-export { Person };
-
-export default Person;

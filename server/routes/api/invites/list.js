@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Invite from '#models/invite.js';
+import { InviteResponseSchema } from '#models/invite.js';
 
 export default async function (fastify, opts) {
   fastify.get('/', {
@@ -12,7 +12,7 @@ export default async function (fastify, opts) {
         perPage: z.coerce.number().optional(),
       }),
       response: {
-        [StatusCodes.OK]: z.array(Invite.ResponseSchema),
+        [StatusCodes.OK]: z.array(InviteResponseSchema),
         [StatusCodes.FORBIDDEN]: z.null(),
       }
     },
