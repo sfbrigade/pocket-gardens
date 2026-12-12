@@ -146,22 +146,22 @@ export function registrationMagicLink ({ sendMagicLink }) {
         if (ctx.context.newSession?.user) {
           const adapter = await getCurrentAdapter(ctx.context.adapter);
           const verifiedUser = ctx.context.newSession.user;
-          let invitePersonId = null;
+          let invite;
           if (registration?.inviteId && ctx.context.magicRegistrationCreated) {
-            const invite = await adapter.update({
+            invite = await adapter.update({
               model: 'invite',
               where: inviteWhere(registration),
               update: { acceptedAt: new Date(), acceptedById: verifiedUser.id },
             });
             if (!invite) throw invalidInvite();
-            invitePersonId = invite.personId ?? null;
           }
           if (ctx.context.magicRegistrationCreated || ctx.context.magicEmailVerified) {
             const linking = await resolvePersonForVerifiedUser(adapter, verifiedUser, {
-              invitePersonId,
+              invite,
               logger: ctx.context.logger,
             });
-            if (invitePersonId && linking.outcome === 'conflict') throw invalidInvite();
+            if (invite?.personId && linking.outcome === 'conflict') throw invalidInvite();
+            if (linking.role && result.response?.user) result.response.user.role = linking.role;
           }
         }
         return result;

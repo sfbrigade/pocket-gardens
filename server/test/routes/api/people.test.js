@@ -9,6 +9,84 @@ test('/api/people', async (t) => {
   let adminHeaders;
   t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com', 'test'); });
 
+  await t.test('POST saves a discoverable phone-only Person without an account', async () => {
+    const response = await app.inject().post('/api/people').headers(adminHeaders).payload({
+      firstName: '  Ren  ',
+      phone: '(415) 555-0100',
+      homeZipCode: '02108',
+      participationAreas: '  Mission and Bernal Heights  ',
+    });
+    assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
+    const person = response.json();
+    assert.deepEqual(person, {
+      id: person.id,
+      firstName: 'Ren',
+      lastName: null,
+      email: null,
+      phone: '(415) 555-0100',
+      hasAccount: false,
+      hasPendingInvite: false,
+      homeZipCode: '02108',
+      participationAreas: 'Mission and Bernal Heights',
+      assignedPlots: [],
+      account: null,
+      pendingInvite: null,
+    });
+
+    const detail = await app.inject().get(`/api/people/${person.id}`).headers(adminHeaders);
+    assert.deepEqual(detail.json(), person);
+    const search = await app.inject().get('/api/people').query({ search: '555-0100' }).headers(adminHeaders);
+    assert.ok(search.json().some(({ id }) => id === person.id));
+  });
+
+  await t.test('POST creates an email-only Person and validates supplied details', async () => {
+    const create = (payload) => app.inject().post('/api/people').headers(adminHeaders).payload(payload);
+    const response = await create({ firstName: 'Jo', email: '  JO@example.com ' });
+    assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
+    assert.equal(response.json().email, 'jo@example.com');
+    assert.equal(response.json().phone, null);
+
+    for (const [fields, path] of [
+      [{ firstName: ' ', email: 'jo@example.com' }, 'firstName'],
+      [{ firstName: 'Jo' }, '_form'],
+      [{ firstName: 'Jo', email: 'not-an-email' }, 'email'],
+      [{ firstName: 'Jo', phone: 'extension 123' }, 'phone'],
+      [{ firstName: 'Jo', email: 'jo@example.com', homeZipCode: '1234' }, 'homeZipCode'],
+      [{ firstName: 'Jo', email: 'jo@example.com', userId: response.json().id }, 'body'],
+    ]) {
+      const invalid = await create(fields);
+      assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);
+      assert.ok(invalid.json().errors.some(error => error.path === path), invalid.body);
+    }
+  });
+
+  await t.test('POST reuses imported ZIPs and deduplicates simultaneous app-owned ZIPs', async () => {
+    const importedZip = await app.prisma.zipCode.create({ data: { airtableId: 'recPostalCode', code: '94110' } });
+    const create = (firstName, homeZipCode) => app.inject().post('/api/people').headers(adminHeaders).payload({
+      firstName, email: 'alex@example.com', phone: '+1 (415) 555-0111', homeZipCode,
+    });
+    const [imported, appZipOne, appZipTwo] = await Promise.all([
+      create('Alex', '94110'), create('Ren', '02108'), create('Jo', '02108'),
+    ]);
+    for (const response of [imported, appZipOne, appZipTwo]) {
+      assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
+      assert.equal(response.json().email, 'alex@example.com');
+      assert.equal(response.json().phone, '+1 (415) 555-0111');
+    }
+    const saved = await app.prisma.person.findUnique({ where: { id: imported.json().id } });
+    assert.equal(saved.airtableId, null);
+    assert.equal(saved.userId, null);
+    assert.equal(saved.homeZipId, importedZip.id);
+    assert.equal(await app.prisma.zipCode.count({ where: { code: '02108', airtableId: null } }), 1);
+  });
+
+  await t.test('POST is restricted to Staff/Admin', async () => {
+    const create = () => app.inject().post('/api/people').payload({ firstName: 'Jo', email: 'jo@example.com' });
+    assert.equal((await create()).statusCode, StatusCodes.UNAUTHORIZED);
+    const headers = await authenticate(app, 'regular.user@test.com', 'test');
+    assert.equal((await create().headers(headers)).statusCode, StatusCodes.FORBIDDEN);
+  });
+
   await t.test('GET /:id', async (t) => {
     await t.test('returns a Person by id', async (t) => {
       const person = await app.prisma.person.findFirst({

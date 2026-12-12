@@ -37,7 +37,7 @@ async function claimCandidate (adapter, candidate, user, { outcome, backfillEmai
   return { outcome: 'conflict', personId: null };
 }
 
-export async function resolvePersonForVerifiedUser (adapter, user, { invitePersonId, logger } = {}) {
+export async function resolvePersonForVerifiedUser (adapter, user, { invite, logger } = {}) {
   if (!user?.id || !user.emailVerified) {
     return { outcome: 'unverified', personId: null };
   }
@@ -50,33 +50,54 @@ export async function resolvePersonForVerifiedUser (adapter, user, { invitePerso
     return { outcome: 'already_linked', personId: existing.id };
   }
 
-  let targetPersonId = invitePersonId ?? null;
-  if (!targetPersonId) {
-    const acceptedInvite = await adapter.findOne({
-      model: 'invite',
-      where: [
-        { field: 'acceptedById', value: user.id },
-        { field: 'personId', operator: 'ne', value: null },
-      ],
-    });
-    targetPersonId = acceptedInvite?.personId ?? null;
-  }
+  const acceptedInvite = invite ?? await adapter.findOne({
+    model: 'invite',
+    where: [
+      { field: 'acceptedById', value: user.id },
+      { field: 'acceptedAt', operator: 'ne', value: null },
+      { field: 'revokedAt', value: null },
+      { field: 'personId', operator: 'ne', value: null },
+    ],
+  });
+  const email = normalizeEmail(user.email);
 
-  if (targetPersonId) {
+  if (acceptedInvite?.personId) {
     const target = await adapter.findOne({
       model: 'person',
-      where: [{ field: 'id', value: targetPersonId }],
+      where: [{ field: 'id', value: acceptedInvite.personId }],
     });
-    if (target) {
-      return claimCandidate(adapter, target, user, {
-        outcome: 'linked_via_invite',
-        backfillEmail: true,
-        logger,
+    if (!target) return { outcome: 'conflict', personId: null };
+    const result = await claimCandidate(adapter, target, user, {
+      outcome: 'linked_via_invite',
+      backfillEmail: true,
+      logger,
+    });
+
+    // Grant access only in the transaction that first links the invited Person.
+    // Later verifications or sign-ins cannot undo an administrator's demotion.
+    if (
+      result.outcome === 'linked_via_invite' &&
+      acceptedInvite.intendedRole === 'admin' &&
+      acceptedInvite.acceptedAt && !acceptedInvite.revokedAt &&
+      acceptedInvite.acceptedById === user.id && email &&
+      normalizeEmail(acceptedInvite.email) === email
+    ) {
+      const count = await adapter.updateMany({
+        model: 'user',
+        where: [
+          { field: 'id', value: user.id },
+          { field: 'email', value: email },
+          { field: 'emailVerified', value: true },
+          { field: 'banned', value: false },
+          { field: 'role', value: 'user' },
+        ],
+        update: { role: 'admin' },
       });
+      if (count === 1) return { ...result, role: 'admin' };
     }
+    return result;
   }
 
-  const email = normalizeEmail(user.email);
   if (email) {
     const matches = await adapter.findMany({
       model: 'person',

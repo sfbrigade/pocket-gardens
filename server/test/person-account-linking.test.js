@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { test } from 'node:test';
 import { StatusCodes } from 'http-status-codes';
 
-import { authenticate, build, mailToken, nodemailerMock, password } from '#test/helper.js';
+import { authenticate, build, cookieHeaders, mailToken, nodemailerMock, password } from '#test/helper.js';
 
 test('verified accounts connect to existing people without creating duplicates', async (t) => {
   const app = await build(t);
@@ -188,6 +188,7 @@ test('verified accounts connect to existing people without creating duplicates',
     const verified = await redeemMagicLink(await mailToken(mail));
     assert.equal(verified.statusCode, 200, verified.body);
     const userId = verified.json().user.id;
+    assert.equal(verified.json().user.role, 'user');
 
     assert.equal(await prisma.person.count(), personCountBefore);
     const linked = await prisma.person.findUnique({ where: { id: noEmailPerson.id } });
@@ -239,6 +240,75 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal(linked.userId, userId);
     assert.equal(linked.email, 'alex@example.com', 'Existing non-null Person.email is preserved');
   });
+
+  for (const path of ['magic signup', 'password with email verification', 'password with magic verification']) {
+    await t.test(`Staff/Admin access starts after verifying and linking the invited Person via ${path}`, async () => {
+      const adminHeaders = await authenticate(app, 'admin.user@test.com', 'test');
+      const created = await app.inject().post('/api/people').headers(adminHeaders).payload({
+        firstName: 'Alex', phone: '(415) 555-0144', homeZipCode: '94110', participationAreas: 'Mission',
+      });
+      assert.equal(created.statusCode, StatusCodes.CREATED, created.body);
+      const personId = created.json().id;
+      const peopleBefore = await prisma.person.count();
+      const profile = { firstName: 'Alex', lastName: 'Jones', email: 'alex.access@example.com' };
+      const invited = await app.inject().post('/api/invites').headers(adminHeaders).payload({
+        ...profile, personId, intendedRole: 'admin',
+      });
+      assert.equal(invited.statusCode, StatusCodes.CREATED, invited.body);
+      const pending = await app.inject().get(`/api/people/${personId}`).headers(adminHeaders);
+      assert.equal(pending.json().pendingInvite.intendedRole, 'admin');
+      const inviteId = invited.json().id;
+
+      let headers;
+      if (path === 'magic signup') {
+        const sent = await postAuth('/sign-in/magic-link', {
+          email: profile.email, metadata: { registration: { ...profile, inviteId } },
+        });
+        assert.equal(sent.statusCode, StatusCodes.OK, sent.body);
+      } else {
+        const signup = await postAuth('/sign-up/email', { ...profile, inviteId, password });
+        assert.equal(signup.statusCode, StatusCodes.OK, signup.body);
+        assert.equal(signup.json().user.role, 'user');
+        const detail = await app.inject().get(`/api/people/${personId}`).headers(adminHeaders);
+        assert.equal(detail.json().account, null);
+
+        if (path === 'password with email verification') {
+          const verified = await app.inject(`/api/auth/verify-email?token=${encodeURIComponent(await mailToken(mail))}`);
+          assert.equal(verified.statusCode, StatusCodes.OK, verified.body);
+          headers = await authenticate(app, profile.email, password);
+        } else {
+          const sent = await postAuth('/sign-in/magic-link', { email: profile.email });
+          assert.equal(sent.statusCode, StatusCodes.OK, sent.body);
+        }
+      }
+      if (!headers) {
+        const verified = await redeemMagicLink(await mailToken(mail));
+        assert.equal(verified.statusCode, StatusCodes.OK, verified.body);
+        assert.equal(verified.json().user.role, 'admin');
+        headers = cookieHeaders(verified);
+      }
+
+      const detail = await app.inject().get(`/api/people/${personId}`).headers(headers);
+      assert.equal(detail.statusCode, StatusCodes.OK, detail.body);
+      assert.equal(detail.json().account.email, profile.email);
+      assert.equal(detail.json().phone, '(415) 555-0144');
+      assert.equal(detail.json().homeZipCode, '94110');
+      assert.equal(detail.json().participationAreas, 'Mission');
+      assert.equal(await prisma.person.count(), peopleBefore);
+
+      if (path === 'magic signup') {
+        const demoted = await app.inject().post('/api/auth/admin/set-role')
+          .headers({ ...adminHeaders, origin: process.env.BASE_URL })
+          .payload({ userId: detail.json().account.id, role: 'user' });
+        assert.equal(demoted.statusCode, StatusCodes.OK, demoted.body);
+        const sent = await postAuth('/sign-in/magic-link', { email: profile.email });
+        assert.equal(sent.statusCode, StatusCodes.OK, sent.body);
+        const login = await redeemMagicLink(await mailToken(mail));
+        const denied = await app.inject().get('/api/people').headers(cookieHeaders(login));
+        assert.equal(denied.statusCode, StatusCodes.FORBIDDEN, denied.body);
+      }
+    });
+  }
 
   await t.test('completely new self-signup creates a single app-owned Person with null airtableId', async () => {
     const personCountBefore = await prisma.person.count();

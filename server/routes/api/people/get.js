@@ -45,6 +45,7 @@ export default async function (fastify, opts) {
               id: true,
               email: true,
               createdAt: true,
+              intendedRole: true,
             },
           },
           assignedPlots: {
@@ -77,6 +78,7 @@ export default async function (fastify, opts) {
         hasAccount: Boolean(data.user),
         hasPendingInvite: Boolean(pendingInvite),
         homeZipCode: data.homeZip?.code ?? null,
+        participationAreas: data.participationAreas,
         account: data.user ?? null,
         pendingInvite,
         assignedPlots: data.assignedPlots.map(({ plot }) => ({

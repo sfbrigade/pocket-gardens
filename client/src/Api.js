@@ -126,7 +126,7 @@ const Api = {
     },
     create (data) {
       return instance.post('/api/invites', data).catch((error) => {
-        if (error.response?.data?.message && [409, 404].includes(error.response.status)) {
+        if (error.response?.data?.message && [404, 409, 503].includes(error.response.status)) {
           throw formError({ _form: error.response.data.message });
         }
         return handleError(error);
@@ -177,6 +177,9 @@ const Api = {
     },
   },
   people: {
+    create (data) {
+      return instance.post('/api/people', data).catch(handleError);
+    },
     index (page = 1, search) {
       return instance.get('/api/people', { params: { page, search } });
     },

@@ -32,7 +32,10 @@ function AdminPeopleList () {
         <title>Manage People</title>
       </Head>
       <Container>
-        <Title mb='md'>Manage People</Title>
+        <Group justify='space-between' mb='md'>
+          <Title>Manage People</Title>
+          <Button component={Link} to='new' state={peopleListState}>Add Person</Button>
+        </Group>
         <form
           onSubmit={(event) => {
             event.preventDefault();

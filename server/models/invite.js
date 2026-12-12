@@ -7,15 +7,18 @@ import { Prisma } from '#prisma/client.js';
 const InviteAttributesSchema = z.object({
   firstName: z
     .string()
-    .min(2, 'First name must be between 2 and 30 characters long')
-    .max(30, 'First name must be between 2 and 30 characters long'),
+    .trim()
+    .min(1, 'Enter a first name.')
+    .max(100),
   lastName: z
     .string()
-    .min(2, 'Last name must be between 2 and 30 characters long')
-    .max(30, 'Last name must be between 2 and 30 characters long')
+    .trim()
+    .min(1)
+    .max(100)
     .optional(),
   email: z.string().email('Please enter a valid email address.'),
   message: z.string().optional(),
+  intendedRole: z.enum(['user', 'admin']).default('user'),
   personId: z.string().uuid().optional(),
 });
 
@@ -23,6 +26,7 @@ const InviteResponseSchema = InviteAttributesSchema.extend({
   lastName: InviteAttributesSchema.shape.lastName.nullable(),
   message: InviteAttributesSchema.shape.message.nullable(),
   personId: z.string().uuid().nullable(),
+  intendedRole: z.enum(['user', 'admin']),
   id: z.string().uuid(),
   updatedAt: z.coerce.date(),
   createdAt: z.coerce.date(),
@@ -36,6 +40,7 @@ const InviteResponseSchema = InviteAttributesSchema.extend({
 class Invite extends Base {
   static AttibutesSchema = InviteAttributesSchema;
   static ResponseSchema = InviteResponseSchema;
+  static PublicResponseSchema = InviteResponseSchema.omit({ intendedRole: true });
 
   constructor (data) {
     super(Prisma.InviteScalarFieldEnum, data);

@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
@@ -10,10 +10,13 @@ import { parsePageParam } from '../admin-pagination';
 function AdminPersonDetail () {
   const { id } = useParams();
   const [searchParams] = useSearchParams();
-  const { state: peopleListState } = useLocation();
+  const { state: locationState } = useLocation();
+  const peopleListState = locationState?.peopleListQueryString
+    ? { peopleListQueryString: locationState.peopleListQueryString }
+    : undefined;
   const backToPeople = {
     pathname: '/admin/people',
-    search: peopleListState?.peopleListQueryString ?? '',
+    search: locationState?.peopleListQueryString ?? '',
   };
   const historyPage = parsePageParam(searchParams);
   const historyPageSize = 25;
@@ -68,9 +71,17 @@ function AdminPersonDetail () {
       <Container>
         <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
         <Title mb='md'>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
+        {locationState?.inviteError
+          ? (
+            <Alert color='red' role='alert' mb='md'>Person saved. {locationState.inviteError}</Alert>
+            )
+          : locationState?.personSaved && (
+            <Text role='status' mb='md'>{locationState.inviteSent ? 'Person saved and invitation sent.' : 'Person saved.'}</Text>
+          )}
         <Text>Email: {person.email || 'Not provided'}</Text>
         <Text>Phone: {person.phone || 'Not provided'}</Text>
-        <Text>Home ZIP Code: {person.homeZipCode || 'Not provided'}</Text>
+        <Text>ZIP code: {person.homeZipCode || 'Not provided'}</Text>
+        <Text>Areas usually around: {person.participationAreas || 'Not provided'}</Text>
 
         <Title order={2} mt='lg' mb='sm'>Account</Title>
         {person.account && (
@@ -81,7 +92,10 @@ function AdminPersonDetail () {
         )}
         {!person.account && person.pendingInvite && (
           <Group>
-            <Text>Invitation pending for {person.pendingInvite.email}</Text>
+            <Text>
+              Invitation pending for {person.pendingInvite.email}
+              {person.pendingInvite.intendedRole === 'admin' && ' (Intended access: Staff/Admin)'}
+            </Text>
             <Anchor component={Link} to='/admin/invites'>Manage Invites</Anchor>
           </Group>
         )}
@@ -91,6 +105,7 @@ function AdminPersonDetail () {
             <Button
               component={Link}
               to={`/admin/invites/new?personId=${encodeURIComponent(person.id)}`}
+              state={locationState?.inviteDraft}
               variant='default'
             >
               Invite to create account

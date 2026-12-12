@@ -1,12 +1,13 @@
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
+import InviteAccessField from './InviteAccessField';
 
-function InviteFormFields ({ person }) {
+function InviteFormFields ({ person, draft }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const personName = person ? ([person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'this person') : null;
@@ -16,10 +17,11 @@ function InviteFormFields ({ person }) {
       firstName: person?.firstName ?? '',
       lastName: person?.lastName ?? '',
       email: person?.email ?? '',
-      message: '',
+      message: draft?.message ?? '',
+      intendedRole: draft?.intendedRole ?? 'user',
     },
     validate: {
-      firstName: isNotEmpty('First name is required.'),
+      firstName: value => isNotEmpty('First name is required.')(value.trim()),
       email: isEmail('Please enter a valid email address.'),
     },
   });
@@ -35,7 +37,7 @@ function InviteFormFields ({ person }) {
         ...(lastName ? { lastName } : {}),
         email,
         ...(message ? { message } : {}),
-        ...(person ? { personId: person.id } : {}),
+        ...(person ? { personId: person.id, intendedRole: values.intendedRole } : {}),
       });
     },
     onSuccess: () => {
@@ -70,6 +72,7 @@ function InviteFormFields ({ person }) {
             label='Email'
             type='email'
           />
+          {person && <InviteAccessField {...form.getInputProps('intendedRole')} />}
           <Textarea
             {...form.getInputProps('message')}
             label='Message'
@@ -86,6 +89,7 @@ function InviteFormFields ({ person }) {
 }
 
 function AdminInviteForm () {
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const personId = searchParams.get('personId');
 
@@ -120,7 +124,7 @@ function AdminInviteForm () {
           </Stack>
         )}
         {(!personId || (person && !person.account)) && (
-          <InviteFormFields key={person?.id ?? 'new'} person={person ?? null} />
+          <InviteFormFields key={person?.id ?? 'new'} person={person ?? null} draft={person ? state : null} />
         )}
       </Container>
     </>
