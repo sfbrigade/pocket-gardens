@@ -38,15 +38,15 @@ export const InviteResponseSchema = InviteAttributesSchema.extend({
 export const InvitePublicResponseSchema = InviteResponseSchema.omit({ intendedRole: true });
 
 export function isInviteAccepted (invite) {
-  return !!invite.acceptedAt;
+  return Boolean(invite?.acceptedAt);
 }
 
 export function isInviteRevoked (invite) {
-  return !!invite.revokedAt;
+  return Boolean(invite?.revokedAt);
 }
 
 export function isInviteValid (invite) {
-  return !isInviteAccepted(invite) && !isInviteRevoked(invite);
+  return Boolean(invite) && !isInviteAccepted(invite) && !isInviteRevoked(invite);
 }
 
 export function inviteFullNameAndEmail (invite) {

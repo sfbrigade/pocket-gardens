@@ -16,7 +16,7 @@ export default async function (fastify, opts) {
     },
     async function (request, reply) {
       if (request.user?.isActive) {
-        return reply.send(request.user.toJSON());
+        return reply.send(request.user);
       }
       return reply.status(StatusCodes.NO_CONTENT).send();
     });

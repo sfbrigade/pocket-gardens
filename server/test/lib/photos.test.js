@@ -102,7 +102,7 @@ test('syncPhotos reorders retained IDs and leaves old objects alone when a copy 
   await assert.rejects(syncPhotos({
     ...plotGallery,
     delegate,
-    photos: [{ id: 'keep' }, { upload: 'fresh.jpg' }],
+    photos: [{ id: 'keep' }, { id: undefined, upload: 'fresh.jpg' }],
     syncAsset: async ({ newFile }) => {
       calls.push(newFile);
       throw new Error('copy failed');

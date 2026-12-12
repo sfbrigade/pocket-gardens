@@ -34,19 +34,19 @@ export const UserUpdateSchema = UserAttributesSchema.pick({ firstName: true, las
 }).partial().strict();
 
 export function userPictureUrl (user) {
-  return assetUrl('users', user.id, 'picture', user.picture);
+  return user ? assetUrl('users', user.id, 'picture', user.picture) : null;
 }
 
 export function isUserAdmin (user) {
-  return user.role?.split(',').includes('admin') ?? false;
+  return user?.role?.split(',').includes('admin') ?? false;
 }
 
 export function isUserActive (user) {
-  return user.emailVerified && !user.banned;
+  return Boolean(user?.emailVerified && !user?.banned);
 }
 
 export function canUserContribute (user) {
-  return isUserActive(user) && (isUserAdmin(user) || (user.role?.split(',').includes('user') ?? false));
+  return isUserActive(user) && (isUserAdmin(user) || (user?.role?.split(',').includes('user') ?? false));
 }
 
 export function formatUser (data) {
@@ -57,13 +57,13 @@ export function formatUser (data) {
     firstName,
     lastName,
     email,
-    picture,
+    picture: picture ?? null,
     pictureUrl: userPictureUrl(data),
     isAdmin: isUserAdmin(data),
-    emailVerified,
+    emailVerified: Boolean(emailVerified),
     createdAt,
     updatedAt,
-    banned,
+    banned: Boolean(banned),
   };
 }
 

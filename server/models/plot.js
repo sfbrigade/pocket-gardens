@@ -207,7 +207,7 @@ function formatPlotPhotos (photos) {
 }
 
 /**
- * Persist a Photos filename list to S3, then reload the plot with photos.
+ * Sync a plot's ordered Photos filename list in Postgres and S3.
  */
 export async function syncPlotPhotos (tx, plotId, filenames, assetOptions) {
   await syncPhotos({

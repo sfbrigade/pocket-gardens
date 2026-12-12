@@ -4,7 +4,7 @@ import { assetKey, assetUrl, replaceAsset } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
 import { inviteFullNameAndEmail, isInviteAccepted, isInviteRevoked, isInviteValid } from '#models/invite.js';
 import { derivePersonDisplayName } from '#models/person.js';
-import { createRequestUser, formatUser } from '#models/user.js';
+import { createRequestUser, formatUser, isUserActive, isUserAdmin, userPictureUrl } from '#models/user.js';
 
 test('derivePersonDisplayName joins trimmed name parts with optional fallback', () => {
   assert.equal(derivePersonDisplayName({ firstName: 'Alice', lastName: 'Smith' }), 'Alice Smith');
@@ -44,6 +44,11 @@ test('request users expose permissions and serialize only validated public field
   assert.equal(createRequestUser({ ...row, emailVerified: false }).isActive, false);
   assert.equal(createRequestUser(null), null);
   assert.equal(formatUser(null), null);
+  assert.equal(isUserActive(null), false);
+  assert.equal(isUserActive({ emailVerified: undefined, banned: false }), false);
+  assert.equal(isUserAdmin(null), false);
+  assert.equal(userPictureUrl(null), null);
+  assert.equal(formatUser({ ...row, picture: undefined }).picture, null);
   const legacyUser = createRequestUser({ ...row, firstName: 'A' });
   assert.equal(legacyUser.isActive, true);
   assert.throws(() => legacyUser.toJSON());
@@ -59,6 +64,7 @@ test('invite helpers use acceptance and revocation timestamps and format the rec
   const revoked = { ...invite, revokedAt: new Date() };
   assert.equal(isInviteRevoked(revoked), true);
   assert.equal(isInviteValid(revoked), false);
+  assert.equal(isInviteValid(null), false);
 });
 
 test('asset keys and URLs use POSIX paths and handle absent files', () => {
@@ -99,9 +105,20 @@ test('replaceAsset pins the copy to validated bytes and preserves the old asset 
   ]);
 
   calls.length = 0;
+  await replaceAsset({ ...options, previousFile: 'same.jpg', newFile: 'same.jpg' });
+  assert.deepEqual(calls, []);
+
+  await replaceAsset({ ...options, previousFile: 'old.jpg', newFile: null });
+  assert.deepEqual(calls, [['delete', 'users/42/picture/old.jpg']]);
+
+  calls.length = 0;
   s3.copyObject.mock.mockImplementation(async () => {
     throw Object.assign(new Error('precondition failed'), { $metadata: { httpStatusCode: 412 } });
   });
-  await assert.rejects(replaceAsset(options), /The photo changed while saving/);
+  await assert.rejects(replaceAsset(options), (error) => {
+    assert.match(error.message, /The photo changed while saving/);
+    assert.deepEqual(error.validation[0].params.issue.path, ['picture']);
+    return true;
+  });
   assert.deepEqual(calls, [['target', 'users/42/picture/new.jpg']]);
 });

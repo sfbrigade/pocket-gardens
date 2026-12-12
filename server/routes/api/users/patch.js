@@ -43,12 +43,14 @@ export default async function (fastify, opts) {
       const previousPicture = data.picture;
       if (picture !== undefined && picture !== previousPicture) updates.picture = picture;
 
-      await fastify.prisma.$transaction(async (tx) => {
-        data = await tx.user.update({ where: { id }, data: updates });
-        if ('picture' in updates) {
-          await replaceAsset({ table: 'users', id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
-        }
-      });
+      if (Object.keys(updates).length) {
+        await fastify.prisma.$transaction(async (tx) => {
+          data = await tx.user.update({ where: { id }, data: updates });
+          if ('picture' in updates) {
+            await replaceAsset({ table: 'users', id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
+          }
+        });
+      }
       return reply.send(formatUser(data));
     });
 }

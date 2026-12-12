@@ -36,7 +36,7 @@ export async function syncPhotos ({
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const retainedIds = new Set();
   for (const item of desired) {
-    if (typeof item !== 'object' || !Object.hasOwn(item, 'id')) continue;
+    if (typeof item !== 'object' || item.id === undefined) continue;
     if (!existingById.has(item.id) || retainedIds.has(item.id)) {
       throw new Error(`Photo ${item.id} not found`);
     }
@@ -49,7 +49,7 @@ export async function syncPhotos ({
     const filename = typeof item === 'string' ? item : item.upload;
     const match = typeof item === 'string'
       ? existing.find((row) => row.file === filename && !keptIds.has(row.id) && !retainedIds.has(row.id))
-      : existingById.get(item.id);
+      : (item.id !== undefined ? existingById.get(item.id) : undefined);
     if (match) {
       keptIds.add(match.id);
       if (match.position !== position) {
