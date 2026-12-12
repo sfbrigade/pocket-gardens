@@ -29,9 +29,10 @@ export async function setupPlotTests (t) {
   const globals = Object.fromEntries([
     'window', 'document', 'Document', 'navigator', 'HTMLElement', 'HTMLInputElement',
     'HTMLTextAreaElement', 'HTMLSelectElement', 'Element', 'ShadowRoot', 'Node',
-    'CustomEvent', 'File', 'FormData', 'MutationObserver',
+    'devicePixelRatio', 'MouseEvent', 'WheelEvent', 'KeyboardEvent', 'CustomEvent', 'File', 'FormData', 'MutationObserver',
   ].map((key) => [key, dom.window[key]]));
   Object.assign(globals, {
+    matchMedia: (query) => dom.window.matchMedia(query),
     ResizeObserver: class { observe () {} unobserve () {} disconnect () {} },
     getComputedStyle: dom.window.getComputedStyle.bind(dom.window),
     requestAnimationFrame: dom.window.requestAnimationFrame.bind(dom.window),

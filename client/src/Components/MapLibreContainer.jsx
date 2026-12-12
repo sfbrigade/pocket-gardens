@@ -1,0 +1,248 @@
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@mantine/core';
+import { useDebouncedCallback } from '@mantine/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useLocation } from 'react-router';
+import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+import 'maplibre-gl/dist/maplibre-gl.css';
+
+import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
+import { isMapPosition } from '../map-location';
+import { cameraOptions, currentMapView, isMapView } from '../map-view';
+import { readGardenReturn } from '../explore';
+import GardenIdentity from './GardenIdentity';
+import MapSelection from './MapSelection';
+import useExploreCamera, { cityBounds, coordinatesOf, defaultCamera, detailZoom, mapSize } from './useExploreCamera';
+
+// Vite emits the worker separately from the hashed MapLibre chunk.
+setWorkerUrl(workerUrl);
+const positron = 'https://tiles.openfreemap.org/styles/positron';
+
+const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
+  const [element] = useState(() => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'garden-pin';
+    return button;
+  });
+  const name = plotDisplayName(plot);
+  const label = `${name} · ${plotStageLabel(plot.stage)}`;
+  useLayoutEffect(() => {
+    const marker = new Marker({ element }).setLngLat([plot.Longitude, plot.Latitude]).addTo(map);
+    return () => { marker.remove(); };
+  }, [map, element, plot.Latitude, plot.Longitude]);
+  useLayoutEffect(() => {
+    element.dataset.exploreResult = plot.id;
+    element.dataset.stage = plot.stage ?? '';
+    element.dataset.selected = String(selected);
+    element.title = name;
+    element.setAttribute('aria-label', label);
+    restoreFocus?.(element);
+    function open (event) {
+      event.stopPropagation();
+      onOpen(plot);
+    }
+    element.addEventListener('click', open);
+    return () => element.removeEventListener('click', open);
+  }, [element, name, label, plot, selected, restoreFocus, onOpen]);
+  return createPortal(
+    <>
+      <span className='garden-pin-dot' />
+      {selected && <span className='garden-selected-pin-label'>{label}</span>}
+    </>, element
+  );
+});
+
+function GardenPreview ({ map, plot, plotLink, onClose }) {
+  const [content] = useState(() => document.createElement('div'));
+  const detailsLink = plotLink?.(plot.id);
+  useLayoutEffect(() => {
+    const popup = new Popup({ className: 'garden-map-preview', offset: 14, maxWidth: 'none' })
+      .setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
+    popup.on('close', onClose);
+    function onKeyDown (event) {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      popup.remove();
+      const pins = map.getContainer().querySelectorAll('.garden-pin');
+      Array.from(pins).find((pin) => pin.dataset.exploreResult === plot.id)?.focus({ preventScroll: true });
+    }
+    const element = popup.getElement();
+    element.addEventListener('keydown', onKeyDown);
+    // The automatic anchor can still clip a wide preview on a small screen.
+    function keepVisible () {
+      const box = element.getBoundingClientRect();
+      const frame = map.getContainer().getBoundingClientRect();
+      const dx = Math.min(0, box.left - frame.left - 8) || Math.max(0, box.right - frame.right + 8);
+      const dy = Math.min(0, box.top - frame.top - 8) || Math.max(0, box.bottom - frame.bottom + 24);
+      if (box.width && (dx || dy)) map.panBy([dx, dy], { duration: 0 });
+    }
+    keepVisible();
+    map.on('resize', keepVisible);
+    return () => {
+      map.off('resize', keepVisible);
+      element.removeEventListener('keydown', onKeyDown);
+      popup.off('close', onClose);
+      popup.remove();
+    };
+  }, [map, content, plot.id, plot.Latitude, plot.Longitude, onClose]);
+
+  return createPortal(
+    <>
+      <GardenIdentity plot={plot} preview />
+      {detailsLink && (
+        <Button
+          component={Link} {...detailsLink} onClick={(event) => {
+            const camera = detailsLink.replace ? { ...currentMapView(map), size: mapSize(map) } : undefined;
+            detailsLink.onClick?.(event, { camera });
+          }}
+          size='sm' fullWidth mt='sm'
+        >
+          View garden details
+        </Button>
+      )}
+    </>, content
+  );
+}
+
+function withSelectedPin (plots, selectedPlot) {
+  if (!selectedPlot) return plots;
+  const index = plots.findIndex(({ id }) => id === selectedPlot.id);
+  if (!hasCoordinates(selectedPlot)) return index < 0 ? plots : plots.filter((_, i) => i !== index);
+  const pins = [...plots];
+  pins[index < 0 ? pins.length : index] = selectedPlot;
+  return pins;
+}
+
+function useViewportPlots (map, enabled, openPlot) {
+  const [bounds, setBounds] = useState(null);
+  const [markerBounds, setMarkerBounds] = useState(null);
+  const { data: plots = [], isPending, isFetching, isError, isStale, refetch } = useQuery({
+    ...plotsQueryOptions(enabled ? bounds : null), gcTime: 0,
+  });
+  const refreshViewport = useEffectEvent(() => {
+    if (map.isMoving()) return;
+    const next = coordinatesOf(map.getBounds());
+    if (!Object.values(next).every(Number.isFinite)) return;
+    // Cull offscreen DOM markers sooner than we discard the fetched coverage.
+    setMarkerBounds(bufferedBounds(next, 0.1));
+    if (containsBounds(bounds, next)) {
+      if ((isError || isStale) && !isFetching) refetch();
+    } else setBounds(bufferedBounds(next));
+  });
+  const debounceRefresh = useDebouncedCallback(() => refreshViewport(), 250);
+  useEffect(() => {
+    if (!enabled) {
+      setBounds(null);
+      setMarkerBounds(null);
+      return;
+    }
+    const cancel = () => debounceRefresh.cancel();
+    map.on('movestart', cancel);
+    map.on('moveend', debounceRefresh);
+    debounceRefresh();
+    return () => {
+      cancel();
+      map.off('movestart', cancel);
+      map.off('moveend', debounceRefresh);
+    };
+  }, [map, enabled, debounceRefresh]);
+
+  const status = isError
+    ? 'Unable to load gardens. Please try again by moving the map.'
+    : isPending || isFetching
+      ? 'Loading gardens…'
+      : plots.length === 0 ? 'No gardens in this area.' : '';
+
+  const visible = useMemo(() => {
+    const pins = plots.filter((plot) => plot.id === openPlot?.id || (markerBounds &&
+      plot.Latitude <= markerBounds.north && plot.Latitude >= markerBounds.south &&
+      plot.Longitude <= markerBounds.east && plot.Longitude >= markerBounds.west));
+    if (openPlot && !pins.some(({ id }) => id === openPlot.id)) pins.push(openPlot);
+    return pins;
+  }, [plots, markerBounds, openPlot]);
+  return { visible, status };
+}
+
+function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
+  const { key, state } = useLocation();
+  const [openPlot, setOpenPlot] = useState(null);
+  const close = useCallback(() => setOpenPlot(null), []);
+  const toggle = useCallback((plot) => setOpenPlot((previous) => previous?.id === plot.id ? null : plot), []);
+  const rememberLocation = useExploreCamera(map, cameraKey, searchPlots);
+  const browsing = searchPlots === undefined;
+  const { visible, status } = useViewportPlots(map, browsing, openPlot);
+  const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
+  const preview = openPlot && pins.find(({ id }) => id === openPlot.id);
+
+  const focusedPlotId = useRef(null);
+  useEffect(() => {
+    close();
+    const latitude = selectedPlot?.Latitude;
+    const longitude = selectedPlot?.Longitude;
+    if (!isMapPosition({ latitude, longitude })) {
+      focusedPlotId.current = null;
+      return;
+    }
+    if (selectedPlot.id === focusedPlotId.current) return;
+    focusedPlotId.current = selectedPlot.id;
+    const saved = readGardenReturn(selectedPlot.id, key, state?.gardenReturnKey)?.camera;
+    map.jumpTo(isMapView(saved) ? cameraOptions(saved) : { center: [longitude, latitude], zoom: detailZoom });
+  }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close]);
+
+  return (
+    <>
+      {pins.map((plot) => (
+        <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} />
+      ))}
+      {preview && <GardenPreview key={preview.id} map={map} plot={preview} plotLink={plotLink} onClose={close} />}
+      {browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
+      <MapSelection {...selection} map={map} rememberLocation={rememberLocation} />
+    </>
+  );
+}
+
+export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props }) {
+  const container = useRef(null);
+  const [map, setMap] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useLayoutEffect(() => {
+    const instance = new MapLibreMap({
+      container: container.current,
+      style: positron,
+      ...defaultCamera,
+      minZoom: defaultCamera.zoom,
+      maxZoom: 20,
+      maxBounds: cityBounds,
+      attributionControl: {},
+      dragRotate: false,
+      touchPitch: false,
+      pitchWithRotate: false,
+      maxPitch: 0,
+      renderWorldCopies: false,
+    });
+    instance.touchZoomRotate.disableRotation();
+    instance.keyboard.disableRotation();
+    instance.addControl(new NavigationControl({ showCompass: false }), mode === 'pick' ? 'top-left' : 'top-right');
+    instance.on('error', ({ tile }) => {
+      if (!tile && !instance.isStyleLoaded()) setFailed(true);
+    });
+    instance.on('load', () => setFailed(false));
+    if (mapRef) mapRef.current = instance;
+    setMap(instance);
+    return () => {
+      if (mapRef) mapRef.current = null;
+      instance.remove();
+    };
+  }, [mapRef, mode]);
+
+  return (
+    <>
+      <div className='garden-basemap' ref={container} />
+      {map && <MapContents {...props} mode={mode} map={map} />}
+      {failed && <div className='map-status' role='alert'>Unable to load the basemap. Check your connection and reload.</div>}
+    </>
+  );
+}

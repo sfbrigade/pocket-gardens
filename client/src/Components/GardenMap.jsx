@@ -1,10 +1,10 @@
 import { Component, lazy, Suspense, useId, useState } from 'react';
-import { useDisclosure, useMounted, useResizeObserver } from '@mantine/hooks';
+import { useDisclosure, useMounted } from '@mantine/hooks';
 import './GardenMap.css';
 
 import { plotStageLabel, plotStageLabels } from '../plots';
 
-const LeafletContainer = lazy(() => import('./LeafletContainer'));
+const MapLibreContainer = lazy(() => import('./MapLibreContainer'));
 const loadingMap = <div role='status'>Loading map...</div>;
 
 class MapErrorBoundary extends Component {
@@ -21,7 +21,6 @@ class MapErrorBoundary extends Component {
 
 export default function GardenMap (props) {
   const mounted = useMounted();
-  const [containerRef, size] = useResizeObserver();
   const [controls, setControls] = useState(null);
   const [legendOpen, { toggle: toggleLegend }] = useDisclosure();
   const legendId = useId();
@@ -43,10 +42,10 @@ export default function GardenMap (props) {
           <div ref={setControls} className='explore-map-controls' />
         </>
       )}
-      <div ref={containerRef} className='garden-map-viewport'>
+      <div className='garden-map-viewport'>
         <MapErrorBoundary>
           <Suspense fallback={loadingMap}>
-            {mounted ? <LeafletContainer {...props} viewportSize={size} exploreControls={controls} /> : loadingMap}
+            {mounted ? <MapLibreContainer {...props} exploreControls={controls} /> : loadingMap}
           </Suspense>
         </MapErrorBoundary>
       </div>

@@ -1,3 +1,4 @@
+import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
@@ -19,6 +20,7 @@ const unpinned = {
 
 test('Explore garden results and navigation', async (t) => {
   const { dom, Api, mount } = await setupPlotTests(t);
+  setupMapTests(t);
   const plotResponse = (data, next) => ({ data, headers: next ? { 'x-next-offset': '25' } : {} });
   const result = (view, id) => {
     const link = view.container.querySelector(`a[data-explore-result="${id}"]`);
