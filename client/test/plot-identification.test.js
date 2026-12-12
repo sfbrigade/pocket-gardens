@@ -16,7 +16,6 @@ test('address lookup chooses nearby numbered results and retains cancellation', 
   const result = await lookupAddress(position, {
     baseUrl: 'https://example.test',
     signal: controller.signal,
-    distanceTo: ([longitude]) => longitude === -122.43 ? 20 : 120,
     fetchAddress: async (url, options) => {
       request = { url, options };
       return {
@@ -40,7 +39,15 @@ test('address lookup chooses nearby numbered results and retains cancellation', 
 
 test('failed or unnumbered lookup results never fabricate an address', async () => {
   await assert.rejects(lookupAddress(position, { fetchAddress: async () => ({ ok: false }) }), /unavailable/);
-  await assert.rejects(lookupAddress(position, { distanceTo: () => 0, fetchAddress: async () => ({ ok: true, json: async () => ({ features: [] }) }) }), /No nearby/);
+  await assert.rejects(lookupAddress(position, { fetchAddress: async () => ({ ok: true, json: async () => ({ features: [] }) }) }), /No nearby/);
+});
+
+test('address lookup excludes numbered addresses more than 80 metres away', async () => {
+  const feature = { properties: { housenumber: '100', street: 'Market St' }, geometry: { coordinates: [-122.431, 37.77] } };
+  const fetchAddress = async () => ({ ok: true, json: async () => ({ features: [feature] }) });
+  await assert.rejects(lookupAddress(position, { fetchAddress }), /No nearby/);
+  feature.geometry.coordinates = [-122.4308, 37.77];
+  assert.equal((await lookupAddress(position, { fetchAddress })).address, '100 Market St');
 });
 
 test('suggestions derive visible and submitted values without changing the draft', () => {
