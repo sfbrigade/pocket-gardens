@@ -36,6 +36,7 @@ test('/api/invites', async (t) => {
       assert.deepStrictEqual(data.lastName, 'Doe');
       assert.deepStrictEqual(data.email, 'john.doe@test.com');
       assert.deepStrictEqual(data.message, 'Welcome!');
+      assert.equal(data.intendedRole, 'user');
 
       data = await prisma.invite.findUnique({ where: { id: data.id } });
       assert.deepStrictEqual(data.firstName, 'John');
@@ -52,6 +53,51 @@ test('/api/invites', async (t) => {
       assert.ok(mail.text.includes('Welcome!'));
       assert.ok(mail.text.includes(data.id));
     });
+  });
+
+  await t.test('rejects invalid roles and requires a Person for Staff/Admin access', async () => {
+    for (const intendedRole of ['invalid', 'admin']) {
+      const rejected = await app.inject().post('/api/invites').headers(adminHeaders).payload({
+        firstName: 'Alex',
+        email: 'alex@example.com',
+        intendedRole,
+      });
+      assert.equal(rejected.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, rejected.body);
+      assert.ok(rejected.json().errors.some(error => error.path === 'intendedRole'));
+    }
+    assert.equal(nodemailerMock.mock.getSentMail().length, 0);
+  });
+
+  await t.test('a failed email leaves the saved Person available for another invitation', async () => {
+    const saved = await app.inject().post('/api/people').headers(adminHeaders).payload({
+      firstName: 'Q',
+      phone: '415-555-0140',
+    });
+    assert.equal(saved.statusCode, StatusCodes.CREATED, saved.body);
+    const personId = saved.json().id;
+    const send = () => app.inject().post('/api/invites').headers(adminHeaders).payload({
+      firstName: 'Q',
+      email: 'invite-retry@example.com',
+      personId,
+      intendedRole: 'admin',
+    });
+
+    nodemailerMock.mock.setShouldFail(true);
+    const failed = await send();
+    nodemailerMock.mock.setShouldFail(false);
+    assert.equal(failed.statusCode, StatusCodes.SERVICE_UNAVAILABLE, failed.body);
+
+    const person = await app.inject().get(`/api/people/${personId}`).headers(adminHeaders);
+    assert.equal(person.json().pendingInvite, null);
+    const list = await app.inject().get('/api/invites').headers(adminHeaders);
+    assert.ok(list.json().every(invite => invite.personId !== personId));
+
+    const retried = await send();
+    assert.equal(retried.statusCode, StatusCodes.CREATED, retried.body);
+    assert.equal(retried.json().intendedRole, 'admin');
+    const publicInvite = await app.inject().get(`/api/invites/${retried.json().id}`);
+    assert.equal(publicInvite.statusCode, StatusCodes.OK, publicInvite.body);
+    assert.equal(Object.hasOwn(publicInvite.json(), 'intendedRole'), false);
   });
 
   await t.test('GET /:id', async (t) => {
@@ -106,6 +152,15 @@ test('/api/invites', async (t) => {
       data = await prisma.invite.findUnique({ where: { id: '7d7c61a6-55ac-4bad-8c8c-5d3aaaa1c5de' } });
       assert.ok(data.revokedAt);
       assert.deepStrictEqual(data.revokedById, '555740af-17e9-48a3-93b8-d5236dfd2c29');
+    });
+
+    await t.test('only one concurrent revoke can change a pending invitation', async () => {
+      const url = '/api/invites/7d7c61a6-55ac-4bad-8c8c-5d3aaaa1c5de';
+      const results = await Promise.all([
+        app.inject().delete(url).headers(adminHeaders),
+        app.inject().delete(url).headers(adminHeaders),
+      ]);
+      assert.deepEqual(results.map(response => response.statusCode).sort(), [StatusCodes.OK, StatusCodes.GONE]);
     });
 
     await t.test('returns gone for already accepted/revoked invite', async (t) => {

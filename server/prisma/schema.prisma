@@ -106,6 +106,7 @@ model Invite {
   lastName                String?
   email                   String    @db.Citext
   message                 String?
+  intendedRole            String    @default("user")
   updatedAt               DateTime  @updatedAt
   createdAt               DateTime  @default(now())
   createdBy               User      @relation("CreatedByUser", fields: [createdById], references: [id])
@@ -138,7 +139,8 @@ model Neighborhood {
 
 model ZipCode {
   id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  airtableId               String   @unique
+  airtableId               String?  @unique
+  /// The migration enforces unique codes for app-owned rows.
   code                     String?
   plantedPlotCount         Int?
   notYetPlantedPlotCount   Int?
@@ -170,6 +172,7 @@ model Person {
   email      String?  @db.Citext
   phone      String?
   homeZipId  String?  @db.Uuid
+  participationAreas String?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 

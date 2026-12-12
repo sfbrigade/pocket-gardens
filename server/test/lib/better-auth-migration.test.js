@@ -42,7 +42,10 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     ("firstName", email, "createdById", "acceptedById", "acceptedAt", "updatedAt")
     VALUES ('Existing', ${member.email}, ${admin.id}::uuid, ${member.id}::uuid, ${new Date('2025-01-03')}, now())
     RETURNING *`;
-  const person = await prisma.person.create({ data: { airtableId: 'existing-person', userId: member.id, firstName: 'Existing' } });
+  const person = await prisma.person.create({
+    data: { airtableId: 'existing-person', userId: member.id, firstName: 'Existing' },
+    omit: { participationAreas: true },
+  });
   const [plot] = await prisma.$queryRaw`INSERT INTO "Plot"
     ("airtableId", "lastVolunteerId", "sethsNotes", "updatedAt")
     VALUES ('existing-plot', ${person.id}::uuid, ${'Legacy permission note\nSecond line'}, now())
@@ -51,7 +54,7 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   const record = await prisma.maintenanceRecord.create({ data: { airtableId: 'existing-visit', plotId: plot.id, volunteerId: person.id, activity: ['Watering'] } });
   const before = {
     invite,
-    person: await prisma.person.findUnique({ where: { id: person.id } }),
+    person,
     plot,
     record: await prisma.maintenanceRecord.findUnique({ where: { id: record.id } }),
     assignments: await prisma.plotAssignedVolunteer.findMany(),
@@ -84,8 +87,12 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   assert.deepEqual(await prisma.invite.findUnique({ where: { id: invite.id } }), {
     ...before.invite,
     personId: null,
+    intendedRole: 'user',
   });
-  assert.deepEqual(await prisma.person.findUnique({ where: { id: person.id } }), before.person);
+  assert.deepEqual(await prisma.person.findUnique({ where: { id: person.id } }), {
+    ...before.person,
+    participationAreas: null,
+  });
   const { sethsNotes, ...oldPlot } = before.plot;
   assert.deepEqual(await prisma.plot.findUnique({ where: { id: plot.id } }), {
     ...oldPlot,

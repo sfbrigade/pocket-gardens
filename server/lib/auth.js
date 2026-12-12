@@ -29,6 +29,7 @@ const invitations = {
       fields: {
         email: { type: 'string' },
         personId: { type: 'string', required: false },
+        intendedRole: { type: 'string', input: false, required: false },
         acceptedById: { type: 'string', required: false },
         acceptedAt: { type: 'date', required: false },
         revokedAt: { type: 'date', required: false },

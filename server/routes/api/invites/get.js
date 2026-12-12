@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
           id: z.string().uuid()
         }),
         response: {
-          [StatusCodes.OK]: Invite.ResponseSchema,
+          [StatusCodes.OK]: Invite.PublicResponseSchema,
           [StatusCodes.GONE]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },
