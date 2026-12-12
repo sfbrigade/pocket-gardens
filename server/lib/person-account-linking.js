@@ -73,8 +73,7 @@ export async function resolvePersonForVerifiedUser (adapter, user, { invite, log
       logger,
     });
 
-    // Grant access only in the transaction that first links the invited Person.
-    // Later verifications or sign-ins cannot undo an administrator's demotion.
+    // Gate promotion on the first link so later verifications or sign-ins cannot undo an admin demotion.
     if (
       result.outcome === 'linked_via_invite' &&
       acceptedInvite.intendedRole === 'admin' &&
