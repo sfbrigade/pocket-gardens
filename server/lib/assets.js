@@ -1,0 +1,34 @@
+import path from 'node:path';
+
+import { PhotoUploadError, validatePhotoUpload } from '#lib/photo-upload.js';
+import s3 from '#lib/s3.js';
+
+export function assetKey (table, id, attribute, file) {
+  return file ? path.posix.join(table, String(id), attribute, file) : null;
+}
+
+export function assetUrl (table, id, attribute, file) {
+  const key = assetKey(table, id, attribute, file);
+  return key ? `/api/assets/${key}` : null;
+}
+
+export async function replaceAsset ({ table, id, attribute, previousFile, newFile, field, retainUpload = false, onCopyTarget }) {
+  if (previousFile === newFile) return;
+
+  if (newFile) {
+    const sourceETag = await validatePhotoUpload(newFile, field);
+    const newKey = assetKey(table, id, attribute, newFile);
+    onCopyTarget?.(newKey);
+    try {
+      await s3.copyObject(path.posix.join(process.env.AWS_S3_BUCKET, '_uploads', newFile), newKey, sourceETag);
+    } catch (error) {
+      if (error.$metadata?.httpStatusCode === 412) {
+        throw new PhotoUploadError('The photo changed while saving. Reattach it and try again.', field);
+      }
+      throw error;
+    }
+    if (!retainUpload) await s3.deleteObject(path.posix.join('_uploads', newFile));
+  }
+
+  if (previousFile) await s3.deleteObject(assetKey(table, id, attribute, previousFile));
+}

@@ -5,9 +5,9 @@ import { parseMapCoordinates } from '#lib/airtable-schema.js';
 import { today as maintenanceToday } from '#lib/maintenance-policy.js';
 import { firstPlantedIssue, PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { plotEditorFields } from '#lib/plot-editing.js';
-import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
+import { assetUrl } from '#lib/assets.js';
+import { syncPhotos } from '#lib/photos.js';
 import { UploadFilenameSchema } from '#lib/upload-policy.js';
-import PlotPhoto from '#models/plot-photo.js';
 import { PlotPlantsInputSchema, PlotPlantSchema } from '#models/plot-plant.js';
 import { CarerUserIdsSchema } from '#models/plot-carer.js';
 import { derivePersonDisplayName } from '#models/person.js';
@@ -202,23 +202,23 @@ export function plotDetailInclude () {
 
 function formatPlotPhotos (photos) {
   if (!Array.isArray(photos) || photos.length === 0) return undefined;
-  const urls = photos.map((row) => new PlotPhoto(row).fileUrl).filter(Boolean);
+  const urls = photos.map((row) => assetUrl('plot_photos', row.id, 'file', row.file)).filter(Boolean);
   return urls.length ? urls : undefined;
 }
 
 /**
- * Persist a Photos filename list with setAsset, then reload the plot with photos.
+ * Persist a Photos filename list to S3, then reload the plot with photos.
  */
 export async function syncPlotPhotos (tx, plotId, filenames, assetOptions) {
-  const handlers = await syncPhotos({
+  await syncPhotos({
     delegate: tx.plotPhoto,
-    PhotoClass: PlotPhoto,
+    table: 'plot_photos',
+    field: 'Photos',
     parentFk: 'plotId',
     parentId: plotId,
     filenames,
     assetOptions,
   });
-  await runPhotoHandlers(handlers);
 }
 
 export function reloadPlotDetails (tx, id) {

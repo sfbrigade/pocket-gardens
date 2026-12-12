@@ -1,7 +1,7 @@
-import { preparePhotoAttachment } from '#lib/photos.js';
+import { assetKey } from '#lib/assets.js';
+import { attachPhoto } from '#lib/photos.js';
 import { PhotoUploadError } from '#lib/photo-upload.js';
 import { uploadFilenamePattern } from '#lib/upload-policy.js';
-import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
 import s3 from '#lib/s3.js';
 
 export async function changeMaintenancePhotos (tx, record, photos, assetOptions) {
@@ -14,14 +14,14 @@ export async function changeMaintenancePhotos (tx, record, photos, assetOptions)
     if (entry.id) {
       await delegate.update({ where: { id: entry.id }, data: { position } });
     } else {
-      const copy = await preparePhotoAttachment({
+      await attachPhoto({
         delegate,
-        PhotoClass: MaintenanceRecordPhoto,
+        table: 'maintenance_record_photos',
+        field: 'photos',
         data: { maintenanceRecordId: record.id, position },
         filename: entry.upload,
         assetOptions,
       });
-      await copy?.();
     }
   }
   const removed = record.photos.filter(({ id }) => !kept.includes(id)).map(({ id }) => id);
@@ -49,7 +49,7 @@ export async function cleanupMaintenancePhotos (prisma, log, { recordId, limit =
     });
     for (const row of rows) {
       try {
-        if (row.file) await s3.deleteObject(`maintenance_record_photos/${row.id}/file/${row.file}`);
+        if (row.file) await s3.deleteObject(assetKey('maintenance_record_photos', row.id, 'file', row.file));
         // API uploads use a unique UUID filename. Finish cleanup of its known
         // staging copy as well if an earlier post-save cleanup was interrupted.
         if (uploadFilenamePattern.test(row.file || '')) await s3.deleteObject(`_uploads/${row.file}`);

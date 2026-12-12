@@ -265,7 +265,7 @@ test('/api/plots', async (t) => {
     assert.strictEqual(after.mapCoordinates, 'garbage');
   });
 
-  await t.test('POST / attaches uploaded photos via setAsset', async () => {
+  await t.test('POST / attaches uploaded photos', async () => {
     const headers = await authenticate(app, 'admin.user@test.com', 'test');
     const filename = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
     await upload([['640x480.jpg', filename]]);
@@ -293,7 +293,7 @@ test('/api/plots', async (t) => {
     assert.ok(await assetExists(path.join('plot_photos', row.photos[0].id, 'file', filename)));
   });
 
-  await t.test('PATCH /:id attaches uploaded photos via setAsset', async () => {
+  await t.test('PATCH /:id attaches uploaded photos', async () => {
     const headers = await authenticate(app, 'admin.user@test.com', 'test');
     const filename = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg';
     await upload([['640x480.jpg', filename]]);

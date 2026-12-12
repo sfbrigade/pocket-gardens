@@ -2,7 +2,7 @@
 
 /**
  * Download Plot / Plant / Maintenance photos from Airtable, stage them in
- * `_uploads/`, and attach via setAsset onto the photo tables.
+ * `_uploads/`, and attach them to the photo rows.
  *
  * Usage:
  *   bin/migrate-plot-photos.js [--dry-run] [--limit=N] [--force]
@@ -121,7 +121,8 @@ async function migrateTarget (target, apiKey, baseId) {
     const result = await migrateParentPhotos({
       prisma,
       delegateName: target.delegateName,
-      PhotoClass: target.PhotoClass,
+      table: target.table,
+      field: target.field,
       parentFk: target.parentFk,
       parentId: row.id,
       attachments: target.attachmentsFrom(rec.fields),

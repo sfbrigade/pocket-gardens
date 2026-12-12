@@ -173,7 +173,7 @@ test('/api/plants', async (t) => {
     }
   });
 
-  await t.test('POST / attaches uploaded photos via setAsset', async () => {
+  await t.test('POST / attaches uploaded photos', async () => {
     const filename = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
@@ -198,7 +198,7 @@ test('/api/plants', async (t) => {
     assert.ok(await assetExists(path.join('plant_photos', row.photos[0].id, 'file', filename)));
   });
 
-  await t.test('PATCH /:id attaches uploaded photos via setAsset', async () => {
+  await t.test('PATCH /:id attaches uploaded photos', async () => {
     const filename = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg';
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({

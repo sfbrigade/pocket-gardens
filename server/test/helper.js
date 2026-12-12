@@ -227,7 +227,10 @@ function sleep (ms) {
 
 async function upload (fixtures) {
   return Promise.all(
-    fixtures.map((f) => s3.putObject(path.join('_uploads', f[1]), path.resolve(__dirname, `fixtures/assets/${f[0]}`)))
+    fixtures.map(async ([fixture, filename]) => {
+      const body = await fs.readFile(path.resolve(__dirname, `fixtures/assets/${fixture}`));
+      return s3.putObject(`_uploads/${filename}`, body);
+    })
   );
 }
 

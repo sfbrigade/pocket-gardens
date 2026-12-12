@@ -23,7 +23,7 @@ Run the test cases. See the [authentication reference](../docs/authentication.md
 
 Requires `AIRTABLE_API_KEY` (scope `data.records:read`), `AIRTABLE_BASE_ID`, and `DATABASE_URL`.
 
-When importing Plots, Plants, or Maintenance Records (default), also requires S3 credentials so attachments are downloaded into `_uploads/` and attached with `setAsset` (same path as user pictures):
+When importing Plots, Plants, or Maintenance Records (default), also requires S3 credentials so attachments are downloaded into `_uploads/` and copied to their final S3 keys:
 
 - `AWS_S3_ACCESS_KEY_ID`
 - `AWS_S3_SECRET_ACCESS_KEY`
@@ -34,7 +34,7 @@ When importing Plots, Plants, or Maintenance Records (default), also requires S3
 ```bash
 npx prisma migrate deploy
 npm run airtable:import:dry   # report only (photo estimates work without DATABASE_URL; set it to refine skip counts)
-npm run airtable:import       # upsert into Postgres; photos → S3 via setAsset
+npm run airtable:import       # upsert into Postgres; photos → S3
 # Exceptional statuses require reviewed Airtable record ID-to-stage mappings:
 npm run airtable:import:dry -- --plot-stage-resolutions=/path/to/resolutions.json
 ```
@@ -85,7 +85,7 @@ Development databases that applied the earlier foundation migrations need their 
 
 ### Migrate existing photos to S3
 
-If photos were imported earlier as JSON columns, re-fetch attachments from Airtable (CDN links expire), stage them in `_uploads/`, and attach rows with `setAsset`.
+If photos were imported earlier as JSON columns, re-fetch attachments from Airtable (CDN links expire), stage them in `_uploads/`, and copy them to their final S3 keys.
 
 ```bash
 npm run photos:migrate:dry          # report only

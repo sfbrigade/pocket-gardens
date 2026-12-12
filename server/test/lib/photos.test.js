@@ -1,8 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 
-import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
-import PlotPhoto from '#models/plot-photo.js';
+import { attachPhoto, syncPhotos } from '#lib/photos.js';
 
 function mockDelegate (existing = []) {
   const rows = existing.map((row) => ({ ...row }));
@@ -35,85 +34,108 @@ function mockDelegate (existing = []) {
   };
 }
 
-test('syncPhotos creates rows for new filenames and deletes missing ones', async () => {
-  const delegate = mockDelegate([
-    { id: 'keep', plotId: 'plot-1', file: 'keep.jpg', position: 0 },
-    { id: 'gone', plotId: 'plot-1', file: 'gone.jpg', position: 1 },
-  ]);
+const plotGallery = {
+  table: 'plot_photos',
+  field: 'Photos',
+  parentFk: 'plotId',
+  parentId: 'plot-1',
+};
 
-  const handlers = await syncPhotos({
+test('attachPhoto creates a row with the filename and syncs its asset', async () => {
+  const delegate = mockDelegate();
+  const calls = [];
+  const row = await attachPhoto({
     delegate,
-    PhotoClass: PlotPhoto,
-    parentFk: 'plotId',
-    parentId: 'plot-1',
-    filenames: ['keep.jpg', 'fresh.jpg'],
+    table: 'maintenance_record_photos',
+    data: { maintenanceRecordId: 'record-1', position: 0 },
+    filename: 'fresh.jpg',
+    assetOptions: { retainUpload: true },
+    syncAsset: async (options) => { calls.push(options); },
   });
+  assert.deepStrictEqual(delegate.ops, { created: [row], updated: [], deleted: [] });
+  assert.strictEqual(row.file, 'fresh.jpg');
+  assert.deepStrictEqual(calls, [{
+    table: 'maintenance_record_photos',
+    id: row.id,
+    attribute: 'file',
+    previousFile: null,
+    newFile: 'fresh.jpg',
+    field: 'photos',
+    retainUpload: true,
+  }]);
+});
 
-  assert.strictEqual(delegate.ops.created.length, 1);
-  assert.strictEqual(delegate.ops.created[0].file, null);
-  assert.strictEqual(delegate.ops.created[0].position, 1);
-  assert.ok(delegate.ops.updated.some((u) => u.file === 'fresh.jpg'));
-  assert.deepStrictEqual(delegate.ops.deleted, ['gone']);
-  assert.strictEqual(handlers.filter(Boolean).length, 2);
+test('syncPhotos inserts filenames directly, copies new assets, then deletes removed assets', async () => {
+  const delegate = mockDelegate([
+    { id: 'keep', file: 'keep.jpg', position: 0 },
+    { id: 'gone', file: 'gone.jpg', position: 1 },
+    { id: 'empty', file: null, position: 2 },
+  ]);
+  const calls = [];
+  await syncPhotos({
+    ...plotGallery,
+    delegate,
+    filenames: ['keep.jpg', 'fresh.jpg', 'second.jpg'],
+    syncAsset: async (options) => { calls.push(options); },
+  });
+  assert.deepStrictEqual(delegate.ops, {
+    created: [
+      { id: 'new-1', file: 'fresh.jpg', plotId: 'plot-1', position: 1 },
+      { id: 'new-2', file: 'second.jpg', plotId: 'plot-1', position: 2 },
+    ],
+    updated: [],
+    deleted: ['gone', 'empty'],
+  });
+  assert.deepStrictEqual(calls, [
+    { table: 'plot_photos', id: 'new-1', attribute: 'file', previousFile: null, newFile: 'fresh.jpg', field: 'Photos' },
+    { table: 'plot_photos', id: 'new-2', attribute: 'file', previousFile: null, newFile: 'second.jpg', field: 'Photos' },
+    { table: 'plot_photos', id: 'gone', attribute: 'file', previousFile: 'gone.jpg', newFile: null, field: 'Photos' },
+  ]);
+});
 
-  const keep = delegate.rows.find((r) => r.id === 'keep');
-  assert.strictEqual(keep.position, 0);
-  assert.strictEqual(keep.file, 'keep.jpg');
+test('syncPhotos reorders retained IDs and leaves old objects alone when a copy fails', async () => {
+  const delegate = mockDelegate([
+    { id: 'gone', file: 'gone.jpg', position: 0 },
+    { id: 'keep', file: 'keep.jpg', position: 1 },
+  ]);
+  const calls = [];
+  await assert.rejects(syncPhotos({
+    ...plotGallery,
+    delegate,
+    photos: [{ id: 'keep' }, { upload: 'fresh.jpg' }],
+    syncAsset: async ({ newFile }) => {
+      calls.push(newFile);
+      throw new Error('copy failed');
+    },
+  }), /copy failed/);
+  assert.deepStrictEqual(delegate.ops.updated, [{ id: 'keep', position: 0 }]);
+  assert.deepStrictEqual(calls, ['fresh.jpg']);
+});
+
+test('syncPhotos rejects unknown and duplicate retained IDs before any mutations', async () => {
+  for (const retained of ['missing', 'keep']) {
+    const delegate = mockDelegate([{ id: 'keep', file: 'keep.jpg', position: 2 }]);
+    const calls = [];
+    await assert.rejects(syncPhotos({
+      ...plotGallery,
+      delegate,
+      photos: [{ id: 'keep' }, { upload: 'fresh.jpg' }, { id: retained }],
+      syncAsset: async (options) => { calls.push(options); },
+    }), { message: `Photo ${retained} not found` });
+    assert.deepStrictEqual(delegate.ops, { created: [], updated: [], deleted: [] });
+    assert.deepStrictEqual(calls, []);
+  }
 });
 
 test('syncPhotos with an empty list clears the gallery', async () => {
-  const delegate = mockDelegate([
-    { id: 'a', plotId: 'plot-1', file: 'a.jpg', position: 0 },
-  ]);
-  const handlers = await syncPhotos({
+  const delegate = mockDelegate([{ id: 'a', file: 'a.jpg', position: 0 }]);
+  const calls = [];
+  await syncPhotos({
+    ...plotGallery,
     delegate,
-    PhotoClass: PlotPhoto,
-    parentFk: 'plotId',
-    parentId: 'plot-1',
     filenames: [],
+    syncAsset: async ({ previousFile, newFile }) => { calls.push([previousFile, newFile]); },
   });
   assert.deepStrictEqual(delegate.ops.deleted, ['a']);
-  assert.strictEqual(handlers.length, 1);
-});
-
-test('syncPhotos accepts explicit retained ids and upload tokens', async () => {
-  const delegate = mockDelegate([
-    { id: 'keep', plotId: 'plot-1', file: 'keep.jpg', position: 1 },
-    { id: 'gone', plotId: 'plot-1', file: 'gone.jpg', position: 0 },
-  ]);
-
-  const handlers = await syncPhotos({
-    delegate,
-    PhotoClass: PlotPhoto,
-    parentFk: 'plotId',
-    parentId: 'plot-1',
-    photos: [{ id: 'keep' }, { upload: 'fresh.jpg' }],
-  });
-
-  assert.strictEqual(delegate.rows[0].position, 0);
-  assert.strictEqual(delegate.rows[1].file, 'fresh.jpg');
-  assert.deepStrictEqual(delegate.ops.deleted, ['gone']);
-  assert.ok(handlers.every((handler) => typeof handler === 'function'));
-});
-
-test('syncPhotos rejects an unknown retained id before changing rows', async () => {
-  const delegate = mockDelegate([]);
-  await assert.rejects(syncPhotos({
-    delegate,
-    PhotoClass: PlotPhoto,
-    parentFk: 'plotId',
-    parentId: 'plot-1',
-    photos: [{ id: 'missing' }],
-  }), /Photo missing not found/);
-  assert.strictEqual(delegate.ops.created.length, 0);
-});
-
-test('runPhotoHandlers invokes deferred setAsset callbacks', async () => {
-  const calls = [];
-  await runPhotoHandlers([
-    undefined,
-    async () => { calls.push(1); },
-    async () => { calls.push(2); },
-  ]);
-  assert.deepStrictEqual(calls, [1, 2]);
+  assert.deepStrictEqual(calls, [['a.jpg', null]]);
 });
