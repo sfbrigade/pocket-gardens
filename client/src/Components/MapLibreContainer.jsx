@@ -14,7 +14,7 @@ import { cameraOptions, currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
-import useExploreCamera, { cityBounds, coordinatesOf, defaultCamera, detailZoom, mapSize } from './useExploreCamera';
+import useExploreCamera, { cityBounds, coordinatesOf, defaultCamera, detailZoom, mapSize, maxZoom } from './useExploreCamera';
 
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
@@ -214,7 +214,7 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props 
       style: positron,
       ...defaultCamera,
       minZoom: defaultCamera.zoom,
-      maxZoom: 20,
+      maxZoom,
       maxBounds: cityBounds,
       attributionControl: {},
       dragRotate: false,

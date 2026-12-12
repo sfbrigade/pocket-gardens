@@ -214,6 +214,28 @@ test('map viewport interactions', async (t) => {
     assert.ok(pin.x >= 12 && pin.x <= 362 && pin.y >= 41 && pin.y <= 400, `pin anchor ${pin} should leave space for the whole marker`);
   });
 
+  await t.test('keeps citywide results visible on a tall phone and after rotation', async (t) => {
+    Object.assign(maps.size, { width: 320, height: 700 });
+    const gardens = [
+      { id: 'west', Latitude: 37.708, Longitude: -122.515 },
+      { id: 'east', Latitude: 37.833, Longitude: -122.355 },
+    ];
+    t.mock.method(Api.plots, 'index', async () => ({ data: gardens, headers: {} }));
+    await mount(t, { initialEntry: '/?q=Citywide', showHome: true });
+    await waitFor(() => assert.equal(maps.markers.size, 2));
+    function checkPins () {
+      for (const { Latitude, Longitude } of gardens) {
+        const { x, y } = map.project([Longitude, Latitude]);
+        assert.ok(x >= 12 && x <= maps.size.width - 12, `pin at x=${x} is clipped`);
+        assert.ok(y >= 12 && y <= maps.size.height - 12, `pin at y=${y} is clipped`);
+      }
+    }
+    checkPins();
+    Object.assign(maps.size, { width: 900, height: 230 });
+    await interact(() => map.resize());
+    checkPins();
+  });
+
   await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
     Object.assign(maps.size, { width: 375, height: 400 });
     dom.window.sessionStorage.clear();

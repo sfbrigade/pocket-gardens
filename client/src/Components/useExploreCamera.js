@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
-import { LngLatBounds } from 'maplibre-gl';
+import { LngLat, LngLatBounds } from 'maplibre-gl';
 import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { cameraOptions, currentMapView, isMapView } from '../map-view';
 import { SAN_FRANCISCO_BOUNDS } from '../map-location';
@@ -9,14 +9,22 @@ export const defaultCamera = { center: [-122.4194, 37.7749], zoom: 12 };
 export const detailZoom = 16;
 export const cityBounds = new LngLatBounds(SAN_FRANCISCO_BOUNDS.map(([lat, lng]) => [lng, lat]));
 const searchMinZoom = 9;
+export const maxZoom = 20;
 
 export function coordinatesOf (bounds) {
   return { north: bounds.getNorth(), south: bounds.getSouth(), east: bounds.getEast(), west: bounds.getWest() };
 }
 
-// Leave room for pins and controls even when the results span the entire city.
 const { north, south, east, west } = bufferedBounds(coordinatesOf(cityBounds), 0.5);
-const searchMaxBounds = [[west, south], [east, north]];
+
+// maxBounds forces the entire viewport inside the city, which can zoom past
+// distant results on tall or wide screens. Limit just the center during search.
+function constrainSearch ({ lng, lat }, zoom) {
+  return {
+    center: new LngLat(Math.max(west, Math.min(east, lng)), Math.max(south, Math.min(north, lat))),
+    zoom: Math.max(searchMinZoom, Math.min(maxZoom, zoom)),
+  };
+}
 
 export function mapSize (map) {
   const { clientWidth, clientHeight } = map.getContainer();
@@ -76,7 +84,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
 
   useEffect(() => {
     if (applied.current?.key !== cameraKey) applied.current = null;
-    map.setMaxBounds(searching ? searchMaxBounds : cityBounds);
+    map.setTransformConstrain(searching ? constrainSearch : null);
     map.setMinZoom(searching ? searchMinZoom : defaultCamera.zoom);
   }, [map, searching, cameraKey]);
 
@@ -87,8 +95,9 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
       if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
     } else if (locationOverrideKey.current !== cameraKey) {
       const saved = readExploreSnapshot(cameraKey).camera;
-      if (isMapView(saved) && cameraOptions(saved).zoom >= map.getMinZoom()) {
-        map.jumpTo(cameraOptions(saved));
+      const camera = isMapView(saved) ? cameraOptions(saved) : null;
+      if (camera && camera.zoom >= map.getMinZoom()) {
+        map.jumpTo(camera);
         if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
           fitSearch(map, bounds, { onlyIfClipped: true });
         }
