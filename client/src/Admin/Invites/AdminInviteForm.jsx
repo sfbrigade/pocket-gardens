@@ -4,7 +4,7 @@ import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
-import Api from '../../Api';
+import Api from 'src/Api';
 
 function InviteFormFields ({ person }) {
   const navigate = useNavigate();
@@ -41,14 +41,14 @@ function InviteFormFields ({ person }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invites'] });
       if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
-      navigate('/admin/invites', { flash: 'Invite sent!' });
+      navigate('/admin/invites', { state: { flash: 'Invite sent!' } });
     },
     onError: (errors) => form.setErrors(errors),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 
   return (
-    <form onSubmit={form.onSubmit(onSubmitMutation.mutateAsync)}>
+    <form onSubmit={form.onSubmit((values) => onSubmitMutation.mutate(values))}>
       <Fieldset variant='unstyled' disabled={onSubmitMutation.isPending}>
         <Stack w={{ base: '100%', xs: 320 }}>
           {person && (
@@ -59,23 +59,19 @@ function InviteFormFields ({ person }) {
           {form.errors._form && <Alert color='red'>{form.errors._form}</Alert>}
           <TextInput
             {...form.getInputProps('firstName')}
-            key='firstName'
             label='First name'
           />
           <TextInput
             {...form.getInputProps('lastName')}
-            key='lastName'
             label='Last name'
           />
           <TextInput
             {...form.getInputProps('email')}
-            key='email'
             label='Email'
             type='email'
           />
           <Textarea
             {...form.getInputProps('message')}
-            key='message'
             label='Message'
           />
           <Group>

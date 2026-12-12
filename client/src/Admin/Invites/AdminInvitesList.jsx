@@ -1,79 +1,61 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
-import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
+import { Link, useLocation, useSearchParams } from 'react-router';
+import { Alert, Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
-import Api from '../../Api';
-import Pagination from '../../Components/Pagination';
+import Api from 'src/Api';
+import Pagination from 'components/Pagination';
+import { parsePageParam } from '../admin-pagination';
+
+function confirmInviteAction (action, invite, onConfirm) {
+  const name = [invite.firstName, invite.lastName].filter(Boolean).join(' ');
+  const nameAndEmail = `${name} <${invite.email}>`.trim();
+  modals.openConfirmModal({
+    title: 'Are you sure?',
+    centered: true,
+    children: (
+      <Text>Are you sure you wish to <b>{action}</b> the invite to<br /><b>{nameAndEmail}?</b></Text>
+    ),
+    labels: {
+      confirm: 'Yes',
+      cancel: 'No',
+    },
+    onConfirm,
+  });
+}
 
 function AdminInvitesList () {
   const queryClient = useQueryClient();
-  const { search } = useLocation();
-  const params = new URLSearchParams(search);
-  const page = parseInt(params.get('page') ?? '1', 10);
-  const [lastPage, setLastPage] = useState(1);
+  const [searchParams] = useSearchParams();
+  const { state } = useLocation();
+  const page = parsePageParam(searchParams);
 
-  const { data: invites, isLoading } = useQuery({
+  const { data: results, isPending } = useQuery({
     queryKey: ['invites', page],
     queryFn: async () => {
       const response = await Api.invites.index(page);
-      setLastPage(Api.calculateLastPage(response, page));
-      return response.data;
-    }
+      return {
+        invites: response.data,
+        lastPage: Api.calculateLastPage(response, page),
+      };
+    },
+  });
+  const invites = results?.invites;
+
+  const inviteActionMutation = useMutation({
+    mutationFn: ({ action, invite }) => Api.invites[action](invite.id),
+    onSuccess: (_response, { action, invite }) => {
+      queryClient.invalidateQueries({ queryKey: ['invites'] });
+      if (action === 'revoke' && invite.personId) {
+        queryClient.invalidateQueries({ queryKey: ['people'] });
+      }
+    },
   });
 
-  function revoke (invite) {
-    const name = `${invite.firstName} ${invite.lastName}`.trim();
-    const nameAndEmail = `${name} <${invite.email}>`.trim();
-    modals.openConfirmModal({
-      title: (<Title order={3}>Are you sure?</Title>),
-      centered: true,
-      children: (
-        <Text>Are you sure you wish to <b>revoke</b> the invite to<br /><b>{nameAndEmail}?</b></Text>
-      ),
-      labels: {
-        confirm: 'Yes',
-        cancel: 'No',
-      },
-      onConfirm: async () => {
-        const response = await Api.invites.revoke(invite.id);
-        if (response.status === 200) {
-          queryClient.setQueryData(['invites', page], invites.filter((i) => i.id !== invite.id));
-          if (invite.personId) queryClient.invalidateQueries({ queryKey: ['people'] });
-        }
-      }
-    });
-  }
-
-  function resend (invite) {
-    const name = `${invite.firstName} ${invite.lastName}`.trim();
-    const nameAndEmail = `${name} <${invite.email}>`.trim();
-    modals.openConfirmModal({
-      title: (<Title order={3}>Are you sure?</Title>),
-      centered: true,
-      children: (
-        <Text>Are you sure you wish to <b>resend</b> the invite to<br /><b>{nameAndEmail}?</b></Text>
-      ),
-      labels: {
-        confirm: 'Yes',
-        cancel: 'No',
-      },
-      onConfirm: async () => {
-        const response = await Api.invites.resend(invite.id);
-        if (response.status === 200) {
-          for (const inv of invites) {
-            if (inv.id === invite.id) {
-              inv.updatedAt = response.data.updatedAt;
-              break;
-            }
-          }
-          queryClient.setQueryData(['invites', page], [...invites]);
-        }
-      }
-    });
-  }
+  const actionError = inviteActionMutation.isError
+    ? `Unable to ${inviteActionMutation.variables.action} invite.`
+    : null;
 
   return (
     <>
@@ -82,6 +64,8 @@ function AdminInvitesList () {
       </Head>
       <Container>
         <Title mb='md'>Manage Invites</Title>
+        {state?.flash && <Alert mb='md'>{state.flash}</Alert>}
+        {actionError && <Alert color='red' role='alert' mb='md'>{actionError}</Alert>}
         <Group mb='lg'>
           <Button component={Link} to='new'>
             Invite a new User
@@ -100,13 +84,14 @@ function AdminInvitesList () {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {isLoading &&
+              {isPending && (
                 <Table.Tr>
                   <Table.Td colSpan={5}>
                     <Group justify='center' py='lg'><Loader /></Group>
                   </Table.Td>
-                </Table.Tr>}
-              {!isLoading && invites?.map((invite) => (
+                </Table.Tr>
+              )}
+              {!isPending && invites?.map((invite) => (
                 <Table.Tr key={invite.id}>
                   <Table.Td>{invite.firstName}</Table.Td>
                   <Table.Td>{invite.lastName}</Table.Td>
@@ -115,11 +100,21 @@ function AdminInvitesList () {
                   </Table.Td>
                   <Table.Td>{new Date(invite.updatedAt).toLocaleDateString()}</Table.Td>
                   <Table.Td>
-                    <Anchor component='button' onClick={() => resend(invite)}>
+                    <Anchor
+                      component='button'
+                      type='button'
+                      disabled={inviteActionMutation.isPending}
+                      onClick={() => confirmInviteAction('resend', invite, () => inviteActionMutation.mutate({ action: 'resend', invite }))}
+                    >
                       Resend&nbsp;Invite
                     </Anchor>
                     &nbsp;|&nbsp;
-                    <Anchor component='button' onClick={() => revoke(invite)}>
+                    <Anchor
+                      component='button'
+                      type='button'
+                      disabled={inviteActionMutation.isPending}
+                      onClick={() => confirmInviteAction('revoke', invite, () => inviteActionMutation.mutate({ action: 'revoke', invite }))}
+                    >
                       Revoke&nbsp;Invite
                     </Anchor>
                     {invite.personId && (
@@ -135,7 +130,7 @@ function AdminInvitesList () {
               ))}
             </Table.Tbody>
           </Table>
-          <Pagination page={page} lastPage={lastPage} />
+          {results && <Pagination page={page} lastPage={results.lastPage} />}
         </Table.ScrollContainer>
       </Container>
     </>

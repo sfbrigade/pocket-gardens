@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { useRef } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { Alert, Anchor, Box, Button, Container, Group, Loader, Paper, Table, Text, TextInput, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 import { Search } from 'lucide-react';
 
 import Api from 'src/Api';
+import OffsetPagination from '../OffsetPagination';
+import { useSearchDraft } from '../useSearchDraft';
 import {
   cleanPlantValue,
   MAX_PLANT_SEARCH_LENGTH,
@@ -20,20 +22,12 @@ import { PlantThumbnail } from './PlantPhoto';
 
 function AdminPlantsList () {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { key: locationKey, search: plantListQueryString } = useLocation();
-  const isHistoryNavigation = useNavigationType() === 'POP';
+  const { search: plantListQueryString } = useLocation();
   const inputRef = useRef(null);
 
   const { search, page } = parsePlantLibraryParams(searchParams);
   const plantListState = { plantListQueryString };
-  const [draft, setDraft] = useState(null);
-
-  if (draft && draft.locationKey !== locationKey) {
-    const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
-    // Record the new key so the draft clears when Back returns to where typing began.
-    setDraft(keepDraft ? { ...draft, locationKey } : null);
-  }
-  const searchInput = draft?.value ?? search;
+  const { value: searchInput, setValue: setSearchInput, clearDraft } = useSearchDraft(search);
 
   const { data: results, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['admin-plants', 'list', search, page],
@@ -72,7 +66,7 @@ function AdminPlantsList () {
           onSubmit={(event) => {
             event.preventDefault();
             const submitted = normalizePlantSearch(searchInput);
-            setDraft(null);
+            clearDraft();
             setSearchParams(plantLibrarySearch(submitted, 1));
           }}
         >
@@ -82,7 +76,7 @@ function AdminPlantsList () {
               flex='1 1 240px'
               leftSection={<Search size={16} aria-hidden='true' />}
               value={searchInput}
-              onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
+              onChange={(event) => setSearchInput(event.currentTarget.value)}
               label='Search plants'
               placeholder='Plant, common, or scientific name'
               maxLength={MAX_PLANT_SEARCH_LENGTH}
@@ -94,7 +88,7 @@ function AdminPlantsList () {
                 variant='subtle'
                 radius='xl'
                 onClick={() => {
-                  setDraft(null);
+                  clearDraft();
                   if (search) setSearchParams({});
                   inputRef.current?.focus();
                 }}
@@ -185,35 +179,11 @@ function AdminPlantsList () {
             </Paper>
             )}
 
-        {(page > 1 || canGoNext) && (
-          <Group mt='md'>
-            {page > 1
-              ? (
-                <Button component={Link} to={plantLibraryHref(search, page - 1)} variant='default' radius='xl'>
-                  Previous
-                </Button>
-                )
-              : (
-                <Button disabled variant='default' radius='xl'>
-                  Previous
-                </Button>
-                )}
-
-            <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>Page {page}</Text>
-
-            {canGoNext
-              ? (
-                <Button component={Link} to={plantLibraryHref(search, page + 1)} variant='default' radius='xl'>
-                  Next
-                </Button>
-                )
-              : (
-                <Button disabled variant='default' radius='xl'>
-                  Next
-                </Button>
-                )}
-          </Group>
-        )}
+        <OffsetPagination
+          page={page}
+          hasMore={canGoNext}
+          getHref={(targetPage) => plantLibraryHref(search, targetPage)}
+        />
       </Container>
     </>
   );

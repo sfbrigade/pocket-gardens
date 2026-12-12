@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
+import OffsetPagination from '../OffsetPagination';
+import { parsePageParam } from '../admin-pagination';
 
 function AdminPersonDetail () {
   const { id } = useParams();
@@ -13,7 +15,7 @@ function AdminPersonDetail () {
     pathname: '/admin/people',
     search: peopleListState?.peopleListQueryString ?? '',
   };
-  const historyPage = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10) || 1);
+  const historyPage = parsePageParam(searchParams);
   const historyPageSize = 25;
   const historyOffset = (historyPage - 1) * historyPageSize;
 
@@ -170,45 +172,12 @@ function AdminPersonDetail () {
           </Table.ScrollContainer>
         )}
 
-        {(historyPage > 1 || (!isHistoryError && maintenanceRecords?.hasMore)) && (
-          <Group mt='md'>
-            {historyPage > 1
-              ? (
-                <Button
-                  component={Link}
-                  to={`?page=${historyPage - 1}`}
-                  state={peopleListState}
-                  variant='default'
-                >
-                  Previous
-                </Button>
-                )
-              : (
-                <Button disabled variant='default'>
-                  Previous
-                </Button>
-                )}
-
-            <Text>Page {historyPage}</Text>
-
-            {!isHistoryError && maintenanceRecords?.hasMore
-              ? (
-                <Button
-                  component={Link}
-                  to={`?page=${historyPage + 1}`}
-                  state={peopleListState}
-                  variant='default'
-                >
-                  Next
-                </Button>
-                )
-              : (
-                <Button disabled variant='default'>
-                  Next
-                </Button>
-                )}
-          </Group>
-        )}
+        <OffsetPagination
+          page={historyPage}
+          hasMore={!isHistoryError && Boolean(maintenanceRecords?.hasMore)}
+          getHref={(targetPage) => `?page=${targetPage}`}
+          linkState={peopleListState}
+        />
       </Container>
     </>
   );

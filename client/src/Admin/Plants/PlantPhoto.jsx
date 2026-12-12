@@ -2,56 +2,49 @@ import { useState } from 'react';
 import { Center, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 
-export function PlantThumbnail ({ src, alt = '', size = 44 }) {
+function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, style }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src && src !== failedSrc);
 
   return (
     <Center
-      w={size}
-      h={size}
+      w={width}
+      h={height}
+      p={showImage ? undefined : fallbackPadding}
       bg='var(--garden-tint)'
       bd={showImage ? '1px solid var(--mantine-color-default-border)' : '1px dashed var(--mantine-color-default-border)'}
       bdrs='md'
-      style={{ flexShrink: 0, overflow: 'hidden' }}
+      style={{ overflow: 'hidden', ...style }}
     >
       {showImage
-        ? <Image src={src} alt={alt} w={size} h={size} fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
-        : <Leaf size={Math.round(size * 0.42)} color='var(--mantine-color-dimmed)' aria-hidden='true' />}
+        ? <Image src={src} alt={alt} w='100%' h='100%' fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
+        : fallback}
     </Center>
   );
 }
 
-export function PlantDetailPhoto ({ src, alt }) {
-  const [failedSrc, setFailedSrc] = useState(null);
-  const showImage = Boolean(src && src !== failedSrc);
-
-  if (!showImage) {
-    return (
-      <Center
-        w={220}
-        h={165}
-        p='sm'
-        bg='var(--garden-tint)'
-        bd='1px dashed var(--mantine-color-default-border)'
-        bdrs='md'
-      >
-        <Text size='sm' c='dimmed' fs='italic'>Photo unavailable</Text>
-      </Center>
-    );
-  }
-
+export function PlantThumbnail ({ src, alt = '', size = 44 }) {
   return (
-    <Image
+    <FallbackPhoto
       src={src}
       alt={alt}
-      w={220}
-      h={165}
-      radius='md'
-      fit='cover'
-      loading='lazy'
-      bd='1px solid var(--mantine-color-default-border)'
-      onError={() => setFailedSrc(src)}
+      width={size}
+      height={size}
+      style={{ flexShrink: 0 }}
+      fallback={<Leaf size={Math.round(size * 0.42)} color='var(--mantine-color-dimmed)' aria-hidden='true' />}
+    />
+  );
+}
+
+export function PlantDetailPhoto ({ src, alt }) {
+  return (
+    <FallbackPhoto
+      src={src}
+      alt={alt}
+      width={220}
+      height={165}
+      fallbackPadding='sm'
+      fallback={<Text size='sm' c='dimmed' fs='italic'>Photo unavailable</Text>}
     />
   );
 }
