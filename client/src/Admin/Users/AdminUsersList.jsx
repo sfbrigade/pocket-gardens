@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
 import Pagination from 'components/Pagination';
+import { parsePageParam } from '../admin-pagination';
 
 function AdminUsersList () {
-  const { search } = useLocation();
-  const params = new URLSearchParams(search);
-  const page = parseInt(params.get('page') ?? '1', 10);
-  const [lastPage, setLastPage] = useState(1);
+  const [searchParams] = useSearchParams();
+  const page = parsePageParam(searchParams);
 
-  const { data: users, isLoading } = useQuery({
+  const { data: results, isPending } = useQuery({
     queryKey: ['users', page],
     queryFn: async () => {
       const response = await Api.users.index(page);
-      setLastPage(Api.calculateLastPage(response, page));
-      return response.data;
-    }
+      return {
+        users: response.data,
+        lastPage: Api.calculateLastPage(response, page),
+      };
+    },
   });
+  const users = results?.users;
 
   return (
     <>
@@ -47,11 +48,14 @@ function AdminUsersList () {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {isLoading &&
-                <Table.Td colSpan={5}>
-                  <Group justify='center' py='lg'><Loader /></Group>
-                </Table.Td>}
-              {!isLoading && users?.map((user) => (
+              {isPending && (
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    <Group justify='center' py='lg'><Loader /></Group>
+                  </Table.Td>
+                </Table.Tr>
+              )}
+              {!isPending && users?.map((user) => (
                 <Table.Tr key={user.id}>
                   <Table.Td>{user.firstName}</Table.Td>
                   <Table.Td>{user.lastName}</Table.Td>
@@ -66,7 +70,7 @@ function AdminUsersList () {
               ))}
             </Table.Tbody>
           </Table>
-          <Pagination page={page} lastPage={lastPage} />
+          {results && <Pagination page={page} lastPage={results.lastPage} />}
         </Table.ScrollContainer>
       </Container>
     </>

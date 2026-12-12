@@ -1,3 +1,5 @@
+import { parsePageParam } from '../admin-pagination.js';
+
 export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
 
@@ -22,8 +24,7 @@ export function normalizePlantSearch (value) {
 
 export function parsePlantLibraryParams (searchParams) {
   const search = normalizePlantSearch(searchParams.get('search'));
-  const rawPage = Number(searchParams.get('page'));
-  const page = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const page = parsePageParam(searchParams);
   return { search, page };
 }
 

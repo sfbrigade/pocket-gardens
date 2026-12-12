@@ -1,28 +1,21 @@
-import { useState } from 'react';
-import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
 import Pagination from 'components/Pagination';
+import { parsePageParam } from '../admin-pagination';
+import { useSearchDraft } from '../useSearchDraft';
 
 function AdminPeopleList () {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { key: locationKey, search: peopleListQueryString } = useLocation();
-  const isHistoryNavigation = useNavigationType() === 'POP';
+  const { search: peopleListQueryString } = useLocation();
 
-  const page = parseInt(searchParams.get('page') ?? '1', 10);
+  const page = parsePageParam(searchParams);
   const search = searchParams.get('search') ?? '';
   const peopleListState = { peopleListQueryString };
-  const [draft, setDraft] = useState(null);
-
-  if (draft && draft.locationKey !== locationKey) {
-    const keepDraft = !isHistoryNavigation && draft.submittedSearch === search;
-    // Record the new key so the draft clears when Back returns to where typing began.
-    setDraft(keepDraft ? { ...draft, locationKey } : null);
-  }
-  const searchInput = draft?.value ?? search;
+  const { value: searchInput, setValue: setSearchInput, clearDraft } = useSearchDraft(search);
 
   const { data: results, isLoading } = useQuery({
     queryKey: ['people', page, search],
@@ -43,12 +36,13 @@ function AdminPeopleList () {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            clearDraft();
             setSearchParams({ search: searchInput, page: '1' });
           }}
         >
           <TextInput
             value={searchInput}
-            onChange={(event) => setDraft({ locationKey, submittedSearch: search, value: event.currentTarget.value })}
+            onChange={(event) => setSearchInput(event.currentTarget.value)}
             label='Search people'
           />
           <Group>
