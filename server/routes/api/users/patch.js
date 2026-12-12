@@ -47,7 +47,7 @@ export default async function (fastify, opts) {
         await fastify.prisma.$transaction(async (tx) => {
           data = await tx.user.update({ where: { id }, data: updates });
           if ('picture' in updates) {
-            await replaceAsset({ table: 'users', id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
+            await replaceAsset({ table: 'users', id: data.id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
           }
         });
       }

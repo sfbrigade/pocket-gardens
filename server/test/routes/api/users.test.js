@@ -125,6 +125,23 @@ test('/api/users', async (t) => {
       assert.strictEqual(profile.json().pictureUrl, `/api/assets/users/${data.id}/picture/${picture}`);
     });
 
+    await t.test('replaces the picture under the canonical user ID when the URL uses uppercase', async () => {
+      const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
+      const previous = `${crypto.randomUUID()}.jpg`;
+      const picture = `${crypto.randomUUID()}.jpg`;
+      await upload([['640x480.jpg', previous], ['640x480.jpg', picture]]);
+      const initial = await app.inject().patch(`/api/users/${id}`).payload({ picture: previous }).headers(userHeaders);
+      assert.strictEqual(initial.statusCode, StatusCodes.OK, initial.body);
+      assert.ok(await assetExists(`users/${id}/picture/${previous}`));
+
+      const response = await app.inject().patch(`/api/users/${id.toUpperCase()}`).payload({ picture }).headers(userHeaders);
+      assert.strictEqual(response.statusCode, StatusCodes.OK, response.body);
+      const key = `users/${id}/picture/${picture}`;
+      assert.strictEqual(response.json().pictureUrl, `/api/assets/${key}`);
+      assert.ok(await assetExists(key));
+      assert.strictEqual(await assetExists(`users/${id}/picture/${previous}`), false);
+    });
+
     await t.test('disallows admin attribute changes for user', async (t) => {
       const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({
         isAdmin: true,
