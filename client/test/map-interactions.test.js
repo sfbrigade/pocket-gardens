@@ -192,8 +192,11 @@ test('map viewport interactions', async (t) => {
       await view.click('View garden details');
       await waitFor(() => assert.match(view.container.querySelector('aside').textContent, /Preparing/));
 
+      const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
       await interact(() => selectedMarker().getElement().click());
       const popup = view.container.querySelector('.maplibregl-popup');
+      assert.equal(dom.window.document.activeElement, popup.querySelector('a'));
+      assert.deepEqual(focus.mock.calls[0].arguments, [{ preventScroll: true }]);
       assert.match(popup.textContent, /Preparing/);
       await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
       assert.ok(!view.container.querySelector('.maplibregl-popup'));

@@ -42,7 +42,7 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
     restoreFocus?.(element);
     function open (event) {
       event.stopPropagation();
-      onOpen(plot);
+      onOpen(plot, element);
     }
     element.addEventListener('click', open);
     return () => element.removeEventListener('click', open);
@@ -55,19 +55,18 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   );
 });
 
-function GardenPreview ({ map, plot, plotLink, onClose }) {
+function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
   const [content] = useState(() => document.createElement('div'));
   const detailsLink = plotLink?.(plot.id);
   useLayoutEffect(() => {
-    const popup = new Popup({ className: 'garden-map-preview', offset: 14, maxWidth: 'none' })
+    const popup = new Popup({ className: 'garden-map-preview', offset: 14, maxWidth: 'none', focusAfterOpen: false })
       .setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
     popup.on('close', onClose);
     function onKeyDown (event) {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       popup.remove();
-      const pins = map.getContainer().querySelectorAll('.garden-pin');
-      Array.from(pins).find((pin) => pin.dataset.exploreResult === plot.id)?.focus({ preventScroll: true });
+      trigger.focus({ preventScroll: true });
     }
     const element = popup.getElement();
     element.addEventListener('keydown', onKeyDown);
@@ -76,10 +75,12 @@ function GardenPreview ({ map, plot, plotLink, onClose }) {
       const box = element.getBoundingClientRect();
       const frame = map.getContainer().getBoundingClientRect();
       const dx = Math.min(0, box.left - frame.left - 8) || Math.max(0, box.right - frame.right + 8);
-      const dy = Math.min(0, box.top - frame.top - 8) || Math.max(0, box.bottom - frame.bottom + 24);
+      const dy = Math.min(0, box.top - frame.top - 8) || Math.max(0, box.bottom - frame.bottom + 64);
       if (box.width && (dx || dy)) map.panBy([dx, dy], { duration: 0 });
     }
     keepVisible();
+    // Default focus scrolls the map container before the preview is positioned.
+    element.querySelector('a, button')?.focus({ preventScroll: true });
     map.on('resize', keepVisible);
     return () => {
       map.off('resize', keepVisible);
@@ -87,7 +88,7 @@ function GardenPreview ({ map, plot, plotLink, onClose }) {
       popup.off('close', onClose);
       popup.remove();
     };
-  }, [map, content, plot.id, plot.Latitude, plot.Longitude, onClose]);
+  }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
 
   return createPortal(
     <>
@@ -168,14 +169,16 @@ function useViewportPlots (map, enabled, openPlot) {
 
 function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
-  const [openPlot, setOpenPlot] = useState(null);
-  const close = useCallback(() => setOpenPlot(null), []);
-  const toggle = useCallback((plot) => setOpenPlot((previous) => previous?.id === plot.id ? null : plot), []);
+  const [popup, setPopup] = useState(null);
+  const close = useCallback(() => setPopup(null), []);
+  const toggle = useCallback((plot, trigger) => {
+    setPopup((previous) => previous?.plot.id === plot.id ? null : { plot, trigger });
+  }, []);
   const rememberLocation = useExploreCamera(map, cameraKey, searchPlots);
   const browsing = searchPlots === undefined;
-  const { visible, status } = useViewportPlots(map, browsing, openPlot);
+  const { visible, status } = useViewportPlots(map, browsing, popup?.plot);
   const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
-  const preview = openPlot && pins.find(({ id }) => id === openPlot.id);
+  const preview = popup && pins.find(({ id }) => id === popup.plot.id);
 
   const focusedPlotId = useRef(null);
   useEffect(() => {
@@ -197,7 +200,7 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
       {pins.map((plot) => (
         <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} />
       ))}
-      {preview && <GardenPreview key={preview.id} map={map} plot={preview} plotLink={plotLink} onClose={close} />}
+      {preview && <GardenPreview key={preview.id} map={map} plot={preview} trigger={popup.trigger} plotLink={plotLink} onClose={close} />}
       {browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
       <MapSelection {...selection} map={map} rememberLocation={rememberLocation} />
     </>
