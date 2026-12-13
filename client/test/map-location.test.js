@@ -145,7 +145,7 @@ test('current location on the map', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     await waitFor(() => assert.equal(map?.getZoom(), 16));
     await view.click('Use my location');
-    const marker = [...maps.markers][0];
+    const marker = maps.markerForPlot(garden.id);
     await interact(() => marker.getElement().click());
     await view.click('View garden details');
 
@@ -173,6 +173,23 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.equal(view.button('Use my location').disabled, false));
     assertLocation(37.776, -122.424, 10);
     assert.deepEqual(readDraft().position, manual);
+  });
+
+  await t.test('recenters the picker once per request, including a repeat fix after panning', async (t) => {
+    dom.window.sessionStorage.clear();
+    const view = await mount(t);
+    await view.click('Choose or adjust the map location');
+    await waitFor(() => view.button('Use my location'));
+    const jump = t.mock.method(map, 'jumpTo');
+    for (const accuracy of [25, 10]) {
+      await view.click('Use my location');
+      await reportLocation(37.775, -122.425, accuracy);
+      await waitFor(() => assert.equal(readDraft()?.position?.accuracy, accuracy));
+      assert.equal(jump.mock.calls.length, 1);
+      assert.ok(map.getCenter().distanceTo({ lat: 37.775, lng: -122.425 }) < 1);
+      await interact(() => map.jumpTo({ center: [-122.44, 37.78] }));
+      jump.mock.resetCalls();
+    }
   });
 
   await t.test('ongoing GPS updates preserve a manually adjusted garden pin', async (t) => {

@@ -39,5 +39,6 @@ export function setupMapTests (t, onCreate) {
     markers.delete(this);
     return remove.call(this);
   });
-  return { style, markers, size };
+  const markerForPlot = (id) => [...markers].find((marker) => marker.getElement().dataset.exploreResult === id);
+  return { style, markers, size, markerForPlot };
 }

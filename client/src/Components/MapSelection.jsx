@@ -8,7 +8,15 @@ import { LocateFixed } from 'lucide-react';
 import { LngLat, LngLatBounds, Marker } from 'maplibre-gl';
 import { plotsQueryOptions } from '../plots';
 import { distanceMetres, isMapPosition } from '../map-location';
-import { coordinatesOf, detailZoom } from './useExploreCamera';
+import { coordinatesOf, detailZoom, viewportBounds } from './useExploreCamera';
+
+function pinPosition ({ lat, lng }) {
+  return { latitude: lat, longitude: lng };
+}
+
+function sameCoordinates (position, other) {
+  return position && position.latitude === other.latitude && position.longitude === other.longitude;
+}
 
 function NearbyGardens ({ position }) {
   const point = new LngLat(position.longitude, position.latitude);
@@ -61,8 +69,8 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
     return new Marker({ element });
   });
   const onDrag = useEffectEvent(() => {
-    const { lng, lat } = marker.getLngLat();
-    if (!disabled && isMapPosition({ latitude: lat, longitude: lng })) placePin({ lat, lng });
+    const next = pinPosition(marker.getLngLat());
+    if (!disabled && isMapPosition(next)) placePin(next);
     else {
       marker.setLngLat([position.longitude, position.latitude]);
       if (!disabled) onInvalid();
@@ -103,32 +111,28 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
   // A location fix from the previous screen may update the dot, but must
   // never move the new screen or overwrite a manually placed pin.
   useLayoutEffect(keepCurrentView, [routeKey]);
-  function placePin ({ lat, lng }) {
+  function placePin (next) {
     keepCurrentView();
-    onPositionChange?.({ latitude: lat, longitude: lng });
+    onPositionChange(next);
   }
 
-  const click = useEffectEvent(({ lngLat: { lat, lng }, originalEvent }) => {
-    if (disabled || originalEvent?.target?.closest?.('.maplibregl-marker')) return;
-    if (mode === 'pick' && isMapPosition({ latitude: lat, longitude: lng })) placePin({ lat, lng });
+  const selectPoint = useEffectEvent(({ lngLat, originalEvent }) => {
+    if (originalEvent?.target?.closest?.('.maplibregl-marker')) return;
+    const next = pinPosition(lngLat);
+    if (!isMapPosition(next)) return;
+    if (mode === 'pick') placePin(next);
+    else onCreatePlot?.(next);
   });
-  const doubleClick = useEffectEvent(({ lngLat: { lat, lng }, originalEvent }) => {
-    if (disabled || originalEvent?.target?.closest?.('.maplibregl-marker')) return;
-    const position = { latitude: lat, longitude: lng };
-    if (mode === 'explore' && isMapPosition(position)) onCreatePlot?.(position);
-  });
+  const selectionEvent = mode === 'pick' ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {
-    map.on('click', click);
-    map.on('dblclick', doubleClick);
+    if (disabled || !selectionEvent) return;
+    if (selectionEvent === 'dblclick') map.doubleClickZoom.disable();
+    map.on(selectionEvent, selectPoint);
     return () => {
-      map.off('click', click);
-      map.off('dblclick', doubleClick);
+      map.off(selectionEvent, selectPoint);
+      if (selectionEvent === 'dblclick') map.doubleClickZoom.enable();
     };
-  }, [map]);
-  useEffect(() => {
-    if (mode === 'explore' && onCreatePlot && !disabled) map.doubleClickZoom.disable();
-    else map.doubleClickZoom.enable();
-  }, [map, mode, onCreatePlot, disabled]);
+  }, [map, selectionEvent, disabled]);
 
   function stopWatching () {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -147,11 +151,13 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
     }
     setUserLocation(fix);
     setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
-    if (requested && !disabled) {
-      rememberLocation();
-      map.jumpTo({ center: [longitude, latitude], zoom: detailZoom });
-      if (mode === 'pick') onPositionChange?.(fix);
-    }
+    if (!requested || disabled) return;
+    if (mode === 'pick') {
+      onPositionChange(fix);
+      // PlacementPin already centers the map when its coordinates change.
+      if (!sameCoordinates(position, fix)) return;
+    } else rememberLocation();
+    map.jumpTo({ center: [longitude, latitude], zoom: detailZoom });
   });
   function locationError () {
     stopWatching();
@@ -180,10 +186,10 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
         <Paper className='garden-map-controls' p='xs' shadow='sm'>
           <Stack gap='xs'>
             <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
-            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(map.getCenter())}>Place pin at map center</Button>
+            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
-            {position && (position.latitude === nearbyPosition?.latitude && position.longitude === nearbyPosition?.longitude
+            {position && (sameCoordinates(nearbyPosition, position)
               ? <NearbyGardens position={nearbyPosition} />
               : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
           </Stack>
@@ -202,8 +208,8 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
               <Button
                 size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
                   map.resize();
-                  const bounds = coordinatesOf(map.getBounds());
-                  if (Object.values(bounds).every(Number.isFinite)) onListArea(bounds);
+                  const bounds = viewportBounds(map);
+                  if (bounds) onListArea(bounds);
                 }}
               >
                 List this map area

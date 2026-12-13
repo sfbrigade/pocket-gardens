@@ -14,7 +14,7 @@ import { cameraOptions, currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
-import useExploreCamera, { cityBounds, coordinatesOf, defaultCamera, detailZoom, mapSize, maxZoom } from './useExploreCamera';
+import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZoom, viewportBounds } from './useExploreCamera';
 
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
@@ -125,8 +125,8 @@ function useViewportPlots (map, enabled, openPlot) {
   });
   const refreshViewport = useEffectEvent(() => {
     if (map.isMoving()) return;
-    const next = coordinatesOf(map.getBounds());
-    if (!Object.values(next).every(Number.isFinite)) return;
+    const next = viewportBounds(map);
+    if (!next) return;
     // Cull offscreen DOM markers sooner than we discard the fetched coverage.
     setMarkerBounds(bufferedBounds(next, 0.1));
     if (containsBounds(bounds, next)) {

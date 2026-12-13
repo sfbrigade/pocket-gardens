@@ -15,6 +15,11 @@ export function coordinatesOf (bounds) {
   return { north: bounds.getNorth(), south: bounds.getSouth(), east: bounds.getEast(), west: bounds.getWest() };
 }
 
+export function viewportBounds (map) {
+  const bounds = coordinatesOf(map.getBounds());
+  if (Object.values(bounds).every(Number.isFinite)) return bounds;
+}
+
 const { north, south, east, west } = bufferedBounds(coordinatesOf(cityBounds), 0.5);
 
 // maxBounds forces the entire viewport inside the city, which can zoom past

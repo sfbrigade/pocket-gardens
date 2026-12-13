@@ -97,7 +97,7 @@ test('map viewport interactions', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     await waitFor(() => assert.equal(map?.getZoom(), 16));
-    const marker = [...maps.markers][0];
+    const marker = maps.markerForPlot(garden.id);
     await interact(() => marker.getElement().click());
     await interact(() => map.jumpTo({ center: [-122.45, 37.775], zoom: 13 }));
     await interact(() => map.zoomIn());
@@ -165,7 +165,7 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     const pin = () => view.container.querySelector('[data-explore-result="selected"]');
     await waitFor(() => assert.ok(pin()));
-    const marker = [...maps.markers][0];
+    const marker = maps.markerForPlot(garden.id);
     await interact(() => marker.getElement().click());
     await view.click('View garden details');
 
@@ -185,7 +185,7 @@ test('map viewport interactions', async (t) => {
       t.mock.method(Api.plots, 'index', async () => ({ data: [summary], headers: {} }));
       t.mock.method(Api.plots, 'get', async () => ({ data: { ...summary, stage: 'preparing', 'Pocket Garden Name': 'Current name' } }));
       const view = await mount(t, { initialEntry: entry, showHome: true });
-      const selectedMarker = () => [...maps.markers].find((layer) => layer.getElement().dataset.exploreResult === 'fresh');
+      const selectedMarker = () => maps.markerForPlot(summary.id);
       await waitFor(() => assert.ok(selectedMarker()));
       await interact(() => selectedMarker().getElement().click());
       assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Potential site/);
@@ -245,7 +245,7 @@ test('map viewport interactions', async (t) => {
     const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.43 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot]] });
-    const findMarker = () => [...maps.markers][0];
+    const findMarker = () => maps.markerForPlot(plot.id);
     await waitFor(() => assert.ok(findMarker()));
     await waitFor(() => assert.equal(map.getZoom(), 16));
     await interact(() => findMarker().getElement().click());
@@ -266,7 +266,7 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, {
       initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', 'east'], east], [['plot', 'west'], west]],
     });
-    const findMarker = (id) => [...maps.markers].find((layer) => layer.getElement().dataset.exploreResult === id);
+    const { markerForPlot: findMarker } = maps;
     await waitFor(() => assert.ok(findMarker('east') && findMarker('west')));
     await waitFor(() => assert.equal(map.getMinZoom(), 9));
     const jumpTo = t.mock.method(map, 'jumpTo');
@@ -383,7 +383,7 @@ test('map viewport interactions', async (t) => {
     const list = t.mock.method(Api.plots, 'index', async () => ({ data: [center, edge, margin, buffered], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
     const markers = () => [...maps.markers];
-    const markerAt = (plot) => markers().find((marker) => marker.getLngLat().lat === plot.Latitude && marker.getLngLat().lng === plot.Longitude);
+    const markerAt = (plot) => maps.markerForPlot(plot.id);
     await waitFor(() => assert.equal(list.mock.calls.length, 1));
     await waitFor(() => assert.equal(markers().length, 3, 'data in the fetch buffer should not all become markers'));
     const originalCenter = markerAt(center);
