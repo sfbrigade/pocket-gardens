@@ -74,9 +74,11 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
     saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size, extent } });
   });
   const resize = useEffectEvent(() => {
-    if (bounds && cameraKey && applied.current?.key === cameraKey && shrank(applied.current.size, mapSize(map))) {
-      fitSearch(map, bounds, { onlyIfClipped: true });
-    }
+    if (!cameraKey || applied.current?.key !== cameraKey) return;
+    const size = mapSize(map);
+    const didShrink = shrank(applied.current.size, size);
+    applied.current.size = size;
+    if (bounds && didShrink) fitSearch(map, bounds, { onlyIfClipped: true });
   });
   useEffect(() => {
     map.on('resize', resize);

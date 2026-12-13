@@ -193,11 +193,52 @@ test('map viewport interactions', async (t) => {
     const popup = view.container.querySelector('.garden-map-preview');
     assert.equal(popup.querySelector('h3').textContent, 'First garden');
     assert.equal(popup.querySelector('a').getAttribute('href'), '/plots/first');
-    assert.equal(dom.window.document.activeElement, popup.querySelector('select'));
+    assert.strictEqual(popup.querySelector('select'), picker, 'switching colocated gardens keeps the selector mounted');
+    assert.equal(dom.window.document.activeElement, picker);
     await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(dom.window.document.activeElement, maps.pinForPlot(second.id));
     await interact(() => maps.pinForPlot(nearby.id).click());
     assert.equal(view.container.querySelector('.garden-map-preview select'), null);
+  });
+
+  await t.test('clicking an open pin toggles its preview closed and clicking the map closes it', async (t) => {
+    const garden = { id: 'toggle', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'Toggle garden' };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Toggle', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    const clickPointer = (target) => interact(() => {
+      for (const type of ['mousedown', 'mouseup', 'click']) {
+        target.dispatchEvent(new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
+      }
+    });
+    const pin = maps.pinForPlot(garden.id);
+    await clickPointer(pin);
+    assert.ok(view.container.querySelector('.garden-map-preview'));
+    await clickPointer(pin);
+    assert.equal(view.container.querySelector('.garden-map-preview'), null, 'clicking the open pin closes its preview');
+    await clickPointer(pin);
+    assert.ok(view.container.querySelector('.garden-map-preview'));
+    await clickPointer(map.getCanvas());
+    assert.equal(view.container.querySelector('.garden-map-preview'), null, 'clicking the basemap closes the preview');
+  });
+
+  await t.test('clears stale preview state if refreshed search results drop and later re-add that garden', async (t) => {
+    const garden = { id: 'transient', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'Transient garden' };
+    let results = [garden];
+    t.mock.method(Api.plots, 'index', async () => ({ data: results, headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Transient', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    await interact(() => maps.pinForPlot(garden.id).click());
+    assert.ok(view.container.querySelector('.garden-map-preview'));
+
+    results = [];
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    await waitFor(() => assert.equal(view.container.querySelector('.garden-map-preview'), null));
+
+    results = [garden];
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    assert.equal(view.container.querySelector('.garden-map-preview'), null, 'a dropped preview must not reopen on its own');
   });
 
   await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {

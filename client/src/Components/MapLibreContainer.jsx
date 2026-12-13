@@ -43,10 +43,7 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
       ref={button} type='button' className='garden-pin'
       data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
       title={name} aria-label={label}
-      onClick={(event) => {
-        event.stopPropagation();
-        onOpen(plot, event.currentTarget);
-      }}
+      onClick={(event) => onOpen(plot, event.currentTarget)}
     >
       <span className='garden-pin-dot' />
       {selected && <span className='garden-selected-pin-label'>{label}</span>}
@@ -55,44 +52,57 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   );
 });
 
-function GardenPreview ({ map, plot, pins, plotLink, trigger, onOpen, onClose }) {
+function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose }) {
   const [content] = useState(() => document.createElement('div'));
+  const popupElement = useRef(null);
   const detailsLink = plotLink?.(plot.id);
   // Zooming cannot separate gardens that have exactly the same coordinates.
   const colocated = pins.filter((pin) => pin.Longitude === plot.Longitude && pin.Latitude === plot.Latitude);
+  // Padding guides anchor choice, but on small screens no anchor may fit.
+  const keepVisible = useEffectEvent(() => {
+    const element = popupElement.current;
+    if (!element) return;
+    const box = element.getBoundingClientRect();
+    const frame = map.getContainer().getBoundingClientRect();
+    const { top, right, bottom, left } = previewPadding;
+    const dx = Math.min(0, box.left - frame.left - left) || Math.max(0, box.right - frame.right + right);
+    const dy = Math.min(0, box.top - frame.top - top) || Math.max(0, box.bottom - frame.bottom + bottom);
+    if (box.width && (dx || dy)) map.panBy([dx, dy], { duration: 0 });
+  });
   useLayoutEffect(() => {
     const popup = new Popup({
-      className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', focusAfterOpen: false,
+      className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', closeOnClick: false, focusAfterOpen: false,
     }).setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
+    const element = popup.getElement();
+    popupElement.current = element;
     popup.on('close', onClose);
+    function onMapClick ({ originalEvent }) {
+      if (!originalEvent?.target?.closest?.('.maplibregl-marker, .maplibregl-popup')) onClose();
+    }
     function onKeyDown (event) {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       popup.remove();
       trigger.focus({ preventScroll: true });
     }
-    const element = popup.getElement();
     element.addEventListener('keydown', onKeyDown);
-    // Padding guides anchor choice, but on small screens no anchor may fit.
-    function keepVisible () {
-      const box = element.getBoundingClientRect();
-      const frame = map.getContainer().getBoundingClientRect();
-      const { top, right, bottom, left } = previewPadding;
-      const dx = Math.min(0, box.left - frame.left - left) || Math.max(0, box.right - frame.right + right);
-      const dy = Math.min(0, box.top - frame.top - top) || Math.max(0, box.bottom - frame.bottom + bottom);
-      if (box.width && (dx || dy)) map.panBy([dx, dy], { duration: 0 });
-    }
     keepVisible();
     // Default focus scrolls the map container before the preview is positioned.
     element.querySelector('select, a, button')?.focus({ preventScroll: true });
+    map.on('click', onMapClick);
     map.on('resize', keepVisible);
     return () => {
+      popupElement.current = null;
+      map.off('click', onMapClick);
       map.off('resize', keepVisible);
       element.removeEventListener('keydown', onKeyDown);
       popup.off('close', onClose);
       popup.remove();
     };
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
+  useLayoutEffect(() => {
+    keepVisible();
+  }, [plot.id]);
 
   return createPortal(
     <>
@@ -100,7 +110,10 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onOpen, onClose })
         {colocated.length > 1 && (
           <NativeSelect
             label={`${colocated.length} gardens at this location`} mb='xs' value={plot.id}
-            onChange={(event) => onOpen(colocated[event.currentTarget.selectedIndex], trigger)}
+            onChange={(event) => {
+              const selected = colocated.find((pin) => pin.id === event.currentTarget.value);
+              if (selected) onSelect(selected);
+            }}
           >
             {colocated.map((pin) => <option key={pin.id} value={pin.id}>{plotDisplayName(pin)} · {pin.id}</option>)}
           </NativeSelect>
@@ -188,11 +201,17 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
   const toggle = useCallback((plot, trigger) => {
     setPopup((previous) => previous?.plot.id === plot.id ? null : { plot, trigger });
   }, []);
+  const select = useCallback((plot) => {
+    setPopup((previous) => previous && { ...previous, plot });
+  }, []);
   const rememberLocation = useExploreCamera(map, cameraKey, searchPlots);
   const browsing = searchPlots === undefined;
   const { visible, status } = useViewportPlots(map, browsing, popup?.plot);
   const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
   const preview = popup && pins.find(({ id }) => id === popup.plot.id);
+  useEffect(() => {
+    if (popup && !preview) setPopup(null);
+  }, [popup, preview]);
 
   const focusedPlotId = useRef(null);
   useEffect(() => {
@@ -216,8 +235,8 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
       ))}
       {preview && (
         <GardenPreview
-          key={preview.id} map={map} plot={preview} pins={pins} trigger={popup.trigger}
-          plotLink={plotLink} onOpen={toggle} onClose={close}
+          map={map} plot={preview} pins={pins} trigger={popup.trigger}
+          plotLink={plotLink} onSelect={select} onClose={close}
         />
       )}
       {browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
