@@ -1,13 +1,13 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { LngLat, LngLatBounds } from 'maplibre-gl';
 import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { cameraOptions, currentMapView, isMapView } from '../map-view';
+import { currentMapView, isMapView } from '../map-view';
 import { SAN_FRANCISCO_BOUNDS } from '../map-location';
 import { bufferedBounds } from '../plots';
 
 export const defaultCamera = { center: [-122.4194, 37.7749], zoom: 12 };
 export const detailZoom = 16;
-export const cityBounds = new LngLatBounds(SAN_FRANCISCO_BOUNDS.map(([lat, lng]) => [lng, lat]));
+export const cityBounds = new LngLatBounds(SAN_FRANCISCO_BOUNDS);
 const searchMinZoom = 9;
 export const maxZoom = 20;
 
@@ -100,9 +100,8 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
       if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
     } else if (locationOverrideKey.current !== cameraKey) {
       const saved = readExploreSnapshot(cameraKey).camera;
-      const camera = isMapView(saved) ? cameraOptions(saved) : null;
-      if (camera && camera.zoom >= map.getMinZoom()) {
-        map.jumpTo(camera);
+      if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
+        map.jumpTo(saved);
         if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
           fitSearch(map, bounds, { onlyIfClipped: true });
         }

@@ -1,5 +1,5 @@
-import { Map as MapLibreMap } from 'maplibre-gl';
-import { setupMapTests, boundsFor } from './helpers/map-harness.js';
+import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
+import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
@@ -9,7 +9,7 @@ test('current location on the map', async (t) => {
   let map;
   const maps = setupMapTests(t, (instance) => { map = instance; });
   const getBounds = MapLibreMap.prototype.getBounds;
-  t.mock.method(MapLibreMap.prototype, 'getBounds', () => boundsFor([[37.76, -122.44], [37.80, -122.40]]));
+  t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
   t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
   t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
 
@@ -121,13 +121,13 @@ test('current location on the map', async (t) => {
 
   await t.test('resumes location and viewport updates after a picker zoom ends at an exact zoom', async (t) => {
     dom.window.sessionStorage.clear();
-    let visible = boundsFor([[37.76, -122.44], [37.8, -122.4]]);
+    let visible = new LngLatBounds([[-122.44, 37.76], [-122.4, 37.8]]);
     t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
     const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t);
     await view.click('Choose or adjust the map location');
     await waitFor(() => assert.equal(index.mock.calls.length, 1));
-    visible = boundsFor([[37.77, -122.49], [37.81, -122.46]]);
+    visible = new LngLatBounds([[-122.49, 37.77], [-122.46, 37.81]]);
     await interact(() => map.zoomIn({ duration: 100 }));
     await waitFor(() => assert.equal(map.getZoom(), 13));
     await waitFor(() => assert.equal(index.mock.calls.length, 2));

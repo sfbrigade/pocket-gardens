@@ -1,8 +1,4 @@
-import { Map as MapLibreMap, LngLatBounds, Marker } from 'maplibre-gl';
-
-export function boundsFor (corners) {
-  return new LngLatBounds(...corners.map(([lat, lng]) => [lng, lat]));
-}
+import { Map as MapLibreMap, Marker } from 'maplibre-gl';
 
 // jsdom has no WebGL or layout. Keep MapLibre's camera, controls, DOM markers
 // and event handlers, but skip GPU rendering and network style requests.

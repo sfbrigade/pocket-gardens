@@ -10,7 +10,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition } from '../map-location';
-import { cameraOptions, currentMapView, isMapView } from '../map-view';
+import { currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
@@ -192,7 +192,7 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
     if (selectedPlot.id === focusedPlotId.current) return;
     focusedPlotId.current = selectedPlot.id;
     const saved = readGardenReturn(selectedPlot.id, key, state?.gardenReturnKey)?.camera;
-    map.jumpTo(isMapView(saved) ? cameraOptions(saved) : { center: [longitude, latitude], zoom: detailZoom });
+    map.jumpTo(isMapView(saved) ? saved : { center: [longitude, latitude], zoom: detailZoom });
   }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close]);
 
   return (

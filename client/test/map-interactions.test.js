@@ -1,5 +1,5 @@
-import { Map as MapLibreMap } from 'maplibre-gl';
-import { setupMapTests, boundsFor } from './helpers/map-harness.js';
+import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
+import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,7 +15,7 @@ test('map viewport interactions', async (t) => {
   const maps = setupMapTests(t, (instance) => { map = instance; });
   t.beforeEach(() => Object.assign(maps.size, { width: 800, height: 600 }));
   // jsdom has no map layout. Supply geographic bounds at the real map seam.
-  t.mock.method(MapLibreMap.prototype, 'getBounds', () => boundsFor([[37.76, -122.44], [37.80, -122.40]]));
+  t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
 
   const wheelZoom = (container) => container.dispatchEvent(new dom.window.WheelEvent('wheel', {
     bubbles: true, cancelable: true, clientX: 400, clientY: 300, deltaY: -60,
@@ -110,7 +110,7 @@ test('map viewport interactions', async (t) => {
 
   await t.test('lists the current map area and can return to the whole directory', async (t) => {
     const garden = { id: 'near', Latitude: 37.775, Longitude: -122.43 };
-    let visible = boundsFor([[37.76, -122.44], [37.80, -122.40]]);
+    let visible = new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]);
     t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
     const index = t.mock.method(Api.plots, 'index', async ({ north, sort }) => ({ data: north && sort ? [garden] : [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
@@ -131,7 +131,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(view.field('Search gardens').value, '');
     await interact(() => view.field('Map').click());
     await waitFor(() => view.button('List this map area'));
-    visible = boundsFor([[37.77, -122.49], [37.79, -122.47]]);
+    visible = new LngLatBounds([[-122.49, 37.77], [-122.47, 37.79]]);
     await view.click('List this map area');
     await waitFor(() => assert.ok(index.mock.calls.some(({ arguments: [params] }) => params.sort && params.west === -122.49)));
     await interact(() => view.button('Show all gardens').focus());
@@ -319,7 +319,7 @@ test('map viewport interactions', async (t) => {
 
   for (const motion of ['drag', 'zoom']) {
     await t.test(`pauses pending viewport work during ${motion}, including resize`, async (t) => {
-      let visible = boundsFor([[37.77, -122.43], [37.78, -122.42]]);
+      let visible = new LngLatBounds([[-122.43, 37.77], [-122.42, 37.78]]);
       t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
       const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.425 };
       const list = t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
@@ -329,11 +329,11 @@ test('map viewport interactions', async (t) => {
       await waitFor(() => assert.equal(markers().length, 1));
       const originalMarker = markers()[0];
 
-      visible = boundsFor([[37.79, -122.41], [37.80, -122.40]]);
+      visible = new LngLatBounds([[-122.41, 37.79], [-122.40, 37.80]]);
       await interact(() => map.fire('moveend'));
       await interact(() => delay(50));
       // A new interaction begins before the previous debounce expires.
-      visible = boundsFor([[37.80, -122.40], [37.81, -122.39]]);
+      visible = new LngLatBounds([[-122.40, 37.80], [-122.39, 37.81]]);
       await interact(() => map.fire('movestart').fire(`${motion}start`));
       await interact(() => delay(300));
       assert.equal(list.mock.calls.length, 1, 'do not fetch intermediate bounds during an active interaction');
@@ -345,7 +345,7 @@ test('map viewport interactions', async (t) => {
       assert.equal(list.mock.calls.length, 1, 'resize must not restart work while the interaction is active');
       assert.deepEqual(markers(), [originalMarker]);
 
-      visible = boundsFor([[37.81, -122.39], [37.82, -122.38]]);
+      visible = new LngLatBounds([[-122.39, 37.81], [-122.38, 37.82]]);
       moving.mock.restore();
       await interact(() => map.fire(`${motion}end`).fire('moveend'));
       await waitFor(() => assert.equal(list.mock.calls.length, 2));
@@ -360,13 +360,13 @@ test('map viewport interactions', async (t) => {
   }
 
   await t.test('waits for a flick to settle when the viewport resizes during inertia', async (t) => {
-    let visible = boundsFor([[37.77, -122.43], [37.78, -122.42]]);
+    let visible = new LngLatBounds([[-122.43, 37.77], [-122.42, 37.78]]);
     t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
     const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     await mount(t, { initialEntry: '/', showHome: true });
     await waitFor(() => assert.equal(index.mock.calls.length, 1));
     await interact(() => map.panBy([40, 0], { duration: 850 }));
-    visible = boundsFor([[37.79, -122.41], [37.8, -122.4]]);
+    visible = new LngLatBounds([[-122.41, 37.79], [-122.4, 37.8]]);
     maps.size.width = 760;
     await interact(() => map.resize());
     await interact(() => delay(330));
@@ -390,7 +390,7 @@ test('map viewport interactions', async (t) => {
     const originalEdge = markerAt(edge);
     const positionUpdates = t.mock.method(originalCenter, 'setLngLat');
 
-    let visible = boundsFor([[37.775, -122.425], [37.785, -122.415]]);
+    let visible = new LngLatBounds([[-122.425, 37.775], [-122.415, 37.785]]);
     t.mock.method(map, 'getBounds', () => visible);
     await interact(() => map.fire('zoomend').fire('moveend'));
     await waitFor(() => assert.equal(markers().length, 2, 'zooming in should unload distant markers'));
@@ -400,14 +400,14 @@ test('map viewport interactions', async (t) => {
     assert.equal(list.mock.calls.length, 1);
 
     for (const delta of [0.00001, -0.00001]) {
-      visible = boundsFor([[37.775 + delta, -122.425], [37.785 + delta, -122.415]]);
+      visible = new LngLatBounds([[-122.425, 37.775 + delta], [-122.415, 37.785 + delta]]);
       await interact(() => map.fire('moveend'));
       await interact(() => delay(300));
       assert.strictEqual(markerAt(center), originalCenter);
       assert.equal(positionUpdates.mock.calls.length, 0, 'retained markers should not receive redundant position updates');
     }
 
-    visible = boundsFor([[37.775, -122.43], [37.785, -122.42]]);
+    visible = new LngLatBounds([[-122.43, 37.775], [-122.42, 37.785]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.ok(markerAt(edge)));
     assert.notStrictEqual(markerAt(edge), originalEdge, 'an unloaded marker is recreated from cached data');
@@ -417,7 +417,7 @@ test('map viewport interactions', async (t) => {
     // Keep an open popup mounted even when the viewport moves away from it.
     const edgeMarker = markerAt(edge);
     await interact(() => edgeMarker.getElement().click());
-    visible = boundsFor([[37.775, -122.425], [37.785, -122.415]]);
+    visible = new LngLatBounds([[-122.425, 37.775], [-122.415, 37.785]]);
     await interact(() => map.fire('moveend'));
     await interact(() => delay(300));
     assert.strictEqual(markerAt(edge), edgeMarker);
@@ -425,7 +425,7 @@ test('map viewport interactions', async (t) => {
     await interact(() => view.container.querySelector('.maplibregl-popup-close-button').click());
     await waitFor(() => assert.equal(markerAt(edge), undefined));
 
-    visible = boundsFor([[37.76, -122.449], [37.80, -122.409]]);
+    visible = new LngLatBounds([[-122.449, 37.76], [-122.409, 37.80]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.ok(markerAt(buffered), 'panning into the fetch buffer should use cached data'));
     assert.equal(list.mock.calls.length, 1);
@@ -435,7 +435,7 @@ test('map viewport interactions', async (t) => {
     const bufferedMarker = markerAt(buffered);
     await interact(() => bufferedMarker.getElement().click());
     list.mock.mockImplementation(async () => ({ data: [], headers: {} }));
-    visible = boundsFor([[37.81, -122.40], [37.82, -122.39]]);
+    visible = new LngLatBounds([[-122.40, 37.81], [-122.39, 37.82]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.equal(list.mock.calls.length, 2));
     await waitFor(() => assert.equal(markers().length, 1));
@@ -454,7 +454,7 @@ test('map viewport interactions', async (t) => {
     const markers = () => [...maps.markers];
     await waitFor(() => assert.equal(markers().length, 1));
     const original = markers()[0];
-    let visible = boundsFor([[37.775, -122.425], [37.785, -122.415]]);
+    let visible = new LngLatBounds([[-122.425, 37.775], [-122.415, 37.785]]);
     t.mock.method(map, 'getBounds', () => visible);
     await interact(() => map.fire('moveend'));
     await interact(() => delay(300));
@@ -462,7 +462,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(list.mock.calls.length, 1);
 
     list.mock.mockImplementation(async () => ({ data: [], headers: {} }));
-    visible = boundsFor([[37.81, -122.40], [37.82, -122.39]]);
+    visible = new LngLatBounds([[-122.40, 37.81], [-122.39, 37.82]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.equal(list.mock.calls.length, 2));
     await waitFor(() => assert.equal(view.client.isFetching(), 0));
@@ -614,7 +614,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('batches viewport changes and reuses buffered coverage', async (t) => {
-    t.mock.method(MapLibreMap.prototype, 'getBounds', () => boundsFor([[37.785, -122.435], [37.795, -122.425]]));
+    t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.435, 37.785], [-122.425, 37.795]]));
     const garden = { id: 'garden', Latitude: 37.79, Longitude: -122.43 };
     const list = t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });
@@ -626,11 +626,11 @@ test('map viewport interactions', async (t) => {
     list.mock.resetCalls();
 
     // Use the real MapLibre event subscription with deterministic geographic viewports.
-    let visible = boundsFor([[37.76, -122.44], [37.78, -122.42]]);
+    let visible = new LngLatBounds([[-122.44, 37.76], [-122.42, 37.78]]);
     t.mock.method(map, 'getBounds', () => visible);
     await interact(() => {
       for (const delta of [0, 0.01, 0.02]) {
-        visible = boundsFor([[37.76 + delta, -122.44], [37.78 + delta, -122.42]]);
+        visible = new LngLatBounds([[-122.44, 37.76 + delta], [-122.42, 37.78 + delta]]);
         map.fire('moveend');
       }
     });
@@ -643,11 +643,11 @@ test('map viewport interactions', async (t) => {
     assert.ok(coverage.east > visible.getEast());
     assert.ok(coverage.west < visible.getWest());
     for (const area of [
-      [[37.781, -122.439], [37.801, -122.419]], // small pan
-      [[37.788, -122.433], [37.792, -122.427]], // zoom in
-      [[37.788001, -122.433001], [37.792001, -122.427001]],
+      [[-122.439, 37.781], [-122.419, 37.801]], // small pan
+      [[-122.433, 37.788], [-122.427, 37.792]], // zoom in
+      [[-122.433001, 37.788001], [-122.427001, 37.792001]],
     ]) {
-      visible = boundsFor(area);
+      visible = new LngLatBounds(area);
       await interact(() => map.fire('moveend').fire('resize'));
       await interact(() => delay(300));
       assert.equal(list.mock.calls.length, 1, 'covered movement should reuse results');
@@ -664,13 +664,13 @@ test('map viewport interactions', async (t) => {
 
     const pending = Promise.withResolvers();
     list.mock.mockImplementation(() => pending.promise);
-    visible = boundsFor([[37.81, -122.40], [37.82, -122.39]]);
+    visible = new LngLatBounds([[-122.40, 37.81], [-122.39, 37.82]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.equal(list.mock.calls.length, 4));
     assert.equal(marker(), undefined, 'offscreen markers unload while replacement coverage loads');
     const obsoleteSignal = list.mock.calls.at(-1).arguments[1];
     list.mock.mockImplementation(async () => ({ data: [garden], headers: {} }));
-    visible = boundsFor([[37.74, -122.49], [37.75, -122.48]]);
+    visible = new LngLatBounds([[-122.49, 37.74], [-122.48, 37.75]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.equal(list.mock.calls.length, 5));
     assert.equal(obsoleteSignal.aborted, true);
@@ -680,7 +680,7 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots'] }).filter(({ queryKey }) => typeof queryKey[1] === 'object' && queryKey[1] !== null).length, 1));
 
     list.mock.mockImplementation(async () => { throw new Error('Offline'); });
-    visible = boundsFor([[37.72, -122.47], [37.73, -122.46]]);
+    visible = new LngLatBounds([[-122.47, 37.72], [-122.46, 37.73]]);
     await interact(() => map.fire('moveend'));
     await waitFor(() => assert.match(view.container.textContent, /Unable to load gardens/));
     list.mock.mockImplementation(async () => ({ data: [{ ...garden, Latitude: 37.725, Longitude: -122.465 }], headers: {} }));
@@ -734,7 +734,7 @@ test('map viewport interactions', async (t) => {
     await interact(() => view.client.setQueryData(['plots', 'capabilities'], { canCreatePlot: true }));
     await waitFor(() => assert.equal(map.doubleClickZoom.isEnabled(), false));
     assert.ok(view.button('Start a Pocket Garden'));
-    for (const [lat, lng] of [[37.70799, -122.43], [37.83301, -122.43], [37.77, -122.51501], [37.77, -122.35499]]) {
+    for (const [lng, lat] of [[-122.43, 37.70799], [-122.43, 37.83301], [-122.51501, 37.77], [-122.35499, 37.77]]) {
       await interact(() => map.fire('dblclick', { lngLat: { lat, lng } }));
       assert.equal(view.path, '/');
     }
