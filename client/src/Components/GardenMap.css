@@ -42,7 +42,7 @@
   color: inherit;
 }
 
-.garden-map-preview .garden-summary {
+.garden-preview-body {
   /* Reserve space for the pin, details link and map attribution. */
   max-height: max(3rem, calc(100cqh - 190px));
   overflow: auto;

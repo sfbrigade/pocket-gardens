@@ -175,6 +175,31 @@ test('map viewport interactions', async (t) => {
     assert.match(view.container.querySelector('.garden-map-preview').textContent, /Active/);
   });
 
+  await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {
+    const garden = { id: 'first', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'First garden' };
+    const second = { ...garden, id: 'second', 'Pocket Garden Name': 'Second garden' };
+    const nearby = { ...garden, id: 'nearby', Longitude: -122.4201 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden, second, nearby], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(second.id)));
+    await interact(() => maps.pinForPlot(second.id).click());
+    const picker = view.container.querySelector('.garden-map-preview select');
+    assert.deepEqual([...picker.options].map((option) => option.value), [garden.id, second.id]);
+    assert.equal(picker.value, second.id);
+    await interact(() => {
+      picker.value = garden.id;
+      picker.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    const popup = view.container.querySelector('.garden-map-preview');
+    assert.equal(popup.querySelector('h3').textContent, 'First garden');
+    assert.equal(popup.querySelector('a').getAttribute('href'), '/plots/first');
+    assert.equal(dom.window.document.activeElement, popup.querySelector('select'));
+    await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    assert.equal(dom.window.document.activeElement, maps.pinForPlot(second.id));
+    await interact(() => maps.pinForPlot(nearby.id).click());
+    assert.equal(view.container.querySelector('.garden-map-preview select'), null);
+  });
+
   await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {
     desktopDetailMap(t);
     const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };

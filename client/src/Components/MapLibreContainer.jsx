@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button } from '@mantine/core';
+import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -55,9 +55,11 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   );
 });
 
-function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
+function GardenPreview ({ map, plot, pins, plotLink, trigger, onOpen, onClose }) {
   const [content] = useState(() => document.createElement('div'));
   const detailsLink = plotLink?.(plot.id);
+  // Zooming cannot separate gardens that have exactly the same coordinates.
+  const colocated = pins.filter((pin) => pin.Longitude === plot.Longitude && pin.Latitude === plot.Latitude);
   useLayoutEffect(() => {
     const popup = new Popup({
       className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', focusAfterOpen: false,
@@ -82,7 +84,7 @@ function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
     }
     keepVisible();
     // Default focus scrolls the map container before the preview is positioned.
-    element.querySelector('a, button')?.focus({ preventScroll: true });
+    element.querySelector('select, a, button')?.focus({ preventScroll: true });
     map.on('resize', keepVisible);
     return () => {
       map.off('resize', keepVisible);
@@ -94,7 +96,17 @@ function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
 
   return createPortal(
     <>
-      <GardenIdentity plot={plot} preview />
+      <div className='garden-preview-body'>
+        {colocated.length > 1 && (
+          <NativeSelect
+            label={`${colocated.length} gardens at this location`} mb='xs' value={plot.id}
+            onChange={(event) => onOpen(colocated[event.currentTarget.selectedIndex], trigger)}
+          >
+            {colocated.map((pin) => <option key={pin.id} value={pin.id}>{plotDisplayName(pin)} · {pin.id}</option>)}
+          </NativeSelect>
+        )}
+        <GardenIdentity plot={plot} preview />
+      </div>
       {detailsLink && (
         <Button
           component={Link} {...detailsLink} onClick={(event) => {
@@ -202,7 +214,12 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
       {pins.map((plot) => (
         <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} />
       ))}
-      {preview && <GardenPreview key={preview.id} map={map} plot={preview} trigger={popup.trigger} plotLink={plotLink} onClose={close} />}
+      {preview && (
+        <GardenPreview
+          key={preview.id} map={map} plot={preview} pins={pins} trigger={popup.trigger}
+          plotLink={plotLink} onOpen={toggle} onClose={close}
+        />
+      )}
       {browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
       <MapSelection {...selection} map={map} rememberLocation={rememberLocation} />
     </>
