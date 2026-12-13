@@ -19,6 +19,7 @@ import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZo
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
 const positron = 'https://tiles.openfreemap.org/styles/positron';
+const previewPadding = { top: 8, right: 8, bottom: 64, left: 8 };
 
 const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
   const [element] = useState(() => {
@@ -59,8 +60,9 @@ function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
   const [content] = useState(() => document.createElement('div'));
   const detailsLink = plotLink?.(plot.id);
   useLayoutEffect(() => {
-    const popup = new Popup({ className: 'garden-map-preview', offset: 14, maxWidth: 'none', focusAfterOpen: false })
-      .setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
+    const popup = new Popup({
+      className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', focusAfterOpen: false,
+    }).setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
     popup.on('close', onClose);
     function onKeyDown (event) {
       if (event.key !== 'Escape') return;
@@ -70,12 +72,13 @@ function GardenPreview ({ map, plot, plotLink, trigger, onClose }) {
     }
     const element = popup.getElement();
     element.addEventListener('keydown', onKeyDown);
-    // The automatic anchor can still clip a wide preview on a small screen.
+    // Padding guides anchor choice, but on small screens no anchor may fit.
     function keepVisible () {
       const box = element.getBoundingClientRect();
       const frame = map.getContainer().getBoundingClientRect();
-      const dx = Math.min(0, box.left - frame.left - 8) || Math.max(0, box.right - frame.right + 8);
-      const dy = Math.min(0, box.top - frame.top - 8) || Math.max(0, box.bottom - frame.bottom + 64);
+      const { top, right, bottom, left } = previewPadding;
+      const dx = Math.min(0, box.left - frame.left - left) || Math.max(0, box.right - frame.right + right);
+      const dy = Math.min(0, box.top - frame.top - top) || Math.max(0, box.bottom - frame.bottom + bottom);
       if (box.width && (dx || dy)) map.panBy([dx, dy], { duration: 0 });
     }
     keepVisible();
