@@ -22,37 +22,36 @@ const positron = 'https://tiles.openfreemap.org/styles/positron';
 const previewPadding = { top: 8, right: 8, bottom: 64, left: 8 };
 
 const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
-  const [element] = useState(() => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'garden-pin';
-    return button;
-  });
+  const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: 'garden-marker' }));
+  const button = useRef(null);
   const name = plotDisplayName(plot);
   const label = `${name} · ${plotStageLabel(plot.stage)}`;
+
   useLayoutEffect(() => {
-    const marker = new Marker({ element }).setLngLat([plot.Longitude, plot.Latitude]).addTo(map);
+    marker.setLngLat([plot.Longitude, plot.Latitude]);
+  }, [marker, plot.Longitude, plot.Latitude]);
+  useLayoutEffect(() => {
+    marker.addTo(map);
     return () => { marker.remove(); };
-  }, [map, element, plot.Latitude, plot.Longitude]);
+  }, [map, marker]);
   useLayoutEffect(() => {
-    element.dataset.exploreResult = plot.id;
-    element.dataset.stage = plot.stage ?? '';
-    element.dataset.selected = String(selected);
-    element.title = name;
-    element.setAttribute('aria-label', label);
-    restoreFocus?.(element);
-    function open (event) {
-      event.stopPropagation();
-      onOpen(plot, element);
-    }
-    element.addEventListener('click', open);
-    return () => element.removeEventListener('click', open);
-  }, [element, name, label, plot, selected, restoreFocus, onOpen]);
+    restoreFocus?.(button.current);
+  }, [restoreFocus]);
+
   return createPortal(
-    <>
+    <button
+      ref={button} type='button' className='garden-pin'
+      data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
+      title={name} aria-label={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen(plot, event.currentTarget);
+      }}
+    >
       <span className='garden-pin-dot' />
       {selected && <span className='garden-selected-pin-label'>{label}</span>}
-    </>, element
+    </button>,
+    marker.getElement()
   );
 });
 

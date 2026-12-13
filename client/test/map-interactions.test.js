@@ -97,8 +97,7 @@ test('map viewport interactions', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     await waitFor(() => assert.equal(map?.getZoom(), 16));
-    const marker = maps.markerForPlot(garden.id);
-    await interact(() => marker.getElement().click());
+    await interact(() => maps.pinForPlot(garden.id).click());
     await interact(() => map.jumpTo({ center: [-122.45, 37.775], zoom: 13 }));
     await interact(() => map.zoomIn());
     await waitFor(() => assert.ok(map.isZooming()));
@@ -157,6 +156,25 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - west.Longitude) < 0.001));
   });
 
+  await t.test('moves a refreshed garden without replacing its marker or losing keyboard focus', async (t) => {
+    let garden = { id: 'moved', Latitude: 37.775, Longitude: -122.42, stage: 'potential' };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    const marker = maps.markerForPlot(garden.id);
+    const pin = maps.pinForPlot(garden.id);
+    await interact(() => pin.focus());
+
+    garden = { ...garden, Longitude: -122.45, stage: 'active' };
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
+    await waitFor(() => assert.equal(pin.dataset.stage, 'active'));
+    assert.equal(maps.markerForPlot(garden.id), marker);
+    assert.deepEqual(marker.getLngLat().toArray(), [garden.Longitude, garden.Latitude]);
+    assert.equal(dom.window.document.activeElement, pin);
+    await interact(() => pin.click());
+    assert.match(view.container.querySelector('.garden-map-preview').textContent, /Active/);
+  });
+
   await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {
     desktopDetailMap(t);
     const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
@@ -165,8 +183,7 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     const pin = () => view.container.querySelector('[data-explore-result="selected"]');
     await waitFor(() => assert.ok(pin()));
-    const marker = maps.markerForPlot(garden.id);
-    await interact(() => marker.getElement().click());
+    await interact(() => maps.pinForPlot(garden.id).click());
     await view.click('View garden details');
 
     results = [];
@@ -185,24 +202,24 @@ test('map viewport interactions', async (t) => {
       t.mock.method(Api.plots, 'index', async () => ({ data: [summary], headers: {} }));
       t.mock.method(Api.plots, 'get', async () => ({ data: { ...summary, stage: 'preparing', 'Pocket Garden Name': 'Current name' } }));
       const view = await mount(t, { initialEntry: entry, showHome: true });
-      const selectedMarker = () => maps.markerForPlot(summary.id);
-      await waitFor(() => assert.ok(selectedMarker()));
-      await interact(() => selectedMarker().getElement().click());
+      const selectedPin = () => maps.pinForPlot(summary.id);
+      await waitFor(() => assert.ok(selectedPin()));
+      await interact(() => selectedPin().click());
       assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Potential site/);
       await view.click('View garden details');
       await waitFor(() => assert.match(view.container.querySelector('aside').textContent, /Preparing/));
 
       const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
-      await interact(() => selectedMarker().getElement().click());
+      await interact(() => selectedPin().click());
       const popup = view.container.querySelector('.maplibregl-popup');
       assert.equal(dom.window.document.activeElement, popup.querySelector('a'));
       assert.deepEqual(focus.mock.calls[0].arguments, [{ preventScroll: true }]);
       assert.match(popup.textContent, /Preparing/);
       await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
       assert.ok(!view.container.querySelector('.maplibregl-popup'));
-      assert.equal(dom.window.document.activeElement, selectedMarker().getElement());
-      assert.equal(selectedMarker().getElement().getAttribute('aria-label'), 'Current name · Preparing');
-      assert.equal(selectedMarker().getElement().title, 'Current name');
+      assert.equal(dom.window.document.activeElement, selectedPin());
+      assert.equal(selectedPin().getAttribute('aria-label'), 'Current name · Preparing');
+      assert.equal(selectedPin().title, 'Current name');
     });
   }
 
@@ -245,17 +262,17 @@ test('map viewport interactions', async (t) => {
     const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.43 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot]] });
-    const findMarker = () => maps.markerForPlot(plot.id);
-    await waitFor(() => assert.ok(findMarker()));
+    const findPin = () => maps.pinForPlot(plot.id);
+    await waitFor(() => assert.ok(findPin()));
     await waitFor(() => assert.equal(map.getZoom(), 16));
-    await interact(() => findMarker().getElement().click());
+    await interact(() => findPin().click());
     await interact(() => map.jumpTo({ center: [-122.43, 37.78], zoom: 10 }));
     await view.click('View garden details');
     await waitFor(() => assert.equal(view.path, '/plots/recGarden'));
     await view.click('Back to results');
     await waitFor(() => assert.equal(map.getZoom(), 10));
     assert.equal(view.location.search, '?q=Garden');
-    assert.equal(dom.window.document.activeElement, findMarker().getElement());
+    assert.equal(dom.window.document.activeElement, findPin());
   });
 
   await t.test('restores a visible marker when switching gardens from the details map', async (t) => {
@@ -266,13 +283,13 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, {
       initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', 'east'], east], [['plot', 'west'], west]],
     });
-    const { markerForPlot: findMarker } = maps;
-    await waitFor(() => assert.ok(findMarker('east') && findMarker('west')));
+    const { pinForPlot: findPin } = maps;
+    await waitFor(() => assert.ok(findPin('east') && findPin('west')));
     await waitFor(() => assert.equal(map.getMinZoom(), 9));
     const jumpTo = t.mock.method(map, 'jumpTo');
     const openGarden = async (garden) => {
       await interact(() => map.jumpTo({ center: [garden.Longitude, garden.Latitude], zoom: 16 }));
-      await interact(() => findMarker(garden.id).getElement().click());
+      await interact(() => findPin(garden.id).click());
       const callsBeforeOpening = jumpTo.mock.calls.length;
       await view.click('View garden details');
       await waitFor(() => assert.ok(jumpTo.mock.calls.slice(callsBeforeOpening).some(({ arguments: [{ center, zoom }] }) => (
@@ -416,7 +433,7 @@ test('map viewport interactions', async (t) => {
 
     // Keep an open popup mounted even when the viewport moves away from it.
     const edgeMarker = markerAt(edge);
-    await interact(() => edgeMarker.getElement().click());
+    await interact(() => maps.pinForPlot(edge.id).click());
     visible = new LngLatBounds([[-122.425, 37.775], [-122.415, 37.785]]);
     await interact(() => map.fire('moveend'));
     await interact(() => delay(300));
@@ -433,7 +450,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots'] }).find(({ queryKey }) => typeof queryKey[1] === 'object').state.data.length, 4);
 
     const bufferedMarker = markerAt(buffered);
-    await interact(() => bufferedMarker.getElement().click());
+    await interact(() => maps.pinForPlot(buffered.id).click());
     list.mock.mockImplementation(async () => ({ data: [], headers: {} }));
     visible = new LngLatBounds([[-122.40, 37.81], [-122.39, 37.82]]);
     await interact(() => map.fire('moveend'));

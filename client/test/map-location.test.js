@@ -145,8 +145,7 @@ test('current location on the map', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
     await waitFor(() => assert.equal(map?.getZoom(), 16));
     await view.click('Use my location');
-    const marker = maps.markerForPlot(garden.id);
-    await interact(() => marker.getElement().click());
+    await interact(() => maps.pinForPlot(garden.id).click());
     await view.click('View garden details');
 
     await reportLocation(37.775, -122.498, 25);

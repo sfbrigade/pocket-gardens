@@ -63,8 +63,11 @@
   color: var(--button-color);
 }
 
-.garden-pin {
+.garden-marker {
   z-index: 1;
+}
+
+.garden-pin {
   width: 24px;
   height: 24px;
   padding: 0;
@@ -314,7 +317,7 @@
   font: 600 .75rem/1.35 var(--mantine-font-family);
 }
 
-.garden-pin[data-selected='true'] {
+.garden-marker:has([data-selected='true']), .garden-marker:focus-within {
   z-index: 2;
 }
 

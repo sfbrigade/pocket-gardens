@@ -35,6 +35,7 @@ export function setupMapTests (t, onCreate) {
     markers.delete(this);
     return remove.call(this);
   });
-  const markerForPlot = (id) => [...markers].find((marker) => marker.getElement().dataset.exploreResult === id);
-  return { style, markers, size, markerForPlot };
+  const markerForPlot = (id) => [...markers].find((marker) => marker.getElement().querySelector('button')?.dataset.exploreResult === id);
+  const pinForPlot = (id) => markerForPlot(id)?.getElement().querySelector('button');
+  return { style, markers, size, markerForPlot, pinForPlot };
 }
