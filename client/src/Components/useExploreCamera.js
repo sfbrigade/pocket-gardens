@@ -39,13 +39,17 @@ export function mapSize (map) {
 function fitSearch (map, bounds, { onlyIfClipped = false } = {}) {
   const container = map.getContainer();
   const layout = container.closest('.garden-map-layout');
-  const legend = layout.querySelector('.garden-map-legend');
-  const areaButton = layout.querySelector('.explore-map-area');
+  const legend = layout?.querySelector('.garden-map-legend');
+  const areaButton = layout?.querySelector('.explore-map-area');
   const viewport = container.getBoundingClientRect();
   const legendInset = legend ? legend.getBoundingClientRect().right - viewport.left : 0;
   const areaInset = areaButton ? viewport.bottom - areaButton.getBoundingClientRect().top : 0;
-  const padding = { left: Math.max(24, legendInset + 12), top: 44, right: 66, bottom: Math.max(24, areaInset + 12) };
   const size = mapSize(map);
+  let padding = { left: Math.max(24, legendInset + 12), top: 44, right: 66, bottom: Math.max(24, areaInset + 12) };
+  if (padding.left + padding.right >= size.x || padding.top + padding.bottom >= size.y) {
+    const fallback = Math.min(12, Math.floor(Math.min(size.x, size.y) / 4));
+    padding = { left: fallback, top: fallback, right: fallback, bottom: fallback };
+  }
   if (onlyIfClipped) {
     const nw = map.project(bounds.getNorthWest());
     const se = map.project(bounds.getSouthEast());

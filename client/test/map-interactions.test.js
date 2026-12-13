@@ -322,6 +322,27 @@ test('map viewport interactions', async (t) => {
     checkPins();
   });
 
+  await t.test('fits search results even when overlay controls exceed a narrow viewport', async (t) => {
+    Object.assign(maps.size, { width: 240, height: 400 });
+    const gardens = [
+      { id: 'west', Latitude: 37.708, Longitude: -122.515 },
+      { id: 'east', Latitude: 37.833, Longitude: -122.355 },
+    ];
+    t.mock.method(Api.plots, 'index', async () => ({ data: gardens, headers: {} }));
+    const originalRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+    t.mock.method(dom.window.HTMLElement.prototype, 'getBoundingClientRect', function () {
+      if (this.classList.contains('garden-map-legend')) return { left: 10, right: 200, top: 10, bottom: 180, width: 190, height: 170 };
+      return originalRect.call(this);
+    });
+    await mount(t, { initialEntry: '/?q=Narrow', showHome: true });
+    await waitFor(() => assert.equal(maps.markers.size, 2));
+    for (const { Latitude, Longitude } of gardens) {
+      const { x, y } = map.project([Longitude, Latitude]);
+      assert.ok(x >= 0 && x <= maps.size.width, `pin at x=${x} is clipped`);
+      assert.ok(y >= 0 && y <= maps.size.height, `pin at y=${y} is clipped`);
+    }
+  });
+
   await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
     Object.assign(maps.size, { width: 375, height: 400 });
     dom.window.sessionStorage.clear();

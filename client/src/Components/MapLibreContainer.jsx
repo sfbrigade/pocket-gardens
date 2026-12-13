@@ -86,7 +86,6 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
       trigger.focus({ preventScroll: true });
     }
     element.addEventListener('keydown', onKeyDown);
-    keepVisible();
     // Default focus scrolls the map container before the preview is positioned.
     element.querySelector('select, a, button')?.focus({ preventScroll: true });
     map.on('click', onMapClick);
@@ -102,7 +101,7 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
   useLayoutEffect(() => {
     keepVisible();
-  }, [plot.id]);
+  }, [plot.id, trigger, plot.Latitude, plot.Longitude]);
 
   return createPortal(
     <>
@@ -250,6 +249,7 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props 
   const [map, setMap] = useState(null);
   const [failed, setFailed] = useState(false);
   useLayoutEffect(() => {
+    setFailed(false);
     const instance = new MapLibreMap({
       container: container.current,
       style: positron,
