@@ -91,7 +91,7 @@ export function distinctPlantEntries (schema, message = 'Duplicate plant') {
 }
 
 export async function assertPlantsExist (tx, entries, message) {
-  const ids = entries.flatMap(({ plantId }) => plantId ? [plantId] : []);
+  const ids = [...new Set(entries.flatMap(({ plantId }) => plantId ? [plantId] : []))];
   if (ids.length && await tx.plant.count({ where: { id: { in: ids } } }) !== ids.length) {
     throw new ValidationError('plants', message);
   }

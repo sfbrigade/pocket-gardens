@@ -10,7 +10,7 @@ export function offsetPaginationFields ({ maxOffset, defaultPageSize } = {}) {
   return { pageSize: pageSize.optional(), offset: offset.optional() };
 }
 
-export function offsetPagination ({ offset: skip = 0, pageSize = 25 }, { maxOffset = Infinity } = {}) {
+export function offsetPagination ({ offset: skip = 0, pageSize = 25 }, { maxOffset = Number.MAX_SAFE_INTEGER } = {}) {
   return {
     skip,
     take: pageSize + 1,

@@ -28,4 +28,9 @@ test('pagination trims the extra row and only advertises reachable next offsets'
   const overflow = offsetPagination({ offset: limits.maxOffset, pageSize: 2 }, limits);
   assert.deepEqual(overflow.slice([1, 2, 3], reply), [1, 2]);
   assert.equal(headers.size, 0);
+
+  headers.clear();
+  const unsafeOverflow = offsetPagination({ offset: Number.MAX_SAFE_INTEGER, pageSize: 2 });
+  assert.deepEqual(unsafeOverflow.slice([1, 2, 3], reply), [1, 2]);
+  assert.equal(headers.size, 0);
 });

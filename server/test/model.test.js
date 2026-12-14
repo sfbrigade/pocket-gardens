@@ -3,8 +3,29 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import Base from '#models/base.js';
 import { derivePersonDisplayName } from '#models/person.js';
+import { assertPlantsExist } from '#models/plant.js';
 import { PlotPlantsInputSchema } from '#models/plot-plant.js';
 import { MaintenanceRecordCreateSchema, MaintenanceRecordUpdateSchema } from '#models/maintenance-record.js';
+
+test('assertPlantsExist deduplicates ids, skips when empty and throws ValidationError for missing plants', async () => {
+  let queried;
+  const tx = {
+    plant: {
+      async count ({ where }) {
+        queried = where.id.in;
+        return where.id.in.filter((id) => id === 'known').length;
+      },
+    },
+  };
+  await assertPlantsExist(tx, [{ newPlant: { plantName: 'Yarrow' } }], 'Plant not found');
+  assert.equal(queried, undefined);
+  await assertPlantsExist(tx, [{ plantId: 'known' }, { plantId: 'known' }], 'Plant not found');
+  assert.deepEqual(queried, ['known']);
+  await assert.rejects(
+    assertPlantsExist(tx, [{ plantId: 'known' }, { plantId: 'missing' }], 'Plant not found'),
+    { name: 'ValidationError', path: 'plants', message: 'Plant not found' }
+  );
+});
 
 test('duplicate plant selections use normalized names and report the repeated entry', () => {
   const entries = [
