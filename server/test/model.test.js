@@ -3,6 +3,23 @@ import assert from 'node:assert/strict';
 import { z } from 'zod';
 import Base from '#models/base.js';
 import { derivePersonDisplayName } from '#models/person.js';
+import { PlotPlantsInputSchema } from '#models/plot-plant.js';
+import { MaintenanceRecordCreateSchema, MaintenanceRecordUpdateSchema } from '#models/maintenance-record.js';
+
+test('duplicate plant selections use normalized names and report the repeated entry', () => {
+  const entries = [
+    { newPlant: { plantName: ' Yarrow ', commonName: 'Milfoil' }, quantity: 1 },
+    { newPlant: { commonName: 'Milfoil', plantName: 'Yarrow' }, quantity: 2 },
+  ];
+  for (const [schema, message] of [
+    [PlotPlantsInputSchema, 'This plant is already in the plot'],
+    [MaintenanceRecordCreateSchema.shape.plants, 'Duplicate plant'],
+    [MaintenanceRecordUpdateSchema.shape.plants, 'Duplicate plant'],
+  ]) {
+    const result = schema.safeParse(entries);
+    assert.deepEqual(result.error.issues, [{ code: 'custom', path: [1], message }]);
+  }
+});
 
 test('database-backed model fields are visible to response validation', () => {
   const model = new Base({ email: 'email' }, { email: 'test@example.com' });

@@ -1,11 +1,11 @@
-import { createPlant, PlantCreateFieldsSchema } from '#models/plant.js';
-import { activities, observations, today } from '#lib/maintenance-policy.js';
 import { z } from 'zod';
-import { ValidationError } from '#lib/validation-error.js';
 
+import { activities, observations, today } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
+import { ValidationError } from '#lib/validation-error.js';
+import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema } from '#models/plant.js';
 import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
@@ -20,27 +20,12 @@ const ObservationsSchema = distinctOptions(z.enum(observations)).refine(
   'Nothing stood out cannot be combined with other observations'
 );
 
-const PlantInputSchema = z.strictObject({
-  plantId: z.string().uuid().optional(),
-  newPlant: PlantCreateFieldsSchema.pick({ plantName: true, commonName: true, latinName: true }).optional(),
-  quantity: PlantQuantitySchema.optional(),
-}).refine(({ plantId, newPlant }) => !!plantId !== !!newPlant, 'Select an existing plant or explicitly add a new plant');
+const PlantInputSchema = plantEntrySchema({ quantity: PlantQuantitySchema.optional() });
 
 const ExistingPlantRowSchema = z.strictObject({
   id: z.string().uuid(),
   quantity: PlantQuantitySchema.nullable().optional(),
 });
-
-function distinctPlantEntries (schema) {
-  return z.array(schema).superRefine((plants, ctx) => {
-    const seen = new Set();
-    plants.forEach((entry, index) => {
-      const key = entry.id ? `row:${entry.id}` : entry.plantId || JSON.stringify(entry.newPlant);
-      if (seen.has(key)) ctx.addIssue({ code: 'custom', message: 'Duplicate plant', path: [index] });
-      seen.add(key);
-    });
-  });
-}
 
 export const MaintenanceRecordPhotoSchema = z.strictObject({
   id: z.string().uuid(),
@@ -216,17 +201,8 @@ export function maintenanceRecordFieldsFromBody (body) {
   return data;
 }
 
-async function validateMaintenancePlantIds (tx, plants) {
-  const plantIds = plants.flatMap(({ plantId }) => plantId ? [plantId] : []);
-  if (plantIds.length && await tx.plant.count({
-    where: { id: { in: plantIds } },
-  }) !== plantIds.length) {
-    throw new ValidationError('plants', 'Plant not found');
-  }
-}
-
 export async function syncMaintenanceRecordPlants (tx, recordId, plants, existing = []) {
-  await validateMaintenancePlantIds(tx, plants);
+  await assertPlantsExist(tx, plants, 'Plant not found');
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const retainedPlantIds = new Set();
   for (const { id } of plants) {
