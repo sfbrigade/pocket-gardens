@@ -158,7 +158,7 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001));
   });
 
-  await t.test('a blank basemap blocks placement until retry restores visible tiles', async (t) => {
+  await t.test('a blank basemap blocks manual placement while keeping GPS available until retry', async (t) => {
     dom.window.sessionStorage.clear();
     const view = await mount(t);
     await view.click('Choose or adjust the map location');
@@ -167,26 +167,32 @@ test('current location on the map', async (t) => {
     const tap = () => interact(() => map.fire('click', {
       lngLat: { lat: 37.78, lng: -122.42 }, originalEvent: { target: map.getCanvas() },
     }));
-    await view.click('Use my location');
     await interact(() => map.fire('error', { tile: {} }).fire('load').fire('idle'));
     assert.ok(view.button('Place pin at map center').disabled);
+    assert.equal(view.button('Use my location').disabled, false);
     await tap();
-    await reportLocation(37.775, -122.425, 25);
     assert.ok(!readDraft()?.position);
+
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.425, 25);
+    await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
+    const marker = [...maps.markers].find((item) => item.getElement().classList.contains('garden-placement'));
+    assert.equal(marker.isDraggable(), false);
 
     const instance = map;
     await view.click('Retry map');
     assert.ok(map === instance);
     assert.deepEqual(maps.style.mock.calls.at(-1).arguments, ['https://tiles.openfreemap.org/styles/positron', { diff: false }]);
+    assert.equal(view.button('Use my location').disabled, false);
     await tap();
-    assert.ok(!readDraft()?.position);
+    assert.deepEqual(readDraft().position, { latitude: 37.775, longitude: -122.425, accuracy: 25 });
     features.mock.mockImplementation(() => [{}]);
     await interact(() => map.fire('idle'));
     assert.equal(view.button('Place pin at map center').disabled, false);
+    assert.equal(marker.isDraggable(), true);
     await tap();
     await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.78, longitude: -122.42 }));
 
-    const marker = [...maps.markers].find((marker) => marker.isDraggable());
     features.mock.mockImplementation(() => []);
     await interact(() => map.fire('error', { tile: {} }).fire('idle'));
     assert.equal(marker.isDraggable(), false);

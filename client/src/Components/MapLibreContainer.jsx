@@ -239,7 +239,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
         />
       )}
       {basemapReady && browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
-      <MapSelection {...selection} map={map} rememberLocation={rememberLocation} />
+      <MapSelection {...selection} map={map} basemapReady={basemapReady} rememberLocation={rememberLocation} />
     </>
   );
 }
@@ -303,8 +303,7 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, disabled,
       <div className='garden-basemap' ref={container} />
       {map && (
         <MapContents
-          {...props} mode={mode} map={map} basemapReady={ready}
-          disabled={disabled || (mode === 'pick' && !ready)}
+          {...props} mode={mode} map={map} basemapReady={ready} disabled={disabled}
           onCreatePlot={ready ? onCreatePlot : undefined}
         />
       )}

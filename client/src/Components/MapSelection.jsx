@@ -93,7 +93,7 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
   return null;
 }
 
-export default function MapSelection ({ map, position, onPositionChange, onCreatePlot, mode, disabled = false, controls, onListArea, rememberLocation }) {
+export default function MapSelection ({ map, position, onPositionChange, onCreatePlot, mode, disabled = false, basemapReady = true, controls, onListArea, rememberLocation }) {
   const { key: routeKey } = useLocation();
   const [message, setMessage] = useState('');
   const [locating, setLocating] = useState(false);
@@ -101,6 +101,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
   const [nearbyPosition] = useDebouncedValue(position, 800);
   const watch = useRef(null);
   const locationRequested = useRef(false);
+  const manualDisabled = disabled || (mode === 'pick' && !basemapReady);
 
   function keepCurrentView () {
     if (!locationRequested.current) return;
@@ -125,14 +126,14 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
   });
   const selectionEvent = mode === 'pick' ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {
-    if (disabled || !selectionEvent) return;
+    if (manualDisabled || !selectionEvent) return;
     if (selectionEvent === 'dblclick') map.doubleClickZoom.disable();
     map.on(selectionEvent, selectPoint);
     return () => {
       map.off(selectionEvent, selectPoint);
       if (selectionEvent === 'dblclick') map.doubleClickZoom.enable();
     };
-  }, [map, selectionEvent, disabled]);
+  }, [map, selectionEvent, manualDisabled]);
 
   function stopWatching () {
     if (watch.current !== null) navigator.geolocation.clearWatch(watch.current);
@@ -186,7 +187,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
         <Paper p='xs' shadow='sm'>
           <Stack gap='xs'>
             <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
-            <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
+            <Button size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
             {position && (sameCoordinates(nearbyPosition, position)
@@ -219,7 +220,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
         </>, controls
       )}
       {userLocation && <LocationDot map={map} position={userLocation} />}
-      {position && <PlacementPin map={map} position={position} disabled={disabled} placePin={placePin} onInvalid={() => setMessage('Keep the pin within this map’s coverage.')} />}
+      {position && <PlacementPin map={map} position={position} disabled={manualDisabled} placePin={placePin} onInvalid={() => setMessage('Keep the pin within this map’s coverage.')} />}
     </>
   );
 }
