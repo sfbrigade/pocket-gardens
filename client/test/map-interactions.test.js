@@ -44,6 +44,22 @@ test('map viewport interactions', async (t) => {
     assert.ok(map.getContainer().querySelector('.maplibregl-ctrl-attrib'));
   });
 
+  await t.test('a missing tile with visible coverage is usable, but a blank map cannot start a garden', async (t) => {
+    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+    const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: true });
+    await waitFor(() => view.button('Use my location'));
+    const features = t.mock.method(map, 'queryRenderedFeatures', () => [{}]);
+    await interact(() => map.fire('error', { tile: {} }).fire('idle'));
+    assert.equal(view.container.querySelector('.garden-map-layout [role="alert"]'), null);
+    assert.equal(map.doubleClickZoom.isEnabled(), false);
+
+    features.mock.mockImplementation(() => []);
+    await interact(() => map.fire('error', { tile: {} }).fire('idle'));
+    assert.ok(view.button('Retry map'));
+    await interact(() => map.fire('dblclick', { lngLat: { lat: 37.78, lng: -122.42 } }));
+    assert.equal(view.path, '/');
+  });
+
   await t.test('Explore can leave the map during an animated wheel zoom', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/', showHome: true });

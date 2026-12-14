@@ -10,6 +10,8 @@ export function setupMapTests (t, onCreate) {
       clientWidth: { get: () => size.width },
       clientHeight: { get: () => size.height },
     });
+    // Simulate the first rendered frame settling. Tests drive subsequent retries.
+    queueMicrotask(() => this.fire('idle'));
     this.painter = {
       context: { gl: { isContextLost: () => false, getExtension: () => null } },
       resize () {},

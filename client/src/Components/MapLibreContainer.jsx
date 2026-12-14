@@ -193,7 +193,7 @@ function useViewportPlots (map, enabled, openPlot) {
   return { visible, status };
 }
 
-function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
+function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
@@ -238,18 +238,25 @@ function MapContents ({ map, cameraKey, searchPlots, selectedPlot, plotLink, foc
           plotLink={plotLink} onSelect={select} onClose={close}
         />
       )}
-      {browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
+      {basemapReady && browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
       <MapSelection {...selection} map={map} rememberLocation={rememberLocation} />
     </>
   );
 }
 
-export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props }) {
+export default function MapLibreContainer ({ mode = 'explore', mapRef, disabled, onCreatePlot, ...props }) {
   const container = useRef(null);
   const [map, setMap] = useState(null);
-  const [failed, setFailed] = useState(false);
+  const [basemap, setBasemap] = useState('loading');
+  const ready = basemap === 'ready';
+
+  function retry () {
+    setBasemap('loading');
+    map.setStyle(positron, { diff: false });
+  }
+
   useLayoutEffect(() => {
-    setFailed(false);
+    setBasemap('loading');
     const instance = new MapLibreMap({
       container: container.current,
       style: positron,
@@ -267,10 +274,22 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props 
     instance.touchZoomRotate.disableRotation();
     instance.keyboard.disableRotation();
     instance.addControl(new NavigationControl({ showCompass: false }), mode === 'pick' ? 'top-left' : 'top-right');
-    instance.on('error', ({ tile }) => {
-      if (!tile && !instance.isStyleLoaded()) setFailed(true);
+    // MapLibre counts failed tiles as loaded. After errors, check what actually
+    // rendered once requests settle so a single missing tile needn't block placement.
+    let checkCoverage = false;
+    instance.on('error', ({ tile, sourceId }) => {
+      if (!tile && !sourceId && instance.isStyleLoaded()) return;
+      checkCoverage = true;
+      setBasemap(tile ? 'loading' : 'failed');
     });
-    instance.on('load', () => setFailed(false));
+    instance.on('idle', () => {
+      if (checkCoverage && !instance.queryRenderedFeatures().length) {
+        setBasemap('failed');
+        return;
+      }
+      checkCoverage = false;
+      setBasemap('ready');
+    });
     if (mapRef) mapRef.current = instance;
     setMap(instance);
     return () => {
@@ -282,8 +301,19 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, ...props 
   return (
     <>
       <div className='garden-basemap' ref={container} />
-      {map && <MapContents {...props} mode={mode} map={map} />}
-      {failed && <div className='map-status' role='alert'>Unable to load the basemap. Check your connection and reload.</div>}
+      {map && (
+        <MapContents
+          {...props} mode={mode} map={map} basemapReady={ready}
+          disabled={disabled || (mode === 'pick' && !ready)}
+          onCreatePlot={ready ? onCreatePlot : undefined}
+        />
+      )}
+      {basemap === 'loading' && <div className='map-status' role='status'>Loading basemap…</div>}
+      {basemap === 'failed' && (
+        <div className='map-status' role='alert'>
+          Unable to load the basemap. <Button type='button' size='xs' onClick={retry}>Retry map</Button>
+        </div>
+      )}
     </>
   );
 }
