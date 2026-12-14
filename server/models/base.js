@@ -2,7 +2,8 @@ import inflection from 'inflection';
 import path from 'path';
 
 import s3 from '#lib/s3.js';
-import { PhotoUploadError, validatePhotoUpload } from '#lib/photo-upload.js';
+import { validatePhotoUpload } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 
 class Base {
   constructor (fields, data) {
@@ -119,7 +120,7 @@ class Base {
         try {
           await s3.copyObject(path.join(process.env.AWS_S3_BUCKET, '_uploads', newValue), newPath, sourceETag);
         } catch (error) {
-          if (error.$metadata?.httpStatusCode === 412) throw new PhotoUploadError('The photo changed while saving. Reattach it and try again.', field);
+          if (error.$metadata?.httpStatusCode === 412) throw new ValidationError(field, 'The photo changed while saving. Reattach it and try again.');
           throw error;
         }
         if (!retainUpload) await s3.deleteObject(path.join('_uploads', newValue));

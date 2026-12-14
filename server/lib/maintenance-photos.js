@@ -1,5 +1,5 @@
 import { preparePhotoAttachment } from '#lib/photos.js';
-import { PhotoUploadError } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { uploadFilenamePattern } from '#lib/upload-policy.js';
 import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
 import s3 from '#lib/s3.js';
@@ -8,7 +8,7 @@ export async function changeMaintenancePhotos (tx, record, photos, assetOptions)
   const delegate = tx.maintenanceRecordPhoto;
   const kept = photos.flatMap(({ id }) => id ? [id] : []);
   if (kept.some((id) => !record.photos.some((photo) => photo.id === id))) {
-    throw new PhotoUploadError('Photo does not belong to this maintenance record', 'photos');
+    throw new ValidationError('photos', 'Photo does not belong to this maintenance record');
   }
   for (const [position, entry] of photos.entries()) {
     if (entry.id) {

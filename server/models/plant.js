@@ -184,6 +184,7 @@ export async function syncPlantPhotos (tx, plantId, photos) {
     parentFk: 'plantId',
     parentId: plantId,
     photos,
+    missingPhotoMessage: 'Photo does not belong to this plant',
   });
   await runPhotoHandlers(handlers);
 }

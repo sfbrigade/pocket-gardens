@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { activities, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint, transactionRolledBack } from '#lib/maintenance-save.js';
-import { PhotoUploadError } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 import { changeMaintenancePhotos, cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 import {
@@ -43,9 +43,9 @@ export default async function (fastify) {
           const existing = await findMaintenanceRecordById(tx, id);
           if (!existing) return false;
           if (existing.version !== body.version) throw conflict();
-          if (body.activity?.some((value) => !activities.includes(value) && !existing.activity.includes(value))) throw new PhotoUploadError('Choose a supported activity', 'activity');
-          if (body.photos?.length > 4 && (body.photos.some(({ upload }) => upload) || body.photos.length > existing.photos.length)) throw new PhotoUploadError('Attach up to four photos', 'photos');
-          if (hasMaintenanceContent(existing) && !hasMaintenanceContent({ ...existing, ...body })) throw new PhotoUploadError('Keep an activity, observation, plant, photo, or note', 'notes');
+          if (body.activity?.some((value) => !activities.includes(value) && !existing.activity.includes(value))) throw new ValidationError('activity', 'Choose a supported activity');
+          if (body.photos?.length > 4 && (body.photos.some(({ upload }) => upload) || body.photos.length > existing.photos.length)) throw new ValidationError('photos', 'Attach up to four photos');
+          if (hasMaintenanceContent(existing) && !hasMaintenanceContent({ ...existing, ...body })) throw new ValidationError('notes', 'Keep an activity, observation, plant, photo, or note');
           const updated = await tx.maintenanceRecord.updateMany({
             where: { id: existing.id, version: body.version, deletedAt: null },
             data: {

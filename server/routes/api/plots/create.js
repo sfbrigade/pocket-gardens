@@ -1,4 +1,4 @@
-import { PhotoUploadError } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { StatusCodes } from 'http-status-codes';
 import { createPlotPlants } from '#models/plot-plant.js';
 import { createPlotCarers } from '#models/plot-carer.js';
@@ -86,7 +86,7 @@ export default async function (fastify, opts) {
           // A concurrent save can remove the staged upload before this attempt copies it.
           const winner = await findSubmission(fastify.prisma, submissionId);
           if (winner) return replay(winner);
-          throw new PhotoUploadError('This photo is missing. Reattach it or continue without a photo.', 'Photos');
+          throw new ValidationError('Photos', 'This photo is missing. Reattach it or continue without a photo.');
         }
         throw error;
       }

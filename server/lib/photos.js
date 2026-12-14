@@ -1,5 +1,6 @@
 import { pick } from 'es-toolkit';
 import s3 from '#lib/s3.js';
+import { ValidationError } from '#lib/validation-error.js';
 
 export async function cleanupPhotoObjects (keys, log) {
   const results = await Promise.allSettled(keys.map((key) => s3.deleteObject(key)));
@@ -33,6 +34,7 @@ export async function preparePhotoAttachment ({ delegate, PhotoClass, data, file
  * @param {string} options.parentId
  * @param {string[]} options.filenames desired filenames in gallery order
  * @param {Array<{id: string}|{upload: string}>} options.photos desired explicit photo entries
+ * @param {string} [options.missingPhotoMessage] error for an invalid retained ID
  * @returns {Promise<Array<Function|undefined>>}
  */
 export async function syncPhotos ({
@@ -42,6 +44,7 @@ export async function syncPhotos ({
   parentId,
   filenames,
   photos,
+  missingPhotoMessage,
   assetOptions,
 }) {
   const desired = (photos ?? filenames ?? []).filter((item) => (
@@ -52,18 +55,21 @@ export async function syncPhotos ({
     orderBy: { position: 'asc' },
   });
 
-  const handlers = [];
+  // Resolve all retained photos before writing any rows.
   const keptIds = new Set();
-
-  for (let i = 0; i < desired.length; i += 1) {
-    const item = desired[i];
-    const id = typeof item === 'object' ? item.id : undefined;
-    const filename = typeof item === 'string' ? item : item.upload;
+  const matches = desired.map((item) => {
+    const { id } = item;
     const match = existing.find((row) => (
-      !keptIds.has(row.id) && (id ? row.id === id : typeof item === 'string' && row.file === filename)
+      !keptIds.has(row.id) && (id ? row.id === id : typeof item === 'string' && row.file === item)
     ));
+    if (id && !match) throw new ValidationError('photos', missingPhotoMessage ?? `Photo ${id} not found`);
+    if (match) keptIds.add(match.id);
+    return match;
+  });
+
+  const handlers = [];
+  for (const [i, match] of matches.entries()) {
     if (match) {
-      keptIds.add(match.id);
       if (match.position !== i) {
         await delegate.update({
           where: { id: match.id },
@@ -72,15 +78,12 @@ export async function syncPhotos ({
       }
       continue;
     }
-    if (id) {
-      throw new Error(`Photo ${id} not found`);
-    }
-
+    const item = desired[i];
     handlers.push(await preparePhotoAttachment({
       delegate,
       PhotoClass,
       data: { [parentFk]: parentId, position: i },
-      filename,
+      filename: typeof item === 'string' ? item : item.upload,
       assetOptions,
     }));
   }

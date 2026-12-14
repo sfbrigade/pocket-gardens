@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { requireMaintenanceCreator, validateNewVisit } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint, replayMaintenanceCreate, transactionRolledBack } from '#lib/maintenance-save.js';
-import { PhotoUploadError } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import {
@@ -28,7 +28,7 @@ export default async function (fastify) {
       const record = await fastify.prisma.$transaction(async (tx) => {
         const { plotId, ...body } = request.body;
         const plot = await findPlotByPublicId(tx, plotId, { select: { id: true, stage: true } });
-        if (!plot) throw new PhotoUploadError('Garden not found', 'plotId');
+        if (!plot) throw new ValidationError('plotId', 'Garden not found');
         validateNewVisit(plot, body);
         const created = await tx.maintenanceRecord.create({
           data: {

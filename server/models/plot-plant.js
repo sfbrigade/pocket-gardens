@@ -1,5 +1,5 @@
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
+import { ValidationError } from '#lib/validation-error.js';
 
 import { createPlant, PlantCreateFieldsSchema } from '#models/plant.js';
 
@@ -36,9 +36,7 @@ export const PlotPlantSchema = z.strictObject({
 export async function createPlotPlants (tx, plot, entries = []) {
   const ids = entries.flatMap(({ plantId }) => plantId ? [plantId] : []);
   if (ids.length && await tx.plant.count({ where: { id: { in: ids } } }) !== ids.length) {
-    const error = errorCodes.FST_ERR_VALIDATION();
-    error.validation = [{ params: { issue: { path: ['plants'], message: 'A selected plant no longer exists' } } }];
-    throw error;
+    throw new ValidationError('plants', 'A selected plant no longer exists');
   }
   const plantings = [];
   for (const entry of entries) {

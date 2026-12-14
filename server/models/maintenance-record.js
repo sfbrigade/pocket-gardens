@@ -1,7 +1,7 @@
 import { createPlant, PlantCreateFieldsSchema } from '#models/plant.js';
 import { activities, observations, today } from '#lib/maintenance-policy.js';
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
+import { ValidationError } from '#lib/validation-error.js';
 
 import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -216,18 +216,12 @@ export function maintenanceRecordFieldsFromBody (body) {
   return data;
 }
 
-function invalidLink (path, message) {
-  const error = errorCodes.FST_ERR_VALIDATION();
-  error.validation = [{ params: { issue: { path: [path], message } } }];
-  return error;
-}
-
 async function validateMaintenancePlantIds (tx, plants) {
   const plantIds = plants.flatMap(({ plantId }) => plantId ? [plantId] : []);
   if (plantIds.length && await tx.plant.count({
     where: { id: { in: plantIds } },
   }) !== plantIds.length) {
-    throw invalidLink('plants', 'Plant not found');
+    throw new ValidationError('plants', 'Plant not found');
   }
 }
 
@@ -238,7 +232,7 @@ export async function syncMaintenanceRecordPlants (tx, recordId, plants, existin
   for (const { id } of plants) {
     if (!id) continue;
     const row = existingById.get(id);
-    if (!row) throw invalidLink('plants', 'Plant row does not belong to this maintenance record');
+    if (!row) throw new ValidationError('plants', 'Plant row does not belong to this maintenance record');
     retainedPlantIds.add(row.plantId);
   }
 
@@ -251,7 +245,7 @@ export async function syncMaintenanceRecordPlants (tx, recordId, plants, existin
       rows.push({ id: row.id, maintenanceRecordId: recordId, plantId: row.plantId, quantity, slot });
       continue;
     }
-    if (retainedPlantIds.has(entry.plantId)) throw invalidLink('plants', 'Duplicate plant');
+    if (retainedPlantIds.has(entry.plantId)) throw new ValidationError('plants', 'Duplicate plant');
     const plantId = entry.plantId || (await createPlant(tx, entry.newPlant)).id;
     rows.push({ maintenanceRecordId: recordId, plantId, quantity: entry.quantity, slot });
   }

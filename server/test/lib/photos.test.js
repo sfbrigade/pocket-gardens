@@ -96,16 +96,18 @@ test('syncPhotos accepts explicit retained ids and upload tokens', async () => {
   assert.ok(handlers.every((handler) => typeof handler === 'function'));
 });
 
-test('syncPhotos rejects an unknown retained id before changing rows', async () => {
-  const delegate = mockDelegate([]);
-  await assert.rejects(syncPhotos({
-    delegate,
-    PhotoClass: PlotPhoto,
-    parentFk: 'plotId',
-    parentId: 'plot-1',
-    photos: [{ id: 'missing' }],
-  }), /Photo missing not found/);
-  assert.strictEqual(delegate.ops.created.length, 0);
+test('syncPhotos rejects missing and repeated retained ids before changing any rows', async () => {
+  for (const id of ['missing', 'keep']) {
+    const delegate = mockDelegate([{ id: 'keep', file: 'keep.jpg', position: 0 }]);
+    await assert.rejects(syncPhotos({
+      delegate,
+      PhotoClass: PlotPhoto,
+      parentFk: 'plotId',
+      parentId: 'plot-1',
+      photos: [{ upload: 'new.jpg' }, { id: 'keep' }, { id }],
+    }), { name: 'ValidationError', path: 'photos', message: `Photo ${id} not found` });
+    assert.deepStrictEqual(delegate.ops, { created: [], updated: [], deleted: [] });
+  }
 });
 
 test('runPhotoHandlers invokes deferred setAsset callbacks', async () => {
