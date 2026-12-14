@@ -199,7 +199,12 @@ test('current location on the map', async (t) => {
     await view.click('Use my location');
     await reportLocation(37.775, -122.425, 25);
     await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
+    const viewport = map.getContainer().closest('.garden-map-viewport');
+    const controls = view.button('Use my location').closest('.garden-map-controls');
+    assert.ok(controls && viewport);
+    assert.ok(controls.parentElement === viewport.parentElement, 'picker controls have their own space outside the map viewport');
     const gardenPin = () => [...maps.markers].find((marker) => marker.isDraggable());
+    assert.ok(viewport.contains(gardenPin().getElement()));
     await interact(() => {
       gardenPin().setLngLat([-122.42, 37.78]);
       gardenPin().fire('dragend');

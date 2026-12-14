@@ -93,7 +93,7 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
   return null;
 }
 
-export default function MapSelection ({ map, position, onPositionChange, onCreatePlot, mode, disabled = false, exploreControls, onListArea, rememberLocation }) {
+export default function MapSelection ({ map, position, onPositionChange, onCreatePlot, mode, disabled = false, controls, onListArea, rememberLocation }) {
   const { key: routeKey } = useLocation();
   const [message, setMessage] = useState('');
   const [locating, setLocating] = useState(false);
@@ -182,8 +182,8 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
   const locationStatus = message && <Text size='sm' role='status'>{message}</Text>;
   return (
     <>
-      {mode === 'pick' && (
-        <Paper className='garden-map-controls' p='xs' shadow='sm'>
+      {controls && mode === 'pick' && createPortal(
+        <Paper p='xs' shadow='sm'>
           <Stack gap='xs'>
             <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
             <Button size='compact-md' disabled={disabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
@@ -193,9 +193,9 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
               ? <NearbyGardens position={nearbyPosition} />
               : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
           </Stack>
-        </Paper>
+        </Paper>, controls
       )}
-      {exploreControls && createPortal(
+      {controls && mode !== 'pick' && createPortal(
         <>
           <ActionIcon
             size={44} className='explore-map-locate' aria-label='Use my location' title='Use my location'
@@ -216,7 +216,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
               </Button>
             )}
           </div>
-        </>, exploreControls
+        </>, controls
       )}
       {userLocation && <LocationDot map={map} position={userLocation} />}
       {position && <PlacementPin map={map} position={position} disabled={disabled} placePin={placePin} onInvalid={() => setMessage('Keep the pin within this map’s coverage.')} />}

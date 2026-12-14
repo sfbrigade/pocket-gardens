@@ -293,6 +293,17 @@
   max-width: min(260px, calc(100% - 76px));
 }
 
+@media (width < 60em) {
+  .garden-map-controls {
+    position: static;
+    order: 1;
+    max-width: none;
+    max-height: 45%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+}
+
 .garden-map-controls .mantine-Button-root {
   height: auto;
   min-height: var(--button-height);

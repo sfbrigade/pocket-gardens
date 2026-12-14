@@ -27,25 +27,23 @@ export default function GardenMap (props) {
   return (
     <div className='garden-map-layout'>
       {props.mode !== 'pick' && (
-        <>
-          <div className='garden-map-legend' data-expanded={legendOpen}>
-            <button type='button' aria-label='Map key' title='Map key' aria-controls={legendId} aria-expanded={legendOpen} onClick={toggleLegend}>
-              {['active', 'potential', 'paused'].map((stage) => <span key={stage} data-stage={stage} aria-hidden='true'><span className='garden-pin-dot' /></span>)}
-            </button>
-            <ul id={legendId} role='list' aria-label='Garden stages'>
-              {Object.entries(plotStageLabels).map(([stage, label]) => (
-                <li key={stage} data-stage={stage}><span className='garden-pin-dot' aria-hidden='true' />{label}</li>
-              ))}
-              <li><span className='garden-pin-dot' aria-hidden='true' />{plotStageLabel(null)}</li>
-            </ul>
-          </div>
-          <div ref={setControls} className='explore-map-controls' />
-        </>
+        <div className='garden-map-legend' data-expanded={legendOpen}>
+          <button type='button' aria-label='Map key' title='Map key' aria-controls={legendId} aria-expanded={legendOpen} onClick={toggleLegend}>
+            {['active', 'potential', 'paused'].map((stage) => <span key={stage} data-stage={stage} aria-hidden='true'><span className='garden-pin-dot' /></span>)}
+          </button>
+          <ul id={legendId} role='list' aria-label='Garden stages'>
+            {Object.entries(plotStageLabels).map(([stage, label]) => (
+              <li key={stage} data-stage={stage}><span className='garden-pin-dot' aria-hidden='true' />{label}</li>
+            ))}
+            <li><span className='garden-pin-dot' aria-hidden='true' />{plotStageLabel(null)}</li>
+          </ul>
+        </div>
       )}
+      <div ref={setControls} className={props.mode === 'pick' ? 'garden-map-controls' : 'explore-map-controls'} />
       <div className='garden-map-viewport'>
         <MapErrorBoundary>
           <Suspense fallback={loadingMap}>
-            {mounted ? <MapLibreContainer {...props} exploreControls={controls} /> : loadingMap}
+            {mounted ? <MapLibreContainer {...props} controls={controls} /> : loadingMap}
           </Suspense>
         </MapErrorBoundary>
       </div>
