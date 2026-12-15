@@ -44,11 +44,18 @@ test('/api/plots', async (t) => {
     assert.strictEqual(data[0].id, alphaId);
   });
 
-  await t.test('GET / rejects partial viewport params', async () => {
+  await t.test('GET / reports both field and root issues for search with a partial viewport', async () => {
     const response = await app.inject({
-      url: '/api/plots?north=37.82&south=37.75',
+      url: '/api/plots?search=garden&north=37.82&south=37.75',
     });
     assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    assert.deepStrictEqual(response.json(), {
+      statusCode: 422,
+      errors: [
+        { path: 'search', message: 'Garden search covers all areas. Omit the viewport bounds.' },
+        { path: 'body', message: 'north, south, east, and west must all be provided together' },
+      ],
+    });
   });
 
   await t.test('GET / rejects north less than south', async () => {

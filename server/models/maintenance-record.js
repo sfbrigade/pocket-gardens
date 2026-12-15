@@ -1,11 +1,12 @@
-import { createPlant, PlantCreateFieldsSchema } from '#models/plant.js';
-import { activities, observations, today } from '#lib/maintenance-policy.js';
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
+import { activities, observations, today } from '#lib/maintenance-policy.js';
+import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
+import { ValidationError } from '#lib/validation-error.js';
+import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema } from '#models/plant.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
@@ -19,27 +20,12 @@ const ObservationsSchema = distinctOptions(z.enum(observations)).refine(
   'Nothing stood out cannot be combined with other observations'
 );
 
-const PlantInputSchema = z.strictObject({
-  plantId: z.string().uuid().optional(),
-  newPlant: PlantCreateFieldsSchema.pick({ plantName: true, commonName: true, latinName: true }).optional(),
-  quantity: PlantQuantitySchema.optional(),
-}).refine(({ plantId, newPlant }) => !!plantId !== !!newPlant, 'Select an existing plant or explicitly add a new plant');
+const PlantInputSchema = plantEntrySchema({ quantity: PlantQuantitySchema.optional() });
 
 const ExistingPlantRowSchema = z.strictObject({
   id: z.string().uuid(),
   quantity: PlantQuantitySchema.nullable().optional(),
 });
-
-function distinctPlantEntries (schema) {
-  return z.array(schema).superRefine((plants, ctx) => {
-    const seen = new Set();
-    plants.forEach((entry, index) => {
-      const key = entry.id ? `row:${entry.id}` : entry.plantId || JSON.stringify(entry.newPlant);
-      if (seen.has(key)) ctx.addIssue({ code: 'custom', message: 'Duplicate plant', path: [index] });
-      seen.add(key);
-    });
-  });
-}
 
 export const MaintenanceRecordPhotoSchema = z.strictObject({
   id: z.string().uuid(),
@@ -109,8 +95,7 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 });
 
 export const MaintenanceRecordListQuerySchema = z.strictObject({
-  pageSize: z.coerce.number().int().min(1).max(100).optional(),
-  offset: z.coerce.number().int().nonnegative().optional(),
+  ...offsetPaginationFields(),
   plotId: z.union([z.string().uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
   volunteerId: z.string().uuid().optional(),
   from: DateSchema.optional(),
@@ -216,29 +201,14 @@ export function maintenanceRecordFieldsFromBody (body) {
   return data;
 }
 
-function invalidLink (path, message) {
-  const error = errorCodes.FST_ERR_VALIDATION();
-  error.validation = [{ params: { issue: { path: [path], message } } }];
-  return error;
-}
-
-async function validateMaintenancePlantIds (tx, plants) {
-  const plantIds = plants.flatMap(({ plantId }) => plantId ? [plantId] : []);
-  if (plantIds.length && await tx.plant.count({
-    where: { id: { in: plantIds } },
-  }) !== plantIds.length) {
-    throw invalidLink('plants', 'Plant not found');
-  }
-}
-
 export async function syncMaintenanceRecordPlants (tx, recordId, plants, existing = []) {
-  await validateMaintenancePlantIds(tx, plants);
+  await assertPlantsExist(tx, plants, 'Plant not found');
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const retainedPlantIds = new Set();
   for (const { id } of plants) {
     if (!id) continue;
     const row = existingById.get(id);
-    if (!row) throw invalidLink('plants', 'Plant row does not belong to this maintenance record');
+    if (!row) throw new ValidationError('plants', 'Plant row does not belong to this maintenance record');
     retainedPlantIds.add(row.plantId);
   }
 
@@ -251,7 +221,7 @@ export async function syncMaintenanceRecordPlants (tx, recordId, plants, existin
       rows.push({ id: row.id, maintenanceRecordId: recordId, plantId: row.plantId, quantity, slot });
       continue;
     }
-    if (retainedPlantIds.has(entry.plantId)) throw invalidLink('plants', 'Duplicate plant');
+    if (retainedPlantIds.has(entry.plantId)) throw new ValidationError('plants', 'Duplicate plant');
     const plantId = entry.plantId || (await createPlant(tx, entry.newPlant)).id;
     rows.push({ maintenanceRecordId: recordId, plantId, quantity: entry.quantity, slot });
   }

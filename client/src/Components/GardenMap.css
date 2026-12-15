@@ -7,11 +7,12 @@
 }
 
 .garden-map-viewport {
+  position: relative;
   flex: 1;
   min-height: 0;
 }
 
-.leaflet-container {
+.garden-basemap {
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -20,24 +21,30 @@
   container-type: size;
 }
 
-.leaflet-popup-content {
-  max-width: calc(100cqw - 64px);
-  overflow-wrap: anywhere;
+.garden-map-preview {
+  z-index: 3;
 }
 
-.garden-map-preview .leaflet-popup-content-wrapper, .garden-map-preview .leaflet-popup-tip {
+.garden-map-preview .maplibregl-popup-content {
+  width: min(288px, calc(100cqw - 32px));
+  overflow-wrap: anywhere;
+  padding: 20px 18px 15px;
   background: var(--garden-surface);
   color: var(--garden-ink);
-}
-
-.garden-map-preview .leaflet-popup-content {
-  margin: 15px 18px;
+  border-radius: var(--mantine-radius-md);
   font-family: var(--mantine-font-family);
 }
 
-.garden-map-preview .garden-summary {
-  /* Reserve space for the popup margins, tip and details link. */
-  max-height: max(3rem, calc(100cqh - 116px));
+.garden-map-preview .maplibregl-popup-close-button {
+  width: 32px;
+  height: 32px;
+  font-size: 22px;
+  color: inherit;
+}
+
+.garden-preview-body {
+  /* Reserve space for the pin, details link and map attribution. */
+  max-height: max(3rem, calc(100cqh - 190px));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -56,10 +63,48 @@
   color: var(--button-color);
 }
 
-.leaflet-marker-icon.garden-pin {
+.garden-marker {
+  z-index: 1;
+}
+
+.garden-pin {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
   display: grid;
   place-items: center;
   border-radius: 50%;
+}
+
+.garden-placement {
+  width: 44px;
+  height: 44px;
+  z-index: 2;
+}
+
+.garden-location-dot {
+  pointer-events: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #4285f4;
+  border: 3px solid white;
+}
+
+.garden-location-dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--accuracy);
+  height: var(--accuracy);
+  border: 1px solid #4285f44d;
+  border-radius: 50%;
+  background: #4285f41f;
 }
 
 .garden-pin-dot {
@@ -154,13 +199,13 @@
   top: 10px;
 }
 
-.explore-map-frame .leaflet-top.leaflet-right {
+.explore-map-frame .maplibregl-ctrl-top-right {
   top: 50px;
 }
 
 .explore-map-actions {
   position: absolute;
-  inset: auto 10px 25px;
+  inset: auto 10px 40px;
   display: flex;
   align-items: end;
   gap: 8px;
@@ -190,20 +235,21 @@
 .map-status {
   max-width: calc(100% - 20px);
   position: absolute;
-  bottom: 72px;
+  bottom: 90px;
   left: 10px;
   z-index: 600;
 }
 
-.garden-map-layout .leaflet-control-zoom.leaflet-bar a {
+.map-status[role='alert'] {
+  bottom: 50%;
+  transform: translateY(50%);
+  pointer-events: auto;
+}
+
+.garden-map-layout .maplibregl-ctrl-group button {
   width: 44px;
   height: 44px;
   line-height: 44px;
-}
-
-.garden-map-layout .leaflet-control-zoom {
-  border-radius: var(--mantine-radius-md);
-  overflow: visible;
 }
 
 @media (width < 60em) {
@@ -229,7 +275,7 @@
   }
 
   /* The preview and its close button share space with the overlay controls. */
-  .garden-map-layout:has(.garden-map-preview) :is(.garden-map-legend, .explore-map-locate, .explore-map-actions:not(:has(.explore-map-area)), .leaflet-control-zoom) {
+  .garden-map-layout:has(.garden-map-preview) :is(.garden-map-legend, .explore-map-locate, .explore-map-actions:not(:has(.explore-map-area)), .maplibregl-ctrl-group) {
     visibility: hidden;
   }
 }
@@ -253,13 +299,30 @@
   max-width: min(260px, calc(100% - 76px));
 }
 
+@media (width < 60em) {
+  .garden-map-controls {
+    position: static;
+    order: 1;
+    max-width: none;
+    max-height: 45%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+}
+
 .garden-map-controls .mantine-Button-root {
   height: auto;
   min-height: var(--button-height);
   padding-block: 4px;
 }
 
-.garden-map-layout .leaflet-tooltip.garden-selected-pin-label {
+.garden-map-layout .garden-selected-pin-label {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
   max-width: min(15rem, calc(100cqw - 28px));
   overflow: hidden;
   text-overflow: ellipsis;
@@ -271,11 +334,11 @@
   font: 600 .75rem/1.35 var(--mantine-font-family);
 }
 
-.garden-selected-pin-label::before {
-  display: none;
+.garden-marker:has([data-selected='true']), .garden-marker:focus-within {
+  z-index: 2;
 }
 
-.explore-map-locate, .garden-map-layout .leaflet-control-zoom.leaflet-bar a {
+.explore-map-locate, .garden-map-layout .maplibregl-ctrl-group button {
   border: 1px solid var(--garden-line-strong);
   border-radius: var(--mantine-radius-md);
   background: var(--garden-surface);
@@ -283,13 +346,16 @@
   box-shadow: var(--garden-shadow);
 }
 
-.garden-map-layout .leaflet-control-zoom.leaflet-bar {
+.garden-map-layout .maplibregl-ctrl-group {
+  border-radius: var(--mantine-radius-md);
+  overflow: visible;
   display: grid;
   gap: 6px;
+  background: transparent;
   border: 0;
   box-shadow: none;
 }
 
-.garden-map-layout .leaflet-control-zoom a.leaflet-disabled {
+.garden-map-layout .maplibregl-ctrl-group button:disabled {
   opacity: .58;
 }

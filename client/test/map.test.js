@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-test('homepage server rendering keeps Leaflet behind the browser mount', async (t) => {
+test('homepage server rendering keeps MapLibre behind the browser mount', async (t) => {
   const vite = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)),
     server: { middlewareMode: true, ws: false },
@@ -15,7 +15,7 @@ test('homepage server rendering keeps Leaflet behind the browser mount', async (
 
   const homepage = await render(request, {}, { context: {} });
   assert.match(homepage.html, /role="status">Loading map\.\.\./);
-  assert.doesNotMatch(homepage.html, /data-msg=|window is not defined|leaflet-container/);
+  assert.doesNotMatch(homepage.html, /data-msg=|window is not defined|maplibregl-map/);
   assert.match(homepage.head.headTags, /<title>Pocket Gardens<\/title>/);
 
   const { head } = await render({ url: '/login', urlData: () => '/login' }, {}, { context: {} });

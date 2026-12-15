@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { jsonFingerprint } from '#lib/json-fingerprint.js';
 import { formatMaintenanceRecord, MAINTENANCE_RECORD_SELECT } from '#models/maintenance-record.js';
 
 export function transactionRolledBack (error) {
@@ -8,13 +8,7 @@ export function transactionRolledBack (error) {
     (error.code === 'P2028' && error.meta?.operation === 'commit' && Number.isFinite(error.meta?.timeout));
 }
 
-export function maintenanceFingerprint (body) {
-  const serialized = JSON.stringify(body, (_key, value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
-  });
-  return crypto.createHash('sha256').update(serialized).digest('hex');
-}
+export const maintenanceFingerprint = jsonFingerprint;
 
 export async function replayMaintenanceCreate (prisma, body, reply) {
   const row = await prisma.maintenanceRecord.findUnique({

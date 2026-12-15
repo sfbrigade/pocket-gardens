@@ -1,6 +1,7 @@
 import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { offsetPagination } from '#lib/offset-pagination.js';
 
 import {
   formatMaintenanceRecord,
@@ -8,8 +9,6 @@ import {
   MaintenanceRecordListQuerySchema,
   MaintenanceRecordSchema,
 } from '#models/maintenance-record.js';
-
-const DEFAULT_PAGE_SIZE = 25;
 
 function asDate (value) {
   return new Date(`${value}T00:00:00.000Z`);
@@ -26,7 +25,8 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const { pageSize = DEFAULT_PAGE_SIZE, offset = 0, plotId, volunteerId, from, to } = request.query;
+    const { plotId, volunteerId, from, to } = request.query;
+    const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
     if (plotId && !plot) return reply.send([]);
     const where = {
@@ -47,12 +47,9 @@ export default async function (fastify, opts) {
         { date: { sort: 'desc', nulls: 'last' } },
         { id: 'asc' },
       ],
-      skip: offset,
-      take: pageSize + 1,
+      skip,
+      take,
     });
-    const hasMore = records.length > pageSize;
-    const page = hasMore ? records.slice(0, pageSize) : records;
-    if (hasMore) reply.header('X-Next-Offset', String(offset + pageSize));
-    reply.send(page.map(formatMaintenanceRecord));
+    reply.send(slice(records, reply).map(formatMaintenanceRecord));
   });
 }

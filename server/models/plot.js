@@ -1,5 +1,5 @@
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
+import { ValidationError } from '#lib/validation-error.js';
 
 import { parseMapCoordinates } from '#lib/airtable-schema.js';
 import { today as maintenanceToday } from '#lib/maintenance-policy.js';
@@ -257,7 +257,7 @@ export function plotFieldsFromBody (body = {}, existing) {
   if (body.environmentalNotes !== undefined) data.environmentalNotes = body.environmentalNotes;
   if (body.firstPlanted !== undefined) {
     const issue = firstPlantedIssue(body.stage ?? existing?.stage, body.firstPlanted);
-    if (issue) throw invalidPlotField(issue.path[0], issue.message);
+    if (issue) throw new ValidationError(issue.path[0], issue.message);
     data.originalPlantDate = body.firstPlanted ? new Date(`${body.firstPlanted}T00:00:00.000Z`) : null;
   }
   if (body['Bed Type'] !== undefined) data.bedType = body['Bed Type'];
@@ -291,12 +291,6 @@ export function plotFieldsFromBody (body = {}, existing) {
   }
 
   return data;
-}
-
-function invalidPlotField (path, message) {
-  const error = errorCodes.FST_ERR_VALIDATION();
-  error.validation = [{ params: { issue: { path: [path], message } } }];
-  return error;
 }
 
 export function buildViewportWhere ({ north, south, east, west }) {

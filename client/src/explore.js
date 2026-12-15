@@ -81,7 +81,7 @@ export function plainLinkClick (event) {
   return !event.defaultPrevented && event.button === 0 && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
 }
 
-const snapshotKey = 'pocket-gardens:explore-snapshots:v1';
+const snapshotKey = 'pocket-gardens:explore-snapshots:v2';
 
 function exploreSnapshots () {
   try {

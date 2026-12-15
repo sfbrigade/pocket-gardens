@@ -1,27 +1,13 @@
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
 
-import { createPlant, PlantCreateFieldsSchema } from '#models/plant.js';
+import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema } from '#models/plant.js';
 
-const NewPlantSchema = PlantCreateFieldsSchema.pick({ plantName: true, commonName: true, latinName: true });
-
-const PlotPlantInputSchema = z.strictObject({
-  plantId: z.string().uuid().optional(),
-  newPlant: NewPlantSchema.optional(),
+const PlotPlantInputSchema = plantEntrySchema({
   quantity: z.number().int().nonnegative().max(2147483647).optional(),
   notes: z.string().trim().optional(),
-}).refine(({ plantId, newPlant }) => !!plantId !== !!newPlant, {
-  message: 'Select an existing plant or explicitly add a new plant',
 });
 
-export const PlotPlantsInputSchema = z.array(PlotPlantInputSchema).superRefine((entries, ctx) => {
-  const seen = new Set();
-  entries.forEach((entry, index) => {
-    const key = entry.plantId ?? JSON.stringify(entry.newPlant);
-    if (seen.has(key)) ctx.addIssue({ code: 'custom', path: [index], message: 'This plant is already in the plot' });
-    seen.add(key);
-  });
-});
+export const PlotPlantsInputSchema = distinctPlantEntries(PlotPlantInputSchema, 'This plant is already in the plot');
 
 export const PlotPlantSchema = z.strictObject({
   plantId: z.string().uuid(),
@@ -34,12 +20,7 @@ export const PlotPlantSchema = z.strictObject({
 });
 
 export async function createPlotPlants (tx, plot, entries = []) {
-  const ids = entries.flatMap(({ plantId }) => plantId ? [plantId] : []);
-  if (ids.length && await tx.plant.count({ where: { id: { in: ids } } }) !== ids.length) {
-    const error = errorCodes.FST_ERR_VALIDATION();
-    error.validation = [{ params: { issue: { path: ['plants'], message: 'A selected plant no longer exists' } } }];
-    throw error;
-  }
+  await assertPlantsExist(tx, entries, 'A selected plant no longer exists');
   const plantings = [];
   for (const entry of entries) {
     let plantId = entry.plantId;

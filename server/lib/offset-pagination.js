@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export function offsetPaginationFields ({ maxOffset, defaultPageSize } = {}) {
+  const pageSize = z.coerce.number().int().min(1).max(100);
+  let offset = z.coerce.number().int().nonnegative();
+  if (maxOffset !== undefined) offset = offset.max(maxOffset);
+
+  // Only routes with explicit schema defaults should advertise them in OpenAPI.
+  if (defaultPageSize !== undefined) return { offset: offset.default(0), pageSize: pageSize.default(defaultPageSize) };
+  return { pageSize: pageSize.optional(), offset: offset.optional() };
+}
+
+export function offsetPagination ({ offset: skip = 0, pageSize = 25 }, { maxOffset = Number.MAX_SAFE_INTEGER } = {}) {
+  return {
+    skip,
+    take: pageSize + 1,
+    slice (records, reply) {
+      if (records.length <= pageSize) return records;
+      const next = skip + pageSize;
+      if (next <= maxOffset) reply.header('X-Next-Offset', String(next));
+      return records.slice(0, pageSize);
+    },
+  };
+}

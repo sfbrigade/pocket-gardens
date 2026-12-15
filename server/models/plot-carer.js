@@ -1,5 +1,5 @@
-import { errorCodes } from 'fastify';
 import { z } from 'zod';
+import { ValidationError } from '#lib/validation-error.js';
 
 export const CarerUserIdsSchema = z.array(z.string().uuid()).refine((ids) => new Set(ids).size === ids.length, {
   message: 'This person is already selected',
@@ -13,9 +13,7 @@ export async function createPlotCarers (tx, plotId, userIds = []) {
     orderBy: { id: 'asc' },
   });
   if (users.length !== userIds.length) {
-    const error = errorCodes.FST_ERR_VALIDATION();
-    error.validation = [{ params: { issue: { path: ['carerUserIds'], message: 'A selected carer is no longer available. Select an active registered user.' } } }];
-    throw error;
+    throw new ValidationError('carerUserIds', 'A selected carer is no longer available. Select an active registered user.');
   }
   const assignments = [];
   for (const user of users) {

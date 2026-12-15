@@ -1,4 +1,4 @@
-import crypto from 'node:crypto';
+import { jsonFingerprint } from '#lib/json-fingerprint.js';
 import { plotDetailInclude } from '#models/plot.js';
 
 export function submissionFingerprint (body, fields) {
@@ -13,7 +13,7 @@ export function submissionFingerprint (body, fields) {
   delete normalized.submissionId;
   if (body.carerUserIds?.length) normalized.carerUserIds = [...body.carerUserIds].sort();
   else delete normalized.carerUserIds;
-  return crypto.createHash('sha256').update(JSON.stringify(Object.fromEntries(Object.entries(normalized).sort()))).digest('hex');
+  return jsonFingerprint(normalized);
 }
 
 export function findSubmission (prisma, submissionId) {

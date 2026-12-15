@@ -279,12 +279,14 @@ test('/api/plants', async (t) => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/api/plants/${PLANT_BETA_ID}`,
-      payload: { photos: [{ id: photo.id }] },
+      payload: { plantName: 'Changed', photos: [{ id: photo.id }] },
     });
     assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     assert.deepStrictEqual(JSON.parse(response.payload).errors, [{
       path: 'photos',
       message: 'Photo does not belong to this plant',
     }]);
+    const plant = await prisma.plant.findUniqueOrThrow({ where: { id: PLANT_BETA_ID } });
+    assert.strictEqual(plant.plantName, 'Lavender');
   });
 });

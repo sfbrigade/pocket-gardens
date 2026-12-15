@@ -11,7 +11,9 @@ test('maintenance development capability cannot enable anonymous production writ
 
 test('paused gardens accept observations but not work; archived stages reject new visits', () => {
   assert.doesNotThrow(() => validateNewVisit({ stage: 'paused' }, { observations: ['Nothing stood out'] }));
-  assert.throws(() => validateNewVisit({ stage: 'paused' }, { activity: ['Watered'] }));
+  assert.throws(() => validateNewVisit({ stage: 'paused' }, { activity: ['Watered'] }), {
+    name: 'ValidationError', path: 'activity', message: 'Paused gardens accept observations, notes, and photos only.',
+  });
   assert.throws(() => validateNewVisit({ stage: 'archived' }, { notes: 'Visit' }));
   assert.throws(() => validateNewVisit({ stage: null }, { notes: 'Visit' }));
 });

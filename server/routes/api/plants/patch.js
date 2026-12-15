@@ -1,4 +1,3 @@
-import { errorCodes } from 'fastify';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
@@ -10,14 +9,6 @@ import {
   PlantSchema,
   syncPlantPhotos,
 } from '#models/plant.js';
-
-function invalidPhotosError () {
-  const error = errorCodes.FST_ERR_VALIDATION();
-  error.validation = [{
-    params: { issue: { path: ['photos'], message: 'Photo does not belong to this plant' } },
-  }];
-  return error;
-}
 
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
@@ -41,12 +32,6 @@ export default async function (fastify, opts) {
     const data = plantFieldsFromBody(request.body);
     const { photos } = request.body;
     const record = await fastify.prisma.$transaction(async (tx) => {
-      const photoIds = photos?.flatMap((photo) => photo.id ? [photo.id] : []) ?? [];
-      if (photoIds.length && await tx.plantPhoto.count({
-        where: { plantId: existing.id, id: { in: photoIds } },
-      }) !== photoIds.length) {
-        throw invalidPhotosError();
-      }
       if (Object.keys(data).length) {
         await tx.plant.update({
           where: { id: existing.id },

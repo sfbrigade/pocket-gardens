@@ -1,11 +1,8 @@
 import fp from 'fastify-plugin';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { ValidationError } from '#lib/validation-error.js';
 
-/**
- * This plugin adds custom error handling for ZodError validation errors.
- *
- */
 export default fp(async (fastify) => {
   fastify.decorate('ValidationErrorSchema', z.object({
     statusCode: z.number(),
@@ -15,14 +12,15 @@ export default fp(async (fastify) => {
     })),
   }));
   fastify.setErrorHandler(function (error, request, reply) {
-    if (error.validation) {
-      return reply.status(StatusCodes.UNPROCESSABLE_ENTITY).send({
-        statusCode: StatusCodes.UNPROCESSABLE_ENTITY,
-        errors: error.validation.map(({ params: { issue: { path, message } } }) => ({
-          path: path[0] ?? 'body',
-          message,
-        })),
-      });
+    const errors = error instanceof ValidationError
+      ? [{ path: error.path, message: error.message }]
+      : error.validation?.map(({ params: { issue } }) => ({
+        path: issue.path[0] ?? 'body',
+        message: issue.message,
+      }));
+    if (errors) {
+      const statusCode = StatusCodes.UNPROCESSABLE_ENTITY;
+      return reply.status(statusCode).send({ statusCode, errors });
     }
     // re-throw error to be handled by Fastify
     if (process.env.NODE_ENV !== 'production') {

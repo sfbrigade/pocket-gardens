@@ -1,5 +1,6 @@
 import { replaceAsset } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
+import { ValidationError } from '#lib/validation-error.js';
 
 export async function cleanupPhotoObjects (keys, log) {
   const results = await Promise.allSettled(keys.map((key) => s3.deleteObject(key)));
@@ -23,6 +24,7 @@ export async function syncPhotos ({
   parentId,
   filenames,
   photos,
+  missingPhotoMessage,
   assetOptions,
   syncAsset = replaceAsset,
 }) {
@@ -38,7 +40,7 @@ export async function syncPhotos ({
   for (const item of desired) {
     if (typeof item !== 'object' || item.id === undefined) continue;
     if (!existingById.has(item.id) || retainedIds.has(item.id)) {
-      throw new Error(`Photo ${item.id} not found`);
+      throw new ValidationError(field, missingPhotoMessage ?? `Photo ${item.id} not found`);
     }
     retainedIds.add(item.id);
   }

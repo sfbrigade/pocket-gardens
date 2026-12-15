@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
 export default async function (fastify) {
   fastify.get('/carers', {
@@ -7,8 +8,7 @@ export default async function (fastify) {
       description: 'Search active registered users available for staff carer assignment. Use X-Next-Offset for the next page.',
       querystring: z.strictObject({
         search: z.string().trim().min(1).max(200).optional(),
-        offset: z.coerce.number().int().nonnegative().default(0),
-        pageSize: z.coerce.number().int().min(1).max(100).default(10),
+        ...offsetPaginationFields({ defaultPageSize: 10 }),
       }),
       response: {
         200: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string(), email: z.string() })),
@@ -16,7 +16,8 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    const { search, offset, pageSize } = request.query;
+    const { search } = request.query;
+    const { skip, take, slice } = offsetPagination(request.query);
     const records = await fastify.prisma.user.findMany({
       where: {
         banned: false,
@@ -29,10 +30,9 @@ export default async function (fastify) {
       },
       select: { id: true, firstName: true, lastName: true, email: true },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { id: 'asc' }],
-      skip: offset,
-      take: pageSize + 1,
+      skip,
+      take,
     });
-    if (records.length > pageSize) reply.header('X-Next-Offset', String(offset + pageSize));
-    return records.slice(0, pageSize).map(({ id, firstName, lastName, email }) => ({ id, displayName: `${firstName} ${lastName}`, email }));
+    return slice(records, reply).map(({ id, firstName, lastName, email }) => ({ id, displayName: `${firstName} ${lastName}`, email }));
   });
 }

@@ -1,5 +1,5 @@
 import { DateTime } from 'luxon';
-import { PhotoUploadError } from '#lib/photo-upload.js';
+import { ValidationError } from '#lib/validation-error.js';
 
 export const activities = ['Watered', 'Weeded', 'Planted', 'Mulched', 'Cleared litter', 'Just had a look', 'Something else'];
 export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
@@ -32,9 +32,9 @@ export function requireMaintenanceManager (fastify) {
 
 export function validateNewVisit (plot, body) {
   if (!['potential', 'preparing', 'active', 'paused'].includes(plot.stage)) {
-    throw new PhotoUploadError('This garden is not accepting new updates.', 'plotId');
+    throw new ValidationError('plotId', 'This garden is not accepting new updates.');
   }
   if (plot.stage === 'paused' && (body.activity?.length || body.plants?.length)) {
-    throw new PhotoUploadError('Paused gardens accept observations, notes, and photos only.', 'activity');
+    throw new ValidationError('activity', 'Paused gardens accept observations, notes, and photos only.');
   }
 }

@@ -5,6 +5,44 @@ import s3 from '#lib/s3.js';
 import { inviteFullNameAndEmail, isInviteAccepted, isInviteRevoked, isInviteValid } from '#models/invite.js';
 import { derivePersonDisplayName } from '#models/person.js';
 import { createRequestUser, formatUser, isUserActive, isUserAdmin, userPictureUrl } from '#models/user.js';
+import { assertPlantsExist } from '#models/plant.js';
+import { PlotPlantsInputSchema } from '#models/plot-plant.js';
+import { MaintenanceRecordCreateSchema, MaintenanceRecordUpdateSchema } from '#models/maintenance-record.js';
+
+test('assertPlantsExist deduplicates ids, skips when empty and throws ValidationError for missing plants', async () => {
+  let queried;
+  const tx = {
+    plant: {
+      async count ({ where }) {
+        queried = where.id.in;
+        return where.id.in.filter((id) => id === 'known').length;
+      },
+    },
+  };
+  await assertPlantsExist(tx, [{ newPlant: { plantName: 'Yarrow' } }], 'Plant not found');
+  assert.equal(queried, undefined);
+  await assertPlantsExist(tx, [{ plantId: 'known' }, { plantId: 'known' }], 'Plant not found');
+  assert.deepEqual(queried, ['known']);
+  await assert.rejects(
+    assertPlantsExist(tx, [{ plantId: 'known' }, { plantId: 'missing' }], 'Plant not found'),
+    { name: 'ValidationError', path: 'plants', message: 'Plant not found' }
+  );
+});
+
+test('duplicate plant selections use normalized names and report the repeated entry', () => {
+  const entries = [
+    { newPlant: { plantName: ' Yarrow ', commonName: 'Milfoil' }, quantity: 1 },
+    { newPlant: { commonName: 'Milfoil', plantName: 'Yarrow' }, quantity: 2 },
+  ];
+  for (const [schema, message] of [
+    [PlotPlantsInputSchema, 'This plant is already in the plot'],
+    [MaintenanceRecordCreateSchema.shape.plants, 'Duplicate plant'],
+    [MaintenanceRecordUpdateSchema.shape.plants, 'Duplicate plant'],
+  ]) {
+    const result = schema.safeParse(entries);
+    assert.deepEqual(result.error.issues, [{ code: 'custom', path: [1], message }]);
+  }
+});
 
 test('derivePersonDisplayName joins trimmed name parts with optional fallback', () => {
   assert.equal(derivePersonDisplayName({ firstName: 'Alice', lastName: 'Smith' }), 'Alice Smith');
@@ -115,10 +153,10 @@ test('replaceAsset pins the copy to validated bytes and preserves the old asset 
   s3.copyObject.mock.mockImplementation(async () => {
     throw Object.assign(new Error('precondition failed'), { $metadata: { httpStatusCode: 412 } });
   });
-  await assert.rejects(replaceAsset(options), (error) => {
-    assert.match(error.message, /The photo changed while saving/);
-    assert.deepEqual(error.validation[0].params.issue.path, ['picture']);
-    return true;
+  await assert.rejects(replaceAsset(options), {
+    name: 'ValidationError',
+    path: 'picture',
+    message: 'The photo changed while saving. Reattach it and try again.',
   });
   assert.deepEqual(calls, [['target', 'users/42/picture/new.jpg']]);
 });

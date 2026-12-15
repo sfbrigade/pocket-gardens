@@ -1,3 +1,5 @@
+import { distanceMetres } from '../map-location.js';
+
 export function suggestedTitle (address, locator) {
   const detail = locator.trim().replace(/[.!]+$/, '');
   if (!detail) return '';
@@ -18,21 +20,16 @@ export function resolvePlotIdentification (values, result) {
   };
 }
 
-export async function lookupAddress (position, { baseUrl, signal, fetchAddress = fetch, distanceTo } = {}) {
+export async function lookupAddress (position, { baseUrl, signal, fetchAddress = fetch } = {}) {
   const params = new URLSearchParams({ lat: String(position.latitude), lon: String(position.longitude), limit: '5', lang: 'en', radius: '0.1' });
   const response = await fetchAddress(`${(baseUrl || 'https://photon.komoot.io').replace(/\/$/, '')}/reverse?${params}`, {
     signal: AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(8000)]), credentials: 'omit', referrerPolicy: 'no-referrer',
   });
   if (!response.ok) throw new Error('Address lookup is unavailable');
   const { features = [] } = await response.json();
-  if (!distanceTo) {
-    const { latLng } = await import('leaflet');
-    const point = latLng(position.latitude, position.longitude);
-    distanceTo = (coordinates) => point.distanceTo([coordinates[1], coordinates[0]]);
-  }
   const nearby = features.filter(({ properties, geometry }) => properties?.housenumber && properties?.street &&
-    Array.isArray(geometry?.coordinates) && geometry.coordinates.length >= 2 && geometry.coordinates.every(Number.isFinite))
-    .map((feature) => ({ ...feature, distance: distanceTo(feature.geometry.coordinates) }))
+    Array.isArray(geometry?.coordinates) && geometry.coordinates.length >= 2 && geometry.coordinates.every(Number.isFinite) && Math.abs(geometry.coordinates[1]) <= 90)
+    .map((feature) => ({ ...feature, distance: distanceMetres(position, ...feature.geometry.coordinates) }))
     .filter(({ distance }) => distance <= 80).sort((a, b) => a.distance - b.distance);
   if (!nearby.length) throw new Error('No nearby numbered address was found');
   const p = nearby[0].properties;

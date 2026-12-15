@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { assetUrl } from '#lib/assets.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
+import { ValidationError } from '#lib/validation-error.js';
 
 const NameSchema = z.string().trim().min(1);
 
@@ -66,6 +67,35 @@ export const PlantUpdateFieldsSchema = z.strictObject({
   message: 'At least one field is required',
   path: ['body'],
 });
+
+const NewPlantSchema = PlantCreateFieldsSchema.pick({ plantName: true, commonName: true, latinName: true });
+
+export function plantEntrySchema (extraFields) {
+  return z.strictObject({
+    plantId: z.string().uuid().optional(),
+    newPlant: NewPlantSchema.optional(),
+    ...extraFields,
+  }).refine(({ plantId, newPlant }) => !!plantId !== !!newPlant, 'Select an existing plant or explicitly add a new plant');
+}
+
+export function distinctPlantEntries (schema, message = 'Duplicate plant') {
+  return z.array(schema).superRefine((entries, ctx) => {
+    const seen = new Set();
+    entries.forEach((entry, index) => {
+      // Imported maintenance rows can refer to the same plant in different slots.
+      const key = entry.id ? `row:${entry.id}` : entry.plantId ?? JSON.stringify(entry.newPlant);
+      if (seen.has(key)) ctx.addIssue({ code: 'custom', path: [index], message });
+      seen.add(key);
+    });
+  });
+}
+
+export async function assertPlantsExist (tx, entries, message) {
+  const ids = [...new Set(entries.flatMap(({ plantId }) => plantId ? [plantId] : []))];
+  if (ids.length && await tx.plant.count({ where: { id: { in: ids } } }) !== ids.length) {
+    throw new ValidationError('plants', message);
+  }
+}
 
 const PLANT_BODY_FIELDS = [
   'plantName',
@@ -185,6 +215,7 @@ export async function syncPlantPhotos (tx, plantId, photos) {
     parentFk: 'plantId',
     parentId: plantId,
     photos,
+    missingPhotoMessage: 'Photo does not belong to this plant',
   });
 }
 

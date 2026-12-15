@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
 import {
   buildViewportWhere,
@@ -9,12 +10,10 @@ import {
   PlotSchema,
 } from '#models/plot.js';
 
-const DEFAULT_PAGE_SIZE = 25;
 const VIEWPORT_KEYS = ['north', 'south', 'east', 'west'];
 
 const ListQuerySchema = z.strictObject({
-  pageSize: z.coerce.number().int().min(1).max(100).optional(),
-  offset: z.coerce.number().int().nonnegative().optional(),
+  ...offsetPaginationFields(),
   search: z.string().trim().max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
   sort: z.literal('name').optional(),
   north: z.coerce.number().min(-90).max(90).optional(),
@@ -61,7 +60,8 @@ export default async function (fastify) {
       },
     },
   }, async function (request, reply) {
-    const { search, sort, north, pageSize = DEFAULT_PAGE_SIZE, offset: skip = 0 } = request.query;
+    const { search, sort, north } = request.query;
+    const { skip, take, slice } = offsetPagination(request.query);
     if (search) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE });
       if (exact) return reply.send(skip ? [] : [formatPlotSummary(exact)]);
@@ -76,14 +76,9 @@ export default async function (fastify) {
       include: PLOT_PHOTOS_INCLUDE,
       orderBy,
       skip,
-      take: pageSize + 1,
+      take,
     });
 
-    const hasMore = records.length > pageSize;
-    const page = hasMore ? records.slice(0, pageSize) : records;
-    if (hasMore) {
-      reply.header('X-Next-Offset', String(skip + pageSize));
-    }
-    reply.send(page.map(formatPlotSummary));
+    reply.send(slice(records, reply).map(formatPlotSummary));
   });
 }

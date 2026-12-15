@@ -121,7 +121,7 @@ test('syncPhotos rejects unknown and duplicate retained IDs before any mutations
       delegate,
       photos: [{ id: 'keep' }, { upload: 'fresh.jpg' }, { id: retained }],
       syncAsset: async (options) => { calls.push(options); },
-    }), { message: `Photo ${retained} not found` });
+    }), { name: 'ValidationError', path: 'Photos', message: `Photo ${retained} not found` });
     assert.deepStrictEqual(delegate.ops, { created: [], updated: [], deleted: [] });
     assert.deepStrictEqual(calls, []);
   }
