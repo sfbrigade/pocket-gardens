@@ -125,7 +125,8 @@ async function importParentPhotos ({
   const result = await migrateParentPhotos({
     prisma: prismaClient,
     delegateName: target.delegateName,
-    PhotoClass: target.PhotoClass,
+    table: target.table,
+    field: target.field,
     parentFk: target.parentFk,
     parentId,
     attachments,

@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import User from '#models/user.js';
+import { UserResponseSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
   fastify.get('/', {
@@ -12,7 +12,7 @@ export default async function (fastify, opts) {
         perPage: z.coerce.number().optional(),
       }),
       response: {
-        [StatusCodes.OK]: z.array(User.ResponseSchema),
+        [StatusCodes.OK]: z.array(UserResponseSchema),
         [StatusCodes.FORBIDDEN]: z.null(),
       }
     },
@@ -30,6 +30,6 @@ export default async function (fastify, opts) {
       ]
     };
     const { records, total } = await fastify.prisma.user.paginate(options);
-    reply.setPaginationHeaders(page, perPage, total).send(records.map((data) => new User(data)));
+    reply.setPaginationHeaders(page, perPage, total).send(records.map(formatUser));
   });
 }

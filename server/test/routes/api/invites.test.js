@@ -95,6 +95,7 @@ test('/api/invites', async (t) => {
     const retried = await send();
     assert.equal(retried.statusCode, StatusCodes.CREATED, retried.body);
     assert.equal(retried.json().intendedRole, 'admin');
+    assert.equal(nodemailerMock.mock.getSentMail().at(-1).to, 'Q <invite-retry@example.com>');
     const publicInvite = await app.inject().get(`/api/invites/${retried.json().id}`);
     assert.equal(publicInvite.statusCode, StatusCodes.OK, publicInvite.body);
     assert.equal(Object.hasOwn(publicInvite.json(), 'intendedRole'), false);

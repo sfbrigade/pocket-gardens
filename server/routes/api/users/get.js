@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import User from '#models/user.js';
+import { UserResponseSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
   fastify.get(
@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
           id: z.string().uuid()
         }),
         response: {
-          [StatusCodes.OK]: User.ResponseSchema,
+          [StatusCodes.OK]: UserResponseSchema,
           [StatusCodes.FORBIDDEN]: z.null(),
           [StatusCodes.NOT_FOUND]: z.null(),
         },
@@ -31,7 +31,7 @@ export default async function (fastify, opts) {
       if (data.id !== request.user.id && !request.user.isAdmin) {
         return reply.code(StatusCodes.FORBIDDEN).send();
       }
-      reply.send(new User(data));
+      reply.send(formatUser(data));
     }
   );
 }

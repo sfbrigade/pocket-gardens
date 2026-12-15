@@ -4,7 +4,7 @@ import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context
 import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { admin } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
-import User from '#models/user.js';
+import { UserRegisterSchema } from '#models/user.js';
 import mailer from '#lib/mailer.js';
 import { magicRegistrationProfile, registrationMagicLink } from '#lib/auth-magic-registration.js';
 import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
@@ -106,7 +106,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     },
     user: {
       validateUserInfo ({ user, source }, ctx) {
-        const result = User.RegisterSchema.omit({ inviteId: true }).safeParse(magicRegistrationProfile(user, source, ctx));
+        const result = UserRegisterSchema.omit({ inviteId: true }).safeParse(magicRegistrationProfile(user, source, ctx));
         if (!result.success) return { error: 'invalid_profile', errorDescription: result.error.issues[0].message };
       },
       additionalFields: {
@@ -144,7 +144,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/sign-up/email') return;
         if (process.env.SMTP_ENABLED !== 'true') throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email delivery is unavailable.' });
-        const result = User.RegisterSchema.safeParse(ctx.body);
+        const result = UserRegisterSchema.safeParse(ctx.body);
         if (!result.success) throw new APIError('BAD_REQUEST', { message: result.error.issues[0].message });
         const { firstName, lastName, inviteId } = result.data;
         if (!inviteId && process.env.VITE_FEATURE_REGISTRATION !== 'true') {

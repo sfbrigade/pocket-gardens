@@ -1,22 +1,14 @@
 /**
- * Download Airtable attachments into `_uploads/`, then attach via setAsset.
+ * Download Airtable attachments into `_uploads/`, then copy them to their final S3 keys.
  */
 
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import mime from 'mime-types';
 
 import s3 from '#lib/s3.js';
-import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
-import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
-import PlantPhoto from '#models/plant-photo.js';
-import PlotPhoto from '#models/plot-photo.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TMP_DIR = path.resolve(__dirname, '../tmp/downloads');
+import { syncPhotos } from '#lib/photos.js';
 
 export const PHOTO_TARGETS = [
   {
@@ -24,7 +16,8 @@ export const PHOTO_TARGETS = [
     airtableTable: 'Plots',
     prismaModel: 'plot',
     delegateName: 'plotPhoto',
-    PhotoClass: PlotPhoto,
+    table: 'plot_photos',
+    field: 'Photos',
     parentFk: 'plotId',
     attachmentsFrom: (fields) => concatAttachments(fields.Photo, fields.Photos),
   },
@@ -33,7 +26,8 @@ export const PHOTO_TARGETS = [
     airtableTable: 'Plants',
     prismaModel: 'plant',
     delegateName: 'plantPhoto',
-    PhotoClass: PlantPhoto,
+    table: 'plant_photos',
+    field: 'photos',
     parentFk: 'plantId',
     attachmentsFrom: (fields) => concatAttachments(fields.Photo),
   },
@@ -42,7 +36,8 @@ export const PHOTO_TARGETS = [
     airtableTable: 'Maintenance Records',
     prismaModel: 'maintenanceRecord',
     delegateName: 'maintenanceRecordPhoto',
-    PhotoClass: MaintenanceRecordPhoto,
+    table: 'maintenance_record_photos',
+    field: 'photos',
     parentFk: 'maintenanceRecordId',
     attachmentsFrom: (fields) => concatAttachments(fields['Volunteer Photos']),
   },
@@ -118,22 +113,18 @@ export async function uploadAirtableAttachments ({
     return { filenames, uploaded: filenames.length, errors };
   }
 
-  await fs.promises.mkdir(TMP_DIR, { recursive: true });
-
   const filenames = [];
   const uploadedKeys = [];
   for (const attachment of valid) {
     const filename = makeObjectFilename(attachment);
-    const key = path.join('_uploads', filename);
-    const tmpPath = path.join(TMP_DIR, filename);
+    const key = `_uploads/${filename}`;
     try {
       const response = await fetchImpl(attachment.url);
       if (!response.ok) {
         throw new Error(`download failed: ${response.status} ${response.statusText}`);
       }
       const buffer = Buffer.from(await response.arrayBuffer());
-      await fs.promises.writeFile(tmpPath, buffer);
-      await s3Client.putObject(key, tmpPath, attachment.type || undefined);
+      await s3Client.putObject(key, buffer, attachment.type || undefined);
       uploadedKeys.push(key);
       filenames.push(filename);
     } catch (err) {
@@ -141,8 +132,6 @@ export async function uploadAirtableAttachments ({
         filename: attachment.filename,
         message: err.message,
       });
-    } finally {
-      await fs.promises.unlink(tmpPath).catch(() => {});
     }
   }
 
@@ -161,12 +150,13 @@ export async function uploadAirtableAttachments ({
 }
 
 /**
- * Migrate Airtable attachments onto a photo table via `_uploads` + setAsset.
+ * Migrate Airtable attachments onto a photo table via staged S3 uploads.
  *
  * @param {object} options
  * @param {object} [options.prisma]
  * @param {string} options.delegateName
- * @param {new (data: object) => object} options.PhotoClass
+ * @param {string} options.table
+ * @param {string} options.field
  * @param {string} options.parentFk
  * @param {string} options.parentId
  * @param {unknown} options.attachments
@@ -179,7 +169,8 @@ export async function uploadAirtableAttachments ({
 export async function migrateParentPhotos ({
   prisma,
   delegateName,
-  PhotoClass,
+  table,
+  field,
   parentFk,
   parentId,
   attachments,
@@ -214,14 +205,14 @@ export async function migrateParentPhotos ({
   }
 
   await prisma.$transaction(async (tx) => {
-    const handlers = await syncPhotos({
+    await syncPhotos({
       delegate: tx[delegateName],
-      PhotoClass,
+      table,
+      field,
       parentFk,
       parentId,
       filenames: result.filenames,
     });
-    await runPhotoHandlers(handlers);
   });
 
   return {

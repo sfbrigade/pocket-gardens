@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import User from '#models/user.js';
+import { UserResponseSchema } from '#models/user.js';
 
 export default async function (fastify, opts) {
   fastify.get('/me',
@@ -9,7 +9,7 @@ export default async function (fastify, opts) {
       schema: {
         description: 'Returns the currently logged in User object, if any.',
         response: {
-          [StatusCodes.OK]: User.ResponseSchema,
+          [StatusCodes.OK]: UserResponseSchema,
           [StatusCodes.NO_CONTENT]: z.null(),
         },
       },

@@ -1,12 +1,12 @@
 import { z } from 'zod';
 
+import { assetUrl } from '#lib/assets.js';
 import { activities, observations, today } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
-import { runPhotoHandlers, syncPhotos } from '#lib/photos.js';
+import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema } from '#models/plant.js';
-import MaintenanceRecordPhoto from '#models/maintenance-record-photo.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
@@ -172,7 +172,7 @@ export function formatMaintenanceRecord (record) {
     volunteerId: record.volunteerId,
     plants: record.plants.map(({ id, plantId, quantity, plant }) => ({ id, plantId, quantity, name: plant?.plantName || plant?.commonName || plant?.latinName || null })),
     photos: record.photos.flatMap((row) => {
-      const url = new MaintenanceRecordPhoto(row).fileUrl;
+      const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
       return url ? [{ id: row.id, url }] : [];
     }),
     createdAt: formatTimestamp(record.createdAt),
@@ -230,13 +230,13 @@ export async function syncMaintenanceRecordPlants (tx, recordId, plants, existin
 }
 
 export async function syncMaintenanceRecordPhotos (tx, recordId, photos, assetOptions) {
-  const handlers = await syncPhotos({
+  await syncPhotos({
     delegate: tx.maintenanceRecordPhoto,
-    PhotoClass: MaintenanceRecordPhoto,
+    table: 'maintenance_record_photos',
+    field: 'photos',
     parentFk: 'maintenanceRecordId',
     parentId: recordId,
     photos,
     assetOptions,
   });
-  await runPhotoHandlers(handlers);
 }

@@ -12,12 +12,7 @@ import {
 import { getSignedUrl as getSignedS3Url } from '@aws-sdk/s3-request-presigner';
 import { getSignedUrl as getSignedCloudFrontUrl } from '@aws-sdk/cloudfront-signer';
 import { uploadUrlSeconds } from './upload-policy.js';
-import fs from 'fs';
 import { DateTime } from 'luxon';
-import path from 'path';
-import { fileURLToPath } from 'url';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let client;
 let signerClient;
@@ -95,21 +90,6 @@ async function deleteObjects (Prefix) {
   return Promise.resolve();
 }
 
-async function getObject (Key) {
-  init();
-  const response = await client.send(
-    new GetObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET,
-      Key,
-    })
-  );
-  const filePath = path.resolve(__dirname, '../tmp/downloads', Key);
-  const dirPath = filePath.substring(0, filePath.lastIndexOf('/'));
-  await fs.promises.mkdir(dirPath, { recursive: true });
-  await fs.promises.writeFile(filePath, response.Body);
-  return filePath;
-}
-
 function getSignedAssetUrl (Key, expiresIn = 60) {
   init();
   if (process.env.AWS_CLOUDFRONT_DOMAIN) {
@@ -169,12 +149,12 @@ async function objectExists (Key) {
   return !!(await headObject(Key));
 }
 
-function putObject (Key, filePath, ContentType) {
+function putObject (Key, Body, ContentType) {
   init();
   const params = {
     Bucket: process.env.AWS_S3_BUCKET,
     Key,
-    Body: fs.createReadStream(filePath),
+    Body,
   };
   if (ContentType) {
     params.ContentType = ContentType;
@@ -187,7 +167,6 @@ export default {
   createBucket,
   deleteObject,
   deleteObjects,
-  getObject,
   getSignedAssetUrl,
   getSignedUploadUrl,
   objectExists,

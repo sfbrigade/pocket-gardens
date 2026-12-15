@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import Person from '#models/person.js';
+import { PersonResponseSchema } from '#models/person.js';
 
 export default async function (fastify, opts) {
   fastify.get(
@@ -15,7 +15,7 @@ export default async function (fastify, opts) {
           search: z.string().optional(),
         }),
         response: {
-          [StatusCodes.OK]: z.array(Person.ResponseSchema),
+          [StatusCodes.OK]: z.array(PersonResponseSchema),
           [StatusCodes.FORBIDDEN]: z.null(),
         },
       },

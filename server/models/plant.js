@@ -1,10 +1,10 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 
-import { cleanupFailedPhotoCopies, cleanupPhotoObjects, runPhotoHandlers, syncPhotos } from '#lib/photos.js';
+import { assetUrl } from '#lib/assets.js';
+import { cleanupFailedPhotoCopies, cleanupPhotoObjects, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
-import PlantPhoto from '#models/plant-photo.js';
 
 const referenceFields = {
   characteristics: z.string().nullable(),
@@ -230,7 +230,7 @@ export function formatAdminPlantDetail (plant) {
 function formatPlantPhotos (photos) {
   if (!Array.isArray(photos)) return [];
   return photos.flatMap((row) => {
-    const url = new PlantPhoto(row).fileUrl;
+    const url = assetUrl('plant_photos', row.id, 'file', row.file);
     return url ? [{ id: row.id, url }] : [];
   });
 }
@@ -239,21 +239,21 @@ function formatPlantPhotos (photos) {
  * Persist an ordered list of retained photo ids and new upload tokens.
  */
 async function syncPlantPhotos (tx, plantId, photos, copied, removed) {
-  const handlers = await syncPhotos({
-    delegate: tx.plantPhoto,
-    PhotoClass: PlantPhoto,
-    parentFk: 'plantId',
-    parentId: plantId,
-    photos,
-    missingPhotoMessage: 'Photo does not belong to this plant',
-    assetOptions: {
-      retainUpload: true,
-      onCopyTarget: key => copied.push(key),
-      onRemoveTarget: key => removed.push(key),
-    },
-  });
   try {
-    await runPhotoHandlers(handlers);
+    await syncPhotos({
+      delegate: tx.plantPhoto,
+      table: 'plant_photos',
+      field: 'photos',
+      parentFk: 'plantId',
+      parentId: plantId,
+      photos,
+      missingPhotoMessage: 'Photo does not belong to this plant',
+      assetOptions: {
+        retainUpload: true,
+        onCopyTarget: key => copied.push(key),
+        onRemoveTarget: key => removed.push(key),
+      },
+    });
   } catch (error) {
     if (['NoSuchKey', 'NotFound'].includes(error.name)) {
       throw new ValidationError('photos', 'This photo is missing. Reattach it or continue without a photo.');

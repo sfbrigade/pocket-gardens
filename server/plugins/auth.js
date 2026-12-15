@@ -3,7 +3,7 @@ import { StatusCodes } from 'http-status-codes';
 
 import { fromNodeHeaders } from 'better-auth/node';
 import { createAuth } from '#lib/auth.js';
-import User from '#models/user.js';
+import { createRequestUser } from '#models/user.js';
 
 export default fp(async function (fastify) {
   const auth = createAuth(fastify.prisma);
@@ -18,7 +18,7 @@ export default fp(async function (fastify) {
     const session = await response.json();
     if (response.ok && session?.user) {
       request.authSession = session;
-      request.user = new User(session.user);
+      request.user = createRequestUser(session.user);
     }
   });
 

@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
-import fs from 'node:fs';
 
 import {
   buildJoinSyncPlan,
@@ -11,7 +10,6 @@ import {
   migrateParentPhotos,
   uploadAirtableAttachments,
 } from '#lib/airtable-photos.js';
-import PlotPhoto from '#models/plot-photo.js';
 
 test('buildJoinSyncPlan upserts resolved ids and skips deletes when unresolved', () => {
   const map = new Map([
@@ -57,13 +55,12 @@ test('concatAttachments flattens Photo and Photos attachment groups', () => {
 });
 
 test('uploadAirtableAttachments stages files in _uploads and cleans up partial uploads on failure', async () => {
-  const putKeys = [];
+  const uploads = [];
   const deletedKeys = [];
   const s3Client = {
-    async putObject (key, filePath) {
-      putKeys.push(key);
-      await fs.promises.access(filePath);
-      if (putKeys.length === 2) {
+    async putObject (key, body, type) {
+      uploads.push({ key, body, type });
+      if (uploads.length === 2) {
         throw new Error('upload failed');
       }
     },
@@ -94,7 +91,11 @@ test('uploadAirtableAttachments stages files in _uploads and cleans up partial u
   assert.strictEqual(result.uploaded, 0);
   assert.strictEqual(result.errors.length, 1);
   // Mock pushes before throwing on the 2nd put; the 3rd still runs and succeeds.
-  assert.strictEqual(putKeys.length, 3);
+  assert.deepStrictEqual(uploads.map(({ body, type }) => ({ body, type })), ['a', 'b', 'c'].map((name) => ({
+    body: Buffer.from(`body:https://example.test/${name}.jpg`),
+    type: 'image/jpeg',
+  })));
+  const putKeys = uploads.map(({ key }) => key);
   assert.ok(putKeys.every((key) => key.startsWith('_uploads/')));
   // Only keys that completed putObject are cleaned up (1st and 3rd).
   assert.deepStrictEqual(deletedKeys, [putKeys[0], putKeys[2]]);
@@ -103,7 +104,8 @@ test('uploadAirtableAttachments stages files in _uploads and cleans up partial u
 test('migrateParentPhotos skips when photo rows already exist', async () => {
   const skipped = await migrateParentPhotos({
     delegateName: 'plotPhoto',
-    PhotoClass: PlotPhoto,
+    table: 'plot_photos',
+    field: 'Photos',
     parentFk: 'plotId',
     parentId: 'p1',
     attachments: [{ url: 'https://example.test/n.jpg', filename: 'n.jpg' }],
@@ -115,7 +117,8 @@ test('migrateParentPhotos skips when photo rows already exist', async () => {
 
   const forced = await migrateParentPhotos({
     delegateName: 'plotPhoto',
-    PhotoClass: PlotPhoto,
+    table: 'plot_photos',
+    field: 'Photos',
     parentFk: 'plotId',
     parentId: 'p1',
     attachments: [{ url: 'https://example.test/n.jpg', filename: 'n.jpg', type: 'image/jpeg' }],
@@ -130,7 +133,8 @@ test('migrateParentPhotos skips when photo rows already exist', async () => {
 test('migrateParentPhotos dry-run counts uploads without DATABASE_URL', async () => {
   const result = await migrateParentPhotos({
     delegateName: 'plotPhoto',
-    PhotoClass: PlotPhoto,
+    table: 'plot_photos',
+    field: 'Photos',
     parentFk: 'plotId',
     parentId: 'p1',
     attachments: [

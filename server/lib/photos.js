@@ -1,4 +1,4 @@
-import { pick } from 'es-toolkit';
+import { replaceAsset } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
 
@@ -20,44 +20,24 @@ export async function cleanupFailedPhotoCopies (copied, log, { error, callbackCo
   }
 }
 
-export async function preparePhotoAttachment ({ delegate, PhotoClass, data, filename, assetOptions }) {
-  const row = await delegate.create({ data });
-  const photo = new PhotoClass(row);
-  const copy = photo.setAsset('file', filename, assetOptions);
-  await delegate.update({
-    where: { id: row.id },
-    data: pick(row, [...photo.changes]),
-  });
-  return copy;
+export async function attachPhoto ({ delegate, table, field = 'photos', data, filename, assetOptions, syncAsset = replaceAsset }) {
+  const row = await delegate.create({ data: { ...data, file: filename } });
+  await syncAsset({ table, id: row.id, attribute: 'file', previousFile: null, newFile: filename, field, ...assetOptions });
+  return row;
 }
 
-/**
- * Replace-all photo gallery using setAsset (same deferred S3 copy as User.picture).
- *
- * Creates/updates/deletes photo rows on `delegate` immediately. Returns handlers
- * that copy or delete S3 objects; callers must `await runPhotoHandlers(handlers)`
- * inside the same Prisma `$transaction`.
- *
- * @param {object} options
- * @param {object} options.delegate Prisma delegate (e.g. tx.plotPhoto)
- * @param {new (data: object) => { setAsset: Function, changes: Set<string> }} options.PhotoClass
- * @param {string} options.parentFk 'plotId' | 'plantId' | 'maintenanceRecordId'
- * @param {string} options.parentId
- * @param {string[]} options.filenames desired filenames in gallery order
- * @param {Array<{id: string}|{upload: string}>} options.photos desired explicit photo entries
- * @param {string} [options.missingPhotoMessage] error for an invalid retained ID
- * @param {object} [options.assetOptions] copy and removal options for setAsset
- * @returns {Promise<Array<Function|undefined>>}
- */
+// Run inside the caller's transaction. Copy new assets before deleting old ones.
 export async function syncPhotos ({
   delegate,
-  PhotoClass,
+  table,
+  field = 'photos',
   parentFk,
   parentId,
   filenames,
   photos,
   missingPhotoMessage,
   assetOptions,
+  syncAsset = replaceAsset,
 }) {
   const desired = (photos ?? filenames ?? []).filter((item) => (
     (typeof item === 'object' && item !== null) || (typeof item === 'string' && item.length > 0)
@@ -66,55 +46,44 @@ export async function syncPhotos ({
     where: { [parentFk]: parentId },
     orderBy: { position: 'asc' },
   });
-
-  // Resolve all retained photos before writing any rows.
-  const keptIds = new Set();
-  const matches = desired.map((item) => {
-    const { id } = item;
-    const match = existing.find((row) => (
-      !keptIds.has(row.id) && (id ? row.id === id : typeof item === 'string' && row.file === item)
-    ));
-    if (id && !match) throw new ValidationError('photos', missingPhotoMessage ?? `Photo ${id} not found`);
-    if (match) keptIds.add(match.id);
-    return match;
-  });
-
-  const handlers = [];
-  for (const [i, match] of matches.entries()) {
-    if (match) {
-      if (match.position !== i) {
-        await delegate.update({
-          where: { id: match.id },
-          data: { position: i },
-        });
-      }
-      continue;
+  const existingById = new Map(existing.map((row) => [row.id, row]));
+  const retainedIds = new Set();
+  for (const item of desired) {
+    if (typeof item !== 'object' || item.id === undefined) continue;
+    if (!existingById.has(item.id) || retainedIds.has(item.id)) {
+      throw new ValidationError(field, missingPhotoMessage ?? `Photo ${item.id} not found`);
     }
-    const item = desired[i];
-    handlers.push(await preparePhotoAttachment({
-      delegate,
-      PhotoClass,
-      data: { [parentFk]: parentId, position: i },
-      filename: typeof item === 'string' ? item : item.upload,
-      assetOptions,
-    }));
+    retainedIds.add(item.id);
   }
 
-  for (const row of existing) {
-    if (keptIds.has(row.id)) continue;
-    const photo = new PhotoClass(row);
-    handlers.push(photo.setAsset('file', null, assetOptions));
+  const added = [];
+  const keptIds = new Set();
+  for (const [position, item] of desired.entries()) {
+    const filename = typeof item === 'string' ? item : item.upload;
+    const match = typeof item === 'string'
+      ? existing.find((row) => row.file === filename && !keptIds.has(row.id) && !retainedIds.has(row.id))
+      : (item.id !== undefined ? existingById.get(item.id) : undefined);
+    if (match) {
+      keptIds.add(match.id);
+      if (match.position !== position) {
+        await delegate.update({ where: { id: match.id }, data: { position } });
+      }
+    } else {
+      added.push(await delegate.create({ data: { [parentFk]: parentId, position, file: filename } }));
+    }
+  }
+
+  const removed = existing.filter((row) => !keptIds.has(row.id));
+  for (const row of removed) {
     await delegate.delete({ where: { id: row.id } });
   }
 
-  return handlers;
-}
-
-/**
- * @param {Array<Function|undefined>} handlers
- */
-export async function runPhotoHandlers (handlers) {
-  for (const handler of handlers) {
-    await handler?.();
+  for (const row of added) {
+    await syncAsset({ table, id: row.id, attribute: 'file', previousFile: null, newFile: row.file, field, ...assetOptions });
+  }
+  for (const row of removed) {
+    if (row.file) {
+      await syncAsset({ table, id: row.id, attribute: 'file', previousFile: row.file, newFile: null, field, ...assetOptions });
+    }
   }
 }
