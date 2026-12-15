@@ -199,15 +199,17 @@ model PersonZipCode {
 }
 
 model Plant {
-  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  airtableId    String   @unique
-  plantName     String?
-  latinName     String?
-  commonName    String?
-  locations     String?
-  numberPlanted Int?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  airtableId       String   @unique
+  plantName        String?
+  latinName        String?
+  commonName       String?
+  characteristics  String?
+  careInstructions String?
+  locations        String?
+  numberPlanted    Int?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 
   photos                  PlantPhoto[]
   maintenanceRecordPlants MaintenanceRecordPlant[]
