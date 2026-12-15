@@ -4,10 +4,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, StaticRouter, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
+import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
 
 afterEach(() => vi.restoreAllMocks());
@@ -30,7 +31,7 @@ function renderPlants (initialEntry = '/admin/plants') {
     return null;
   }
 
-  render(
+  const { unmount } = render(
     <UnheadProvider head={createHead()}>
       <MemoryRouter initialEntries={[initialEntry]}>
         <QueryClientProvider client={queryClient}>
@@ -47,6 +48,7 @@ function renderPlants (initialEntry = '/admin/plants') {
 
   return {
     queryClient,
+    unmount,
     user,
     get path () { return location.pathname + location.search; },
     navigate: (to) => act(async () => { navigate(to); }),
@@ -325,6 +327,7 @@ it('creates a plant with just a name, prevents duplicate submits, and keeps the 
   await view.user.click(button('Save plant'));
   expect(await screen.findByText('Enter a plant name.')).toBeTruthy();
   expect(create).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(field(/Plant name/));
   await view.user.type(field(/Plant name/), 'Sage ');
   await view.user.dblClick(button('Save plant'));
   expect(button('Save plant').disabled).toBe(true);
@@ -339,6 +342,54 @@ it('creates a plant with just a name, prevents duplicate submits, and keeps the 
   await view.user.click(await screen.findByRole('button', { name: 'Cancel' }));
   expect(screen.queryByText('Plant added.')).toBeNull();
   expect(view.path).toBe('/admin/plants/' + SPARSE_ID);
+});
+
+it('refreshes the library if the user returns before a save completes', async () => {
+  const pending = Promise.withResolvers();
+  vi.spyOn(Api.adminPlants, 'create').mockReturnValue(pending.promise);
+  const index = vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [] });
+  const view = renderPlants();
+  await view.user.click(screen.getByRole('link', { name: 'Add plant' }));
+  await view.user.type(field(/Plant name/), 'A');
+  await view.user.click(button('Save plant'));
+  await view.navigate(-1);
+  await screen.findByText('No plants in the library yet.');
+  await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
+  const saved = { ...sparse, plantName: 'A' };
+  index.mockResolvedValue({ data: [saved] });
+  await act(async () => pending.resolve({ data: saved }));
+  await screen.findByRole('link', { name: 'A' });
+  expect(view.path).toBe('/admin/plants');
+});
+
+it('reports offline saves immediately and does not submit on reconnect', async () => {
+  const create = vi.spyOn(Api.adminPlants, 'create').mockRejectedValue(new Error('Offline'));
+  const { user } = renderPlants('/admin/plants/new');
+  await user.type(field(/Plant name/), 'A');
+  try {
+    onlineManager.setOnline(false);
+    await user.click(button('Save plant'));
+    await screen.findByText(/could not confirm the save/);
+    expect(button('Save plant').disabled).toBe(false);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it('does not restore private plant data when a save completes after logout', async () => {
+  const pending = Promise.withResolvers();
+  vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({ data: detail });
+  vi.spyOn(Api.adminPlants, 'update').mockReturnValue(pending.promise);
+  const { user, queryClient, unmount } = renderPlants(editPath);
+  await user.clear(await screen.findByLabelText('Characteristics'));
+  await user.click(button('Save changes'));
+  expect(queryClient.isMutating()).toBe(1);
+  unmount();
+  clearAccountQueries(queryClient);
+  await act(async () => pending.resolve({ data: { ...detail, characteristics: null } }));
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(queryClient.getQueriesData({ queryKey: ['admin-plants'] })).toEqual([]);
 });
 
 it('opens a fresh edit session and reviews only the saved changes even if refresh fails', async () => {

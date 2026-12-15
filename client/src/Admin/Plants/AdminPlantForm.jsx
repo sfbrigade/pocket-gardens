@@ -48,39 +48,44 @@ export default function AdminPlantForm ({ plant }) {
     validate: { plantName: value => value.trim() ? null : 'Enter a plant name.' },
   });
   const save = useMutation({
+    networkMode: 'always',
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
-    onError: error => form.setErrors(plantSaveErrors(error)),
-    onSuccess: async ({ data }) => {
-      const { id, createdAt, plantName, commonName, latinName, characteristics, careInstructions, photos } = data;
-      const queryKey = ['admin-plants', 'detail', id];
-      await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, {
-        id,
-        createdAt,
-        plantName,
-        commonName,
-        latinName,
-        characteristics,
-        careInstructions,
-        photos,
-        gardens: plant?.gardens ?? [],
-      });
-      client.invalidateQueries({ queryKey: ['admin-plants'], refetchType: 'none' });
+    onSuccess: ({ data }) => {
+      client.invalidateQueries({ queryKey: ['admin-plants', 'list'] });
+      client.invalidateQueries({ queryKey: ['admin-plants', 'detail', data.id] });
+      client.invalidateQueries({ queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
       client.invalidateQueries({ queryKey: ['plant-directory'] });
     },
   });
+  const payload = plantPayload(form.values, plant);
   const uploadsBlocked = form.values.photos.some(photo => !photo.id && !photo.upload);
-  const unchanged = plant && !Object.keys(plantPayload(form.values, plant)).length;
-  const disabled = save.isPending || uploadsBlocked || unchanged;
+  const disabled = save.isPending || uploadsBlocked || (plant && !Object.keys(payload).length);
 
-  function submit (values) {
+  function submit () {
     if (disabled) return;
-    save.mutate(plantPayload(values, plant), {
-      onSuccess: ({ data }) => navigate('/admin/plants/' + data.id, {
-        replace: true,
-        state: { plantListQueryString, plantSaved: plant ? 'updated' : 'added' },
-      }),
+    // Per-call callbacks only run while this editor is mounted. A late save
+    // must not restore private garden data after the user has signed out.
+    save.mutate(payload, {
+      onError: error => form.setErrors(plantSaveErrors(error)),
+      onSuccess: ({ data }) => {
+        const { id, createdAt, plantName, commonName, latinName, characteristics, careInstructions, photos } = data;
+        client.setQueryData(['admin-plants', 'detail', id], {
+          id,
+          createdAt,
+          plantName,
+          commonName,
+          latinName,
+          characteristics,
+          careInstructions,
+          photos,
+          gardens: plant?.gardens ?? [],
+        });
+        navigate('/admin/plants/' + id, {
+          replace: true,
+          state: { plantListQueryString, plantSaved: plant ? 'updated' : 'added' },
+        });
+      },
     });
   }
 
@@ -99,7 +104,7 @@ export default function AdminPlantForm ({ plant }) {
       <Text mb='lg' mt={4} c='dimmed' size='sm'>
         Plant details and photos are publicly accessible through the API. Leave out private or garden-specific notes.
       </Text>
-      <form onSubmit={form.onSubmit(submit)} noValidate>
+      <form onSubmit={form.onSubmit(submit, () => form.getInputNode('plantName')?.focus())} noValidate>
         <Fieldset variant='unstyled' disabled={save.isPending}>
           <Stack gap='lg'>
             <Paper withBorder radius='lg' p='md'>
