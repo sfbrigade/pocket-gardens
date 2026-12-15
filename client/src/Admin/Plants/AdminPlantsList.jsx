@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router';
 import { Alert, Anchor, Box, Button, Container, Group, Loader, Paper, Table, Text, TextInput, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
-import { Search } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 
 import Api from 'src/Api';
 import OffsetPagination from '../OffsetPagination';
@@ -55,7 +55,10 @@ function AdminPlantsList () {
       </Head>
       <Container pb='xl'>
         <Box mb='md'>
-          <Title mb={4}>Plant Library</Title>
+          <Group justify='space-between' mb={4}>
+            <Title>Plant Library</Title>
+            <Button component={Link} to='new' state={plantListState} radius='xl' leftSection={<Plus size={16} aria-hidden='true' />}>Add plant</Button>
+          </Group>
           <Text size='sm' c='dimmed'>
             Internal reference of plants recorded across Pocket Gardens.
           </Text>

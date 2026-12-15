@@ -230,6 +230,12 @@ const Api = {
     },
   },
   adminPlants: {
+    create (data) {
+      return instance.post('/api/plants', data);
+    },
+    update (id, data) {
+      return instance.patch(`/api/plants/${encodeURIComponent(id)}`, data);
+    },
     index (params, signal) {
       return instance.get('/api/admin/plants', { params, signal });
     },

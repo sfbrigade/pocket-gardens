@@ -2,12 +2,13 @@ import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Anchor, Badge, Box, Button, Container, Flex, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
 
 import Api from 'src/Api';
 import { plotStageColor, plotStageLabel, publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
+import AdminPlantForm from './AdminPlantForm';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false, first = false }) {
@@ -30,7 +31,7 @@ function ReferenceField ({ label, value, italic = false, first = false }) {
         size={cleaned ? undefined : 'sm'}
         c={cleaned ? undefined : 'dimmed'}
         fs={cleaned ? (italic ? 'italic' : undefined) : 'italic'}
-        style={{ overflowWrap: 'anywhere' }}
+        style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
       >
         {cleaned || 'Not recorded'}
       </Text>
@@ -38,7 +39,7 @@ function ReferenceField ({ label, value, italic = false, first = false }) {
   );
 }
 
-function AdminPlantDetail () {
+function AdminPlantDetail ({ edit = false }) {
   const { id } = useParams();
   const { state: plantListState } = useLocation();
   const backToLibrary = {
@@ -48,7 +49,8 @@ function AdminPlantDetail () {
   const validId = typeof id === 'string' && isUuid(id);
 
   const query = useQuery({
-    queryKey: ['admin-plants', 'detail', id],
+    queryKey: ['admin-plants', edit ? 'edit' : 'detail', id],
+    ...(edit && { gcTime: 0, staleTime: Infinity }),
     enabled: validId,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -59,6 +61,8 @@ function AdminPlantDetail () {
 
   const unavailable = !validId || [404, 422].includes(query.error?.response?.status);
   const plant = query.data;
+  if (edit && plant && !unavailable) return <AdminPlantForm key={id} plant={plant} />;
+  const confirmation = plantListState?.plantSaved;
   const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';
 
   let body;
@@ -69,7 +73,7 @@ function AdminPlantDetail () {
         <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
       </Box>
     );
-  } else if (query.isError) {
+  } else if (query.isError && (!plant || query.error?.response?.status === 403)) {
     body = (
       <Alert color='red' role='alert' mt='md' radius='md'>
         <Group justify='space-between' gap='sm'>
@@ -90,16 +94,24 @@ function AdminPlantDetail () {
 
     body = (
       <>
-        <Group align='flex-start' gap='md' wrap='nowrap' mt='sm' mb='lg'>
+        {query.isRefetchError && (
+          <Alert color='yellow' role='alert' mt='md'>
+            Unable to refresh plant details. <Button variant='subtle' size='compact-sm' onClick={() => query.refetch()}>Try again</Button>
+          </Alert>
+        )}
+        <Group align='flex-start' gap='md' mt='sm' mb='lg'>
           <PlantThumbnail src={photos[0]?.url} alt='' size={56} />
-          <Box miw={0}>
-            <Title>{title}</Title>
+          <Box miw={0} flex='1 1 220px'>
+            <Title style={{ overflowWrap: 'anywhere' }}>{title}</Title>
             {showLatinSubtitle && (
               <Text size='md' fs='italic' c='dimmed' mt={2}>
                 {latinSubtitle}
               </Text>
             )}
           </Box>
+          <Button component={Link} to='edit' state={{ plantListQueryString: backToLibrary.search }} radius='xl' leftSection={<Pencil size={16} aria-hidden='true' />}>
+            Edit plant
+          </Button>
         </Group>
 
         <Box mb='xl'>
@@ -109,6 +121,8 @@ function AdminPlantDetail () {
               <ReferenceField label='Plant name' value={plant.plantName} first />
               <ReferenceField label='Common name' value={plant.commonName} />
               <ReferenceField label='Scientific name' value={plant.latinName} italic />
+              <ReferenceField label='Characteristics' value={plant.characteristics} />
+              <ReferenceField label='General care instructions' value={plant.careInstructions} />
             </Stack>
           </Paper>
         </Box>
@@ -219,6 +233,9 @@ function AdminPlantDetail () {
         >
           Back to Plant Library
         </Button>
+        {!edit && (confirmation === 'added' || confirmation === 'updated') && (
+          <Alert color='leaf' role='status' my='sm'>Plant {confirmation}.</Alert>
+        )}
         {body}
       </Container>
     </>

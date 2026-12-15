@@ -234,7 +234,7 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
   expect(await screen.findByRole('heading', { name: 'California Poppy', level: 1 })).toBeTruthy();
 
   const referenceList = document.querySelector('dl');
-  expect(within(referenceList).getByText('Not recorded')).toBeTruthy();
+  expect(within(referenceList).getAllByText('Not recorded')).toHaveLength(3);
   expect(within(referenceList).getByText('Eschscholzia californica')).toBeTruthy();
 
   const broken = screen.getByAltText('California Poppy photo 2');
