@@ -4,6 +4,7 @@ import { StatusCodes } from 'http-status-codes';
 import path from 'path';
 import { randomUUID } from 'node:crypto';
 import s3 from '#lib/s3.js';
+import { savePlant } from '#models/plant.js';
 
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 
@@ -435,6 +436,43 @@ test('/api/plants', async (t) => {
     const cleared = await patch({ photos: [] }, plant.id);
     assert.strictEqual(cleared.statusCode, 200);
     assert.deepStrictEqual(cleared.json().photos, []);
+  });
+
+  await t.test('retains gallery objects until commit and preserves copies when the outcome is uncertain', async (t) => {
+    const old = randomUUID() + '.jpg';
+    const replacement = randomUUID() + '.jpg';
+    await upload([['640x480.jpg', old], ['640x480.jpg', replacement]]);
+    const plant = (await create({ plantName: 'Rose', photos: [{ upload: old }] })).json();
+    const originalKey = 'plant_photos/' + plant.photos[0].id + '/file/' + old;
+    const staged = '_uploads/' + replacement;
+    const body = { photos: [{ upload: replacement }] };
+    const copy = t.mock.method(s3, 'copyObject');
+    const log = { warn: t.mock.fn() };
+
+    const rollback = {
+      $transaction: callback => prisma.$transaction(async tx => {
+        await callback(tx);
+        throw Object.assign(new Error('Write conflict'), { code: 'P2034' });
+      }),
+    };
+    await assert.rejects(savePlant(rollback, log, body, plant.id), /Write conflict/);
+    assert.ok(await assetExists(originalKey));
+    assert.ok(await assetExists(staged));
+    assert.strictEqual(await assetExists(copy.mock.calls[0].arguments[1]), false);
+    assert.deepStrictEqual((await app.inject('/api/plants/' + plant.id)).json(), plant);
+
+    const lostAcknowledgment = {
+      $transaction: async callback => {
+        await prisma.$transaction(callback);
+        throw new Error('Lost acknowledgment');
+      },
+    };
+    await assert.rejects(savePlant(lostAcknowledgment, log, body, plant.id), /Lost acknowledgment/);
+    const saved = (await app.inject('/api/plants/' + plant.id)).json();
+    assert.ok(saved.photos[0].url.endsWith(replacement));
+    assert.ok(await assetExists('plant_photos/' + saved.photos[0].id + '/file/' + replacement));
+    assert.ok(await assetExists(staged));
+    assert.strictEqual(log.warn.mock.callCount(), 1);
   });
 
   await t.test('OpenAPI distinguishes detail and list contracts and documents protected writes', () => {
