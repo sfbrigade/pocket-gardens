@@ -91,10 +91,13 @@ export default function AdminPlantForm ({ plant }) {
     <Container size='sm' pb='xl'>
       <Head><title>{title}</title></Head>
       <Title>{title}</Title>
-      <Text mb='lg' c='dimmed' size='sm'>
+      <Text c='dimmed' size='sm'>
         {plant
           ? `Used in ${count} ${count === 1 ? 'garden' : 'gardens'}. Changes update the shared plant record. Garden plantings and care history stay the same.`
           : 'Only the plant name is required. You can add more details later.'}
+      </Text>
+      <Text mb='lg' mt={4} c='dimmed' size='sm'>
+        Plant details and photos are publicly accessible through the API. Leave out private or garden-specific notes.
       </Text>
       <form onSubmit={form.onSubmit(submit)} noValidate>
         <Fieldset variant='unstyled' disabled={save.isPending}>
