@@ -88,7 +88,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     accept: { 'image/jpeg': [], 'image/png': [], 'image/webp': [], 'image/gif': [] },
     onDropAccepted,
     onDropRejected: setRejectedFiles,
-    disabled: disabled || (multiple ? statuses.length >= maxFiles : statuses.length > 0),
+    disabled: disabled || (multiple ? maxFiles !== undefined && statuses.length >= maxFiles : statuses.length > 0),
   });
 
   return (

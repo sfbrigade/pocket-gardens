@@ -6,13 +6,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from 'src/Api';
-import { cleanPlantValue, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
+import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
 import AdminPlantPhotos from './AdminPlantPhotos';
 
 function SimilarPlants ({ plant, name }) {
-  const [search] = useDebouncedValue(name.trim(), 300);
+  const normalized = normalizePlantSearch(name);
+  const [search] = useDebouncedValue(normalized, 300);
   const pageSize = plant ? 4 : 3;
-  const enabled = search.length >= 2 && search === name.trim() && search !== cleanPlantValue(plant?.plantName);
+  const enabled = search.length >= 2 && search === normalized && search !== cleanPlantValue(plant?.plantName);
   const query = useQuery({
     queryKey: ['admin-plants', 'suggestions', search, pageSize],
     enabled,

@@ -98,7 +98,7 @@ function AdminPlantDetail ({ edit = false }) {
       <>
         {query.isRefetchError && (
           <Alert color='yellow' role='alert' mt='md'>
-            Unable to refresh plant details. <Button variant='subtle' size='compact-sm' onClick={() => query.refetch()}>Try again</Button>
+            Unable to refresh plant details. <Button variant='subtle' size='compact-sm' disabled={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
           </Alert>
         )}
         <Group align='flex-start' gap='md' mt='sm' mb='lg'>

@@ -155,6 +155,7 @@ function formatReferenceFields (plant) {
 }
 
 export function formatPlantDetail (plant) {
+  if (!plant) return plant;
   return { ...formatPlant(plant), ...formatReferenceFields(plant) };
 }
 
