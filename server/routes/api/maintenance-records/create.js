@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { requireMaintenanceCreator, validateNewVisit } from '#lib/maintenance-policy.js';
-import { maintenanceFingerprint, replayMaintenanceCreate, transactionRolledBack } from '#lib/maintenance-save.js';
+import { maintenanceFingerprint, replayMaintenanceCreate } from '#lib/maintenance-save.js';
+import { transactionRolledBack } from '#lib/transaction.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 import { findPlotByPublicId } from '#models/plot.js';

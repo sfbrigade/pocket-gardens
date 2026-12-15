@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { pick } from 'es-toolkit';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -35,6 +36,7 @@ export async function preparePhotoAttachment ({ delegate, PhotoClass, data, file
  * @param {string[]} options.filenames desired filenames in gallery order
  * @param {Array<{id: string}|{upload: string}>} options.photos desired explicit photo entries
  * @param {string} [options.missingPhotoMessage] error for an invalid retained ID
+ * @param {Function} [options.onRemoveTarget] collect object keys for post-commit deletion
  * @returns {Promise<Array<Function|undefined>>}
  */
 export async function syncPhotos ({
@@ -45,6 +47,7 @@ export async function syncPhotos ({
   filenames,
   photos,
   missingPhotoMessage,
+  onRemoveTarget,
   assetOptions,
 }) {
   const desired = (photos ?? filenames ?? []).filter((item) => (
@@ -91,9 +94,12 @@ export async function syncPhotos ({
   for (const row of existing) {
     if (keptIds.has(row.id)) continue;
     const photo = new PhotoClass(row);
-    const handler = photo.setAsset('file', null);
+    if (onRemoveTarget) {
+      if (row.file) onRemoveTarget(path.join(photo.getAssetDirPath('file'), row.file));
+    } else {
+      handlers.push(photo.setAsset('file', null));
+    }
     await delegate.delete({ where: { id: row.id } });
-    handlers.push(handler);
   }
 
   return handlers;

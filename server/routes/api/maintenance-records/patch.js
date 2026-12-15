@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { activities, requireMaintenanceManager } from '#lib/maintenance-policy.js';
-import { maintenanceFingerprint, transactionRolledBack } from '#lib/maintenance-save.js';
+import { maintenanceFingerprint } from '#lib/maintenance-save.js';
+import { transactionRolledBack } from '#lib/transaction.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 import { changeMaintenancePhotos, cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
