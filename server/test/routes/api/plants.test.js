@@ -18,7 +18,7 @@ test('/api/plants', async (t) => {
   await t.test('GET / returns all plants', async () => {
     const response = await app.inject({ url: '/api/plants' });
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.length, 3);
     assert.strictEqual(data[0].id, PLANT_ALPHA_ID);
     assert.strictEqual(data[0].plantName, 'California Poppy');
@@ -29,14 +29,14 @@ test('/api/plants', async (t) => {
       url: '/api/plants?pageSize=1',
     });
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.length, 1);
     assert.ok(response.headers['x-next-offset']);
 
     const page2 = await app.inject({
       url: `/api/plants?pageSize=1&offset=${response.headers['x-next-offset']}`,
     });
-    const data2 = JSON.parse(page2.payload);
+    const data2 = page2.json();
     assert.strictEqual(data2.length, 1);
     assert.notStrictEqual(data2[0].id, data[0].id);
   });
@@ -45,7 +45,7 @@ test('/api/plants', async (t) => {
     for (const query of ['pageSize=1.5', 'pageSize=-1', 'offset=-1', 'offset=nope']) {
       const response = await app.inject({ url: `/api/plants?${query}` });
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.ok(JSON.parse(response.payload).errors.length);
+      assert.ok(response.json().errors.length);
     }
   });
 
@@ -59,7 +59,7 @@ test('/api/plants', async (t) => {
     });
     const response = await app.inject({ url: `/api/plants/${PLANT_ALPHA_ID}` });
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.id, PLANT_ALPHA_ID);
     assert.strictEqual(data.plantName, 'California Poppy');
     assert.strictEqual(data.locations, 'Bed A');
@@ -85,20 +85,18 @@ test('/api/plants', async (t) => {
   let headers;
   t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com', 'test'); });
 
+  const create = payload => app.inject({ method: 'POST', headers, url: '/api/plants', payload });
+  const patch = (payload, id = PLANT_ALPHA_ID) => app.inject({ method: 'PATCH', headers, url: '/api/plants/' + id, payload });
+
   await t.test('POST / creates a plant', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      headers,
-      url: '/api/plants',
-      payload: {
-        plantName: 'Rosemary',
-        latinName: 'Salvia rosmarinus',
-        locations: 'Bed D',
-        numberPlanted: 3,
-      },
+    const response = await create({
+      plantName: 'Rosemary',
+      latinName: 'Salvia rosmarinus',
+      locations: 'Bed D',
+      numberPlanted: 3,
     });
     assert.strictEqual(response.statusCode, StatusCodes.CREATED);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.plantName, 'Rosemary');
     assert.strictEqual(data.locations, 'Bed D');
     assert.strictEqual(data.numberPlanted, 3);
@@ -127,24 +125,19 @@ test('/api/plants', async (t) => {
       },
     ];
     for (const payload of invalidPayloads) {
-      const response = await app.inject({ method: 'POST', headers, url: '/api/plants', payload });
+      const response = await create(payload);
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.ok(JSON.parse(response.payload).errors.length);
+      assert.ok(response.json().errors.length);
     }
   });
 
   await t.test('PATCH /:id updates locations and other fields', async () => {
-    const response = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${PLANT_BETA_ID}`,
-      payload: {
-        locations: 'Bed A, Bed B',
-        commonName: 'True Lavender',
-      },
-    });
+    const response = await patch({
+      locations: 'Bed A, Bed B',
+      commonName: 'True Lavender',
+    }, PLANT_BETA_ID);
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.id, PLANT_BETA_ID);
     assert.strictEqual(data.locations, 'Bed A, Bed B');
     assert.strictEqual(data.commonName, 'True Lavender');
@@ -155,12 +148,7 @@ test('/api/plants', async (t) => {
   });
 
   await t.test('PATCH /:id clears nullable fields and rejects invalid bodies', async () => {
-    const cleared = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${PLANT_BETA_ID}`,
-      payload: { commonName: null, numberPlanted: null },
-    });
+    const cleared = await patch({ commonName: null, numberPlanted: null }, PLANT_BETA_ID);
     assert.strictEqual(cleared.statusCode, StatusCodes.OK);
     const row = await prisma.plant.findUnique({ where: { id: PLANT_BETA_ID } });
     assert.strictEqual(row.commonName, null);
@@ -172,31 +160,21 @@ test('/api/plants', async (t) => {
       { numberPlanted: -1 },
       { photos: [{ id: PLANT_ALPHA_ID }, { id: PLANT_ALPHA_ID }] },
     ]) {
-      const response = await app.inject({
-        method: 'PATCH',
-        headers,
-        url: `/api/plants/${PLANT_BETA_ID}`,
-        payload,
-      });
+      const response = await patch(payload, PLANT_BETA_ID);
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.ok(JSON.parse(response.payload).errors.length);
+      assert.ok(response.json().errors.length);
     }
   });
 
   await t.test('POST / attaches uploaded photos via setAsset', async () => {
     const filename = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
     await upload([['640x480.jpg', filename]]);
-    const response = await app.inject({
-      method: 'POST',
-      headers,
-      url: '/api/plants',
-      payload: {
-        plantName: 'Photo Plant',
-        photos: [{ upload: filename }],
-      },
+    const response = await create({
+      plantName: 'Photo Plant',
+      photos: [{ upload: filename }],
     });
     assert.strictEqual(response.statusCode, StatusCodes.CREATED);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.photos.length, 1);
     assert.match(data.photos[0].url, /^\/api\/assets\/plant_photos\/.+\/file\/56826175-033e-4a89-8d51-8d7f602e01d9\.jpg$/);
 
@@ -212,16 +190,11 @@ test('/api/plants', async (t) => {
   await t.test('PATCH /:id attaches uploaded photos via setAsset', async () => {
     const filename = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.jpg';
     await upload([['640x480.jpg', filename]]);
-    const response = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${PLANT_ALPHA_ID}`,
-      payload: {
-        photos: [{ upload: filename }],
-      },
+    const response = await patch({
+      photos: [{ upload: filename }],
     });
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.id, PLANT_ALPHA_ID);
     assert.strictEqual(data.photos.length, 1);
     assert.match(data.photos[0].url, new RegExp(`/file/${filename}$`));
@@ -244,28 +217,18 @@ test('/api/plants', async (t) => {
       ['640x480.jpg', second],
       ['640x480.jpg', third],
     ]);
-    const created = await app.inject({
-      method: 'POST',
-      headers,
-      url: '/api/plants',
-      payload: {
-        plantName: 'Gallery Plant',
-        photos: [{ upload: first }, { upload: second }],
-      },
+    const created = await create({
+      plantName: 'Gallery Plant',
+      photos: [{ upload: first }, { upload: second }],
     });
     assert.strictEqual(created.statusCode, StatusCodes.CREATED);
-    const original = JSON.parse(created.payload);
+    const original = created.json();
 
-    const response = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${original.id}`,
-      payload: {
-        photos: [{ id: original.photos[1].id }, { upload: third }],
-      },
-    });
+    const response = await patch({
+      photos: [{ id: original.photos[1].id }, { upload: third }],
+    }, original.id);
     assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
+    const data = response.json();
     assert.strictEqual(data.photos[0].id, original.photos[1].id);
     assert.notStrictEqual(data.photos[1].id, original.photos[0].id);
     assert.notStrictEqual(data.photos[1].id, original.photos[1].id);
@@ -277,37 +240,24 @@ test('/api/plants', async (t) => {
       'plant_photos', original.photos[1].id, 'file', second
     )));
 
-    const cleared = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${original.id}`,
-      payload: { photos: [] },
-    });
+    const cleared = await patch({ photos: [] }, original.id);
     assert.strictEqual(cleared.statusCode, StatusCodes.OK);
-    assert.deepStrictEqual(JSON.parse(cleared.payload).photos, []);
+    assert.deepStrictEqual(cleared.json().photos, []);
   });
 
   await t.test('PATCH /:id rejects a photo owned by another plant', async () => {
     const photo = await prisma.plantPhoto.create({
       data: { plantId: PLANT_ALPHA_ID, file: 'owned.jpg', position: 0 },
     });
-    const response = await app.inject({
-      method: 'PATCH',
-      headers,
-      url: `/api/plants/${PLANT_BETA_ID}`,
-      payload: { plantName: 'Changed', photos: [{ id: photo.id }] },
-    });
+    const response = await patch({ plantName: 'Changed', photos: [{ id: photo.id }] }, PLANT_BETA_ID);
     assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-    assert.deepStrictEqual(JSON.parse(response.payload).errors, [{
+    assert.deepStrictEqual(response.json().errors, [{
       path: 'photos',
       message: 'Photo does not belong to this plant',
     }]);
     const plant = await prisma.plant.findUniqueOrThrow({ where: { id: PLANT_BETA_ID } });
     assert.strictEqual(plant.plantName, 'Lavender');
   });
-
-  const create = payload => app.inject({ method: 'POST', headers, url: '/api/plants', payload });
-  const patch = (payload, id = PLANT_ALPHA_ID) => app.inject({ method: 'PATCH', headers, url: '/api/plants/' + id, payload });
 
   await t.test('both writes require an active admin before body validation', async () => {
     async function denied (headers, status) {

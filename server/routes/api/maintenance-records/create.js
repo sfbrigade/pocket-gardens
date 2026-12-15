@@ -2,9 +2,8 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { requireMaintenanceCreator, validateNewVisit } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint, replayMaintenanceCreate } from '#lib/maintenance-save.js';
-import { transactionRolledBack } from '#lib/transaction.js';
 import { ValidationError } from '#lib/validation-error.js';
-import { cleanupPhotoObjects } from '#lib/photos.js';
+import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import {
   findMaintenanceRecordById, formatMaintenanceRecord, maintenanceRecordFieldsFromBody,
@@ -55,7 +54,7 @@ export default async function (fastify) {
       await cleanupPhotoObjects((request.body.photos ?? []).map(({ upload }) => `_uploads/${upload}`), request.log);
       return reply.code(201).send(formatMaintenanceRecord(record));
     } catch (error) {
-      if (!callbackCompleted || transactionRolledBack(error)) await cleanupPhotoObjects(copied, request.log);
+      await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
       if (await replayMaintenanceCreate(fastify.prisma, request.body, reply)) return;
       throw error;
     }

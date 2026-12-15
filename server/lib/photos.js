@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { pick } from 'es-toolkit';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -7,6 +6,17 @@ export async function cleanupPhotoObjects (keys, log) {
   const results = await Promise.allSettled(keys.map((key) => s3.deleteObject(key)));
   for (const result of results) {
     if (result.status === 'rejected') log.warn({ err: result.reason }, 'Photo storage cleanup could not complete');
+  }
+}
+
+// A failed callback, a write conflict, or an expired commit confirms rollback.
+// Other commit errors can leave live records pointing at the new copies.
+export async function cleanupFailedPhotoCopies (copied, log, { error, callbackCompleted }) {
+  const expired = error.code === 'P2028' && error.meta?.operation === 'commit' && Number.isFinite(error.meta?.timeout);
+  if (!callbackCompleted || error.code === 'P2034' || expired) {
+    await cleanupPhotoObjects(copied, log);
+  } else if (copied.length) {
+    log.warn({ err: error, copied }, 'Commit outcome is uncertain. Retaining photo objects.');
   }
 }
 
@@ -36,7 +46,7 @@ export async function preparePhotoAttachment ({ delegate, PhotoClass, data, file
  * @param {string[]} options.filenames desired filenames in gallery order
  * @param {Array<{id: string}|{upload: string}>} options.photos desired explicit photo entries
  * @param {string} [options.missingPhotoMessage] error for an invalid retained ID
- * @param {Function} [options.onRemoveTarget] collect object keys for post-commit deletion
+ * @param {object} [options.assetOptions] copy and removal options for setAsset
  * @returns {Promise<Array<Function|undefined>>}
  */
 export async function syncPhotos ({
@@ -47,7 +57,6 @@ export async function syncPhotos ({
   filenames,
   photos,
   missingPhotoMessage,
-  onRemoveTarget,
   assetOptions,
 }) {
   const desired = (photos ?? filenames ?? []).filter((item) => (
@@ -94,11 +103,7 @@ export async function syncPhotos ({
   for (const row of existing) {
     if (keptIds.has(row.id)) continue;
     const photo = new PhotoClass(row);
-    if (onRemoveTarget) {
-      if (row.file) onRemoveTarget(path.join(photo.getAssetDirPath('file'), row.file));
-    } else {
-      handlers.push(photo.setAsset('file', null));
-    }
+    handlers.push(photo.setAsset('file', null, assetOptions));
     await delegate.delete({ where: { id: row.id } });
   }
 

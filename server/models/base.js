@@ -101,7 +101,7 @@ class Base {
     return filePath;
   }
 
-  setAsset (attribute, newValue, { retainUpload = false, onCopyTarget } = {}) {
+  setAsset (attribute, newValue, { retainUpload = false, onCopyTarget, onRemoveTarget } = {}) {
     const value = this[attribute];
     if (value === newValue) {
       return;
@@ -126,7 +126,10 @@ class Base {
         if (!retainUpload) await s3.deleteObject(path.join('_uploads', newValue));
       }
       // Keep the previous picture if validation or the conditional copy fails.
-      if (prevPath) await s3.deleteObject(prevPath);
+      if (prevPath) {
+        if (onRemoveTarget) onRemoveTarget(prevPath);
+        else await s3.deleteObject(prevPath);
+      }
       if (callback) {
         await callback(this.id, prevPath, newPath);
       }

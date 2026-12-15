@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
 
-import { transactionRolledBack } from '#lib/transaction.js';
-import { cleanupPhotoObjects, runPhotoHandlers, syncPhotos } from '#lib/photos.js';
+import { cleanupFailedPhotoCopies, cleanupPhotoObjects, runPhotoHandlers, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
 import PlantPhoto from '#models/plant-photo.js';
@@ -65,7 +64,7 @@ export const AdminPlantDetailSchema = AdminPlantSchema.omit({ gardenCount: true 
   gardens: z.array(AdminPlantGardenSchema),
 });
 
-export const PlantCreateFieldsSchema = z.strictObject({
+const plantColumns = {
   plantName,
   latinName: otherName.optional(),
   commonName: otherName.optional(),
@@ -73,6 +72,10 @@ export const PlantCreateFieldsSchema = z.strictObject({
   careInstructions: referenceText.optional(),
   locations: referenceText.optional(),
   numberPlanted: numberPlanted.optional(),
+};
+
+export const PlantCreateFieldsSchema = z.strictObject({
+  ...plantColumns,
   photos: uniquePhotos(NewPhotoSchema).optional(),
 });
 
@@ -125,16 +128,6 @@ export async function assertPlantsExist (tx, entries, message) {
   }
 }
 
-const PLANT_BODY_FIELDS = [
-  'plantName',
-  'latinName',
-  'commonName',
-  'characteristics',
-  'careInstructions',
-  'locations',
-  'numberPlanted',
-];
-
 function isoDate (value) {
   if (value instanceof Date) return value.toISOString();
   return value ?? undefined;
@@ -147,15 +140,10 @@ function isoDate (value) {
 export function formatPlant (plant) {
   if (!plant) return plant;
   return {
-    id: plant.id,
+    ...formatPlantBase(plant),
     airtableId: plant.airtableId,
-    createdAt: isoDate(plant.createdAt),
-    plantName: plant.plantName,
-    latinName: plant.latinName,
-    commonName: plant.commonName,
     locations: plant.locations,
     numberPlanted: plant.numberPlanted,
-    photos: formatPlantPhotos(plant.photos),
   };
 }
 
@@ -202,7 +190,7 @@ export const ADMIN_PLANT_DETAIL_INCLUDE = {
   },
 };
 
-function formatAdminPlantBase (plant) {
+function formatPlantBase (plant) {
   return {
     id: plant.id,
     createdAt: isoDate(plant.createdAt),
@@ -216,7 +204,7 @@ function formatAdminPlantBase (plant) {
 export function formatAdminPlant (plant) {
   if (!plant) return plant;
   return {
-    ...formatAdminPlantBase(plant),
+    ...formatPlantBase(plant),
     gardenCount: plant._count?.plots ?? 0,
   };
 }
@@ -232,7 +220,7 @@ export function formatAdminPlantDetail (plant) {
   }));
 
   return {
-    ...formatAdminPlantBase(plant),
+    ...formatPlantBase(plant),
     ...formatReferenceFields(plant),
     gardens,
   };
@@ -257,8 +245,11 @@ async function syncPlantPhotos (tx, plantId, photos, copied, removed) {
     parentId: plantId,
     photos,
     missingPhotoMessage: 'Photo does not belong to this plant',
-    assetOptions: { retainUpload: true, onCopyTarget: key => copied.push(key) },
-    onRemoveTarget: key => removed.push(key),
+    assetOptions: {
+      retainUpload: true,
+      onCopyTarget: key => copied.push(key),
+      onRemoveTarget: key => removed.push(key),
+    },
   });
   try {
     await runPhotoHandlers(handlers);
@@ -277,7 +268,7 @@ async function updatePlant (tx, id, body) {
   if (!(data.plantName ?? existing.plantName)?.trim()) {
     throw new ValidationError('plantName', 'Enter a plant name.');
   }
-  // Prisma only touches updatedAt for nonempty updates, including gallery-only saves.
+  // A gallery-only edit has no scalar changes to trigger Prisma's @updatedAt.
   if (!Object.keys(data).length) data.updatedAt = new Date();
   return tx.plant.update({ where: { id }, data });
 }
@@ -297,11 +288,7 @@ export async function savePlant (prisma, log, body, id) {
       return saved;
     }, { timeout: 60000 });
   } catch (error) {
-    if (!callbackCompleted || transactionRolledBack(error)) {
-      await cleanupPhotoObjects(copied, log);
-    } else {
-      log.warn({ err: error, id, copied }, 'Plant commit outcome is uncertain. Retaining photo objects.');
-    }
+    await cleanupFailedPhotoCopies(copied, log, { error, callbackCompleted });
     throw error;
   }
   if (record && body.photos) {
@@ -330,9 +317,9 @@ export function createPlant (prisma, body) {
 /**
  * Pick writable Plant columns from a request body.
  */
-export function plantFieldsFromBody (body = {}) {
+function plantFieldsFromBody (body) {
   const data = {};
-  for (const key of PLANT_BODY_FIELDS) {
+  for (const key of Object.keys(plantColumns)) {
     if (body[key] !== undefined) data[key] = body[key];
   }
   return data;
