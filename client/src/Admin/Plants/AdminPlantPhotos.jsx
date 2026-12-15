@@ -4,23 +4,16 @@ import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react';
 import DropzoneUploader from 'src/Components/DropzoneUploader';
 import { PlantThumbnail } from './PlantPhoto';
 
-export default function AdminPlantPhotos ({ photos, onChange, disabled, error }) {
+export default function AdminPlantPhotos ({ form, disabled }) {
+  const { photos } = form.values;
+
   // Reserve positions at selection time. Uploads may finish in any order.
   function queue (entries) {
-    onChange(current => [...current, ...entries.map(({ id, file }) => ({ localId: id, url: file.preview }))]);
+    form.setFieldValue('photos', current => [...current, ...entries.map(({ id, file }) => ({ localId: id, url: file.preview }))]);
   }
 
   function uploaded ({ id, filename }) {
-    onChange(current => current.map(photo => photo.localId === id ? { ...photo, upload: filename } : photo));
-  }
-
-  function move (index, offset) {
-    onChange(current => {
-      const next = [...current];
-      const [photo] = next.splice(index, 1);
-      next.splice(index + offset, 0, photo);
-      return next;
-    });
+    form.setFieldValue('photos', current => current.map(photo => photo.localId === id ? { ...photo, upload: filename } : photo));
   }
 
   return (
@@ -33,7 +26,6 @@ export default function AdminPlantPhotos ({ photos, onChange, disabled, error })
           disabled={disabled}
           onQueued={queue}
           onUploaded={uploaded}
-          onRemoved={({ id }) => onChange(current => current.filter(photo => photo.localId !== id))}
         >
           {({ statuses, onRemove, onRetry }) => (
             <Stack gap='sm'>
@@ -55,10 +47,22 @@ export default function AdminPlantPhotos ({ photos, onChange, disabled, error })
                         : entry && <Text size='sm' role='status'>{photo.upload ? 'Ready to save' : 'Uploading…'}</Text>}
                     </Stack>
                     <Group gap={4} wrap='nowrap'>
-                      <ActionIcon type='button' variant='subtle' aria-label={`Move photo ${number} up`} disabled={disabled || !index} onClick={() => move(index, -1)}>
+                      <ActionIcon
+                        type='button'
+                        variant='subtle'
+                        aria-label={`Move photo ${number} up`}
+                        disabled={disabled || index === 0}
+                        onClick={() => form.reorderListItem('photos', { from: index, to: index - 1 })}
+                      >
                         <ArrowUp size={18} />
                       </ActionIcon>
-                      <ActionIcon type='button' variant='subtle' aria-label={`Move photo ${number} down`} disabled={disabled || index === photos.length - 1} onClick={() => move(index, 1)}>
+                      <ActionIcon
+                        type='button'
+                        variant='subtle'
+                        aria-label={`Move photo ${number} down`}
+                        disabled={disabled || index === photos.length - 1}
+                        onClick={() => form.reorderListItem('photos', { from: index, to: index + 1 })}
+                      >
                         <ArrowDown size={18} />
                       </ActionIcon>
                       <ActionIcon
@@ -67,7 +71,11 @@ export default function AdminPlantPhotos ({ photos, onChange, disabled, error })
                         color='red'
                         aria-label={`Remove photo ${number}`}
                         disabled={disabled}
-                        onClick={() => entry ? onRemove(entry) : onChange(current => current.filter(item => item.id !== photo.id))}
+                        onClick={() => {
+                          if (entry) onRemove(entry);
+                          form.removeListItem('photos', index);
+                          form.clearFieldError('photos');
+                        }}
                       >
                         <Trash2 size={18} />
                       </ActionIcon>
@@ -79,7 +87,7 @@ export default function AdminPlantPhotos ({ photos, onChange, disabled, error })
             </Stack>
           )}
         </DropzoneUploader>
-        {error && <Text size='sm' c='red' role='alert'>{error}</Text>}
+        {form.errors.photos && <Text size='sm' c='red' role='alert'>{form.errors.photos}</Text>}
       </Stack>
     </Paper>
   );

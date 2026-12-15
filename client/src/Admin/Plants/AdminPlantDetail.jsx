@@ -1,4 +1,4 @@
-import { Link, useLocation, useParams } from 'react-router';
+import { Link, useLocation, useNavigationType, useParams } from 'react-router';
 import { Alert, Anchor, Badge, Box, Button, Container, Flex, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
@@ -42,6 +42,7 @@ function ReferenceField ({ label, value, italic = false, first = false }) {
 function AdminPlantDetail ({ edit = false }) {
   const { id } = useParams();
   const { state: plantListState } = useLocation();
+  const confirmation = useNavigationType() === 'REPLACE' && plantListState?.plantSaved;
   const backToLibrary = {
     pathname: '/admin/plants',
     search: typeof plantListState?.plantListQueryString === 'string' ? plantListState.plantListQueryString : '',
@@ -52,6 +53,7 @@ function AdminPlantDetail ({ edit = false }) {
     queryKey: ['admin-plants', edit ? 'edit' : 'detail', id],
     ...(edit && { gcTime: 0, staleTime: Infinity }),
     enabled: validId,
+    networkMode: 'always',
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await Api.adminPlants.get(id, signal);
@@ -59,10 +61,10 @@ function AdminPlantDetail ({ edit = false }) {
     },
   });
 
-  const unavailable = !validId || [404, 422].includes(query.error?.response?.status);
-  const plant = query.data;
-  if (edit && plant && !unavailable) return <AdminPlantForm key={id} plant={plant} />;
-  const confirmation = plantListState?.plantSaved;
+  const status = query.error?.response?.status;
+  const unavailable = !validId || [404, 422].includes(status);
+  const plant = unavailable || [401, 403].includes(status) ? null : query.data;
+  if (edit && plant) return <AdminPlantForm key={id} plant={plant} />;
   const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';
 
   let body;
@@ -73,7 +75,7 @@ function AdminPlantDetail ({ edit = false }) {
         <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
       </Box>
     );
-  } else if (query.isError && (!plant || query.error?.response?.status === 403)) {
+  } else if (query.isError && !plant) {
     body = (
       <Alert color='red' role='alert' mt='md' radius='md'>
         <Group justify='space-between' gap='sm'>

@@ -123,12 +123,7 @@ export default function AdminPlantForm ({ plant }) {
                 <Textarea label='General care instructions' rows={4} maxLength={10000} {...form.getInputProps('careInstructions')} />
               </Stack>
             </Paper>
-            <AdminPlantPhotos
-              photos={form.values.photos}
-              onChange={update => form.setFieldValue('photos', update)}
-              disabled={save.isPending}
-              error={form.errors.photos}
-            />
+            <AdminPlantPhotos form={form} disabled={save.isPending} />
             {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
             <Group>
               <Button radius='xl' type='submit' loading={save.isPending} disabled={disabled}>{plant ? 'Save changes' : 'Save plant'}</Button>

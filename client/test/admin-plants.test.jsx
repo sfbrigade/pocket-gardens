@@ -342,6 +342,8 @@ it('creates a plant with just a name, prevents duplicate submits, and keeps the 
   await view.user.click(await screen.findByRole('button', { name: 'Cancel' }));
   expect(screen.queryByText('Plant added.')).toBeNull();
   expect(view.path).toBe('/admin/plants/' + SPARSE_ID);
+  await view.navigate(-1);
+  expect(screen.queryByText('Plant added.')).toBeNull();
 });
 
 it('refreshes the library if the user returns before a save completes', async () => {
@@ -360,6 +362,34 @@ it('refreshes the library if the user returns before a save completes', async ()
   await act(async () => pending.resolve({ data: saved }));
   await screen.findByRole('link', { name: 'A' });
   expect(view.path).toBe('/admin/plants');
+});
+
+it('hides cached plant details when access is denied on refresh', async () => {
+  vi.spyOn(Api.adminPlants, 'get')
+    .mockResolvedValueOnce({ data: detail })
+    .mockRejectedValueOnce({ response: { status: 403 } });
+  const { queryClient } = renderPlants('/admin/plants/' + POPPY_ID);
+  await screen.findByText('Alpha Garden');
+  await act(async () => queryClient.invalidateQueries({ queryKey: ['admin-plants'] }));
+  await screen.findByText('Unable to load plant record.');
+  expect(screen.queryByText('Alpha Garden')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Edit plant' })).toBeNull();
+});
+
+it('shows a retry instead of leaving an offline editor loading indefinitely', async () => {
+  vi.spyOn(Api.adminPlants, 'get')
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValue({ data: detail });
+  try {
+    onlineManager.setOnline(false);
+    const { user } = renderPlants(editPath);
+    await screen.findByText('Unable to load plant record.');
+    await act(async () => onlineManager.setOnline(true));
+    await user.click(button('Try again'));
+    await screen.findByDisplayValue('California Poppy');
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
 });
 
 it('reports offline saves immediately and does not submit on reconnect', async () => {
