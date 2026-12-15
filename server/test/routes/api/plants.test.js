@@ -2,8 +2,10 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { StatusCodes } from 'http-status-codes';
 import path from 'path';
+import { randomUUID } from 'node:crypto';
+import s3 from '#lib/s3.js';
 
-import { assetExists, build, upload } from '#test/helper.js';
+import { assetExists, authenticate, build, upload } from '#test/helper.js';
 
 const PLANT_ALPHA_ID = 'a1111111-1111-4111-8111-111111111111';
 const PLANT_BETA_ID = 'a2222222-2222-4222-8222-222222222222';
@@ -79,9 +81,13 @@ test('/api/plants', async (t) => {
     assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
   });
 
+  let headers;
+  t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com', 'test'); });
+
   await t.test('POST / creates a plant', async () => {
     const response = await app.inject({
       method: 'POST',
+      headers,
       url: '/api/plants',
       payload: {
         plantName: 'Rosemary',
@@ -120,7 +126,7 @@ test('/api/plants', async (t) => {
       },
     ];
     for (const payload of invalidPayloads) {
-      const response = await app.inject({ method: 'POST', url: '/api/plants', payload });
+      const response = await app.inject({ method: 'POST', headers, url: '/api/plants', payload });
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
       assert.ok(JSON.parse(response.payload).errors.length);
     }
@@ -129,6 +135,7 @@ test('/api/plants', async (t) => {
   await t.test('PATCH /:id updates locations and other fields', async () => {
     const response = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${PLANT_BETA_ID}`,
       payload: {
         locations: 'Bed A, Bed B',
@@ -149,6 +156,7 @@ test('/api/plants', async (t) => {
   await t.test('PATCH /:id clears nullable fields and rejects invalid bodies', async () => {
     const cleared = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${PLANT_BETA_ID}`,
       payload: { commonName: null, numberPlanted: null },
     });
@@ -165,6 +173,7 @@ test('/api/plants', async (t) => {
     ]) {
       const response = await app.inject({
         method: 'PATCH',
+        headers,
         url: `/api/plants/${PLANT_BETA_ID}`,
         payload,
       });
@@ -178,6 +187,7 @@ test('/api/plants', async (t) => {
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
       method: 'POST',
+      headers,
       url: '/api/plants',
       payload: {
         plantName: 'Photo Plant',
@@ -203,6 +213,7 @@ test('/api/plants', async (t) => {
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${PLANT_ALPHA_ID}`,
       payload: {
         photos: [{ upload: filename }],
@@ -234,6 +245,7 @@ test('/api/plants', async (t) => {
     ]);
     const created = await app.inject({
       method: 'POST',
+      headers,
       url: '/api/plants',
       payload: {
         plantName: 'Gallery Plant',
@@ -245,6 +257,7 @@ test('/api/plants', async (t) => {
 
     const response = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${original.id}`,
       payload: {
         photos: [{ id: original.photos[1].id }, { upload: third }],
@@ -265,6 +278,7 @@ test('/api/plants', async (t) => {
 
     const cleared = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${original.id}`,
       payload: { photos: [] },
     });
@@ -278,6 +292,7 @@ test('/api/plants', async (t) => {
     });
     const response = await app.inject({
       method: 'PATCH',
+      headers,
       url: `/api/plants/${PLANT_BETA_ID}`,
       payload: { plantName: 'Changed', photos: [{ id: photo.id }] },
     });
@@ -288,5 +303,154 @@ test('/api/plants', async (t) => {
     }]);
     const plant = await prisma.plant.findUniqueOrThrow({ where: { id: PLANT_BETA_ID } });
     assert.strictEqual(plant.plantName, 'Lavender');
+  });
+
+  const create = payload => app.inject({ method: 'POST', headers, url: '/api/plants', payload });
+  const patch = (payload, id = PLANT_ALPHA_ID) => app.inject({ method: 'PATCH', headers, url: '/api/plants/' + id, payload });
+
+  await t.test('both writes require an active admin before body validation', async () => {
+    async function denied (headers, status) {
+      for (const [method, url] of [['POST', '/api/plants'], ['PATCH', '/api/plants/' + PLANT_ALPHA_ID]]) {
+        assert.strictEqual((await app.inject({ method, url, headers, payload: {} })).statusCode, status);
+      }
+    }
+    await denied({}, 401);
+    await denied(await authenticate(app, 'regular.user@test.com', 'test'), 403);
+    for (const data of [{ banned: true }, { banned: false, emailVerified: false }]) {
+      await prisma.user.update({ where: { email: 'admin.user@test.com' }, data });
+      await denied(headers, 403);
+    }
+  });
+
+  await t.test('a name alone creates a searchable record without garden or history links', async () => {
+    const response = await create({ plantName: '  Yarrow  ' });
+    assert.strictEqual(response.statusCode, 201);
+    const { id } = response.json();
+    const list = await app.inject({ url: '/api/admin/plants?search=Yarrow', headers });
+    assert.deepStrictEqual(list.json().map(p => [p.id, p.plantName, p.gardenCount]), [[id, 'Yarrow', 0]]);
+    const detail = (await app.inject({ url: '/api/admin/plants/' + id, headers })).json();
+    assert.deepStrictEqual(detail.gardens, []);
+    assert.strictEqual(detail.careInstructions, null);
+    assert.strictEqual(detail.characteristics, null);
+    assert.strictEqual(await prisma.maintenanceRecordPlant.count({ where: { plantId: id } }), 0);
+    const duplicate = await create({ plantName: 'Yarrow' });
+    assert.strictEqual(duplicate.statusCode, 201);
+    assert.notStrictEqual(duplicate.json().id, id);
+  });
+
+  await t.test('reference text round trips through both details and writes, never lists', async () => {
+    const fields = { commonName: 'Milfoil', latinName: 'Achillea', characteristics: 'White flowers\nFernlike foliage', careInstructions: 'Full sun\nWater sparingly' };
+    const created = (await create({ plantName: 'Yarrow', ...fields })).json();
+    const { id } = created;
+    for (const key of Object.keys(fields)) assert.strictEqual(created[key], fields[key]);
+    const updated = (await patch({ characteristics: '  Pink flowers\nFine foliage  ' }, id)).json();
+    assert.strictEqual(updated.characteristics, 'Pink flowers\nFine foliage');
+    assert.strictEqual(updated.careInstructions, fields.careInstructions);
+    assert.deepStrictEqual((await app.inject('/api/plants/' + id)).json(), updated);
+    const detail = (await app.inject({ url: '/api/admin/plants/' + id, headers })).json();
+    assert.strictEqual(detail.characteristics, updated.characteristics);
+    assert.strictEqual(detail.careInstructions, updated.careInstructions);
+    for (const url of ['/api/plants', '/api/admin/plants']) {
+      const row = (await app.inject({ url, headers })).json().find(p => p.id === id);
+      assert.ok(!('characteristics' in row) && !('careInstructions' in row));
+    }
+    const cleared = (await patch({ commonName: null, latinName: null, characteristics: null, careInstructions: null }, id)).json();
+    for (const key of Object.keys(fields)) assert.strictEqual(cleared[key], null);
+  });
+
+  await t.test('validates input, protected fields and the effective name of imported plants', async () => {
+    for (const data of [
+      { plantName: null }, { plantName: '  ' }, { plantName: 'a'.repeat(201) },
+      { commonName: 'x\0y' }, { latinName: ' ' }, { careInstructions: 'x'.repeat(10001) },
+      { characteristics: 'a\0' }, { id: PLANT_ALPHA_ID }, { plots: [] }, { airtableId: 'mine' },
+      { numberPlanted: 2147483648 },
+    ]) {
+      assert.strictEqual((await create({ plantName: 'Rose', ...data })).statusCode, 422);
+      assert.strictEqual((await patch(data)).statusCode, 422);
+    }
+    assert.strictEqual((await patch({ plantName: 'Rose' }, 'invalid')).statusCode, 422);
+    assert.strictEqual((await patch({ plantName: 'Rose' }, randomUUID())).statusCode, 404);
+    for (const plantName of ['  \t', null]) {
+      await prisma.plant.update({ where: { id: PLANT_ALPHA_ID }, data: { plantName } });
+      const invalid = await patch({ photos: [] });
+      assert.strictEqual(invalid.statusCode, 422);
+      assert.deepStrictEqual(invalid.json().errors, [{ path: 'plantName', message: 'Enter a plant name.' }]);
+      assert.strictEqual((await patch({ plantName: ' Poppy ' })).json().plantName, 'Poppy');
+    }
+  });
+
+  await t.test('correcting shared details preserves identity, garden inventory, observations, and recorded care', async () => {
+    const id = PLANT_ALPHA_ID;
+    const gardens = await prisma.plot.findMany({ take: 2 });
+    await prisma.plotPlant.createMany({
+      data: gardens.map(({ id: plotId }, i) => ({
+        plotId, plantId: id, state: i ? 'planned' : 'current', quantity: i + 1, notes: 'By the gate',
+      }))
+    });
+    const snapshot = () => prisma.plant.findUniqueOrThrow({
+      where: { id },
+      include: {
+        plots: { orderBy: { id: 'asc' }, include: { plot: true } },
+        maintenanceRecordPlants: { include: { maintenanceRecord: true } },
+      },
+    });
+    const before = await snapshot();
+    assert.ok(before.maintenanceRecordPlants.length);
+    const count = await prisma.plant.count();
+    const changes = { plantName: 'Golden poppy', commonName: 'Poppy flower', careInstructions: 'Full sun' };
+    assert.strictEqual((await patch(changes)).statusCode, 200);
+    const after = await snapshot();
+    assert.deepStrictEqual(after, { ...before, ...changes, updatedAt: after.updatedAt });
+    assert.strictEqual(await prisma.plant.count(), count);
+  });
+
+  await t.test('photo failures preserve the original gallery and staged uploads for retry', async (t) => {
+    const [first, second, third] = Array.from({ length: 3 }, () => randomUUID() + '.jpg');
+    await upload([first, second, third].map(file => ['640x480.jpg', file]));
+    const plant = (await create({ plantName: 'Original', photos: [{ upload: first }] })).json();
+    const originalKey = 'plant_photos/' + plant.photos[0].id + '/file/' + first;
+    const where = { id: plant.id };
+    const before = await prisma.plant.findUniqueOrThrow({ where });
+    const photos = [{ upload: second }, { upload: third }];
+    const copy = s3.copyObject;
+    const targets = [];
+    const failure = t.mock.method(s3, 'copyObject', async (...args) => {
+      targets.push(args[1]);
+      await copy(...args);
+      if (targets.length === 2) throw Object.assign(new Error('Missing'), { name: 'NoSuchKey' });
+    });
+    const response = await patch({ plantName: 'Changed', photos }, plant.id);
+    assert.strictEqual(response.statusCode, 422);
+    assert.strictEqual(response.json().errors[0].path, 'photos');
+    assert.deepStrictEqual((await app.inject('/api/plants/' + plant.id)).json(), plant);
+    assert.strictEqual(targets.length, 2);
+    for (const key of targets) assert.strictEqual(await assetExists(key), false);
+    for (const key of [originalKey, '_uploads/' + second, '_uploads/' + third]) assert.ok(await assetExists(key));
+    failure.mock.restore();
+    const saved = await patch({ photos }, plant.id);
+    assert.strictEqual(saved.statusCode, 200);
+    assert.ok((await prisma.plant.findUniqueOrThrow({ where })).updatedAt > before.updatedAt);
+    for (const key of [originalKey, '_uploads/' + second, '_uploads/' + third]) assert.strictEqual(await assetExists(key), false);
+    t.mock.method(s3, 'deleteObject', async () => { throw new Error('Storage unavailable'); });
+    const cleared = await patch({ photos: [] }, plant.id);
+    assert.strictEqual(cleared.statusCode, 200);
+    assert.deepStrictEqual(cleared.json().photos, []);
+  });
+
+  await t.test('OpenAPI distinguishes detail and list contracts and documents protected writes', () => {
+    const { paths } = app.swagger();
+    const schema = (route, status = 200) => route.responses[status].content['application/json'].schema;
+    const create = paths['/api/plants/'].post;
+    const detail = paths['/api/plants/{id}'];
+    for (const route of [create, detail.patch]) {
+      for (const code of [401, 403, 422]) assert.ok(route.responses[code]);
+    }
+    assert.deepStrictEqual(create.requestBody.content['application/json'].schema.required, ['plantName']);
+    for (const key of ['characteristics', 'careInstructions']) {
+      for (const item of [schema(create, 201), schema(detail.get), schema(detail.patch), schema(paths['/api/admin/plants/{id}'].get)]) {
+        assert.ok(item.properties[key]);
+      }
+      for (const url of ['/api/plants/', '/api/admin/plants/']) assert.ok(!schema(paths[url].get).items.properties[key]);
+    }
   });
 });

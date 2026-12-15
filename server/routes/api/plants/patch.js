@@ -1,48 +1,28 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import {
-  findPlantById,
-  formatPlant,
-  plantFieldsFromBody,
-  PlantUpdateFieldsSchema,
-  PlantSchema,
-  syncPlantPhotos,
-} from '#models/plant.js';
+import { formatPlantDetail, PlantUpdateFieldsSchema, PlantDetailSchema, savePlant } from '#models/plant.js';
 
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
+    onRequest: fastify.requireAdmin,
     schema: {
-      description: 'Updates a Plant by id.',
+      description: 'Admin only. Send at least one changed field. Keep a nonblank plant name. Omit fields to preserve them, use null to clear optional text or counts. Photos replace the ordered gallery with retained ids and new uploads. Use [] to clear it.',
       params: z.object({
         id: z.string().uuid(),
       }),
       body: PlantUpdateFieldsSchema,
       response: {
-        [StatusCodes.OK]: PlantSchema,
+        [StatusCodes.UNAUTHORIZED]: z.null(),
+        [StatusCodes.FORBIDDEN]: z.null(),
+        [StatusCodes.OK]: PlantDetailSchema,
         [StatusCodes.NOT_FOUND]: z.null(),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async function (request, reply) {
-    const existing = await findPlantById(fastify.prisma, request.params.id);
-    if (!existing) {
-      return reply.code(StatusCodes.NOT_FOUND).send(null);
-    }
-    const data = plantFieldsFromBody(request.body);
-    const { photos } = request.body;
-    const record = await fastify.prisma.$transaction(async (tx) => {
-      if (Object.keys(data).length) {
-        await tx.plant.update({
-          where: { id: existing.id },
-          data,
-        });
-      }
-      if (photos !== undefined) {
-        await syncPlantPhotos(tx, existing.id, photos);
-      }
-      return findPlantById(tx, existing.id);
-    });
-    reply.send(formatPlant(record));
+    const record = await savePlant(fastify.prisma, request.log, request.body, request.params.id);
+    if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
+    return reply.send(formatPlantDetail(record));
   });
 }

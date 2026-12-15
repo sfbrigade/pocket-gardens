@@ -23,6 +23,7 @@ export default async function (fastify, opts) {
       querystring: ListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(AdminPlantSchema),
+        [StatusCodes.UNAUTHORIZED]: z.null(),
         [StatusCodes.FORBIDDEN]: z.null(),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

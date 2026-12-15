@@ -1,33 +1,23 @@
+import { z } from 'zod';
 import { StatusCodes } from 'http-status-codes';
 
-import {
-  createPlant,
-  findPlantById,
-  formatPlant,
-  PlantCreateFieldsSchema,
-  PlantSchema,
-  syncPlantPhotos,
-} from '#models/plant.js';
+import { formatPlantDetail, PlantCreateFieldsSchema, PlantDetailSchema, savePlant } from '#models/plant.js';
 
 export default async function (fastify, opts) {
   fastify.post('/', {
+    onRequest: fastify.requireAdmin,
     schema: {
-      description: 'Creates a new Plant.',
+      description: 'Admin only. Create a library plant with a plant name and optional reference information and uploads.',
       body: PlantCreateFieldsSchema,
       response: {
-        [StatusCodes.CREATED]: PlantSchema,
+        [StatusCodes.UNAUTHORIZED]: z.null(),
+        [StatusCodes.FORBIDDEN]: z.null(),
+        [StatusCodes.CREATED]: PlantDetailSchema,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async function (request, reply) {
-    const { photos } = request.body;
-    const record = await fastify.prisma.$transaction(async (tx) => {
-      const created = await createPlant(tx, request.body);
-      if (photos !== undefined) {
-        await syncPlantPhotos(tx, created.id, photos);
-      }
-      return findPlantById(tx, created.id);
-    });
-    reply.code(StatusCodes.CREATED).send(formatPlant(record));
+    const record = await savePlant(fastify.prisma, request.log, request.body);
+    return reply.code(StatusCodes.CREATED).send(formatPlantDetail(record));
   });
 }
