@@ -1,0 +1,86 @@
+import { ActionIcon, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react';
+
+import DropzoneUploader from 'src/Components/DropzoneUploader';
+import { PlantThumbnail } from './PlantPhoto';
+
+export default function AdminPlantPhotos ({ photos, onChange, disabled, error }) {
+  // Reserve positions at selection time. Uploads may finish in any order.
+  function queue (entries) {
+    onChange(current => [...current, ...entries.map(({ id, file }) => ({ localId: id, url: file.preview }))]);
+  }
+
+  function uploaded ({ id, filename }) {
+    onChange(current => current.map(photo => photo.localId === id ? { ...photo, upload: filename } : photo));
+  }
+
+  function move (index, offset) {
+    onChange(current => {
+      const next = [...current];
+      const [photo] = next.splice(index, 1);
+      next.splice(index + offset, 0, photo);
+      return next;
+    });
+  }
+
+  return (
+    <Paper withBorder radius='lg' p='md'>
+      <Stack gap='xs'>
+        <Title order={2} size='h3'>Photos</Title>
+        <Text size='sm' c='dimmed'>The first photo appears in the library. Choose JPEG, PNG, WebP or GIF files up to 10 MiB each.</Text>
+        <DropzoneUploader
+          multiple
+          disabled={disabled}
+          onQueued={queue}
+          onUploaded={uploaded}
+          onRemoved={({ id }) => onChange(current => current.filter(photo => photo.localId !== id))}
+        >
+          {({ statuses, onRemove, onRetry }) => (
+            <Stack gap='sm'>
+              {photos.map((photo, index) => {
+                const entry = statuses.find(item => item.id === photo.localId);
+                const number = index + 1;
+                return (
+                  <Group key={photo.id || photo.localId} gap='sm' onClick={event => event.stopPropagation()}>
+                    <PlantThumbnail src={photo.url} alt={`Plant photo ${number}`} size={64} />
+                    <Stack gap={4} flex='1 1 110px'>
+                      <Text size='sm' fw={600}>{index === 0 ? 'Library thumbnail' : `Photo ${number}`}</Text>
+                      {entry?.status === 'error'
+                        ? (
+                          <>
+                            <Text role='alert' size='sm' c='red'>Upload failed. Retry or remove this photo before saving.</Text>
+                            <Button type='button' size='compact-sm' variant='light' disabled={disabled} onClick={() => onRetry(entry)}>Retry upload</Button>
+                          </>
+                          )
+                        : entry && <Text size='sm' role='status'>{photo.upload ? 'Ready to save' : 'Uploading…'}</Text>}
+                    </Stack>
+                    <Group gap={4} wrap='nowrap'>
+                      <ActionIcon type='button' variant='subtle' aria-label={`Move photo ${number} up`} disabled={disabled || !index} onClick={() => move(index, -1)}>
+                        <ArrowUp size={18} />
+                      </ActionIcon>
+                      <ActionIcon type='button' variant='subtle' aria-label={`Move photo ${number} down`} disabled={disabled || index === photos.length - 1} onClick={() => move(index, 1)}>
+                        <ArrowDown size={18} />
+                      </ActionIcon>
+                      <ActionIcon
+                        type='button'
+                        variant='subtle'
+                        color='red'
+                        aria-label={`Remove photo ${number}`}
+                        disabled={disabled}
+                        onClick={() => entry ? onRemove(entry) : onChange(current => current.filter(item => item.id !== photo.id))}
+                      >
+                        <Trash2 size={18} />
+                      </ActionIcon>
+                    </Group>
+                  </Group>
+                );
+              })}
+              <Button type='button' variant='light' radius='md' disabled={disabled} leftSection={<Upload size={16} aria-hidden='true' />}>Choose or drop photos</Button>
+            </Stack>
+          )}
+        </DropzoneUploader>
+        {error && <Text size='sm' c='red' role='alert'>{error}</Text>}
+      </Stack>
+    </Paper>
+  );
+}
