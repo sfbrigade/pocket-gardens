@@ -84,7 +84,7 @@ it('finishes logout after the mobile drawer closes while the request is pending'
   expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
 });
 
-it('hides admin navigation and redirects inactive administrators away from /admin/plants', async () => {
+it.each(['/admin/plants', '/admin/plants/new', '/admin/plants/a1111111-1111-4111-8111-111111111111/edit'])('hides admin navigation and redirects inactive administrators away from %s', async (path) => {
   for (const profile of [
     { id: 'unverified-admin', firstName: 'Pending', lastName: 'Admin', email: 'pending@example.com', isAdmin: true, emailVerified: false, banned: false, picture: null },
     { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, picture: null },
@@ -94,7 +94,7 @@ it('hides admin navigation and redirects inactive administrators away from /admi
     const view = render(
       <StaticContextProvider value={{ authContext: { user: profile }, env: {} }}>
         <UnheadProvider head={createHead()}>
-          <MemoryRouter initialEntries={['/admin/plants']}><App /></MemoryRouter>
+          <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
         </UnheadProvider>
       </StaticContextProvider>
     );
