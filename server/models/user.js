@@ -33,24 +33,11 @@ export const UserUpdateSchema = UserAttributesSchema.pick({ firstName: true, las
   picture: z.string().nullable(),
 }).partial().strict();
 
-export function userPictureUrl (user) {
-  return user ? assetUrl('users', user.id, 'picture', user.picture) : null;
+function userRoles (data) {
+  return data.role?.split(',') ?? [];
 }
 
-export function isUserAdmin (user) {
-  return user?.role?.split(',').includes('admin') ?? false;
-}
-
-export function isUserActive (user) {
-  return Boolean(user?.emailVerified && !user?.banned);
-}
-
-export function canUserContribute (user) {
-  return isUserActive(user) && (isUserAdmin(user) || (user?.role?.split(',').includes('user') ?? false));
-}
-
-export function formatUser (data) {
-  if (!data) return null;
+function publicUserFields (data, roles) {
   const { id, firstName, lastName, email, picture, emailVerified, createdAt, updatedAt, banned } = data;
   return {
     id,
@@ -58,8 +45,8 @@ export function formatUser (data) {
     lastName,
     email,
     picture: picture ?? null,
-    pictureUrl: userPictureUrl(data),
-    isAdmin: isUserAdmin(data),
+    pictureUrl: assetUrl('users', id, 'picture', picture),
+    isAdmin: roles.includes('admin'),
     emailVerified: Boolean(emailVerified),
     createdAt,
     updatedAt,
@@ -67,13 +54,19 @@ export function formatUser (data) {
   };
 }
 
+export function formatUser (data) {
+  return data ? publicUserFields(data, userRoles(data)) : null;
+}
+
 export function createRequestUser (data) {
   if (!data) return null;
-  const formatted = formatUser(data);
+  const roles = userRoles(data);
+  const formatted = publicUserFields(data, roles);
+  const isActive = formatted.emailVerified && !formatted.banned;
   return {
     ...formatted,
-    isActive: isUserActive(data),
-    canContribute: canUserContribute(data),
+    isActive,
+    canContribute: isActive && (formatted.isAdmin || roles.includes('user')),
     toJSON () {
       return UserResponseSchema.parse(formatted);
     },

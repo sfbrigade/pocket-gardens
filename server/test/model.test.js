@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { assetKey, assetUrl, replaceAsset } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
-import { inviteFullNameAndEmail, isInviteAccepted, isInviteRevoked, isInviteValid } from '#models/invite.js';
+import { isInviteValid } from '#models/invite.js';
 import { derivePersonDisplayName } from '#models/person.js';
-import { createRequestUser, formatUser, isUserActive, isUserAdmin, userPictureUrl } from '#models/user.js';
+import { createRequestUser, formatUser } from '#models/user.js';
 import { assertPlantsExist } from '#models/plant.js';
 import { PlotPlantsInputSchema } from '#models/plot-plant.js';
 import { MaintenanceRecordCreateSchema, MaintenanceRecordUpdateSchema } from '#models/maintenance-record.js';
@@ -82,26 +82,22 @@ test('request users expose permissions and serialize only validated public field
   assert.equal(createRequestUser({ ...row, emailVerified: false }).isActive, false);
   assert.equal(createRequestUser(null), null);
   assert.equal(formatUser(null), null);
-  assert.equal(isUserActive(null), false);
-  assert.equal(isUserActive({ emailVerified: undefined, banned: false }), false);
-  assert.equal(isUserAdmin(null), false);
-  assert.equal(userPictureUrl(null), null);
-  assert.equal(formatUser({ ...row, picture: undefined }).picture, null);
+  const missingFields = createRequestUser({ ...row, role: undefined, emailVerified: undefined, picture: undefined });
+  assert.equal(missingFields.isActive, false);
+  assert.equal(missingFields.isAdmin, false);
+  assert.equal(missingFields.canContribute, false);
+  assert.equal(missingFields.picture, null);
+  assert.equal(missingFields.pictureUrl, null);
   const legacyUser = createRequestUser({ ...row, firstName: 'A' });
   assert.equal(legacyUser.isActive, true);
   assert.throws(() => legacyUser.toJSON());
 });
 
-test('invite helpers use acceptance and revocation timestamps and format the recipient', () => {
-  const invite = { firstName: 'Alice', lastName: null, email: 'alice@example.com' };
-  assert.equal(inviteFullNameAndEmail(invite), 'Alice <alice@example.com>');
+test('only pending invitations are valid', () => {
+  const invite = { acceptedAt: null, revokedAt: null };
   assert.equal(isInviteValid(invite), true);
-  const accepted = { ...invite, acceptedAt: new Date() };
-  assert.equal(isInviteAccepted(accepted), true);
-  assert.equal(isInviteValid(accepted), false);
-  const revoked = { ...invite, revokedAt: new Date() };
-  assert.equal(isInviteRevoked(revoked), true);
-  assert.equal(isInviteValid(revoked), false);
+  assert.equal(isInviteValid({ ...invite, acceptedAt: new Date() }), false);
+  assert.equal(isInviteValid({ ...invite, revokedAt: new Date() }), false);
   assert.equal(isInviteValid(null), false);
 });
 

@@ -45,6 +45,13 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-reset-token|legacyHashedPassword|legacyPasswordResetToken/);
   });
 
+  await t.test('rejects an unformatted user before embedding it in the page', async () => {
+    const context = { context: {} };
+    const rawUser = { id: user.id, legacyHashedPassword: 'private-password-hash' };
+    await assert.rejects(render({ url: '/', urlData: () => '/', user: rawUser }, {}, context), TypeError);
+    assert.equal(context.context.authContext, undefined);
+  });
+
   const makeReply = () => {
     const redirects = [];
     return {
