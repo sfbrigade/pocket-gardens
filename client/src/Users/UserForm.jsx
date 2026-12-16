@@ -30,6 +30,8 @@ function UserEditor ({ userId, user }) {
   const authContext = useAuthContext();
   const queryClient = useQueryClient();
   const location = useLocation();
+  const editingSelf = userId === authContext.user.id;
+  const pageTitle = editingSelf ? 'My Account' : 'Edit Profile';
 
   const form = useForm({
     mode: 'uncontrolled',
@@ -48,7 +50,7 @@ function UserEditor ({ userId, user }) {
       const currentUser = queryClient.getQueryData(profileKey(authContext.user.id));
       if (currentUser?.id !== authContext.user.id) return;
       queryClient.setQueryData(['users', userId], response);
-      if (userId === authContext.user.id) {
+      if (editingSelf) {
         queryClient.setQueryData(profileKey(userId), response.data);
       }
       form.setValues({ firstName: response.data.firstName, lastName: response.data.lastName, picture: response.data.picture });
@@ -63,16 +65,16 @@ function UserEditor ({ userId, user }) {
   return (
     <>
       <Head>
-        <title>My Account</title>
+        <title>{pageTitle}</title>
       </Head>
       <Container>
-        <Title mb='md'>My Account</Title>
+        <Title mb='md'>{pageTitle}</Title>
         <form onSubmit={form.onSubmit(onSubmitMutation.mutate)}>
           <Fieldset disabled={onSubmitMutation.isPending} legend='Profile'>
             <Stack w={{ base: '100%', xs: 320 }}>
               {location.state?.flash && <Alert>{location.state?.flash}</Alert>}
               {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
-              {success && <Alert>Your account has been updated!</Alert>}
+              {success && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
               <PhotoInput
                 {...form.getInputProps('picture')}
                 key={form.key('picture')}
@@ -96,7 +98,7 @@ function UserEditor ({ userId, user }) {
             </Stack>
           </Fieldset>
         </form>
-        {userId === authContext.user.id && (
+        {editingSelf && (
           <Fieldset legend='Sign-in options' mt='md'>
             <Stack>
               <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
