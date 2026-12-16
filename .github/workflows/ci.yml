@@ -79,6 +79,9 @@ jobs:
       - name: Run ESLint
         run: npm run lint:check
       - name: Run Tests
+        env:
+          # Tests stop their containers explicitly, and GitHub discards the runner after the job.
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
         run: cp server/example.env server/.env && npm test
       - name: Build client
         run: npm run build -w client
