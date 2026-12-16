@@ -3,6 +3,17 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { ValidationError } from '#lib/validation-error.js';
 
+function validationDetail (entry) {
+  const issue = entry?.params?.issue;
+  const instancePath = typeof entry?.instancePath === 'string' ? entry.instancePath.split('/').find(Boolean) : undefined;
+  const field = issue?.path?.[0] ?? instancePath ?? entry?.params?.missingProperty ?? 'body';
+  const message = issue?.message ?? entry?.message;
+  return {
+    path: String(field),
+    message: typeof message === 'string' && message ? message : 'Invalid value',
+  };
+}
+
 export default fp(async (fastify) => {
   fastify.decorate('ValidationErrorSchema', z.object({
     statusCode: z.number(),
@@ -12,20 +23,16 @@ export default fp(async (fastify) => {
     })),
   }));
   fastify.setErrorHandler(function (error, request, reply) {
-    const errors = error instanceof ValidationError
-      ? [{ path: error.path, message: error.message }]
-      : error.validation?.map(({ params: { issue } }) => ({
-        path: issue.path[0] ?? 'body',
-        message: issue.message,
-      }));
-    if (errors) {
-      const statusCode = StatusCodes.UNPROCESSABLE_ENTITY;
-      return reply.code(statusCode).send({ statusCode, errors });
+    let errors;
+    if (error instanceof ValidationError) {
+      errors = [{ path: error.path, message: error.message }];
+    } else if (Array.isArray(error.validation) && error.validation.length) {
+      errors = error.validation.map(validationDetail);
+    } else {
+      // Fastify logs rethrown errors at the appropriate level.
+      throw error;
     }
-    // re-throw error to be handled by Fastify
-    if (process.env.NODE_ENV !== 'production') {
-      console.error(error);
-    }
-    throw error;
+    const statusCode = StatusCodes.UNPROCESSABLE_ENTITY;
+    return reply.code(statusCode).send({ statusCode, errors });
   });
 });

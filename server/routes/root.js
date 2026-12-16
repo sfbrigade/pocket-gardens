@@ -59,7 +59,7 @@ export default async function (fastify, opts = {}) {
             .replace('<div id="root"></div>', `<div id="root">${rendered.html}</div>`)
         );
       } catch (error) {
-        console.error(error);
+        request.log.error(error);
         if (!reply.sent) {
           return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send();
         }

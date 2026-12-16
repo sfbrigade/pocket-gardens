@@ -61,7 +61,6 @@ test('photo upload recovery and immediate cleanup', async (t) => {
   await t.test('storage failures leave staging available for retry', async (t) => {
     const filename = await stage();
     const body = payload([filename]);
-    t.mock.method(console, 'error', () => {});
     const head = t.mock.method(s3, 'headObject', async () => { throw new Error('Storage unavailable'); });
     assert.equal((await create(body)).statusCode, 500);
     head.mock.restore();
@@ -75,7 +74,6 @@ test('photo upload recovery and immediate cleanup', async (t) => {
     const body = payload(files);
     const original = s3.copyObject;
     const targets = [];
-    t.mock.method(console, 'error', () => {});
     const copy = t.mock.method(s3, 'copyObject', async (...args) => {
       targets.push(args[1]);
       await original(...args);
@@ -100,7 +98,6 @@ test('photo upload recovery and immediate cleanup', async (t) => {
     await s3.copyObject(`${process.env.AWS_S3_BUCKET}/_uploads/${filename}`, unrelated);
     const original = s3.copyObject;
     let orphan;
-    t.mock.method(console, 'error', () => {});
     const copy = t.mock.method(s3, 'copyObject', async (...args) => {
       orphan = args[1];
       await original(...args);
