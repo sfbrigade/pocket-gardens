@@ -7,7 +7,7 @@ import { PlantThumbnail } from './PlantPhoto';
 export default function AdminPlantPhotos ({ form, disabled }) {
   const { photos } = form.values;
 
-  // Reserve positions at selection time. Uploads may finish in any order.
+  // Append placeholders on selection so concurrent uploads keep the user's chosen order.
   function queue (entries) {
     form.setFieldValue('photos', current => [...current, ...entries.map(({ id, file }) => ({ localId: id, url: file.preview }))]);
   }

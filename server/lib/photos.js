@@ -9,8 +9,8 @@ export async function cleanupPhotoObjects (keys, log) {
   }
 }
 
-// A failed callback, a write conflict, or an expired commit confirms rollback.
-// Other commit errors can leave live records pointing at the new copies.
+// Only delete copied objects when rollback is confirmed; ambiguous commit errors
+// can still leave committed records pointing at those copies.
 export async function cleanupFailedPhotoCopies (copied, log, { error, callbackCompleted }) {
   const expired = error.code === 'P2028' && error.meta?.operation === 'commit' && Number.isFinite(error.meta?.timeout);
   if (!callbackCompleted || error.code === 'P2034' || expired) {

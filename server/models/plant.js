@@ -93,7 +93,8 @@ export const PlantUpdateFieldsSchema = z.strictObject({
   path: ['body'],
 });
 
-// Inline creation in garden and maintenance submissions has its own names-only contract.
+// Keep inline plant creation separate so garden and maintenance submissions
+// preserve their existing names-only contract.
 const inlineName = z.string().trim().min(1);
 const NewPlantSchema = z.strictObject({
   plantName: inlineName,

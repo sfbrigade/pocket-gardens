@@ -65,8 +65,8 @@ export default function AdminPlantForm ({ plant }) {
 
   function submit () {
     if (disabled) return;
-    // Per-call callbacks only run while this editor is mounted. A late save
-    // must not restore private garden data after the user has signed out.
+    // Keep cache seeding and navigation scoped to this mount so a save finishing
+    // after sign-out or navigation cannot write private garden data back into cache.
     save.mutate(payload, {
       onError: error => form.setErrors(plantSaveErrors(error)),
       onSuccess: ({ data }) => {
