@@ -70,19 +70,8 @@ export default function AdminPlantForm ({ plant }) {
     save.mutate(payload, {
       onError: error => form.setErrors(plantSaveErrors(error)),
       onSuccess: ({ data }) => {
-        const { id, createdAt, plantName, commonName, latinName, characteristics, careInstructions, photos } = data;
-        client.setQueryData(['admin-plants', 'detail', id], {
-          id,
-          createdAt,
-          plantName,
-          commonName,
-          latinName,
-          characteristics,
-          careInstructions,
-          photos,
-          gardens: plant?.gardens ?? [],
-        });
-        navigate('/admin/plants/' + id, {
+        client.setQueryData(['admin-plants', 'detail', data.id], data);
+        navigate('/admin/plants/' + data.id, {
           replace: true,
           state: { plantListQueryString, plantSaved: plant ? 'updated' : 'added' },
         });

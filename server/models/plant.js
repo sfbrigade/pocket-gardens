@@ -20,7 +20,6 @@ function plantText (limit, message = 'Enter text or clear this field.') {
 const plantName = plantText(200, 'Enter a plant name.');
 const otherName = plantText(200);
 const referenceText = plantText(10000);
-const numberPlanted = z.number().int().nonnegative().max(2147483647);
 
 export const PlantPhotoSchema = z.strictObject({
   id: z.string().uuid(),
@@ -70,23 +69,19 @@ const plantColumns = {
   commonName: otherName.optional(),
   characteristics: referenceText.optional(),
   careInstructions: referenceText.optional(),
-  locations: referenceText.optional(),
-  numberPlanted: numberPlanted.optional(),
 };
 
-export const PlantCreateFieldsSchema = z.strictObject({
+export const AdminPlantCreateSchema = z.strictObject({
   ...plantColumns,
   photos: uniquePhotos(NewPhotoSchema).optional(),
 });
 
-export const PlantUpdateFieldsSchema = z.strictObject({
+export const AdminPlantUpdateSchema = z.strictObject({
   plantName: plantName.optional(),
   latinName: otherName.nullish(),
   commonName: otherName.nullish(),
   characteristics: referenceText.nullish(),
   careInstructions: referenceText.nullish(),
-  locations: referenceText.nullish(),
-  numberPlanted: numberPlanted.nullish(),
   photos: uniquePhotos(z.union([ExistingPhotoSchema, NewPhotoSchema])).optional(),
 }).refine((body) => Object.keys(body).length > 0, {
   message: 'At least one field is required',
@@ -285,7 +280,7 @@ export async function savePlant (prisma, log, body, id) {
       const plant = id ? await updatePlant(tx, id, body) : await createPlant(tx, body);
       if (!plant) return null;
       if (body.photos !== undefined) await syncPlantPhotos(tx, plant.id, body.photos, copied, removed);
-      const saved = await findPlantById(tx, plant.id);
+      const saved = await findPlantById(tx, plant.id, ADMIN_PLANT_DETAIL_INCLUDE);
       callbackCompleted = true;
       return saved;
     }, { timeout: 60000 });

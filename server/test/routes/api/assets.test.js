@@ -92,7 +92,7 @@ test('/api/assets', async (t) => {
     const garden = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Review fixture', Photos: [bad.filename] } });
     assert.equal(garden.statusCode, 422);
     assert.equal(garden.json().errors[0].path, 'Photos');
-    const plant = await app.inject({ method: 'POST', url: '/api/plants', headers: admin, payload: { plantName: 'Bad photo', photos: [{ upload: bad.filename }] } });
+    const plant = await app.inject({ method: 'POST', url: '/api/admin/plants', headers: admin, payload: { plantName: 'Bad photo', photos: [{ upload: bad.filename }] } });
     assert.equal(plant.statusCode, 422);
     assert.equal(plant.json().errors[0].path, 'photos');
   });
