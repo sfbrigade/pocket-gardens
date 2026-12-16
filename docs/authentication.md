@@ -31,10 +31,10 @@ Pocket Gardens uses [Better Auth](https://better-auth.com/) `1.7.25` under
 
 ## Sessions and access
 
-Better Auth stores roles in `User.role`. The public `isAdmin` boolean indicates
-whether those roles include `admin`. Better Auth manages bans through `User.banned`,
-`banReason` and `banExpires`, optional credentials through `Account.password`, and
-magic links and password recovery through `Verification`.
+Better Auth stores roles in `User.role`. The API profile derives its `isAdmin`
+boolean from whether those roles include `admin`. Better Auth manages bans
+through `User.banned`, `banReason` and `banExpires`, optional credentials through
+`Account.password`, and magic links and password recovery through `Verification`.
 
 The official React client owns session observation through `useSession`. Sessions
 use cookies; `/api/users/me` supplies the application profile. SSR hydrates public
