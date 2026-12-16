@@ -34,11 +34,12 @@ export default async function (fastify, opts) {
     onRequest: async (request, reply) => {
       if (!allowsAnonymousPlotCreation()) return fastify.requireContributor(request, reply);
     },
+    preHandler: async (request, reply) => {
+      if (request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
+        return fastify.requireAdmin(request, reply);
+      }
+    },
   }, async function (request, reply) {
-    if (request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
-      await fastify.requireAdmin(request, reply);
-      if (reply.sent) return;
-    }
     const fields = plotFieldsFromBody(request.body);
     const createdById = request.user?.canContribute ? request.user.id : null;
     fields.mapCoordinates = `${fields.latitude}, ${fields.longitude}`;

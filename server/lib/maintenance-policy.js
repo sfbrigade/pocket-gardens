@@ -18,6 +18,11 @@ export function canManageMaintenance (user, env = process.env) {
   return allowsAnonymousMaintenance(env) || !!(user?.isActive && user?.isAdmin);
 }
 
+// Development can bypass the manager hook, but only active admins receive attribution.
+export function maintenanceActorId (user) {
+  return user?.isActive && user.isAdmin ? user.id : null;
+}
+
 export function requireMaintenanceCreator (fastify) {
   return async (request, reply) => {
     if (!allowsAnonymousMaintenance()) return fastify.requireContributor(request, reply);

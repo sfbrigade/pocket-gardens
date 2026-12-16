@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { activities, maintenanceActorId, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -55,7 +55,7 @@ export default async function (fastify) {
               editedAt: new Date(),
               lastMutationId: body.mutationId,
               lastMutationFingerprint: fingerprint,
-              lastChangedById: request.user?.isActive && request.user.isAdmin ? request.user.id : null,
+              lastChangedById: maintenanceActorId(request.user),
             },
           });
           if (!updated.count) throw conflict();

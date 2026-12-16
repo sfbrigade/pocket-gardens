@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { maintenanceActorId, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
@@ -25,7 +25,7 @@ export default async function (fastify) {
     try {
       changed = await fastify.prisma.maintenanceRecord.updateMany({
         where: { id, version: request.body.version, deletedAt: null },
-        data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: request.user?.isActive && request.user.isAdmin ? request.user.id : null },
+        data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: maintenanceActorId(request.user) },
       });
     } catch (error) {
       writeError = error;
