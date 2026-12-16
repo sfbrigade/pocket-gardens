@@ -12,7 +12,7 @@ export default async function (fastify) {
         ...offsetPaginationFields({ defaultPageSize: 10 }),
       }),
       response: {
-        [StatusCodes.OK]: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string(), email: z.string() })),
+        [StatusCodes.OK]: z.array(z.strictObject({ id: z.uuid(), displayName: z.string(), email: z.string() })),
         [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
         [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,

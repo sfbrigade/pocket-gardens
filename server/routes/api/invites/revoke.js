@@ -9,7 +9,7 @@ export default async function (fastify, opts) {
       schema: {
         description: 'Revokes an Invite by id',
         params: z.object({
-          id: z.string().uuid()
+          id: z.uuid()
         }),
         response: {
           [StatusCodes.OK]: InviteResponseSchema,

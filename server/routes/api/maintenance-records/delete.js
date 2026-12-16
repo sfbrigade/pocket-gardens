@@ -7,7 +7,7 @@ export default async function (fastify) {
     onRequest: requireMaintenanceManager(fastify),
     schema: {
       description: 'Withdraws an update while retaining its data and attached photos.',
-      params: z.object({ id: z.string().uuid() }),
+      params: z.object({ id: z.uuid() }),
       body: z.strictObject({ version: z.number().int().positive() }),
       response: {
         [StatusCodes.NO_CONTENT]: { description: 'No content' },

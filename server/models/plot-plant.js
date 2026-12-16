@@ -10,7 +10,7 @@ const PlotPlantInputSchema = plantEntrySchema({
 export const PlotPlantsInputSchema = distinctPlantEntries(PlotPlantInputSchema, 'This plant is already in the plot');
 
 export const PlotPlantSchema = z.strictObject({
-  plantId: z.string().uuid(),
+  plantId: z.uuid(),
   plantName: z.string().nullable(),
   commonName: z.string().nullable(),
   latinName: z.string().nullable(),

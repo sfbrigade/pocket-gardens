@@ -18,7 +18,7 @@ export default async function (fastify) {
     onRequest: requireMaintenanceManager(fastify),
     schema: {
       description: 'Corrects a visit with optimistic concurrency and recoverable photo removal.',
-      params: z.object({ id: z.string().uuid() }),
+      params: z.object({ id: z.uuid() }),
       body: MaintenanceRecordUpdateSchema,
       response: {
         [StatusCodes.OK]: MaintenanceRecordSchema.extend({ cleanupPending: z.boolean() }),

@@ -27,7 +27,7 @@ export default async function (fastify, opts) {
         [StatusCodes.OK]: PlotDetailSchema,
         [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
         [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
-        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.string().uuid() }),
+        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },

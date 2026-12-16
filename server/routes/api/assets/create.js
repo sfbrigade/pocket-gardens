@@ -26,7 +26,7 @@ export default async function (fastify, opts) {
           [StatusCodes.OK]: z.object({
             filename: z.string(),
             url: z.string(),
-            headers: z.object({}).catchall(z.string()),
+            headers: z.record(z.string(), z.string()),
           }),
         },
       }

@@ -23,24 +23,24 @@ const ObservationsSchema = distinctOptions(z.enum(observations)).refine(
 const PlantInputSchema = plantEntrySchema({ quantity: PlantQuantitySchema.optional() });
 
 const ExistingPlantRowSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   quantity: PlantQuantitySchema.nullable().optional(),
 });
 
 export const MaintenanceRecordPhotoSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   url: z.string(),
 });
 
 export const MaintenanceRecordPlantSchema = z.strictObject({
-  id: z.string().uuid(),
-  plantId: z.string().uuid(),
+  id: z.uuid(),
+  plantId: z.uuid(),
   name: z.string().nullable(),
   quantity: z.number().int().nullable(),
 });
 
 export const MaintenanceRecordSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
   version: z.number().int(),
@@ -50,10 +50,10 @@ export const MaintenanceRecordSchema = z.strictObject({
   notes: z.string().nullable(),
   planting: z.string().nullable(),
   estNextVisit: DateSchema.nullable(),
-  plotId: z.string().uuid().nullable(),
+  plotId: z.uuid().nullable(),
   plotName: z.string().nullable(),
   plotStreetAddress: z.string().nullable(),
-  volunteerId: z.string().uuid().nullable(),
+  volunteerId: z.uuid().nullable(),
   plants: z.array(MaintenanceRecordPlantSchema),
   photos: z.array(MaintenanceRecordPhotoSchema),
   createdAt: z.iso.datetime(),
@@ -61,7 +61,7 @@ export const MaintenanceRecordSchema = z.strictObject({
 });
 
 export const MaintenanceRecordCreateSchema = z.strictObject({
-  submissionId: z.string().uuid(),
+  submissionId: z.uuid(),
   date: DateSchema.refine((value) => value <= today(), 'Choose a date no later than today'),
   activity: distinctOptions(z.enum(activities)).default([]),
   observations: ObservationsSchema.default([]),
@@ -81,7 +81,7 @@ export function hasMaintenanceContent (body) {
 
 export const MaintenanceRecordUpdateSchema = z.strictObject({
   version: z.number().int().positive(),
-  mutationId: z.string().uuid(),
+  mutationId: z.uuid(),
   date: DateSchema.refine((value) => value <= today(), 'Choose a date no later than today').optional(),
   activity: distinctOptions(z.string().trim().min(1)).optional(),
   observations: ObservationsSchema.optional(),
@@ -96,8 +96,8 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 
 export const MaintenanceRecordListQuerySchema = z.strictObject({
   ...offsetPaginationFields(),
-  plotId: z.union([z.string().uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
-  volunteerId: z.string().uuid().optional(),
+  plotId: z.union([z.uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
+  volunteerId: z.uuid().optional(),
   from: DateSchema.optional(),
   to: DateSchema.optional(),
 }).refine(({ from, to }) => !from || !to || from <= to, {

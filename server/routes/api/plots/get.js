@@ -11,7 +11,7 @@ export default async function (fastify, opts) {
   fastify.get('/submissions/:submissionId', {
     schema: {
       description: 'Returns a previously saved plot to the submitting account.',
-      params: z.object({ submissionId: z.string().uuid() }),
+      params: z.object({ submissionId: z.uuid() }),
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
         [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },

@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Returns a staff Plant Library record by id, including derived garden links.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       response: {
         [StatusCodes.OK]: AdminPlantDetailSchema,

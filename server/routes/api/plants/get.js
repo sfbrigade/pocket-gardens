@@ -8,7 +8,7 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Returns a plant with its characteristics, general care instructions and ordered photos.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       response: {
         [StatusCodes.OK]: PlantDetailSchema,

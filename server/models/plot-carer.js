@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ValidationError } from '#lib/validation-error.js';
 
-export const CarerUserIdsSchema = z.array(z.string().uuid()).refine((ids) => new Set(ids).size === ids.length, {
+export const CarerUserIdsSchema = z.array(z.uuid()).refine((ids) => new Set(ids).size === ids.length, {
   message: 'This person is already selected',
 });
 

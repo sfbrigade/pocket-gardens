@@ -11,7 +11,7 @@ export default async function (fastify, opts) {
   fastify.get('/:id', {
     schema: {
       description: 'Returns a maintenance record by id.',
-      params: z.strictObject({ id: z.string().uuid() }),
+      params: z.strictObject({ id: z.uuid() }),
       response: {
         [StatusCodes.OK]: MaintenanceRecordSchema,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },

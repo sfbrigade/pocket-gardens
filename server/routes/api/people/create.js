@@ -35,12 +35,12 @@ export default async function (fastify) {
 
       return tx.person.create({
         data: {
-          firstName: firstName.replace(/\s+/g, ' '),
-          lastName: lastName?.replace(/\s+/g, ' ') || null,
-          email: email || null,
-          phone: phone || null,
+          firstName,
+          lastName,
+          email,
+          phone,
           homeZipId,
-          participationAreas: participationAreas || null,
+          participationAreas,
         },
       });
     });
@@ -53,7 +53,7 @@ export default async function (fastify) {
       phone: person.phone,
       hasAccount: false,
       hasPendingInvite: false,
-      homeZipCode: homeZipCode || null,
+      homeZipCode,
       participationAreas: person.participationAreas,
       account: null,
       pendingInvite: null,

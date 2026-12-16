@@ -14,7 +14,7 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Admin only. Send at least one changed field. Keep a nonblank plant name. Omit fields to preserve them, use null to clear optional text. Photos replace the ordered gallery with retained ids and new uploads. Use [] to clear it.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       body: AdminPlantUpdateSchema,
       response: {

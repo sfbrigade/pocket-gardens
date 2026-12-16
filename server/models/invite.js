@@ -14,25 +14,25 @@ export const InviteAttributesSchema = z.object({
     .min(1)
     .max(100)
     .optional(),
-  email: z.string().email('Please enter a valid email address.'),
+  email: z.email('Please enter a valid email address.'),
   message: z.string().optional(),
   intendedRole: z.enum(['user', 'admin']).default('user'),
-  personId: z.string().uuid().optional(),
+  personId: z.uuid().optional(),
 });
 
 export const InviteResponseSchema = InviteAttributesSchema.extend({
   lastName: InviteAttributesSchema.shape.lastName.nullable(),
   message: InviteAttributesSchema.shape.message.nullable(),
-  personId: z.string().uuid().nullable(),
+  personId: z.uuid().nullable(),
   intendedRole: z.enum(['user', 'admin']),
-  id: z.string().uuid(),
+  id: z.uuid(),
   updatedAt: z.coerce.date(),
   createdAt: z.coerce.date(),
-  createdById: z.string().uuid(),
+  createdById: z.uuid(),
   acceptedAt: z.coerce.date().nullable(),
-  acceptedById: z.string().uuid().nullable(),
+  acceptedById: z.uuid().nullable(),
   revokedAt: z.coerce.date().nullable(),
-  revokedById: z.string().uuid().nullable(),
+  revokedById: z.uuid().nullable(),
 });
 
 export const InvitePublicResponseSchema = InviteResponseSchema.omit({ intendedRole: true });
