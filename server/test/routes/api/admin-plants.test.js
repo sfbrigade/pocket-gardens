@@ -453,6 +453,11 @@ test('/api/admin/plants', async (t) => {
 
     const saved = await patch({ photos }, plant.id);
     assert.equal(saved.statusCode, StatusCodes.OK);
+    const photoUrl = saved.json().photos[0].url;
+    const redirect = await app.inject(photoUrl);
+    assert.equal(redirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
+    assert.equal(redirect.headers['cache-control'], 'private, no-store');
+    assert.equal((await app.inject(photoUrl.replace(second, third))).statusCode, StatusCodes.NOT_FOUND);
     assert.ok((await prisma.plant.findUniqueOrThrow({ where })).updatedAt > before.updatedAt);
     for (const key of [originalKey, `_uploads/${second}`, `_uploads/${third}`]) assert.equal(await assetExists(key), false);
 
@@ -460,6 +465,7 @@ test('/api/admin/plants', async (t) => {
     const cleared = await patch({ photos: [] }, plant.id);
     assert.equal(cleared.statusCode, StatusCodes.OK);
     assert.deepEqual(cleared.json().photos, []);
+    assert.equal((await app.inject(photoUrl)).statusCode, StatusCodes.NOT_FOUND);
   });
 
   await t.test('retains gallery objects until commit and preserves copies when the outcome is uncertain', async (t) => {
