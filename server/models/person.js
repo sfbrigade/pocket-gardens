@@ -19,11 +19,15 @@ export const PersonCreateSchema = z.strictObject({
 });
 
 export const PersonUpdateSchema = z.strictObject({
+  firstName: z.string().trim().min(1, 'Enter a first name.').max(100).optional(),
+  lastName: z.string().trim().max(100).nullable().optional(),
   email: z.string().trim().toLowerCase().pipe(z.email()).nullable().optional(),
   phone: z.string().trim().max(30).refine(
-    (value) => /^\+?[\d().\s-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, '')),
+    value => /^\+?[\d().\s-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, '')),
     'Enter a valid phone number.'
   ).nullable().optional(),
+  homeZipCode: z.string().trim().regex(/^(?:\d{5})?$/, 'Enter a 5-digit ZIP code.').nullable().optional(),
+  participationAreas: z.string().trim().max(255).nullable().optional(),
 }).refine((body) => Object.keys(body).length > 0, {
   message: 'At least one field is required',
   path: ['body'],
@@ -141,4 +145,22 @@ export function findPersonById (prisma, id) {
     where: { id },
     include: PERSON_DETAIL_INCLUDE,
   });
+}
+
+export async function findOrCreateHomeZipId (prisma, homeZipCode) {
+  if (!homeZipCode) return null;
+
+  const zipLookup = {
+    where: { code: homeZipCode },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: { id: true },
+  };
+
+  let zip = await prisma.zipCode.findFirst(zipLookup);
+  if (!zip) {
+    await prisma.zipCode.createMany({ data: { code: homeZipCode }, skipDuplicates: true });
+    zip = await prisma.zipCode.findFirstOrThrow(zipLookup);
+  }
+
+  return zip.id;
 }

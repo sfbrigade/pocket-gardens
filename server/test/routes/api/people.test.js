@@ -16,6 +16,7 @@ test('/api/people', async (t) => {
       homeZipCode: '02108',
       participationAreas: '  Mission and Bernal Heights  ',
     });
+
     assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
     const person = response.json();
     assert.deepEqual(person, {
@@ -79,14 +80,17 @@ test('/api/people', async (t) => {
     const create = (firstName, homeZipCode) => app.inject().post('/api/people').headers(adminHeaders).payload({
       firstName, email: 'alex@example.com', phone: '+1 (415) 555-0111', homeZipCode,
     });
+
     const [imported, appZipOne, appZipTwo] = await Promise.all([
       create('Alex', '94110'), create('Ren', '02108'), create('Jo', '02108'),
     ]);
+
     for (const response of [imported, appZipOne, appZipTwo]) {
       assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
       assert.equal(response.json().email, 'alex@example.com');
       assert.equal(response.json().phone, '+1 (415) 555-0111');
     }
+
     const saved = await app.prisma.person.findUnique({ where: { id: imported.json().id } });
     assert.equal(saved.airtableId, null);
     assert.equal(saved.userId, null);
@@ -227,34 +231,122 @@ test('/api/people', async (t) => {
   });
 
   await t.test('PATCH /:id', async (t) => {
-    await t.test('updates email and phone in Person record', async (t) => {
+    await t.test('updates Person information', async (t) => {
       const person = await app.prisma.person.findFirst({
         where: { firstName: 'Alice', lastName: 'Smith' },
       });
 
       const response = await app.inject().patch(`/api/people/${person.id}`).payload({
-        email: 'updated@example.com',
+        firstName: '  Mary   Jane  ',
+        lastName: '  De   Leon  ',
+        email: ' UPDATED@example.com ',
         phone: '555-222-2222',
+        homeZipCode: ' 02108 ',
+        participationAreas: '  Mission and Bernal Heights  ',
       }).headers(adminHeaders);
 
       assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
 
       const data = JSON.parse(response.payload);
+
       assert.deepStrictEqual(data.id, person.id);
+      assert.deepStrictEqual(data.firstName, 'Mary Jane');
+      assert.deepStrictEqual(data.lastName, 'De Leon');
       assert.deepStrictEqual(data.email, 'updated@example.com');
       assert.deepStrictEqual(data.phone, '555-222-2222');
+      assert.deepStrictEqual(data.homeZipCode, '02108');
+      assert.deepStrictEqual(data.participationAreas, 'Mission and Bernal Heights');
+      assert.deepStrictEqual(data.hasAccount, false);
+
+      const detail = await app.inject().get(`/api/people/${person.id}`).headers(adminHeaders);
+
+      assert.deepStrictEqual(detail.statusCode, StatusCodes.OK);
+      assert.deepStrictEqual(detail.json(), data);
+    });
+
+    await t.test('reuses existing ZIP code when updating a Person', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      const zipCode = await app.prisma.zipCode.create({
+        data: {
+          airtableId: 'recTestHomeZip',
+          code: '94110',
+        },
+      });
+
+      const response = await app.inject().patch(`/api/people/${person.id}`).payload({
+        homeZipCode: '94110',
+      }).headers(adminHeaders);
+
+      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
 
       const updated = await app.prisma.person.findUnique({
         where: { id: person.id },
       });
 
-      assert.deepStrictEqual(updated.email, 'updated@example.com');
-      assert.deepStrictEqual(updated.phone, '555-222-2222');
+      assert.deepStrictEqual(updated.homeZipId, zipCode.id);
+      assert.deepStrictEqual(await app.prisma.zipCode.count({
+        where: { code: '94110' },
+      }), 1);
+    });
+
+    await t.test('deduplicates simultaneous ZIP code updates', async (t) => {
+      const alice = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      const alex = await app.prisma.person.findFirst({
+        where: { firstName: 'Alex', lastName: 'Gardener' },
+      });
+
+      const [aliceResponse, alexResponse] = await Promise.all([
+        app.inject().patch(`/api/people/${alice.id}`).payload({
+          homeZipCode: '02108',
+        }).headers(adminHeaders),
+        app.inject().patch(`/api/people/${alex.id}`).payload({
+          homeZipCode: '02108',
+        }).headers(adminHeaders),
+      ]);
+
+      assert.deepStrictEqual(aliceResponse.statusCode, StatusCodes.OK);
+      assert.deepStrictEqual(alexResponse.statusCode, StatusCodes.OK);
+
+      const updatedAlice = await app.prisma.person.findUnique({
+        where: { id: alice.id },
+      });
+
+      const updatedAlex = await app.prisma.person.findUnique({
+        where: { id: alex.id },
+      });
+
+      assert.ok(updatedAlice.homeZipId);
+      assert.deepStrictEqual(updatedAlice.homeZipId, updatedAlex.homeZipId);
+
+      assert.deepStrictEqual(await app.prisma.zipCode.count({
+        where: { code: '02108', airtableId: null },
+      }), 1);
     });
 
     await t.test('preserves fields omitted from the request', async (t) => {
       const person = await app.prisma.person.findFirst({
         where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      const zipCode = await app.prisma.zipCode.create({
+        data: {
+          airtableId: 'recTestHomeZip',
+          code: '94110',
+        },
+      });
+
+      await app.prisma.person.update({
+        where: { id: person.id },
+        data: {
+          homeZipId: zipCode.id,
+          participationAreas: 'Mission',
+        },
       });
 
       const response = await app.inject().patch(`/api/people/${person.id}`).payload({
@@ -267,33 +359,232 @@ test('/api/people', async (t) => {
         where: { id: person.id },
       });
 
-      assert.deepStrictEqual(updated.email, 'new@example.com');
-      assert.deepStrictEqual(updated.phone, person.phone);
       assert.deepStrictEqual(updated.firstName, person.firstName);
       assert.deepStrictEqual(updated.lastName, person.lastName);
+      assert.deepStrictEqual(updated.email, 'new@example.com');
+      assert.deepStrictEqual(updated.phone, person.phone);
+      assert.deepStrictEqual(updated.homeZipId, zipCode.id);
+      assert.deepStrictEqual(updated.participationAreas, 'Mission');
     });
 
-    await t.test('allows email and phone to be cleared', async (t) => {
+    await t.test('allows optional Person information to be cleared', async (t) => {
       const person = await app.prisma.person.findFirst({
         where: { firstName: 'Alice', lastName: 'Smith' },
       });
 
+      const zipCode = await app.prisma.zipCode.create({
+        data: {
+          airtableId: 'recTestHomeZip',
+          code: '94110',
+        },
+      });
+
+      for (const value of [null, '', '   ']) {
+        await app.prisma.person.update({
+          where: { id: person.id },
+          data: {
+            lastName: 'Smith',
+            homeZipId: zipCode.id,
+            participationAreas: 'Mission',
+          },
+        });
+
+        const response = await app.inject().patch(`/api/people/${person.id}`).payload({
+          lastName: value,
+          homeZipCode: value,
+          participationAreas: value,
+        }).headers(adminHeaders);
+
+        assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+
+        const data = JSON.parse(response.payload);
+
+        assert.deepStrictEqual(data.lastName, null);
+        assert.deepStrictEqual(data.homeZipCode, null);
+        assert.deepStrictEqual(data.participationAreas, null);
+
+        const updated = await app.prisma.person.findUnique({
+          where: { id: person.id },
+        });
+
+        assert.deepStrictEqual(updated.lastName, null);
+        assert.deepStrictEqual(updated.homeZipId, null);
+        assert.deepStrictEqual(updated.participationAreas, null);
+      }
+
+      const existingZip = await app.prisma.zipCode.findUnique({
+        where: { id: zipCode.id },
+      });
+
+      assert.deepStrictEqual(existingZip, zipCode);
+    });
+
+    await t.test('allows contact information to change when one contact method remains', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      for (const [existing, fields] of [
+        [
+          { email: 'alice@example.com', phone: '4155550100' },
+          { email: null },
+        ],
+        [
+          { email: 'alice@example.com', phone: '4155550100' },
+          { phone: null },
+        ],
+        [
+          { email: 'alice@example.com', phone: null },
+          { email: null, phone: '4155550100' },
+        ],
+      ]) {
+        await app.prisma.person.update({
+          where: { id: person.id },
+          data: existing,
+        });
+
+        const response = await app.inject().patch(`/api/people/${person.id}`).payload(fields).headers(adminHeaders);
+
+        assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+
+        const updated = await app.prisma.person.findUnique({
+          where: { id: person.id },
+        });
+
+        const expected = { ...existing, ...fields };
+
+        assert.deepStrictEqual(updated.email, expected.email);
+        assert.deepStrictEqual(updated.phone, expected.phone);
+      }
+    });
+
+    await t.test('returns 422 when required first name is missing', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      await app.prisma.person.update({
+        where: { id: person.id },
+        data: { firstName: null },
+      });
+
       const response = await app.inject().patch(`/api/people/${person.id}`).payload({
-        email: null,
-        phone: null,
+        email: 'updated@example.com',
       }).headers(adminHeaders);
 
-      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
-
-      const data = JSON.parse(response.payload);
-      assert.deepStrictEqual(data.email, null);
-      assert.deepStrictEqual(data.phone, null);
+      assert.deepStrictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.ok(response.json().errors.some(error => error.path === 'firstName'));
 
       const updated = await app.prisma.person.findUnique({
         where: { id: person.id },
       });
 
-      assert.deepStrictEqual(updated.email, null);
+      assert.deepStrictEqual(updated.firstName, null);
+      assert.deepStrictEqual(updated.email, person.email);
+    });
+
+    await t.test('returns 422 when all contact information is removed', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      for (const [existing, fields] of [
+        [
+          { email: 'alice@example.com', phone: '4155550100' },
+          { email: null, phone: null },
+        ],
+        [
+          { email: 'alice@example.com', phone: null },
+          { email: null },
+        ],
+        [
+          { email: null, phone: '4155550100' },
+          { phone: null },
+        ],
+      ]) {
+        await app.prisma.person.update({
+          where: { id: person.id },
+          data: existing,
+        });
+
+        const response = await app.inject().patch(`/api/people/${person.id}`).payload(fields).headers(adminHeaders);
+
+        assert.deepStrictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+        assert.ok(response.json().errors.some(error => error.path === '_form'));
+
+        const updated = await app.prisma.person.findUnique({
+          where: { id: person.id },
+        });
+
+        assert.deepStrictEqual(updated.email, existing.email);
+        assert.deepStrictEqual(updated.phone, existing.phone);
+      }
+    });
+
+    await t.test('prevents simultaneous updates from removing all contact information', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      await app.prisma.person.update({
+        where: { id: person.id },
+        data: {
+          email: 'alice@example.com',
+          phone: '4155550100',
+        },
+      });
+
+      const responses = await Promise.all([
+        app.inject().patch(`/api/people/${person.id}`).payload({
+          email: null,
+        }).headers(adminHeaders),
+        app.inject().patch(`/api/people/${person.id}`).payload({
+          phone: null,
+        }).headers(adminHeaders),
+      ]);
+
+      const statusCodes = responses.map(response => response.statusCode).sort();
+
+      assert.deepStrictEqual(statusCodes[0], StatusCodes.OK);
+      assert.ok([
+        StatusCodes.CONFLICT,
+        StatusCodes.UNPROCESSABLE_ENTITY,
+      ].includes(statusCodes[1]));
+
+      const updated = await app.prisma.person.findUnique({
+        where: { id: person.id },
+      });
+
+      assert.ok(updated.email || updated.phone);
+    });
+
+    await t.test('allows missing required Person information to be added', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      await app.prisma.person.update({
+        where: { id: person.id },
+        data: {
+          firstName: null,
+          email: null,
+          phone: null,
+        },
+      });
+
+      const response = await app.inject().patch(`/api/people/${person.id}`).payload({
+        firstName: 'Alice',
+        email: 'alice@example.com',
+      }).headers(adminHeaders);
+
+      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+
+      const updated = await app.prisma.person.findUnique({
+        where: { id: person.id },
+      });
+
+      assert.deepStrictEqual(updated.firstName, 'Alice');
+      assert.deepStrictEqual(updated.email, 'alice@example.com');
       assert.deepStrictEqual(updated.phone, null);
     });
 
@@ -312,6 +603,8 @@ test('/api/people', async (t) => {
       });
 
       const response = await app.inject().patch(`/api/people/${person.id}`).payload({
+        firstName: 'Alicia',
+        lastName: 'Jones',
         email: 'updated@example.com',
         phone: '555-222-2222',
       }).headers(adminHeaders);
@@ -326,6 +619,8 @@ test('/api/people', async (t) => {
         where: { id: user.id },
       });
 
+      assert.deepStrictEqual(updatedPerson.firstName, 'Alicia');
+      assert.deepStrictEqual(updatedPerson.lastName, 'Jones');
       assert.deepStrictEqual(updatedPerson.email, 'updated@example.com');
       assert.deepStrictEqual(updatedPerson.phone, '555-222-2222');
       assert.deepStrictEqual(updatedPerson.userId, user.id);
@@ -356,7 +651,6 @@ test('/api/people', async (t) => {
 
       const data = JSON.parse(response.payload);
 
-      assert.deepStrictEqual(data.email, 'updated@example.com');
       assert.deepStrictEqual(data.assignedPlots, [
         {
           id: plot.id,
@@ -391,9 +685,6 @@ test('/api/people', async (t) => {
 
       assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
 
-      const data = JSON.parse(response.payload);
-      assert.deepStrictEqual(data.email, 'updated@example.com');
-
       const updatedRecords = await app.prisma.maintenanceRecord.findMany({
         where: { volunteerId: person.id },
       });
@@ -401,28 +692,38 @@ test('/api/people', async (t) => {
       assert.deepStrictEqual(updatedRecords, records);
     });
 
-    await t.test('returns 422 when email is invalid', async (t) => {
+    await t.test('returns 422 when Person information is invalid', async (t) => {
       const person = await app.prisma.person.findFirst({
         where: { firstName: 'Alice', lastName: 'Smith' },
       });
 
-      const response = await app.inject().patch(`/api/people/${person.id}`).payload({
-        email: 'invalid-email',
-      }).headers(adminHeaders);
+      for (const [fields, path] of [
+        [{ firstName: null }, 'firstName'],
+        [{ firstName: '' }, 'firstName'],
+        [{ firstName: '   ' }, 'firstName'],
+        [{ firstName: 'a'.repeat(101) }, 'firstName'],
+        [{ lastName: 'a'.repeat(101) }, 'lastName'],
+        [{ email: 'invalid-email' }, 'email'],
+        [{ phone: '' }, 'phone'],
+        [{ phone: 'abc' }, 'phone'],
+        [{ homeZipCode: '1234' }, 'homeZipCode'],
+        [{ homeZipCode: '123456' }, 'homeZipCode'],
+        [{ homeZipCode: 'abcde' }, 'homeZipCode'],
+        [{ homeZipCode: 94110 }, 'homeZipCode'],
+        [{ participationAreas: 'a'.repeat(256) }, 'participationAreas'],
+        [{ participationAreas: 123 }, 'participationAreas'],
+      ]) {
+        const response = await app.inject().patch(`/api/people/${person.id}`).payload(fields).headers(adminHeaders);
 
-      assert.deepStrictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-    });
+        assert.deepStrictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+        assert.ok(response.json().errors.some(error => error.path === path));
+      }
 
-    await t.test('returns 422 when phone is empty', async (t) => {
-      const person = await app.prisma.person.findFirst({
-        where: { firstName: 'Alice', lastName: 'Smith' },
+      const updated = await app.prisma.person.findUnique({
+        where: { id: person.id },
       });
 
-      const response = await app.inject().patch(`/api/people/${person.id}`).payload({
-        phone: '',
-      }).headers(adminHeaders);
-
-      assert.deepStrictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.deepStrictEqual(updated, person);
     });
 
     await t.test('returns 422 when request body is empty', async (t) => {
