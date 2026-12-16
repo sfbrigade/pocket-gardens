@@ -104,60 +104,35 @@ exclude usable authentication tokens. Forward `/api/...` unchanged to the backen
 
 ## Deployment and migration
 
-### Better Auth cutover
-
 1. Configure an HTTPS `BASE_URL`, a private `BETTER_AUTH_SECRET` of at least
    32 characters, SMTP, and the actual `TRUSTED_PROXIES` addresses. Confirm that an
    existing administrator can receive email before cutover.
-2. Back up the database and rehearse `20261116000000_better_auth` and
-   `20261118000000_verify_existing_accounts` on an isolated copy. Deploy the server
-   and client together. Startup applies pending migrations without resetting the
-   database; earlier migrations remain unchanged.
+2. Back up the database and rehearse `20261116000000_better_auth`,
+   `20261118000000_verify_existing_accounts`, and
+   `20261216000000_drop_legacy_user_auth_columns` on an isolated copy. Deploy the
+   server and client together. Startup applies pending migrations without resetting
+   the database; earlier migrations remain unchanged.
 3. Verify email delivery, existing-admin login, plot submission, invitations,
    registration/verification, password recovery, profile editing, and logout.
 
 The cutover preserves user IDs and garden relationships. It gives users with
 `isAdmin = true` the `admin` role and bans users whose `deactivatedAt` was set.
 Users sign in again and request fresh reset links because the migration skips
-old passwords, tokens and sessions.
+old passwords, tokens, and sessions.
 
-The follow-up migration treats pre-Better Auth accounts as verified, so active
-existing users remain selectable as carers before their first new login. It
-identifies those accounts by the historical `hashedPassword` column, which the old
-schema required and new Better Auth signups leave null. Pending new signups remain
-unverified, and deactivated accounts remain banned. Verification status does not
-sign anyone in; existing users still request and confirm a magic link for access.
+The follow-up migration (`20261118000000_verify_existing_accounts`) treats
+pre-Better Auth accounts as verified by checking the historical `hashedPassword`
+column, so active existing users remain selectable as carers before their first
+new login while pending new signups remain unverified.
+`20261216000000_drop_legacy_user_auth_columns` then drops the five legacy `User`
+columns and the old reset token index in one transaction; keep both earlier
+migrations intact so fresh databases run the cutover and backfill before the drop.
 
-### Retiring the legacy User columns
-
-**Deploy the two releases separately.** Startup runs `prisma migrate deploy` before
-serving requests. Deploying both commits together could drop columns while older
-Prisma clients still select them, even on ordinary profile reads.
-
-1. **Release A (compatibility)** removes the five fields from Prisma only. Deploy
-   this build without the drop migration. Leave the database columns in place
-   and avoid `prisma db push`. Replace every older web instance and background
-   process. Verify existing member and admin sign-in, admin permissions, bans
-   and garden access. Keep this image for rollback.
-2. **Before Release B**, confirm the Better Auth cutover and verification migrations
-   above succeeded. Check that pre-cutover users are verified and pending signups
-   remain unverified. Take a database backup, restore it in isolation and rehearse
-   the removal and smoke tests there. Stop if any older client still runs.
-3. **Release B (removal)** applies `20261216000000_drop_legacy_user_auth_columns`.
-   In one transaction it drops the reset token index and five columns from `User`
-   (`isAdmin`, `hashedPassword`, `deactivatedAt`, `passwordResetToken` and
-   `passwordResetExpiresAt`). Keep both historical migrations intact so a fresh
-   database runs the cutover and verification backfill before the drop.
-   Verify migration status, magic-link and password login, password recovery,
-   admin access, invitations and access to existing gardens.
-
-Release A works with either schema after cutover. After B, roll the application
-back to A if needed. Earlier clients that select the removed columns require a
-compatible database. Recovering dropped values requires the pre-B backup and a
-plan to reconcile later writes. Returning to pre-Better Auth code also requires
-a compatible restore because legacy credentials were never kept in sync.
-Investigate failed migrations before retrying and never reset a database containing
-user or garden data. See [Dokku deployment](dokku.md) for hosting commands.
+An application-only rollback across destructive schema changes is not safe on
+its own: restore a compatible application/database pair while accounting for
+writes since backup. Investigate failed migrations before retrying; never reset
+a database containing user or garden data. See [Dokku deployment](dokku.md) for
+hosting commands.
 
 ## Validation
 
