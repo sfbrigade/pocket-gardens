@@ -1,4 +1,5 @@
 import fp from 'fastify-plugin';
+import { ReasonPhrases, StatusCodes } from 'http-status-codes';
 import swagger from '@fastify/swagger';
 import scalar from '@scalar/fastify-api-reference';
 import {
@@ -25,6 +26,10 @@ const { version } = JSON.parse(pkg);
  * This adds Swagger support to our API endpoints for generating documentation.
  */
 export default fp(async (fastify) => {
+  fastify.decorate('authResponses', {
+    [StatusCodes.UNAUTHORIZED]: { description: ReasonPhrases.UNAUTHORIZED },
+    [StatusCodes.FORBIDDEN]: { description: ReasonPhrases.FORBIDDEN },
+  });
   fastify.setValidatorCompiler(validatorCompiler);
   fastify.setSerializerCompiler(serializerCompiler);
   await fastify.register(fastifyZodOpenApiPlugin);

@@ -5,11 +5,14 @@ import { ValidationError } from '#lib/validation-error.js';
 
 function validationDetail (entry) {
   const issue = entry?.params?.issue;
-  const instancePath = typeof entry?.instancePath === 'string' ? entry.instancePath.split('/').find(Boolean) : undefined;
-  const field = issue?.path?.[0] ?? instancePath ?? entry?.params?.missingProperty ?? 'body';
+  let field = issue?.path?.[0];
+  if (field == null && typeof entry?.instancePath === 'string') {
+    // Ajv encodes field names as JSON Pointer segments.
+    field = entry.instancePath.split('/').find(Boolean)?.replaceAll('~1', '/').replaceAll('~0', '~');
+  }
   const message = issue?.message ?? entry?.message;
   return {
-    path: String(field),
+    path: String(field ?? entry?.params?.missingProperty ?? 'body'),
     message: typeof message === 'string' && message ? message : 'Invalid value',
   };
 }
@@ -25,7 +28,7 @@ export default fp(async (fastify) => {
   fastify.setErrorHandler(function (error, request, reply) {
     let errors;
     if (error instanceof ValidationError) {
-      errors = [{ path: error.path, message: error.message }];
+      errors = [{ path: String(error.path ?? 'body'), message: error.message }];
     } else if (Array.isArray(error.validation) && error.validation.length) {
       errors = error.validation.map(validationDetail);
     } else {

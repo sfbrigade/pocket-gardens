@@ -22,13 +22,15 @@ const { values } = parseArgs({
   options: {
     'dry-run': { type: 'boolean', default: false },
     force: { type: 'boolean', default: false },
-    limit: { type: 'string' },
+    limit: { type: 'string', multiple: true },
   },
 });
 const dryRun = values['dry-run'];
 const force = values.force;
-const limit = values.limit === undefined ? null : Number(values.limit);
-if (limit !== null && (!/^[1-9]\d*$/.test(values.limit) || !Number.isSafeInteger(limit))) {
+if (values.limit?.length > 1) throw new Error('--limit may only be specified once');
+const rawLimit = values.limit?.[0];
+const limit = rawLimit === undefined ? null : Number(rawLimit);
+if (limit !== null && (!/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(limit))) {
   throw new Error('--limit must be a positive safe integer');
 }
 

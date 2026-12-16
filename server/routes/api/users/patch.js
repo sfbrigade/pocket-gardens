@@ -15,7 +15,7 @@ export default async function (fastify, opts) {
         body: UserUpdateSchema,
         response: {
           [StatusCodes.OK]: UserResponseSchema,
-          [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+          ...fastify.authResponses,
           [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },

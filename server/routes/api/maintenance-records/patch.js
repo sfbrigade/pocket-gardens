@@ -21,6 +21,7 @@ export default async function (fastify) {
       params: z.object({ id: z.uuid() }),
       body: MaintenanceRecordUpdateSchema,
       response: {
+        ...fastify.authResponses,
         [StatusCodes.OK]: MaintenanceRecordSchema.extend({ cleanupPending: z.boolean() }),
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),

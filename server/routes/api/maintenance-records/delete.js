@@ -11,8 +11,7 @@ export default async function (fastify) {
       body: z.strictObject({ version: z.number().int().positive() }),
       response: {
         [StatusCodes.NO_CONTENT]: { description: 'No content' },
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,

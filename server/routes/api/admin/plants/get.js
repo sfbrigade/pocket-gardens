@@ -17,8 +17,7 @@ export default async function (fastify, opts) {
       }),
       response: {
         [StatusCodes.OK]: AdminPlantDetailSchema,
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

@@ -23,6 +23,7 @@ export default async function (fastify, opts) {
           byteSize: z.number().int().positive().max(maxPhotoBytes),
         }),
         response: {
+          ...fastify.authResponses,
           [StatusCodes.OK]: z.object({
             filename: z.string(),
             url: z.string(),

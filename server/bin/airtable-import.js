@@ -34,16 +34,33 @@ import {
   parseMapCoordinates,
 } from '#lib/airtable-schema.js';
 
+const tables = {
+  neighborhoods: 'Neighborhoods',
+  zipCodes: 'Zip Codes',
+  people: 'People',
+  plants: 'Plants',
+  partners: 'Suppliers|Partners',
+  plots: 'Plots',
+  maintenance: 'Maintenance Records',
+};
+
 const { values } = parseArgs({
   options: {
     'dry-run': { type: 'boolean', default: false },
-    tables: { type: 'string' },
-    'plot-stage-resolutions': { type: 'string' },
+    tables: { type: 'string', multiple: true },
+    'plot-stage-resolutions': { type: 'string', multiple: true },
   },
 });
 const dryRun = values['dry-run'];
-const onlyTables = values.tables?.split(',').map(name => name.trim()).filter(Boolean);
+if (values.tables?.length > 1) throw new Error('--tables may only be specified once');
+if (values['plot-stage-resolutions']?.length > 1) throw new Error('--plot-stage-resolutions may only be specified once');
+const resolutionFile = values['plot-stage-resolutions']?.[0];
+if (resolutionFile === '') throw new Error('--plot-stage-resolutions requires a file path');
+const onlyTables = values.tables?.[0].split(',').map(name => name.trim()).filter(Boolean);
 if (onlyTables?.length === 0) throw new Error('--tables requires at least one table name');
+for (const name of onlyTables ?? []) {
+  if (!Object.values(tables).includes(name)) throw new Error(`Unknown Airtable table: ${name}`);
+}
 
 const report = {
   dryRun,
@@ -65,8 +82,7 @@ function requireEnv () {
   const required = ['AIRTABLE_API_KEY', 'AIRTABLE_BASE_ID'];
   if (!dryRun) {
     required.push('DATABASE_URL');
-    const photoTables = ['Plots', 'Plants', 'Maintenance Records'];
-    if (!onlyTables || onlyTables.some((name) => photoTables.includes(name))) {
+    if (PHOTO_TARGETS.some(({ airtableTable }) => tableEnabled(airtableTable))) {
       required.push(
         'AWS_S3_ACCESS_KEY_ID',
         'AWS_S3_SECRET_ACCESS_KEY',
@@ -146,11 +162,6 @@ function firstLink (value) {
   return typeof value[0] === 'string' ? value[0] : null;
 }
 
-function linkIds (value) {
-  if (!Array.isArray(value)) return [];
-  return value.filter((v) => typeof v === 'string' && v.startsWith('rec'));
-}
-
 function asStringArray (value) {
   if (!Array.isArray(value)) return [];
   return value.filter((v) => typeof v === 'string');
@@ -192,7 +203,7 @@ async function main () {
   if (!dryRun || process.env.DATABASE_URL) {
     ({ default: prisma } = await import('#prisma/client.js'));
   }
-  const resolutions = await readStageResolutions(values['plot-stage-resolutions']);
+  const resolutions = await readStageResolutions(resolutionFile);
   const idMaps = {
     neighborhood: new Map(),
     zipCode: new Map(),
@@ -207,15 +218,7 @@ async function main () {
   // Status: 'ok' | 'skipped' | 'failed'. Relation writes only use maps that are 'ok'.
   const fetchStatus = report.fetchStatus;
   const fetched = {};
-  for (const [key, tableName] of [
-    ['neighborhoods', 'Neighborhoods'],
-    ['zipCodes', 'Zip Codes'],
-    ['people', 'People'],
-    ['plants', 'Plants'],
-    ['partners', 'Suppliers|Partners'],
-    ['plots', 'Plots'],
-    ['maintenance', 'Maintenance Records'],
-  ]) {
+  for (const [key, tableName] of Object.entries(tables)) {
     if (!tableEnabled(tableName)) {
       fetched[key] = [];
       fetchStatus[key] = 'skipped';
@@ -536,9 +539,17 @@ async function main () {
     return id;
   }
 
-  // Membership-only joins have no mutable columns. Unresolved links prevent pruning.
-  async function syncJoinSet ({ linkAirtableIds, resolveOne, model, parent, targetKey }) {
-    const { desiredIds, shouldDeleteMissing } = buildJoinSyncPlan(linkAirtableIds, resolveOne);
+  async function syncJoinSet ({ rec, from, field, targets, model, parent, targetKey }) {
+    const links = rec.fields[field] ?? [];
+    if (!Array.isArray(links)) {
+      report.errors.push({ table: from, airtableId: rec.id, field, message: 'Expected an array of links' });
+      return;
+    }
+    // Filtering malformed links first would make an incomplete set look safe to prune.
+    const { desiredIds, shouldDeleteMissing, unresolvedIds } = buildJoinSyncPlan(links, id => targets.get(id));
+    for (const toId of unresolvedIds) {
+      report.unresolvedLinks.push({ from, fromId: rec.id, field, toId });
+    }
     if (dryRun) return;
     const join = prisma[model];
     if (desiredIds.length) {
@@ -560,10 +571,10 @@ async function main () {
       const neighborhoodId = idMaps.neighborhood.get(rec.id);
       if (!neighborhoodId) continue;
       await syncJoinSet({
-        linkAirtableIds: linkIds(rec.fields['Zip Codes']),
-        resolveOne: (zipAirtableId) => resolveJoinId('zipCodes', idMaps.zipCode, zipAirtableId, {
-          from: 'Neighborhoods', fromId: rec.id, field: 'Zip Codes', toId: zipAirtableId,
-        }),
+        rec,
+        from: tables.neighborhoods,
+        field: 'Zip Codes',
+        targets: idMaps.zipCode,
         model: 'neighborhoodZipCode',
         parent: { neighborhoodId },
         targetKey: 'zipCodeId',
@@ -591,10 +602,10 @@ async function main () {
       const zipCodeId = idMaps.zipCode.get(rec.id);
       if (!zipCodeId) continue;
       await syncJoinSet({
-        linkAirtableIds: linkIds(rec.fields['Local Volunteers']),
-        resolveOne: (personAirtableId) => resolveJoinId('people', idMaps.person, personAirtableId, {
-          from: 'Zip Codes', fromId: rec.id, field: 'Local Volunteers', toId: personAirtableId,
-        }),
+        rec,
+        from: tables.zipCodes,
+        field: 'Local Volunteers',
+        targets: idMaps.person,
         model: 'personZipCode',
         parent: { zipCodeId },
         targetKey: 'personId',
@@ -625,15 +636,10 @@ async function main () {
 
       if (mapReady('neighborhoods')) {
         await syncJoinSet({
-          linkAirtableIds: linkIds(rec.fields.Neighborhood),
-          resolveOne: (neighborhoodAirtableId) => resolveJoinId(
-            'neighborhoods',
-            idMaps.neighborhood,
-            neighborhoodAirtableId,
-            {
-              from: 'Plots', fromId: rec.id, field: 'Neighborhood', toId: neighborhoodAirtableId,
-            }
-          ),
+          rec,
+          from: tables.plots,
+          field: 'Neighborhood',
+          targets: idMaps.neighborhood,
           model: 'plotNeighborhood',
           parent: { plotId },
           targetKey: 'neighborhoodId',
@@ -642,10 +648,10 @@ async function main () {
 
       if (mapReady('people')) {
         await syncJoinSet({
-          linkAirtableIds: linkIds(rec.fields['Assigned Volunteer/s']),
-          resolveOne: (personAirtableId) => resolveJoinId('people', idMaps.person, personAirtableId, {
-            from: 'Plots', fromId: rec.id, field: 'Assigned Volunteer/s', toId: personAirtableId,
-          }),
+          rec,
+          from: tables.plots,
+          field: 'Assigned Volunteer/s',
+          targets: idMaps.person,
           model: 'plotAssignedVolunteer',
           parent: { plotId },
           targetKey: 'personId',

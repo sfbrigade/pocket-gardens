@@ -9,7 +9,7 @@ export default async function (fastify) {
       body: PersonCreateSchema,
       response: {
         [StatusCodes.CREATED]: PersonDetailResponseSchema,
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },

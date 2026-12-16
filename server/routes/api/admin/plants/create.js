@@ -14,8 +14,7 @@ export default async function (fastify, opts) {
       description: 'Admin only. Create a Plant Library record with a plant name and optional reference information and uploads.',
       body: AdminPlantCreateSchema,
       response: {
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.CREATED]: AdminPlantDetailSchema,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

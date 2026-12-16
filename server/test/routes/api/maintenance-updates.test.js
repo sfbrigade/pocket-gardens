@@ -342,14 +342,9 @@ test('maintenance update workflows', async (t) => {
     assert.equal((await edit(saved.id, update(1))).statusCode, 200);
     assert.equal(await actor(), admin.id);
 
-    const { NODE_ENV, ALLOW_ANONYMOUS_MAINTENANCE_WRITES } = process.env;
-    t.after(() => {
-      process.env.NODE_ENV = NODE_ENV;
-      if (ALLOW_ANONYMOUS_MAINTENANCE_WRITES === undefined) delete process.env.ALLOW_ANONYMOUS_MAINTENANCE_WRITES;
-      else process.env.ALLOW_ANONYMOUS_MAINTENANCE_WRITES = ALLOW_ANONYMOUS_MAINTENANCE_WRITES;
-    });
-    process.env.NODE_ENV = 'development';
-    process.env.ALLOW_ANONYMOUS_MAINTENANCE_WRITES = 'true';
+    const env = process.env;
+    t.after(() => { process.env = env; });
+    process.env = { ...env, NODE_ENV: 'development', ALLOW_ANONYMOUS_MAINTENANCE_WRITES: 'true' };
     assert.equal((await app.inject({ method: 'PATCH', url, payload: update(2) })).statusCode, 200);
     assert.equal(await actor(), null);
     assert.equal((await edit(saved.id, update(3))).statusCode, 200);

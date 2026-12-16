@@ -12,6 +12,7 @@ export default async function (fastify, opts) {
           id: z.uuid()
         }),
         response: {
+          ...fastify.authResponses,
           [StatusCodes.OK]: InviteResponseSchema,
           [StatusCodes.GONE]: { description: 'Gone' },
           [StatusCodes.NOT_FOUND]: { description: 'Not found' },

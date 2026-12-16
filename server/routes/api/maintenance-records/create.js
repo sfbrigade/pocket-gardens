@@ -19,6 +19,7 @@ export default async function (fastify) {
       description: 'Creates a visit, safely replaying the same submitted draft.',
       body: MaintenanceRecordCreateSchema,
       response: {
+        ...fastify.authResponses,
         [StatusCodes.OK]: MaintenanceRecordSchema,
         [StatusCodes.CREATED]: MaintenanceRecordSchema,
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),

@@ -18,8 +18,7 @@ export default async function (fastify, opts) {
       querystring: PlantListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(AdminPlantSchema),
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },

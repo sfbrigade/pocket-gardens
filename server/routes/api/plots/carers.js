@@ -13,8 +13,7 @@ export default async function (fastify) {
       }),
       response: {
         [StatusCodes.OK]: z.array(z.strictObject({ id: z.uuid(), displayName: z.string(), email: z.string() })),
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },

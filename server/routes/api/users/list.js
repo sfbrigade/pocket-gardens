@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
       }),
       response: {
         [StatusCodes.OK]: z.array(UserResponseSchema),
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
       }
     },
     onRequest: fastify.requireAdmin

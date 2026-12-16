@@ -14,8 +14,7 @@ export default async function (fastify, opts) {
       params: z.object({ submissionId: z.uuid() }),
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
@@ -50,8 +49,7 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: z.object({ canEdit: z.boolean(), canEditCareNote: z.boolean() }),
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
@@ -70,8 +68,7 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: PlotEditorSchema,
-        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
-        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
