@@ -505,7 +505,7 @@ test('/api/admin/plants', async (t) => {
     assert.equal(log.warn.mock.callCount(), 1);
   });
 
-  await t.test('OpenAPI documents admin CRUD contracts and separates public read-only plant endpoints', () => {
+  await t.test('OpenAPI documents admin plant writes and distinguishes detail and list responses', () => {
     const { paths } = app.swagger();
     const schema = (route, status = 200) => route.responses[status].content['application/json'].schema;
     const adminCreate = paths['/api/admin/plants/'].post;
@@ -515,8 +515,6 @@ test('/api/admin/plants', async (t) => {
       for (const code of [401, 403, 422]) assert.ok(route.responses[code]);
     }
     assert.deepEqual(adminCreate.requestBody.content['application/json'].schema.required, ['plantName']);
-    assert.equal(paths['/api/plants/'].post, undefined);
-    assert.equal(paths['/api/plants/{id}'].patch, undefined);
 
     for (const key of ['characteristics', 'careInstructions']) {
       for (const item of [

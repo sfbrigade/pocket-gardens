@@ -76,20 +76,9 @@ function AdminPlantDetail ({ edit = false }) {
         <Text c='dimmed'>This plant record is unavailable or could not be found.</Text>
       </Box>
     );
-  } else if (query.isError && !plant) {
-    body = (
-      <Alert color='red' role='alert' mt='md' radius='md'>
-        <Group justify='space-between' gap='sm'>
-          <Text size='sm'>Unable to load plant record.</Text>
-          <Button variant='default' size='xs' radius='xl' disabled={query.isFetching} onClick={() => query.refetch()}>
-            Try again
-          </Button>
-        </Group>
-      </Alert>
-    );
   } else if (query.isPending) {
     body = <Group mt='md'><Loader aria-label='Loading plant' /></Group>;
-  } else {
+  } else if (plant) {
     const photos = plant.photos ?? [];
     const gardens = plant.gardens ?? [];
     const latinSubtitle = cleanPlantValue(plant.latinName);
@@ -97,16 +86,6 @@ function AdminPlantDetail ({ edit = false }) {
 
     body = (
       <>
-        {query.isRefetchError && (
-          <Alert color='yellow' role='alert' mt='md' radius='md'>
-            <Group justify='space-between' gap='sm'>
-              <Text size='sm'>Unable to refresh plant details.</Text>
-              <Button variant='default' size='xs' radius='xl' disabled={query.isFetching} onClick={() => query.refetch()}>
-                Try again
-              </Button>
-            </Group>
-          </Alert>
-        )}
         <Group align='flex-start' gap='md' mt='sm' mb='lg'>
           <PlantThumbnail src={photos[0]?.url} alt='' size={56} />
           <Box miw={0} flex='1 1 220px'>
@@ -243,6 +222,16 @@ function AdminPlantDetail ({ edit = false }) {
         </Button>
         {!edit && (confirmation === 'added' || confirmation === 'updated') && (
           <Alert color='leaf' role='status' my='sm'>Plant {confirmation}.</Alert>
+        )}
+        {!unavailable && query.isError && (
+          <Alert color={plant ? 'yellow' : 'red'} role='alert' mt='md' radius='md'>
+            <Group justify='space-between' gap='sm'>
+              <Text size='sm'>{plant ? 'Unable to refresh plant details.' : 'Unable to load plant record.'}</Text>
+              <Button variant='default' size='xs' radius='xl' disabled={query.isFetching} onClick={() => query.refetch()}>
+                Try again
+              </Button>
+            </Group>
+          </Alert>
         )}
         {body}
       </Container>
