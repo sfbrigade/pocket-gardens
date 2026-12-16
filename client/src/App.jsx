@@ -15,6 +15,7 @@ import './GardenForms.css';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';
+import { useHydrated } from './useHydrated';
 import AppRedirects from './AppRedirects';
 import AppTheme from './AppTheme';
 import Header from './Header';
@@ -36,6 +37,7 @@ const AdminRoutes = lazy(() => import('./Admin/AdminRoutes'));
 function App () {
   const [queryClient] = useState(() => new QueryClient());
   const [opened, { close, toggle }] = useDisclosure();
+  const hydrated = useHydrated();
   const staticContext = useStaticContext();
   const siteTitle = staticContext?.env?.VITE_SITE_TITLE || 'Pocket Gardens';
   useHead({
@@ -79,9 +81,13 @@ function App () {
                     <Route path='/account/*' element={<UsersRoutes />} />
                     <Route
                       path='/admin/*' element={
-                        <Suspense fallback={<Container ta='center'><Loader /></Container>}>
-                          <AdminRoutes />
-                        </Suspense>
+                        hydrated
+                          ? (
+                            <Suspense fallback={<Container ta='center'><Loader /></Container>}>
+                              <AdminRoutes />
+                            </Suspense>
+                            )
+                          : <Container ta='center'><Loader /></Container>
                       }
                     />
                   </Routes>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, isEmail, useForm } from '@mantine/form';
@@ -9,6 +9,7 @@ import Api from './Api';
 import { useAuthContext } from './AuthContext';
 import { useStaticContext } from './StaticContext';
 import { authPath, loginDestination } from './LoginDestination';
+import { useHydrated } from './useHydrated';
 
 function Login () {
   const staticContext = useStaticContext();
@@ -16,10 +17,17 @@ function Login () {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [loginMethod, setLoginMethod] = useState(() => location.state?.loginMethod === 'password' || searchParams.get('passwordReset') === 'success' ? 'password' : 'magic-link');
+  const hydrated = useHydrated();
+  const navigationState = hydrated ? location.state : null;
+  const [selectedLoginMethod, setSelectedLoginMethod] = useState(null);
+  const loginMethod = selectedLoginMethod ?? (
+    navigationState?.loginMethod === 'password' || searchParams.get('passwordReset') === 'success'
+      ? 'password'
+      : 'magic-link'
+  );
 
-  const from = loginDestination(location.state?.from || searchParams.get('from'));
-  const flash = location.state?.flash || (searchParams.get('passwordReset') === 'success' ? 'Your new password has been saved.' : null);
+  const from = loginDestination(navigationState?.from || searchParams.get('from'));
+  const flash = navigationState?.flash || (searchParams.get('passwordReset') === 'success' ? 'Your new password has been saved.' : null);
 
   useEffect(() => {
     if (authContext.user) {
@@ -29,7 +37,7 @@ function Login () {
 
   const form = useForm({
     initialValues: {
-      email: location.state?.email || '',
+      email: navigationState?.email || '',
       password: '',
     },
     validate: {
@@ -47,6 +55,16 @@ function Login () {
       }
     },
   });
+
+  const emailPrefilled = useRef(Boolean(navigationState?.email));
+  useEffect(() => {
+    if (!emailPrefilled.current && navigationState?.email) {
+      emailPrefilled.current = true;
+      if (!form.isDirty('email') && !form.getValues().email) {
+        form.setFieldValue('email', navigationState.email);
+      }
+    }
+  }, [navigationState?.email]);
 
   const onSubmitMutation = useMutation({
     mutationFn: ({ email, password }) => Api.auth.login(email, password),
@@ -75,7 +93,7 @@ function Login () {
   }
 
   function onLoginMethodChange (value) {
-    setLoginMethod(value);
+    setSelectedLoginMethod(value);
     form.clearErrors();
     onSubmitMutation.reset();
     verificationMutation.reset();

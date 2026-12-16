@@ -13,7 +13,6 @@ function AuthContextProvider ({ children }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
-  if (staticContext.authContext?.session) authClient.hydrateSession(staticContext.authContext.session);
   const session = authClient.useSession();
   const [signedOutSessionId, setSignedOutSessionId] = useState(null);
   // A successful sign-out revokes this session even if the SDK retains its
