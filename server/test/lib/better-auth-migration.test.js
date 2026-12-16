@@ -34,10 +34,16 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   await execute(names.filter(name => name < migrationName));
 
   const [admin, member] = await prisma.$queryRaw`INSERT INTO "User"
-    (id, "firstName", "lastName", email, "hashedPassword", "isAdmin", "deactivatedAt", picture, "createdAt", "updatedAt") VALUES
-    ('555740af-17e9-48a3-93b8-d5236dfd2c29', 'Existing', 'Admin', 'Existing.Admin@example.com', 'legacy-placeholder', true, NULL, 'avatar.jpg', '2025-01-01', '2025-01-02'),
-    ('dab5dff3-360d-4dbb-98dd-1990dfb5c4c5', 'Existing', 'Member', 'member@example.com', 'unused-placeholder', false, '2025-02-01', NULL, '2025-01-01', '2025-02-01')
+    (id, "firstName", "lastName", email, "hashedPassword", "isAdmin", "deactivatedAt", picture, "createdAt", "updatedAt",
+     "passwordResetToken", "passwordResetExpiresAt") VALUES
+    ('555740af-17e9-48a3-93b8-d5236dfd2c29', 'Existing', 'Admin', 'Existing.Admin@example.com', 'legacy-placeholder', true, NULL, 'avatar.jpg', '2025-01-01', '2025-01-02',
+     gen_random_uuid(), '2025-01-03'),
+    ('dab5dff3-360d-4dbb-98dd-1990dfb5c4c5', 'Existing', 'Member', 'member@example.com', 'unused-placeholder', false, '2025-02-01', NULL, '2025-01-01', '2025-02-01',
+     NULL, NULL)
     RETURNING *`;
+  const legacyValues = () => prisma.$queryRaw`
+    SELECT id, "isAdmin", "hashedPassword", "deactivatedAt", "passwordResetToken", "passwordResetExpiresAt"
+    FROM "User" WHERE id IN (${admin.id}::uuid, ${member.id}::uuid) ORDER BY id`;
   const [invite] = await prisma.$queryRaw`INSERT INTO "Invite"
     ("firstName", email, "createdById", "acceptedById", "acceptedAt", "updatedAt")
     VALUES ('Existing', ${member.email}, ${admin.id}::uuid, ${member.id}::uuid, ${new Date('2025-01-03')}, now())
@@ -53,6 +59,7 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   await prisma.plotAssignedVolunteer.create({ data: { plotId: plot.id, personId: person.id } });
   const record = await prisma.maintenanceRecord.create({ data: { airtableId: 'existing-visit', plotId: plot.id, volunteerId: person.id, activity: ['Watering'] } });
   const before = {
+    legacy: await legacyValues(),
     invite,
     person,
     plot,
@@ -65,8 +72,11 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     data: { firstName: 'Pending', lastName: 'Signup', name: 'Pending Signup', email: 'pending-after-cutover@example.com' },
   });
   assert.equal(pending.emailVerified, false);
-  assert.equal(pending.legacyHashedPassword, null);
+  const [signup] = await prisma.$queryRaw`SELECT "hashedPassword" FROM "User" WHERE id = ${pending.id}::uuid`;
+  assert.equal(signup.hashedPassword, null, 'Pending signups must be excluded from the verification backfill');
   await execute(names.filter(name => name > migrationName));
+  assert.deepEqual(await legacyValues(), before.legacy);
+
   const users = await prisma.user.findMany({ where: { id: { in: [admin.id, member.id] } }, orderBy: { email: 'asc' } });
   assert.deepEqual(users.map(user => user.id), [admin.id, member.id]);
   for (const [old, user] of [[admin, users[0]], [member, users[1]]]) {
@@ -78,9 +88,6 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     assert.equal(user.emailVerified, true, 'Pre-existing Pocket Gardens accounts are trusted as verified during cutover');
     assert.equal(user.role, old.isAdmin ? 'admin' : 'user');
     assert.equal(user.banned, old.deactivatedAt !== null);
-    assert.equal(user.legacyHashedPassword, old.hashedPassword);
-    assert.equal(user.legacyIsAdmin, old.isAdmin);
-    assert.deepEqual(user.legacyDeactivatedAt, old.deactivatedAt);
     assert.deepEqual(user.createdAt, old.createdAt);
     assert.deepEqual(user.updatedAt, old.updatedAt);
   }
@@ -112,5 +119,5 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   assert.equal((await prisma.user.findUnique({ where: { id: pending.id } })).emailVerified, false, 'The backfill must not verify pending Better Auth signups');
   const passwordless = await prisma.user.create({ data: { firstName: 'New', lastName: 'User', name: 'New User', email: 'new@example.com' } });
   assert.equal(passwordless.emailVerified, false, 'New accounts must still default to unverified');
-  assert.equal(passwordless.legacyHashedPassword, null, 'Retained legacy fields must permit passwordless signup');
+  assert.equal(await prisma.account.count({ where: { userId: passwordless.id } }), 0, 'Signup does not require credentials');
 });

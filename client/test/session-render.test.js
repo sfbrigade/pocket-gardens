@@ -23,8 +23,8 @@ test('server-side rendering handles session serialization and redirects', async 
     banned: false,
     createdAt: new Date('2026-11-01'),
     updatedAt: new Date('2026-11-01'),
-    legacyHashedPassword: 'private-password-hash',
-    legacyPasswordResetToken: 'private-reset-token',
+    banReason: 'private-ban-reason',
+    accounts: [{ password: 'private-password-hash' }],
   });
 
   await t.test('signed-in page rendering serializes only public session fields', async () => {
@@ -42,12 +42,12 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.ok(page.html);
     assert.equal(context.context.authContext.user.id, user.id);
     assert.equal(context.context.authContext.user.pictureUrl, null);
-    assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-reset-token|legacyHashedPassword|legacyPasswordResetToken/);
+    assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-ban-reason|"accounts"|"banReason"/);
   });
 
   await t.test('rejects an unformatted user before embedding it in the page', async () => {
     const context = { context: {} };
-    const rawUser = { id: user.id, legacyHashedPassword: 'private-password-hash' };
+    const rawUser = { id: user.id, banReason: 'private-ban-reason' };
     await assert.rejects(render({ url: '/', urlData: () => '/', user: rawUser }, {}, context), TypeError);
     assert.equal(context.context.authContext, undefined);
   });

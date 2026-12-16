@@ -32,13 +32,7 @@ model User {
   banReason               String?
   banExpires              DateTime?
   picture                 String?
-  // Retained for cutover validation only; Better Auth owns access and credentials.
-  legacyIsAdmin                 Boolean   @default(false) @map("isAdmin")
-  legacyHashedPassword          String?   @map("hashedPassword")
-  legacyDeactivatedAt           DateTime? @map("deactivatedAt")
-  legacyPasswordResetToken      String?   @unique(map: "User_passwordResetToken_key") @db.Uuid @map("passwordResetToken")
-  legacyPasswordResetExpiresAt  DateTime? @map("passwordResetExpiresAt")
-  volunteerRecord               Person?
+  volunteerRecord         Person?
   sessions                Session[]
   accounts                Account[]
   createdInvites          Invite[]  @relation("CreatedByUser")

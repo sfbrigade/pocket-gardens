@@ -70,9 +70,7 @@ test('existing accounts use email links without registering again', async (t) =>
     await prisma.account.deleteMany({ where: { userId: original.id } });
     await prisma.user.update({
       where: { id: original.id },
-      data: {
-        emailVerified: false, legacyIsAdmin: false, legacyHashedPassword: 'unused-legacy-placeholder',
-      }
+      data: { emailVerified: false },
     });
     const person = await prisma.person.update({ where: { airtableId: 'recPersonAlpha' }, data: { userId: original.id } });
     const plot = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
@@ -88,11 +86,12 @@ test('existing accounts use email links without registering again', async (t) =>
     const headers = cookieHeaders(login);
     const profile = await app.inject({ url: '/api/users/me', headers });
     assert.equal(profile.statusCode, 200, profile.body);
-    assert.equal(profile.json().isAdmin, true, 'Access comes from Better Auth role, not retained legacy flags');
+    assert.equal(original.role, 'admin');
+    assert.equal(profile.json().isAdmin, true, 'Access comes from the Better Auth role');
     assert.equal(profile.json().emailVerified, true);
     assert.equal(profile.json().firstName, original.firstName);
     assert.equal(profile.json().lastName, original.lastName);
-    assert.doesNotMatch(profile.body, /legacy|unused-legacy-placeholder/);
+    assert.doesNotMatch(profile.body, /"role"|"banReason"|"accounts"/);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers })).json(), { canCreatePlot: true, canAssignCarers: true });
     assert.equal(await prisma.user.count(), userCount);
     assert.equal(await prisma.account.count({ where: { userId: original.id } }), 0);

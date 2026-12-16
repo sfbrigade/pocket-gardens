@@ -31,6 +31,11 @@ Pocket Gardens uses [Better Auth](https://better-auth.com/) `1.7.25` under
 
 ## Sessions and access
 
+Better Auth stores roles in `User.role`. The public `isAdmin` boolean indicates
+whether those roles include `admin`. Better Auth manages bans through `User.banned`,
+`banReason` and `banExpires`, optional credentials through `Account.password`, and
+magic links and password recovery through `Verification`.
+
 The official React client owns session observation through `useSession`. Sessions
 use cookies; `/api/users/me` supplies the application profile. SSR hydrates public
 session/profile fields without exposing session tokens. Account changes and logout
@@ -99,6 +104,8 @@ exclude usable authentication tokens. Forward `/api/...` unchanged to the backen
 
 ## Deployment and migration
 
+### Better Auth cutover
+
 1. Configure an HTTPS `BASE_URL`, a private `BETTER_AUTH_SECRET` of at least
    32 characters, SMTP, and the actual `TRUSTED_PROXIES` addresses. Confirm that an
    existing administrator can receive email before cutover.
@@ -109,23 +116,45 @@ exclude usable authentication tokens. Forward `/api/...` unchanged to the backen
 3. Verify email delivery, existing-admin login, plot submission, invitations,
    registration/verification, password recovery, profile editing, and logout.
 
-The migration preserves existing users and garden relationships, adds Better Auth
-records, and retains legacy columns for cutover validation. Legacy passwords, reset
-tokens, and sessions are not imported: users sign in again and replace old reset
-emails. Retained columns are not authentication authorities and do not synchronize
-new credentials back to the old implementation.
+The cutover preserves user IDs and garden relationships. It gives users with
+`isAdmin = true` the `admin` role and bans users whose `deactivatedAt` was set.
+Users sign in again and request
+fresh reset links because the migration skips old passwords, tokens and sessions.
 
 The follow-up migration treats pre-Better Auth accounts as verified, so active
 existing users remain selectable as carers before their first new login. It
-identifies those accounts by the retained `hashedPassword` column, which the old
+identifies those accounts by the historical `hashedPassword` column, which the old
 schema required and new Better Auth signups leave null. Pending new signups remain
 unverified, and deactivated accounts remain banned. Verification status does not
 sign anyone in; existing users still request and confirm a magic link for access.
 
-An application-only rollback is therefore insufficient. Restore a compatible
-application/database pair while accounting for writes since backup. Investigate
-failed migrations before retrying; never reset a database containing user or garden
-data. See [Dokku deployment](dokku.md) for hosting commands.
+### Retiring the legacy User columns
+
+**Deploy the two releases separately.** Startup runs `prisma migrate deploy` before
+serving requests. Deploying both commits together could drop columns while older
+Prisma clients still select them, even on ordinary profile reads.
+
+1. **Release A (compatibility)** removes the five fields from Prisma only. Deploy
+   this build without the drop migration. Leave the database columns in place
+   and avoid `prisma db push`. Replace every older web instance and background
+   process. Verify existing member and admin sign-in, admin permissions, bans
+   and garden access. Keep this image for rollback.
+2. **Before Release B**, confirm the Better Auth cutover and verification migrations
+   above succeeded. Check that pre-cutover users are verified and pending signups
+   remain unverified. Take a database backup, restore it in isolation and rehearse
+   the removal and smoke tests there. Stop if any older client still runs.
+3. **Release B (removal)** drops `User.isAdmin`, `hashedPassword`, `deactivatedAt`,
+   `passwordResetToken` and `passwordResetExpiresAt` and the reset token index.
+   Verify migration status, magic-link and password login, password recovery,
+   admin access, invitations and access to existing gardens.
+
+Release A works with either schema after cutover. After B, roll the application
+back to A if needed. Earlier clients that select the removed columns require a
+compatible database. Recovering dropped values requires the pre-B backup and a
+plan to reconcile later writes. Returning to pre-Better Auth code also requires
+a compatible restore because legacy credentials were never kept in sync.
+Investigate failed migrations before retrying and never reset a database containing
+user or garden data. See [Dokku deployment](dokku.md) for hosting commands.
 
 ## Validation
 
