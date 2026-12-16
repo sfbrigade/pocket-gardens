@@ -13,15 +13,26 @@
  *      AWS_S3_ENDPOINT (optional; MinIO / path-style)
  */
 
+import { parseArgs } from 'node:util';
 import '../config.js';
 import { listAllRecords } from '#lib/airtable-fetch.js';
 import { migrateParentPhotos, PHOTO_TARGETS } from '#lib/airtable-photos.js';
 
-const args = process.argv.slice(2);
-const dryRun = args.includes('--dry-run');
-const force = args.includes('--force');
-const limitArg = args.find((a) => a.startsWith('--limit='));
-const limit = limitArg ? Number(limitArg.slice('--limit='.length)) : null;
+const { values } = parseArgs({
+  options: {
+    'dry-run': { type: 'boolean', default: false },
+    force: { type: 'boolean', default: false },
+    limit: { type: 'string', multiple: true },
+  },
+});
+const dryRun = values['dry-run'];
+const force = values.force;
+if (values.limit?.length > 1) throw new Error('--limit may only be specified once');
+const rawLimit = values.limit?.[0];
+const limit = rawLimit === undefined ? null : Number(rawLimit);
+if (limit !== null && (!/^[1-9]\d*$/.test(rawLimit) || !Number.isSafeInteger(limit))) {
+  throw new Error('--limit must be a positive safe integer');
+}
 
 const report = {
   dryRun,
@@ -101,7 +112,7 @@ async function migrateTarget (target, apiKey, baseId) {
     dbRows = dbRows.filter((row) => !row.airtableId.startsWith('pg_'));
   }
 
-  if (limit != null && Number.isFinite(limit)) {
+  if (limit !== null) {
     dbRows = dbRows.slice(0, limit);
   }
 

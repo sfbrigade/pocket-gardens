@@ -1,5 +1,4 @@
 import { StatusCodes } from 'http-status-codes';
-import { z } from 'zod';
 
 import {
   AdminPlantCreateSchema,
@@ -15,8 +14,7 @@ export default async function (fastify, opts) {
       description: 'Admin only. Create a Plant Library record with a plant name and optional reference information and uploads.',
       body: AdminPlantCreateSchema,
       response: {
-        [StatusCodes.UNAUTHORIZED]: z.null(),
-        [StatusCodes.FORBIDDEN]: z.null(),
+        ...fastify.authResponses,
         [StatusCodes.CREATED]: AdminPlantDetailSchema,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

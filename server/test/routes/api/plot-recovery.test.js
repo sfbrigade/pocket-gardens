@@ -88,7 +88,6 @@ test('plot submission recovery', async (t) => {
       const payload = { ...draft(), Photos: [filename] };
       if (!keyed) delete payload.submissionId;
       const copied = t.mock.method(s3, 'copyObject');
-      t.mock.method(console, 'error', () => {});
       const original = app.prisma;
       app.prisma = new Proxy(original, {
         get (target, property) {
@@ -127,7 +126,6 @@ test('plot submission recovery', async (t) => {
       await upload([['640x480.jpg', filename]]);
       const payload = { ...draft(), Photos: [filename] };
       const copied = t.mock.method(s3, 'copyObject');
-      t.mock.method(console, 'error', () => {});
       const original = app.prisma;
       app.prisma = new Proxy(original, {
         get (target, property) {
@@ -177,7 +175,6 @@ test('plot submission recovery', async (t) => {
     await upload([['640x480.jpg', filename]]);
     const payload = { ...draft(), Photos: [filename] };
     const copied = t.mock.method(s3, 'copyObject');
-    t.mock.method(console, 'error', () => {});
     const original = app.prisma;
     app.prisma = new Proxy(original, {
       get (target, property) {

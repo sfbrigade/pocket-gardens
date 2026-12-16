@@ -14,8 +14,9 @@ const TEMPLATE = [
   '</html>',
 ].join('');
 
-async function buildRootApp (t, { render, user = null, authSession = null }) {
-  const app = Fastify({ logger: false });
+async function buildRootApp (t, { render, user = null, authSession = null, errors }) {
+  const logger = errors ? { level: 'error', stream: { write: line => errors.push(JSON.parse(line)) } } : false;
+  const app = Fastify({ logger });
   t.after(() => app.close());
   app.decorateRequest('user', null);
   app.decorateRequest('authSession', null);
@@ -91,8 +92,9 @@ test('anonymous SSR HTML also sets Cache-Control: private, no-store', async (t) 
 });
 
 test('SSR redirects complete cleanly without throwing or logging errors', async (t) => {
-  const consoleError = t.mock.method(console, 'error', () => {});
+  const errors = [];
   const app = await buildRootApp(t, {
+    errors,
     async render (request, reply) {
       const pathname = request.urlData('path');
       if (pathname.startsWith('/admin')) {
@@ -120,12 +122,14 @@ test('SSR redirects complete cleanly without throwing or logging errors', async 
   assert.equal(canonicalRedirect.headers.location, '/passwords/forgot');
   assert.equal(canonicalRedirect.headers['cache-control'], 'private, no-store');
 
-  assert.equal(consoleError.mock.callCount(), 0);
+  assert.equal(errors.length, 0);
 });
 
 test('unexpected SSR render failures log and return 500 without caching', async (t) => {
   const consoleError = t.mock.method(console, 'error', () => {});
+  const errors = [];
   const app = await buildRootApp(t, {
+    errors,
     async render () {
       throw new Error('render boom');
     },
@@ -138,8 +142,10 @@ test('unexpected SSR render failures log and return 500 without caching', async 
 
   assert.equal(response.statusCode, StatusCodes.INTERNAL_SERVER_ERROR);
   assert.equal(response.headers['cache-control'], 'private, no-store');
-  assert.equal(consoleError.mock.callCount(), 1);
-  assert.equal(consoleError.mock.calls[0].arguments[0].message, 'render boom');
+  assert.equal(consoleError.mock.callCount(), 0);
+  assert.equal(errors.length, 1);
+  assert.ok(errors[0].reqId);
+  assert.equal(errors[0].err.message, 'render boom');
 });
 
 test('empty SSR render result without a sent reply returns 500', async (t) => {

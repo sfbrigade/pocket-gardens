@@ -10,12 +10,12 @@ export default async function (fastify, opts) {
       schema: {
         description: 'Returns an Invite by id if valid',
         params: z.object({
-          id: z.string().uuid()
+          id: z.uuid()
         }),
         response: {
           [StatusCodes.OK]: InvitePublicResponseSchema,
-          [StatusCodes.GONE]: z.null(),
-          [StatusCodes.NOT_FOUND]: z.null(),
+          [StatusCodes.GONE]: { description: 'Gone' },
+          [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },
     },
@@ -35,7 +35,7 @@ export default async function (fastify, opts) {
       if (!isInviteValid(data) || data.person?.userId) {
         return reply.code(StatusCodes.GONE).send();
       }
-      reply.send(data);
+      return reply.send(data);
     }
   );
 }

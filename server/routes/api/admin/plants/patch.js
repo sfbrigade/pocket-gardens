@@ -14,21 +14,20 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Admin only. Send at least one changed field. Keep a nonblank plant name. Omit fields to preserve them, use null to clear optional text. Photos replace the ordered gallery with retained ids and new uploads. Use [] to clear it.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       body: AdminPlantUpdateSchema,
       response: {
-        [StatusCodes.UNAUTHORIZED]: z.null(),
-        [StatusCodes.FORBIDDEN]: z.null(),
+        ...fastify.authResponses,
         [StatusCodes.OK]: AdminPlantDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await savePlant(fastify.prisma, request.log, request.body, request.params.id);
-    if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
+    if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.send(formatAdminPlantDetail(record));
   });
 }

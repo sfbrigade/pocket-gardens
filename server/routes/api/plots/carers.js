@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
@@ -11,8 +12,9 @@ export default async function (fastify) {
         ...offsetPaginationFields({ defaultPageSize: 10 }),
       }),
       response: {
-        200: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string(), email: z.string() })),
-        422: fastify.ValidationErrorSchema,
+        [StatusCodes.OK]: z.array(z.strictObject({ id: z.uuid(), displayName: z.string(), email: z.string() })),
+        ...fastify.authResponses,
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async (request, reply) => {

@@ -132,6 +132,8 @@ test('plotFieldsFromBody ignores unparseable Map Coordinates for lat/lng', () =>
 test('isUuid accepts only 8-4-4-4-12 UUIDs', () => {
   assert.strictEqual(isUuid('11111111-1111-4111-8111-111111111111'), true);
   assert.strictEqual(isUuid('xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'), false);
+  assert.strictEqual(isUuid('AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA'), true);
+  assert.strictEqual(isUuid(null), false);
   assert.strictEqual(isUuid('recPlotAlpha'), false);
   assert.strictEqual(isUuid('12345678-1234-1234-1234-12345678901g'), false);
 });

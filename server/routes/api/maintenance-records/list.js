@@ -50,6 +50,6 @@ export default async function (fastify, opts) {
       skip,
       take,
     });
-    reply.send(slice(records, reply).map(formatMaintenanceRecord));
+    return reply.send(slice(records, reply).map(formatMaintenanceRecord));
   });
 }

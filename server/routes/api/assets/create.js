@@ -1,5 +1,5 @@
 import { allowsAnonymousMaintenance } from '#lib/maintenance-policy.js';
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { StatusCodes } from 'http-status-codes';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';
@@ -23,10 +23,11 @@ export default async function (fastify, opts) {
           byteSize: z.number().int().positive().max(maxPhotoBytes),
         }),
         response: {
+          ...fastify.authResponses,
           [StatusCodes.OK]: z.object({
             filename: z.string(),
             url: z.string(),
-            headers: z.object({}).catchall(z.string()),
+            headers: z.record(z.string(), z.string()),
           }),
         },
       }
@@ -43,6 +44,6 @@ export default async function (fastify, opts) {
           'Content-Type': contentType,
         },
       };
-      reply.send(data);
+      return reply.send(data);
     });
 }

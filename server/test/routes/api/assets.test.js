@@ -50,7 +50,6 @@ test('/api/assets', async (t) => {
   });
 
   await t.test('a signing failure returns a server error', async (t) => {
-    t.mock.method(console, 'error', () => {});
     t.mock.method(s3, 'getSignedUploadUrl', async () => { throw new Error('Signing unavailable'); });
     assert.equal((await create()).statusCode, 500);
   });
@@ -116,7 +115,6 @@ test('/api/assets', async (t) => {
   });
 
   await t.test('issuance is rate limited per signed-in user before signing another URL', async (t) => {
-    t.mock.method(console, 'error', () => {});
     const signing = t.mock.method(s3, 'getSignedUploadUrl');
     const other = await authenticate(app, 'admin.user@test.com', 'test');
     let response;

@@ -17,7 +17,7 @@ export const PermissionStatusSchema = z.enum(['unknown', 'needed', 'progress', '
 const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']);
 
 export const PlotSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -45,7 +45,7 @@ export const PlotDetailSchema = PlotSchema.extend({
   latestVisitDate: z.iso.date().nullable(),
   Alert: z.string().optional(),
   'Next Visit': z.string().optional(),
-  assignedVolunteers: z.array(z.strictObject({ id: z.string().uuid(), displayName: z.string() })),
+  assignedVolunteers: z.array(z.strictObject({ id: z.uuid(), displayName: z.string() })),
   plants: z.array(PlotPlantSchema),
 });
 
@@ -79,7 +79,7 @@ export const PlotFieldsSchema = z.strictObject({
 });
 
 export const PlotCreateSchema = PlotFieldsSchema.extend({
-  submissionId: z.string().uuid().optional(),
+  submissionId: z.uuid().optional(),
   plants: PlotPlantsInputSchema.optional(),
   carerUserIds: CarerUserIdsSchema.optional(),
   stage: z.enum(['potential', 'preparing', 'active']).default('potential'),
@@ -228,10 +228,8 @@ export function reloadPlotDetails (tx, id) {
   });
 }
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export function isUuid (value) {
-  return typeof value === 'string' && UUID_RE.test(value);
+  return typeof value === 'string' && z.regexes.guid.test(value);
 }
 
 export async function findPlotByPublicId (prisma, id, { select, include } = {}) {

@@ -11,15 +11,15 @@ const UserAttributesSchema = z.object({
     .string()
     .min(2, 'Last name must be between 2 and 30 characters long')
     .max(30, 'Last name must be between 2 and 30 characters long'),
-  email: z.string().email('Please enter a valid email address.'),
+  email: z.email('Please enter a valid email address.'),
 });
 
 export const UserRegisterSchema = UserAttributesSchema.extend({
-  inviteId: z.string().uuid().optional(),
+  inviteId: z.uuid().optional(),
 });
 
 export const UserResponseSchema = UserAttributesSchema.extend({
-  id: z.string().uuid(),
+  id: z.uuid(),
   picture: z.string().nullable(),
   pictureUrl: z.string().nullable(),
   isAdmin: z.boolean(),
@@ -29,9 +29,11 @@ export const UserResponseSchema = UserAttributesSchema.extend({
   banned: z.boolean(),
 });
 
-export const UserUpdateSchema = UserAttributesSchema.pick({ firstName: true, lastName: true }).extend({
+export const UserUpdateSchema = z.strictObject({
+  firstName: UserAttributesSchema.shape.firstName,
+  lastName: UserAttributesSchema.shape.lastName,
   picture: z.string().nullable(),
-}).partial().strict();
+}).partial();
 
 function userRoles (data) {
   return data.role?.split(',') ?? [];

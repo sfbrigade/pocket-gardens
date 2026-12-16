@@ -9,7 +9,7 @@ export const uploadUrlSeconds = 15 * 60;
 export const uploadFilenamePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z0-9]+$/i;
 export const UploadFilenameSchema = z.string().regex(uploadFilenamePattern, 'Invalid upload filename');
 export const NewPhotoSchema = z.strictObject({ upload: UploadFilenameSchema });
-export const ExistingPhotoSchema = z.strictObject({ id: z.string().uuid() });
+export const ExistingPhotoSchema = z.strictObject({ id: z.uuid() });
 
 export function uniquePhotos (schema) {
   return z.array(schema).superRefine((photos, ctx) => {

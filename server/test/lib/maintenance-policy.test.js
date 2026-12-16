@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCreateMaintenance, canManageMaintenance, validateNewVisit } from '#lib/maintenance-policy.js';
+import { canCreateMaintenance, canManageMaintenance, maintenanceActorId, today, validateNewVisit } from '#lib/maintenance-policy.js';
 
 test('maintenance development capability cannot enable anonymous production writes', () => {
   for (const permits of [canCreateMaintenance, canManageMaintenance]) {
@@ -16,4 +16,29 @@ test('paused gardens accept observations but not work; archived stages reject ne
   });
   assert.throws(() => validateNewVisit({ stage: 'archived' }, { notes: 'Visit' }));
   assert.throws(() => validateNewVisit({ stage: null }, { notes: 'Visit' }));
+});
+
+test('maintenance attribution requires an active administrator even during anonymous development', () => {
+  const admin = { id: 'staff', isActive: true, isAdmin: true };
+  assert.equal(maintenanceActorId(admin), admin.id);
+  for (const user of [null, { ...admin, isActive: false }, { ...admin, isAdmin: false }]) {
+    assert.equal(maintenanceActorId(user), null);
+  }
+});
+
+test('today follows Pacific midnight, including the new year and daylight saving time', (t) => {
+  t.mock.timers.enable({ apis: ['Date'] });
+  for (const [instant, date] of [
+    ['2026-01-01T07:59:59.999Z', '2025-12-31'],
+    ['2026-01-01T08:00:00.000Z', '2026-01-01'],
+    ['2026-03-09T06:59:59.999Z', '2026-03-08'],
+    ['2026-03-09T07:00:00.000Z', '2026-03-09'],
+    ['2026-11-01T06:59:59.999Z', '2026-10-31'],
+    ['2026-11-01T07:00:00.000Z', '2026-11-01'],
+    ['2026-11-02T07:59:59.999Z', '2026-11-01'],
+    ['2026-11-02T08:00:00.000Z', '2026-11-02'],
+  ]) {
+    t.mock.timers.setTime(Date.parse(instant));
+    assert.equal(today(), date, instant);
+  }
 });

@@ -8,14 +8,14 @@ export default async function (fastify, opts) {
     '/:id',
     {
       schema: {
-        descriptions: 'Returns a User object by id.',
+        description: 'Returns a User object by id.',
         params: z.object({
-          id: z.string().uuid()
+          id: z.uuid()
         }),
         response: {
           [StatusCodes.OK]: UserResponseSchema,
-          [StatusCodes.FORBIDDEN]: z.null(),
-          [StatusCodes.NOT_FOUND]: z.null(),
+          ...fastify.authResponses,
+          [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },
       onRequest: fastify.requireUser
@@ -31,7 +31,7 @@ export default async function (fastify, opts) {
       if (data.id !== request.user.id && !request.user.isAdmin) {
         return reply.code(StatusCodes.FORBIDDEN).send();
       }
-      reply.send(formatUser(data));
+      return reply.send(formatUser(data));
     }
   );
 }

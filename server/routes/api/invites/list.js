@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
       }),
       response: {
         [StatusCodes.OK]: z.array(InviteResponseSchema),
-        [StatusCodes.FORBIDDEN]: z.null(),
+        ...fastify.authResponses,
       }
     },
     onRequest: fastify.requireAdmin
@@ -39,6 +39,6 @@ export default async function (fastify, opts) {
       ]
     };
     const { records, total } = await fastify.prisma.invite.paginate(options);
-    reply.setPaginationHeaders(page, perPage, total).send(records);
+    return reply.setPaginationHeaders(page, perPage, total).send(records);
   });
 }

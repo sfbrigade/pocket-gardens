@@ -7,7 +7,6 @@ import fs from 'node:fs/promises';
 import helper from 'fastify-cli/helper.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import YAML from 'yaml';
 import { StatusCodes } from 'http-status-codes';
 import * as nodemailerMock from 'nodemailer-mock';
 
@@ -22,6 +21,7 @@ import {
 } from '@sfcivictech/prisma-fixtures';
 import { hashPassword } from 'better-auth/crypto';
 import { createClient } from '#prisma/client.js';
+import { postgresImage, storageImage } from '#test/container-images.js';
 
 import s3 from '#lib/s3.js';
 import mailer, { configureMailer } from '#lib/mailer.js';
@@ -87,9 +87,7 @@ async function build (t) {
   });
   // disable the ryuk cleanup container, cannot connect from the compose network
   process.env.TESTCONTAINERS_RYUK_DISABLED = 'true';
-  const compose = YAML.parse(await fs.readFile(path.join(__dirname, '../..', 'compose.yml'), 'utf8'));
-  // extract current version of postgres image being used, start a new test container
-  let dbContainer = new PostgreSqlContainer(compose.services.db.image);
+  let dbContainer = new PostgreSqlContainer(postgresImage);
   if (!process.env.CI) {
     dbContainer = dbContainer.withNetworkMode('pocket-gardens');
   }
@@ -122,8 +120,7 @@ async function build (t) {
   t.prisma = createClient(process.env.DATABASE_URL);
   cleanups.push(() => t.prisma.$disconnect());
 
-  // set up a new storage container
-  let storageContainer = new GenericContainer(compose.services.storage.image)
+  let storageContainer = new GenericContainer(storageImage)
     .withEntrypoint(['rustfs', '/data'])
     .withExposedPorts(9000)
     // A listening S3 port can still return plaintext 503s during storage startup.

@@ -10,13 +10,13 @@ export default async function (fastify, opts) {
       schema: {
         description: 'Updates a User object by id.',
         params: z.object({
-          id: z.string().uuid()
+          id: z.uuid()
         }),
         body: UserUpdateSchema,
         response: {
           [StatusCodes.OK]: UserResponseSchema,
-          [StatusCodes.FORBIDDEN]: z.null(),
-          [StatusCodes.NOT_FOUND]: z.null(),
+          ...fastify.authResponses,
+          [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },
       onRequest: fastify.requireUser,

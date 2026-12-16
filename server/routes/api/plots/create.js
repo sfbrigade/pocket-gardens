@@ -25,18 +25,20 @@ export default async function (fastify, opts) {
       response: {
         [StatusCodes.CREATED]: PlotDetailSchema,
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.string().uuid() }),
+        ...fastify.authResponses,
+        [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
     onRequest: async (request, reply) => {
       if (!allowsAnonymousPlotCreation()) return fastify.requireContributor(request, reply);
     },
+    preHandler: async (request, reply) => {
+      if (request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
+        return fastify.requireAdmin(request, reply);
+      }
+    },
   }, async function (request, reply) {
-    if (request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
-      await fastify.requireAdmin(request, reply);
-      if (reply.sent) return;
-    }
     const fields = plotFieldsFromBody(request.body);
     const createdById = request.user?.canContribute ? request.user.id : null;
     fields.mapCoordinates = `${fields.latitude}, ${fields.longitude}`;
@@ -103,6 +105,6 @@ export default async function (fastify, opts) {
       }
     }
     await cleanupPhotoObjects((Photos ?? []).map((filename) => `_uploads/${filename}`), request.log);
-    reply.code(StatusCodes.CREATED).send(formatPlot(record));
+    return reply.code(StatusCodes.CREATED).send(formatPlot(record));
   });
 }

@@ -104,7 +104,6 @@ test('plant directory search and plot plantings', async (t) => {
     const plants = await prisma.plant.count();
     await upload([['640x480.jpg', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg']]);
     t.mock.method(s3, 'copyObject', async () => { throw new Error('Simulated storage failure'); });
-    t.mock.method(console, 'error', () => {});
     const response = await create({
       plants: [{ newPlant: { plantName: 'Yarrow' } }],
       Photos: ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg'],

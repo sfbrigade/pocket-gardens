@@ -8,19 +8,19 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Returns a plant with its characteristics, general care instructions and ordered photos.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       response: {
         [StatusCodes.OK]: PlantDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async function (request, reply) {
     const record = await findPlantById(fastify.prisma, request.params.id);
     if (!record) {
-      return reply.code(StatusCodes.NOT_FOUND).send(null);
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
-    reply.send(formatPlantDetail(record));
+    return reply.send(formatPlantDetail(record));
   });
 }

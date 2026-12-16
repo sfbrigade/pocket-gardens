@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { StatusCodes } from 'http-status-codes';
-import path from 'path';
+import path from 'node:path';
 
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 

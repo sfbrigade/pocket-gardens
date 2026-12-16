@@ -16,7 +16,7 @@ export default async function (fastify, opts) {
         }),
         response: {
           [StatusCodes.OK]: z.array(PersonResponseSchema),
-          [StatusCodes.FORBIDDEN]: z.null(),
+          ...fastify.authResponses,
         },
       },
       onRequest: fastify.requireAdmin,
@@ -52,7 +52,7 @@ export default async function (fastify, opts) {
       }
 
       const { records, total } = await fastify.prisma.person.paginate(options);
-      reply
+      return reply
         .setPaginationHeaders(page, perPage, total)
         .send(records.map((data) => ({
           id: data.id,

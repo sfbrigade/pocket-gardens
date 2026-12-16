@@ -22,7 +22,8 @@ export default async function (fastify, opts) {
       body: PlotUpdateSchema,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        ...fastify.authResponses,
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
@@ -33,7 +34,7 @@ export default async function (fastify, opts) {
       select: { id: true, stage: true, ...plotAuthorshipSelect },
     });
     if (!existing) {
-      return reply.code(StatusCodes.NOT_FOUND).send(null);
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
     const { expectedStage, expectedValues, ...changes } = request.body;
     if (!request.user.isAdmin) {
@@ -68,6 +69,6 @@ export default async function (fastify, opts) {
         : 'The garden details have changed. Reload the garden and review your changes.';
       return reply.code(StatusCodes.CONFLICT).send({ message });
     }
-    reply.send(formatPlot(record));
+    return reply.send(formatPlot(record));
   });
 }

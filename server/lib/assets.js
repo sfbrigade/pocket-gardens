@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import path from 'node:path';
 
 import { validatePhotoUpload } from '#lib/photo-upload.js';
@@ -23,7 +24,7 @@ export async function replaceAsset ({ table, id, attribute, previousFile, newFil
     try {
       await s3.copyObject(path.posix.join(process.env.AWS_S3_BUCKET, '_uploads', newFile), newKey, sourceETag);
     } catch (error) {
-      if (error.$metadata?.httpStatusCode === 412) {
+      if (error.$metadata?.httpStatusCode === StatusCodes.PRECONDITION_FAILED) {
         throw new ValidationError(field, 'The photo changed while saving. Reattach it and try again.');
       }
       throw error;

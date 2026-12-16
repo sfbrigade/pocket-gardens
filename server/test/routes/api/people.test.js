@@ -41,18 +41,32 @@ test('/api/people', async (t) => {
 
   await t.test('POST creates an email-only Person and validates supplied details', async () => {
     const create = (payload) => app.inject().post('/api/people').headers(adminHeaders).payload(payload);
-    const response = await create({ firstName: 'Jo', email: '  JO@example.com ' });
+    const response = await create({
+      firstName: ' Jo   Ann ',
+      lastName: ' de   la Cruz ',
+      email: '  JO@example.com ',
+      phone: '  ',
+      homeZipCode: '',
+      participationAreas: ' ',
+    });
     assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
-    assert.equal(response.json().email, 'jo@example.com');
-    assert.equal(response.json().phone, null);
+    const person = response.json();
+    assert.equal(person.firstName, 'Jo Ann');
+    assert.equal(person.lastName, 'de la Cruz');
+    assert.equal(person.homeZipCode, null);
+    assert.equal(person.participationAreas, null);
+    assert.equal(person.email, 'jo@example.com');
+    assert.equal(person.phone, null);
 
     for (const [fields, path] of [
       [{ firstName: ' ', email: 'jo@example.com' }, 'firstName'],
       [{ firstName: 'Jo' }, '_form'],
+      [{ firstName: 'Jo' + ' '.repeat(98) + 'Ann', email: 'jo@example.com' }, 'firstName'],
+      [{ firstName: 'Jo', phone: ' ', email: ' ' }, '_form'],
       [{ firstName: 'Jo', email: 'not-an-email' }, 'email'],
       [{ firstName: 'Jo', phone: 'extension 123' }, 'phone'],
       [{ firstName: 'Jo', email: 'jo@example.com', homeZipCode: '1234' }, 'homeZipCode'],
-      [{ firstName: 'Jo', email: 'jo@example.com', userId: response.json().id }, 'body'],
+      [{ firstName: 'Jo', email: 'jo@example.com', userId: person.id }, 'body'],
     ]) {
       const invalid = await create(fields);
       assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);

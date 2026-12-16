@@ -18,8 +18,7 @@ export default async function (fastify, opts) {
       querystring: PlantListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(AdminPlantSchema),
-        [StatusCodes.UNAUTHORIZED]: z.null(),
-        [StatusCodes.FORBIDDEN]: z.null(),
+        ...fastify.authResponses,
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
@@ -41,6 +40,6 @@ export default async function (fastify, opts) {
         include: ADMIN_PLANT_LIST_INCLUDE,
       });
 
-    reply.send(slice(records, reply).map(formatAdminPlant));
+    return reply.send(slice(records, reply).map(formatAdminPlant));
   });
 }

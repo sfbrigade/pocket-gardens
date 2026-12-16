@@ -23,7 +23,7 @@ const otherName = plantText(200);
 const referenceText = plantText(10000);
 
 export const PlantPhotoSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   url: z.string(),
 });
 
@@ -35,7 +35,7 @@ export const PlantListQuerySchema = z.strictObject({
 });
 
 export const PlantSchema = z.object({
-  id: z.string().uuid(),
+  id: z.uuid(),
   airtableId: z.string(),
   createdAt: z.string(),
   plantName: z.string().optional().nullable(),
@@ -49,7 +49,7 @@ export const PlantSchema = z.object({
 export const PlantDetailSchema = PlantSchema.extend(referenceFields);
 
 export const AdminPlantGardenSchema = z.strictObject({
-  plotId: z.string().uuid(),
+  plotId: z.uuid(),
   name: z.string().nullable(),
   streetAddress: z.string().nullable(),
   stage: z.string().nullable(),
@@ -57,7 +57,7 @@ export const AdminPlantGardenSchema = z.strictObject({
 });
 
 export const AdminPlantSchema = z.strictObject({
-  id: z.string().uuid(),
+  id: z.uuid(),
   createdAt: z.string(),
   plantName: z.string().nullable(),
   latinName: z.string().nullable(),
@@ -107,7 +107,7 @@ const NewPlantSchema = z.strictObject({
 
 export function plantEntrySchema (extraFields) {
   return z.strictObject({
-    plantId: z.string().uuid().optional(),
+    plantId: z.uuid().optional(),
     newPlant: NewPlantSchema.optional(),
     ...extraFields,
   }).refine(({ plantId, newPlant }) => !!plantId !== !!newPlant, 'Select an existing plant or explicitly add a new plant');

@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import {
   S3Client,
   CopyObjectCommand,
@@ -12,7 +13,6 @@ import {
 import { getSignedUrl as getSignedS3Url } from '@aws-sdk/s3-request-presigner';
 import { getSignedUrl as getSignedCloudFrontUrl } from '@aws-sdk/cloudfront-signer';
 import { uploadUrlSeconds } from './upload-policy.js';
-import { DateTime } from 'luxon';
 
 let client;
 let signerClient;
@@ -96,7 +96,7 @@ function getSignedAssetUrl (Key, expiresIn = 60) {
     const url = `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${Key}`;
     const keyPairId = process.env.AWS_CLOUDFRONT_KEYPAIR_ID;
     const privateKey = process.env.AWS_CLOUDFRONT_PRIVATE_KEY.replace(/\\n/g, '\n');
-    const dateLessThan = DateTime.now().plus({ seconds: expiresIn }).toISO();
+    const dateLessThan = new Date(Date.now() + expiresIn * 1000).toISOString();
     return getSignedCloudFrontUrl({ url, keyPairId, privateKey, dateLessThan });
   }
   return getSignedS3Url(
@@ -134,7 +134,7 @@ async function headObject (Key) {
     );
     return response;
   } catch (err) {
-    if (err.$metadata?.httpStatusCode === 404 || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
+    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
     throw err;
   }
 }

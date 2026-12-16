@@ -10,12 +10,12 @@ export default async function (fastify, opts) {
       schema: {
         description: 'Returns a Person object by id.',
         params: z.object({
-          id: z.string().uuid(),
+          id: z.uuid(),
         }),
         response: {
           [StatusCodes.OK]: PersonDetailResponseSchema,
-          [StatusCodes.FORBIDDEN]: z.null(),
-          [StatusCodes.NOT_FOUND]: z.null(),
+          ...fastify.authResponses,
+          [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },
       onRequest: fastify.requireAdmin,
@@ -69,7 +69,7 @@ export default async function (fastify, opts) {
 
       const pendingInvite = data.user ? null : (data.invites[0] ?? null);
 
-      reply.send({
+      return reply.send({
         id: data.id,
         firstName: data.firstName,
         lastName: data.lastName,
