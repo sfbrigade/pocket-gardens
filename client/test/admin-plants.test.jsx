@@ -10,6 +10,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import Api from '../src/Api';
 import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
+import detailClasses from '../src/Admin/Plants/AdminPlantDetail.module.css';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -458,7 +459,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   await screen.findByText(/Unable to refresh plant details/);
   expect(screen.getByText('Plant updated.')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Golden poppy' })).toBeTruthy();
-  expect(screen.getByText('Full sun Little water').style.whiteSpace).toBe('pre-wrap');
+  expect(screen.getByText('Full sun Little water').classList.contains(detailClasses.referenceValue)).toBe(true);
   expect(screen.getByRole('link', { name: 'Alpha Garden' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Back to Plant Library' }).getAttribute('href')).toBe('/admin/plants?page=2');
 });

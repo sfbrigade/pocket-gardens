@@ -9,6 +9,7 @@ import Api from 'src/Api';
 import { plotStageColor, plotStageLabel, publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
+import classes from './AdminPlantDetail.module.css';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false, first = false }) {
@@ -31,7 +32,7 @@ function ReferenceField ({ label, value, italic = false, first = false }) {
         size={cleaned ? undefined : 'sm'}
         c={cleaned ? undefined : 'dimmed'}
         fs={cleaned ? (italic ? 'italic' : undefined) : 'italic'}
-        style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}
+        className={classes.referenceValue}
       >
         {cleaned || 'Not recorded'}
       </Text>
@@ -97,14 +98,19 @@ function AdminPlantDetail ({ edit = false }) {
     body = (
       <>
         {query.isRefetchError && (
-          <Alert color='yellow' role='alert' mt='md'>
-            Unable to refresh plant details. <Button variant='subtle' size='compact-sm' disabled={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
+          <Alert color='yellow' role='alert' mt='md' radius='md'>
+            <Group justify='space-between' gap='sm'>
+              <Text size='sm'>Unable to refresh plant details.</Text>
+              <Button variant='default' size='xs' radius='xl' disabled={query.isFetching} onClick={() => query.refetch()}>
+                Try again
+              </Button>
+            </Group>
           </Alert>
         )}
         <Group align='flex-start' gap='md' mt='sm' mb='lg'>
           <PlantThumbnail src={photos[0]?.url} alt='' size={56} />
           <Box miw={0} flex='1 1 220px'>
-            <Title style={{ overflowWrap: 'anywhere' }}>{title}</Title>
+            <Title className={classes.title}>{title}</Title>
             {showLatinSubtitle && (
               <Text size='md' fs='italic' c='dimmed' mt={2}>
                 {latinSubtitle}
