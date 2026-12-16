@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
+import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -24,6 +25,13 @@ const referenceText = plantText(10000);
 export const PlantPhotoSchema = z.strictObject({
   id: z.string().uuid(),
   url: z.string(),
+});
+
+export const PLANT_PAGINATION_LIMITS = { maxOffset: 2147483647 };
+
+export const PlantListQuerySchema = z.strictObject({
+  ...offsetPaginationFields(PLANT_PAGINATION_LIMITS),
+  search: z.string().trim().min(1).max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
 });
 
 export const PlantSchema = z.object({

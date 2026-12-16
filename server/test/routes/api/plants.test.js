@@ -42,22 +42,30 @@ test('/api/plants', async (t) => {
     assert.notStrictEqual(data2[0].id, data[0].id);
   });
 
-  await t.test('GET / rejects invalid pagination and NUL search bytes', async () => {
-    for (const query of ['pageSize=1.5', 'pageSize=-1', 'offset=-1', 'offset=nope', 'offset=2147483648', 'search=%00', 'search=Poppy%00flower']) {
+  await t.test('GET / rejects invalid pagination', async () => {
+    for (const query of ['pageSize=1.5', 'pageSize=-1', 'offset=-1', 'offset=nope', 'offset=2147483648']) {
       const response = await app.inject({ url: `/api/plants?${query}` });
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, `Expected 422 for ${query}`);
       assert.ok(response.json().errors.length);
     }
-    const nulResponse = await app.inject({ url: '/api/plants?search=Poppy%00flower' });
-    assert.ok(nulResponse.json().errors.some((error) => error.message === 'Invalid search text'));
   });
 
-  await t.test('GET / accepts max signed 32-bit offset without overflowing X-Next-Offset and searches normally', async () => {
+  await t.test('GET / rejects NUL bytes anywhere in the search text', async () => {
+    for (const search of ['%00', 'Poppy%00flower']) {
+      const response = await app.inject({ url: `/api/plants?search=${search}` });
+      assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.ok(response.json().errors.some(error => error.message === 'Invalid search text'));
+    }
+  });
+
+  await t.test('GET / accepts the maximum offset without advertising an unreachable page', async () => {
     const boundary = await app.inject({ url: '/api/plants?offset=2147483647&pageSize=1' });
     assert.strictEqual(boundary.statusCode, StatusCodes.OK);
     assert.deepStrictEqual(boundary.json(), []);
     assert.strictEqual(boundary.headers['x-next-offset'], undefined);
+  });
 
+  await t.test('GET / finds plants by name', async () => {
     const search = await app.inject({ url: '/api/plants?search=Poppy' });
     assert.strictEqual(search.statusCode, StatusCodes.OK);
     const data = search.json();
