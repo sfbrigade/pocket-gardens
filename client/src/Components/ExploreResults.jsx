@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
 import { ChevronRight, Search } from 'lucide-react';
 import { Link } from 'react-router';
@@ -117,52 +117,35 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
   const cancelPendingScroll = useCallback(() => {
     const pending = pendingScroll.current;
     if (!pending) return;
-    clearTimeout(pending.timerId);
+    clearTimeout(pending.timer);
     pendingScroll.current = null;
+    return pending;
   }, []);
 
   const flushPendingScroll = useCallback(() => {
-    const pending = pendingScroll.current;
-    if (!pending) return;
-    clearTimeout(pending.timerId);
-    pendingScroll.current = null;
-    saveExploreSnapshot(pending.entryKey, { scrollTop: pending.scrollTop });
-  }, []);
+    const pending = cancelPendingScroll();
+    if (pending) saveExploreSnapshot(entryKey, { scrollTop: pending.scrollTop });
+  }, [entryKey, cancelPendingScroll]);
 
   useLayoutEffect(() => {
-    if (active && ready) list.current.scrollTop = readExploreSnapshot(entryKey).scrollTop ?? 0;
-    return flushPendingScroll;
+    if (!active || !ready) return;
+    list.current.scrollTop = readExploreSnapshot(entryKey).scrollTop ?? 0;
+    window.addEventListener('pagehide', flushPendingScroll);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingScroll);
+      // Flush the outgoing entry before restoring the next one.
+      flushPendingScroll();
+    };
   }, [active, entryKey, ready, flushPendingScroll]);
 
-  useEffect(() => {
-    window.addEventListener('pagehide', flushPendingScroll);
-    return () => window.removeEventListener('pagehide', flushPendingScroll);
-  }, [flushPendingScroll]);
+  function onScroll (event) {
+    if (!active || !ready) return;
+    pendingScroll.current ??= { timer: setTimeout(flushPendingScroll, SCROLL_SAVE_DELAY_MS) };
+    pendingScroll.current.scrollTop = event.currentTarget.scrollTop;
+  }
 
   return (
-    <Box
-      ref={list} className='explore-list' onScroll={(event) => {
-        if (!active || !ready) return;
-        const scrollTop = event.currentTarget.scrollTop;
-        if (pendingScroll.current && pendingScroll.current.entryKey !== entryKey) {
-          flushPendingScroll();
-        }
-        if (pendingScroll.current) {
-          pendingScroll.current.scrollTop = scrollTop;
-          return;
-        }
-        const pending = {
-          entryKey,
-          scrollTop,
-          timerId: setTimeout(() => {
-            if (pendingScroll.current !== pending) return;
-            pendingScroll.current = null;
-            saveExploreSnapshot(pending.entryKey, { scrollTop: pending.scrollTop });
-          }, SCROLL_SAVE_DELAY_MS),
-        };
-        pendingScroll.current = pending;
-      }}
-    >
+    <Box ref={list} className='explore-list' onScroll={onScroll}>
       {!!plots?.length && (
         <ul className='explore-gardens' role='list' aria-label='Gardens'>
           {plots.map((plot) => {

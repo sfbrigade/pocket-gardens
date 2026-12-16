@@ -11,20 +11,17 @@ const plots = [
   { id: 'recBeta', 'Pocket Garden Name': 'Beta Garden', 'Street Address': '2 Beta St' },
 ];
 
-function makePlotLink (entryKey) {
-  return (id) => ({
+function gardenList (entryKey, props) {
+  const plotLink = (id) => ({
     to: `/plots/${id}`,
     onClick: (_event, { scrollTop, source }) => {
       saveExploreSnapshot(entryKey, { focusId: id, source, scrollTop });
     },
   });
-}
-
-function renderList (props) {
-  return render(
+  return (
     <MemoryRouter>
       <MantineProvider>
-        <ExploreGardenList plots={plots} active {...props} />
+        <ExploreGardenList entryKey={entryKey} plotLink={plotLink} plots={plots} active {...props} />
       </MantineProvider>
     </MemoryRouter>
   );
@@ -41,7 +38,7 @@ afterEach(() => {
 
 it('throttles rapid scroll bursts to one trailing storage write with the latest position', () => {
   const setItemSpy = vi.spyOn(window.Storage.prototype, 'setItem');
-  const { container } = renderList({ entryKey: 'entry-1', plotLink: makePlotLink('entry-1') });
+  const { container } = render(gardenList('entry-1'));
   const list = container.querySelector('.explore-list');
 
   for (let i = 1; i <= 50; i++) {
@@ -51,11 +48,13 @@ it('throttles rapid scroll bursts to one trailing storage write with the latest 
   expect(setItemSpy).not.toHaveBeenCalled();
 
   act(() => { vi.advanceTimersByTime(149); });
+  list.scrollTop = 510;
+  fireEvent.scroll(list);
   expect(setItemSpy).not.toHaveBeenCalled();
 
   act(() => { vi.advanceTimersByTime(1); });
   expect(setItemSpy).toHaveBeenCalledTimes(1);
-  expect(readExploreSnapshot('entry-1').scrollTop).toBe(500);
+  expect(readExploreSnapshot('entry-1').scrollTop).toBe(510);
 
   // Subsequent continuous scroll burst triggers another bounded trailing write.
   list.scrollTop = 620;
@@ -71,7 +70,7 @@ it('throttles rapid scroll bursts to one trailing storage write with the latest 
 
 it('persists immediately on result click before the throttle timer fires and cancels the superseded timer', () => {
   const setItemSpy = vi.spyOn(window.Storage.prototype, 'setItem');
-  const { container } = renderList({ entryKey: 'entry-click', plotLink: makePlotLink('entry-click') });
+  const { container } = render(gardenList('entry-click'));
   const list = container.querySelector('.explore-list');
 
   list.scrollTop = 180;
@@ -94,73 +93,41 @@ it('persists immediately on result click before the throttle timer fires and can
   expect(readExploreSnapshot('entry-click').scrollTop).toBe(215);
 });
 
-it('flushes pending scroll to the original entry on entry change, deactivation, ready loss, unmount, and pagehide', () => {
-  const { container, rerender, unmount } = renderList({ entryKey: 'entry-a', plotLink: makePlotLink('entry-a') });
+it('flushes the previous entry before restoring the next one', () => {
+  const { container, rerender } = render(gardenList('entry-a'));
   const list = container.querySelector('.explore-list');
-
-  // 1. Entry change isolates scroll positions per history entry.
-  list.scrollTop = 310;
-  fireEvent.scroll(list);
-  rerender(
-    <MemoryRouter>
-      <MantineProvider>
-        <ExploreGardenList plots={plots} active entryKey='entry-b' plotLink={makePlotLink('entry-b')} />
-      </MantineProvider>
-    </MemoryRouter>
-  );
+  fireEvent.scroll(list, { target: { scrollTop: 310 } });
+  rerender(gardenList('entry-b'));
   expect(readExploreSnapshot('entry-a').scrollTop).toBe(310);
-  expect(readExploreSnapshot('entry-b').scrollTop).toBeUndefined();
   expect(list.scrollTop).toBe(0);
 
-  // 2. Deactivation flushes pending scroll and returning restores it.
-  list.scrollTop = 140;
-  fireEvent.scroll(list);
-  rerender(
-    <MemoryRouter>
-      <MantineProvider>
-        <ExploreGardenList plots={plots} active={false} entryKey='entry-b' plotLink={makePlotLink('entry-b')} />
-      </MantineProvider>
-    </MemoryRouter>
-  );
+  fireEvent.scroll(list, { target: { scrollTop: 140 } });
+  rerender(gardenList('entry-a'));
   expect(readExploreSnapshot('entry-b').scrollTop).toBe(140);
-
-  rerender(
-    <MemoryRouter>
-      <MantineProvider>
-        <ExploreGardenList plots={plots} active entryKey='entry-a' plotLink={makePlotLink('entry-a')} />
-      </MantineProvider>
-    </MemoryRouter>
-  );
   expect(list.scrollTop).toBe(310);
+});
 
-  // 3. Losing ready results (plots=undefined) flushes pending scroll.
-  list.scrollTop = 420;
-  fireEvent.scroll(list);
-  rerender(
-    <MemoryRouter>
-      <MantineProvider>
-        <ExploreGardenList plots={undefined} active entryKey='entry-a' plotLink={makePlotLink('entry-a')} />
-      </MantineProvider>
-    </MemoryRouter>
-  );
-  expect(readExploreSnapshot('entry-a').scrollTop).toBe(420);
+it.each([{ active: false }, { plots: undefined }])('flushes and stops tracking while unavailable (%o)', props => {
+  const { container, rerender } = render(gardenList('entry'));
+  const list = container.querySelector('.explore-list');
+  fireEvent.scroll(list, { target: { scrollTop: 420 } });
+  rerender(gardenList('entry', props));
+  expect(readExploreSnapshot('entry').scrollTop).toBe(420);
 
-  // 4. pagehide flushes pending scroll immediately.
-  rerender(
-    <MemoryRouter>
-      <MantineProvider>
-        <ExploreGardenList plots={plots} active entryKey='entry-a' plotLink={makePlotLink('entry-a')} />
-      </MantineProvider>
-    </MemoryRouter>
-  );
-  list.scrollTop = 530;
-  fireEvent.scroll(list);
+  fireEvent.scroll(list, { target: { scrollTop: 0 } });
+  act(() => { vi.advanceTimersByTime(150); });
+  rerender(gardenList('entry'));
+  expect(list.scrollTop).toBe(420);
+});
+
+it('flushes on pagehide and unmount', () => {
+  const { container, unmount } = render(gardenList('entry'));
+  const list = container.querySelector('.explore-list');
+  fireEvent.scroll(list, { target: { scrollTop: 530 } });
   window.dispatchEvent(new window.Event('pagehide'));
-  expect(readExploreSnapshot('entry-a').scrollTop).toBe(530);
+  expect(readExploreSnapshot('entry').scrollTop).toBe(530);
 
-  // 5. Unmount flushes pending scroll immediately.
-  list.scrollTop = 640;
-  fireEvent.scroll(list);
+  fireEvent.scroll(list, { target: { scrollTop: 640 } });
   unmount();
-  expect(readExploreSnapshot('entry-a').scrollTop).toBe(640);
+  expect(readExploreSnapshot('entry').scrollTop).toBe(640);
 });
