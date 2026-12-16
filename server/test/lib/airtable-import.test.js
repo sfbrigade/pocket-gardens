@@ -9,6 +9,32 @@ import { fileURLToPath } from 'node:url';
 
 import { build } from '#test/helper.js';
 
+const serverDir = fileURLToPath(new URL('../../', import.meta.url));
+
+test('Airtable CLI commands reject invalid arguments before fetching or writing', async () => {
+  const reject = (script, args, message) => assert.rejects(
+    promisify(execFile)(process.execPath, [script, ...args], { cwd: serverDir }),
+    (error) => {
+      assert.match(error.stderr, message);
+      assert.doesNotMatch(error.stderr, /Fetching|Fetched|Failed to fetch/);
+      return true;
+    }
+  );
+  const importer = 'bin/airtable-import.js';
+  const photos = 'bin/migrate-plot-photos.js';
+  await Promise.all([
+    reject(importer, ['--dryrun'], /ERR_PARSE_ARGS_UNKNOWN_OPTION/),
+    reject(photos, ['unexpected'], /ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL/),
+    reject(importer, ['--tables=, '], /at least one table/),
+    reject(importer, ['--tables=Plots,Pltos'], /Unknown Airtable table: Pltos/),
+    reject(importer, ['--tables=Plots', '--tables=People'], /only be specified once/),
+    reject(importer, ['--plot-stage-resolutions='], /requires a file path/),
+    reject(importer, ['--plot-stage-resolutions=a', '--plot-stage-resolutions=b'], /only be specified once/),
+    reject(photos, ['--limit=1', '--limit=10000'], /only be specified once/),
+    ...['0', '1.5', '9007199254740992'].map(value => reject(photos, [`--limit=${value}`], /positive safe integer/)),
+  ]);
+});
+
 test('Airtable import and photo migration commands', async (t) => {
   const app = await build(t);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'plot-import-test-'));
@@ -26,34 +52,13 @@ test('Airtable import and photo migration commands', async (t) => {
   const runCli = (script, tables, args, env = {}) => promisify(execFile)(process.execPath, [
     '--import', mockFetch, script, ...args,
   ], {
-    cwd: fileURLToPath(new URL('../../', import.meta.url)),
+    cwd: serverDir,
     env: { ...process.env, AIRTABLE_API_KEY: 'test', AIRTABLE_BASE_ID: 'test', TEST_TABLES: JSON.stringify(tables), ...env },
   });
   const importTables = (tables, args = [], env) => runCli('bin/airtable-import.js', tables, [
     `--tables=${Object.keys(tables).join(',')}`, ...args,
   ], env);
   const record = (id, fields = {}) => ({ id, createdTime: '2024-12-05T00:00:00.000Z', fields });
-
-  await t.test('invalid arguments fail before fetching or writing', async () => {
-    const reject = (script, args, message) => assert.rejects(runCli(script, {}, args), (error) => {
-      assert.match(error.stderr, message);
-      assert.doesNotMatch(error.stderr, /Fetching|Fetched|Failed to fetch/);
-      return true;
-    });
-    const importer = 'bin/airtable-import.js';
-    const photos = 'bin/migrate-plot-photos.js';
-    await reject(importer, ['--dryrun'], /ERR_PARSE_ARGS_UNKNOWN_OPTION/);
-    await reject(photos, ['unexpected'], /ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL/);
-    await reject(importer, ['--tables=, '], /at least one table/);
-    await reject(importer, ['--tables=Plots,Pltos'], /Unknown Airtable table: Pltos/);
-    await reject(importer, ['--tables=Plots', '--tables=People'], /only be specified once/);
-    await reject(importer, ['--plot-stage-resolutions='], /requires a file path/);
-    await reject(importer, ['--plot-stage-resolutions=a', '--plot-stage-resolutions=b'], /only be specified once/);
-    await reject(photos, ['--limit=1', '--limit=10000'], /only be specified once/);
-    for (const value of ['0', '1.5', '9007199254740992']) {
-      await reject(photos, [`--limit=${value}`], /positive safe integer/);
-    }
-  });
 
   await t.test('photo migration honors dry-run, force and the per-table limit', async () => {
     const tables = {
@@ -157,7 +162,7 @@ test('Airtable import and photo migration commands', async (t) => {
     const imported = (await app.inject('/api/plots/recNewKnown')).json();
     assert.equal(imported.stage, 'active');
     assert.equal(imported.gardenCareNote, newPlot.fields["Seth's Notes"]);
-    assert.equal(await app.prisma.plot.count({ where: { airtableId: 'recNewKnown' } }), 1);
+    assert.equal(await app.prisma.plot.count(), 4);
   });
 
   await t.test('explicit declined resolution writes permission and preserves the source planting date', async () => {

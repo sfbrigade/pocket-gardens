@@ -342,9 +342,15 @@ test('maintenance update workflows', async (t) => {
     assert.equal((await edit(saved.id, update(1))).statusCode, 200);
     assert.equal(await actor(), admin.id);
 
-    const env = process.env;
-    t.after(() => { process.env = env; });
-    process.env = { ...env, NODE_ENV: 'development', ALLOW_ANONYMOUS_MAINTENANCE_WRITES: 'true' };
+    const overrides = { NODE_ENV: 'development', ALLOW_ANONYMOUS_MAINTENANCE_WRITES: 'true' };
+    const previous = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
+    t.after(() => {
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    });
+    Object.assign(process.env, overrides);
     assert.equal((await app.inject({ method: 'PATCH', url, payload: update(2) })).statusCode, 200);
     assert.equal(await actor(), null);
     assert.equal((await edit(saved.id, update(3))).statusCode, 200);

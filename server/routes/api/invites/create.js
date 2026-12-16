@@ -15,6 +15,7 @@ export default async function (fastify, opts) {
           { path: ['intendedRole'], message: 'Select a Person before inviting them as Staff/Admin.' }
         ),
         response: {
+          ...fastify.authResponses,
           [StatusCodes.CREATED]: InviteResponseSchema,
           [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
           [StatusCodes.NOT_FOUND]: z.object({ message: z.string() }),
