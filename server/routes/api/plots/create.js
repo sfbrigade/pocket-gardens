@@ -25,6 +25,8 @@ export default async function (fastify, opts) {
       response: {
         [StatusCodes.CREATED]: PlotDetailSchema,
         [StatusCodes.OK]: PlotDetailSchema,
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
         [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.string().uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
@@ -103,6 +105,6 @@ export default async function (fastify, opts) {
       }
     }
     await cleanupPhotoObjects((Photos ?? []).map((filename) => `_uploads/${filename}`), request.log);
-    reply.code(StatusCodes.CREATED).send(formatPlot(record));
+    return reply.code(StatusCodes.CREATED).send(formatPlot(record));
   });
 }

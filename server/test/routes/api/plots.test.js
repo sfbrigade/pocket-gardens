@@ -130,6 +130,8 @@ test('/api/plots', async (t) => {
   await t.test('GET /:id returns 404 when missing', async () => {
     const response = await app.inject({ url: '/api/plots/recMissing' });
     assert.strictEqual(response.statusCode, StatusCodes.NOT_FOUND);
+    assert.equal(response.body, '');
+    assert.equal(response.headers['content-type'], undefined);
   });
 
   await t.test('GET /:id returns 404 for malformed IDs', async () => {

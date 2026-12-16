@@ -13,8 +13,8 @@ export default async function (fastify, opts) {
         }),
         response: {
           [StatusCodes.OK]: InviteResponseSchema,
-          [StatusCodes.GONE]: z.null(),
-          [StatusCodes.NOT_FOUND]: z.null(),
+          [StatusCodes.GONE]: { description: 'Gone' },
+          [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         },
       },
       onRequest: fastify.requireAdmin

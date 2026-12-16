@@ -79,6 +79,6 @@ export default async function (fastify) {
       take,
     });
 
-    reply.send(slice(records, reply).map(formatPlotSummary));
+    return reply.send(slice(records, reply).map(formatPlotSummary));
   });
 }

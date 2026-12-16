@@ -1,5 +1,4 @@
 import { StatusCodes } from 'http-status-codes';
-import { z } from 'zod';
 
 import { PersonCreateSchema, PersonDetailResponseSchema } from '#models/person.js';
 
@@ -10,7 +9,7 @@ export default async function (fastify) {
       body: PersonCreateSchema,
       response: {
         [StatusCodes.CREATED]: PersonDetailResponseSchema,
-        [StatusCodes.FORBIDDEN]: z.null(),
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },

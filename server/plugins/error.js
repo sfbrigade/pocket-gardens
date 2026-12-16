@@ -20,7 +20,7 @@ export default fp(async (fastify) => {
       }));
     if (errors) {
       const statusCode = StatusCodes.UNPROCESSABLE_ENTITY;
-      return reply.status(statusCode).send({ statusCode, errors });
+      return reply.code(statusCode).send({ statusCode, errors });
     }
     // re-throw error to be handled by Fastify
     if (process.env.NODE_ENV !== 'production') {

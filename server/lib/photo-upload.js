@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import s3 from '#lib/s3.js';
 import { maxPhotoBytes, photoTypes } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -25,7 +26,7 @@ export async function validatePhotoUpload (filename, field) {
   try {
     header = await s3.readObjectHeader(key, object.ETag);
   } catch (error) {
-    if (error.$metadata?.httpStatusCode === 412) throw invalid('The photo changed while saving. Reattach it and try again.');
+    if (error.$metadata?.httpStatusCode === StatusCodes.PRECONDITION_FAILED) throw invalid('The photo changed while saving. Reattach it and try again.');
     throw error;
   }
   const type = imageType(header);

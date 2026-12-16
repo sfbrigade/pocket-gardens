@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { activities, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
@@ -10,7 +11,7 @@ import {
   syncMaintenanceRecordPlants,
 } from '#models/maintenance-record.js';
 
-const conflict = () => Object.assign(new Error('This update changed since you opened it. Reload and review your changes.'), { statusCode: 409 });
+const conflict = () => Object.assign(new Error('This update changed since you opened it. Reload and review your changes.'), { statusCode: StatusCodes.CONFLICT });
 
 export default async function (fastify) {
   fastify.patch('/:id', {
@@ -20,10 +21,10 @@ export default async function (fastify) {
       params: z.object({ id: z.string().uuid() }),
       body: MaintenanceRecordUpdateSchema,
       response: {
-        200: MaintenanceRecordSchema.extend({ cleanupPending: z.boolean() }),
-        404: z.null(),
-        409: z.object({ message: z.string() }),
-        422: fastify.ValidationErrorSchema,
+        [StatusCodes.OK]: MaintenanceRecordSchema.extend({ cleanupPending: z.boolean() }),
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
+        [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async (request, reply) => {
@@ -69,7 +70,7 @@ export default async function (fastify) {
         if (!committed) throw error;
       }
     }
-    if (!committed) return reply.code(404).send(null);
+    if (!committed) return reply.code(StatusCodes.NOT_FOUND).send();
     await cleanupPhotoObjects((body.photos ?? []).flatMap(({ upload }) => upload ? [`_uploads/${upload}`] : []), request.log);
     // Cleanup failures must not turn an already-committed correction into a 500.
     try { await cleanupMaintenancePhotos(fastify.prisma, request.log, { recordId: id }); } catch (error) { request.log.warn({ err: error }, 'Maintenance cleanup remains pending'); }
@@ -82,7 +83,7 @@ export default async function (fastify) {
         _count: { select: { photos: { where: { pendingRemovalAt: { not: null } } } } },
       },
     });
-    if (!current) return reply.code(404).send(null);
+    if (!current) return reply.code(StatusCodes.NOT_FOUND).send();
     if (current.lastMutationId !== body.mutationId || current.lastMutationFingerprint !== fingerprint) throw conflict();
     return reply.send({ ...formatMaintenanceRecord(current), cleanupPending: current._count.photos > 0 });
   });

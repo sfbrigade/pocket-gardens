@@ -43,6 +43,6 @@ export default async function (fastify, opts) {
           'Content-Type': contentType,
         },
       };
-      reply.send(data);
+      return reply.send(data);
     });
 }

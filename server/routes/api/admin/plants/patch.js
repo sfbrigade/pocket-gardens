@@ -18,17 +18,17 @@ export default async function (fastify, opts) {
       }),
       body: AdminPlantUpdateSchema,
       response: {
-        [StatusCodes.UNAUTHORIZED]: z.null(),
-        [StatusCodes.FORBIDDEN]: z.null(),
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
         [StatusCodes.OK]: AdminPlantDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await savePlant(fastify.prisma, request.log, request.body, request.params.id);
-    if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
+    if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.send(formatAdminPlantDetail(record));
   });
 }

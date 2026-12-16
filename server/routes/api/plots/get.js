@@ -14,15 +14,17 @@ export default async function (fastify, opts) {
       params: z.object({ submissionId: z.string().uuid() }),
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
     onRequest: fastify.requireContributor,
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findSubmission(fastify.prisma, request.params.submissionId);
-    if (!record || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send(null);
-    reply.send(formatPlot(record));
+    if (!record || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send();
+    return reply.send(formatPlot(record));
   });
 
   fastify.get('/:id', {
@@ -31,15 +33,15 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
   }, async function (request, reply) {
     const record = await findPlotByPublicId(fastify.prisma, request.params.id);
     if (!record) {
-      return reply.code(StatusCodes.NOT_FOUND).send(null);
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
-    reply.send(formatPlot(record));
+    return reply.send(formatPlot(record));
   });
 
   fastify.get('/:id/edit-access', {
@@ -48,14 +50,16 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: z.object({ canEdit: z.boolean(), canEditCareNote: z.boolean() }),
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
     onRequest: fastify.requireContributor,
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findPlotByPublicId(fastify.prisma, request.params.id, { select: plotAuthorshipSelect });
-    if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
+    if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
     const fields = editablePlotFields(request.user, record);
     return { canEdit: fields.length > 0, canEditCareNote: fields.includes('gardenCareNote') };
   });
@@ -66,17 +70,19 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: PlotEditorSchema,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
     },
     onRequest: fastify.requireContributor,
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findPlotByPublicId(fastify.prisma, request.params.id);
-    if (!record) return reply.code(StatusCodes.NOT_FOUND).send(null);
+    if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
     const editableFields = editablePlotFields(request.user, record);
     if (!editableFields.length) return reply.code(StatusCodes.FORBIDDEN).send();
-    reply.send({
+    return reply.send({
       ...formatPlot(record),
       editableFields,
       ...(request.user.isAdmin && { staffPermissionNotes: record.staffPermissionNotes }),

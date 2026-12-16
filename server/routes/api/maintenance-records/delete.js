@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { requireMaintenanceManager } from '#lib/maintenance-policy.js';
 
@@ -8,7 +9,14 @@ export default async function (fastify) {
       description: 'Withdraws an update while retaining its data and attached photos.',
       params: z.object({ id: z.string().uuid() }),
       body: z.strictObject({ version: z.number().int().positive() }),
-      response: { 409: z.object({ message: z.string() }) },
+      response: {
+        [StatusCodes.NO_CONTENT]: { description: 'No content' },
+        [StatusCodes.UNAUTHORIZED]: { description: 'Unauthorized' },
+        [StatusCodes.FORBIDDEN]: { description: 'Forbidden' },
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
+        [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
+      },
     },
   }, async (request, reply) => {
     const { id } = request.params;
@@ -22,16 +30,16 @@ export default async function (fastify) {
     } catch (error) {
       writeError = error;
     }
-    if (changed?.count) return reply.code(204).send();
+    if (changed?.count) return reply.code(StatusCodes.NO_CONTENT).send();
 
     // A write error may mean the update committed and its acknowledgment was lost.
     const existing = await fastify.prisma.maintenanceRecord.findUnique({
       where: { id },
       select: { deletedAt: true },
     });
-    if (existing?.deletedAt) return reply.code(204).send();
+    if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
     if (!changed) throw writeError;
-    if (!existing) return reply.code(404).send();
-    return reply.code(409).send({ message: 'This update changed since you opened it. Refresh the history and review it before deleting.' });
+    if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();
+    return reply.code(StatusCodes.CONFLICT).send({ message: 'This update changed since you opened it. Refresh the history and review it before deleting.' });
   });
 }

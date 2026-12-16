@@ -1,5 +1,4 @@
 import { StatusCodes } from 'http-status-codes';
-import { z } from 'zod';
 
 import { UserResponseSchema } from '#models/user.js';
 
@@ -10,7 +9,7 @@ export default async function (fastify, opts) {
         description: 'Returns the currently logged in User object, if any.',
         response: {
           [StatusCodes.OK]: UserResponseSchema,
-          [StatusCodes.NO_CONTENT]: z.null(),
+          [StatusCodes.NO_CONTENT]: { description: 'No content' },
         },
       },
     },
@@ -18,6 +17,6 @@ export default async function (fastify, opts) {
       if (request.user?.isActive) {
         return reply.send(request.user);
       }
-      return reply.status(StatusCodes.NO_CONTENT).send();
+      return reply.code(StatusCodes.NO_CONTENT).send();
     });
 }

@@ -1,3 +1,4 @@
+import { StatusCodes } from 'http-status-codes';
 import {
   S3Client,
   CopyObjectCommand,
@@ -134,7 +135,7 @@ async function headObject (Key) {
     );
     return response;
   } catch (err) {
-    if (err.$metadata?.httpStatusCode === 404 || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
+    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
     throw err;
   }
 }
