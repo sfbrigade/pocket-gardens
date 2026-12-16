@@ -347,20 +347,21 @@ it('creates a plant with just a name, prevents duplicate submits, and keeps the 
   expect(screen.queryByText('Plant added.')).toBeNull();
 });
 
-it('refreshes the library if the user returns before a save completes', async () => {
+it('refreshes the library even when its first read is still pending at save time', async () => {
   const pending = Promise.withResolvers();
+  const staleList = Promise.withResolvers();
   vi.spyOn(Api.adminPlants, 'create').mockReturnValue(pending.promise);
-  const index = vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [] });
-  const view = renderPlants();
-  await view.user.click(screen.getByRole('link', { name: 'Add plant' }));
+  const saved = { ...sparse, plantName: 'A' };
+  const index = vi.spyOn(Api.adminPlants, 'index')
+    .mockReturnValueOnce(staleList.promise)
+    .mockResolvedValue({ data: [saved] });
+  const view = renderPlants('/admin/plants/new');
   await view.user.type(field(/Plant name/), 'A');
   await view.user.click(button('Save plant'));
-  await view.navigate(-1);
-  await screen.findByText('No plants in the library yet.');
-  await waitFor(() => expect(view.queryClient.isFetching()).toBe(0));
-  const saved = { ...sparse, plantName: 'A' };
-  index.mockResolvedValue({ data: [saved] });
+  await view.navigate('/admin/plants');
+  expect(index).toHaveBeenCalledTimes(1);
   await act(async () => pending.resolve({ data: saved }));
+  await act(async () => staleList.resolve({ data: [] }));
   await screen.findByRole('link', { name: 'A' });
   expect(view.path).toBe('/admin/plants');
 });

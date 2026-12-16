@@ -52,11 +52,16 @@ export default function AdminPlantForm ({ plant }) {
     networkMode: 'always',
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
-    onSuccess: ({ data }) => {
-      client.invalidateQueries({ queryKey: ['admin-plants', 'list'] });
-      client.invalidateQueries({ queryKey: ['admin-plants', 'detail', data.id] });
+    onSuccess: async ({ data }) => {
+      const queries = [
+        { queryKey: ['admin-plants', 'list'] },
+        { queryKey: ['admin-plants', 'detail', data.id] },
+        { queryKey: ['plant-directory'] },
+      ];
+      // Invalidation alone can reuse an in-flight first read from before the save.
+      await Promise.all(queries.map(query => client.cancelQueries(query)));
+      for (const query of queries) client.invalidateQueries(query);
       client.invalidateQueries({ queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
-      client.invalidateQueries({ queryKey: ['plant-directory'] });
     },
   });
   const payload = plantPayload(form.values, plant);
