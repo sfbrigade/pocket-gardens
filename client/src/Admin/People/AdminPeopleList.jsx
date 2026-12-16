@@ -95,8 +95,8 @@ function AdminPeopleList () {
               ))}
             </Table.Tbody>
           </Table>
-          {results && <Pagination page={page} lastPage={results.lastPage} otherParams={{ search }} />}
         </Table.ScrollContainer>
+        {results && <Pagination page={page} lastPage={results.lastPage} otherParams={{ search }} />}
       </Container>
     </>
   );

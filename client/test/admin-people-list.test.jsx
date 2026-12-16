@@ -130,7 +130,10 @@ it('keeps a draft on pagination clicks and restores the submitted search on Back
 
   await view.user.clear(search);
   await view.user.type(search, 'Unsubmitted');
-  await view.user.click(screen.getByRole('link', { name: '3' }));
+  const page3 = screen.getByRole('link', { name: '3' });
+  expect(screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer')).toBeTruthy();
+  expect(page3.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
+  await view.user.click(page3);
   await screen.findByRole('link', { name: '3', current: 'page' });
   expect(view.path).toBe('/admin/people?search=Smith&page=3');
   expect(search.value).toBe('Unsubmitted');

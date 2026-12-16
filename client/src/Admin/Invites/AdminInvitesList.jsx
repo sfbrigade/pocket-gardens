@@ -130,8 +130,8 @@ function AdminInvitesList () {
               ))}
             </Table.Tbody>
           </Table>
-          {results && <Pagination page={page} lastPage={results.lastPage} />}
         </Table.ScrollContainer>
+        {results && <Pagination page={page} lastPage={results.lastPage} />}
       </Container>
     </>
   );

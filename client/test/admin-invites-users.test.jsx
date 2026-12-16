@@ -170,3 +170,26 @@ it('resends and revokes invites via mutations without in-place cache mutation an
     expect(screen.queryByText('Unable to revoke invite.')).toBeNull();
   });
 });
+
+it('renders AdminUsersList and AdminInvitesList pagination outside the table scroll container', async () => {
+  vi.spyOn(Api.users, 'index').mockResolvedValue({
+    data: [{ id: 'u1', firstName: 'Alice', lastName: 'Smith', email: 'alice@example.com', isAdmin: false }],
+    headers: { link: '</api/users?page=3>; rel="last"' },
+  });
+  vi.spyOn(Api.invites, 'index').mockResolvedValue({
+    data: [{ id: 'inv-1', firstName: 'Bob', lastName: 'Jones', email: 'bob@example.com', updatedAt: '2026-01-01T00:00:00Z' }],
+    headers: { link: '</api/invites?page=2>; rel="last"' },
+  });
+
+  const view = renderAdmin('/admin/users?page=1');
+  const usersPage2 = await screen.findByRole('link', { name: '2' });
+  expect(usersPage2.getAttribute('href')).toBe('/admin/users?page=2');
+  expect(screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer')).toBeTruthy();
+  expect(usersPage2.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
+
+  await view.navigate('/admin/invites?page=1');
+  const invitesPage2 = await screen.findByRole('link', { name: '2' });
+  expect(invitesPage2.getAttribute('href')).toBe('/admin/invites?page=2');
+  expect(screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer')).toBeTruthy();
+  expect(invitesPage2.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
+});
