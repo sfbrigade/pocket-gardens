@@ -9,13 +9,14 @@ import { promisify } from 'node:util';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 import { createClient } from '#prisma/client.js';
+import { postgresImage } from '#test/container-images.js';
 
 const migrations = fileURLToPath(new URL('../../prisma/migrations/', import.meta.url));
 const serverDir = fileURLToPath(new URL('../../', import.meta.url));
 const migrationName = '20261116000000_better_auth';
 
 test('Better Auth upgrades existing accounts without replacing garden identities', async (t) => {
-  const container = await new PostgreSqlContainer('postgres:18.3').start();
+  const container = await new PostgreSqlContainer(postgresImage).start();
   t.after(() => container.stop());
   const databaseUrl = container.getConnectionUri();
   const prisma = createClient(databaseUrl);

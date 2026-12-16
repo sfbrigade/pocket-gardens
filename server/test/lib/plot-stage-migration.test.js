@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 
 import { createClient } from '#prisma/client.js';
+import { postgresImage } from '#test/container-images.js';
 
 const migration = fileURLToPath(new URL('../../prisma/migrations/20261024000000_plot_submission_fields/migration.sql', import.meta.url));
 const serverDir = fileURLToPath(new URL('../../', import.meta.url));
@@ -19,7 +20,7 @@ const declinedIds = [
 ];
 
 test('plot submission upgrade converts legacy data atomically', async (t) => {
-  const container = await new PostgreSqlContainer('postgres:18.3').start();
+  const container = await new PostgreSqlContainer(postgresImage).start();
   t.after(() => container.stop());
   const databaseUrl = container.getConnectionUri();
   const prisma = createClient(databaseUrl);
