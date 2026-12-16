@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
@@ -63,11 +63,18 @@ function PersonEditor ({ id, person, peopleListState }) {
   const form = useForm({
     mode: 'uncontrolled',
     initialValues: {
+      firstName: person.firstName ?? '',
+      lastName: person.lastName ?? '',
       email: person.email ?? '',
       phone: person.phone ?? '',
+      homeZipCode: person.homeZipCode ?? '',
+      participationAreas: person.participationAreas ?? '',
     },
     validate: {
+      firstName: value => value.trim() ? null : 'Enter a first name.',
       email: value => value.trim() ? isEmail('Enter a valid email address.')(value.trim()) : null,
+      homeZipCode: value => !value.trim() || /^\d{5}$/.test(value.trim()) ? null : 'Enter a valid ZIP code.',
+      _form: (_, { email, phone }) => email.trim() || phone.trim() ? null : 'Enter an email address or phone number.',
     },
   });
 
@@ -90,12 +97,10 @@ function PersonEditor ({ id, person, peopleListState }) {
     const data = {};
     const originalValues = form.getInitialValues();
 
-    if (values.email.trim() !== originalValues.email.trim()) {
-      data.email = values.email.trim() || null;
-    }
-
-    if (values.phone.trim() !== originalValues.phone.trim()) {
-      data.phone = values.phone.trim() || null;
+    for (const field of Object.keys(originalValues)) {
+      if (values[field].trim() !== originalValues[field].trim()) {
+        data[field] = values[field].trim() || null;
+      }
     }
 
     if (Object.keys(data).length === 0) {
@@ -124,7 +129,23 @@ function PersonEditor ({ id, person, peopleListState }) {
             <Stack maw={480}>
               {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
               <TextInput
+                label='First name'
+                autoComplete='given-name'
+                maxLength={100}
+                required
+                {...form.getInputProps('firstName')}
+                key={form.key('firstName')}
+              />
+              <TextInput
+                label='Last name'
+                autoComplete='family-name'
+                maxLength={100}
+                {...form.getInputProps('lastName')}
+                key={form.key('lastName')}
+              />
+              <TextInput
                 label='Email'
+                description='Enter an email address, a phone number, or both.'
                 type='email'
                 autoComplete='email'
                 {...form.getInputProps('email')}
@@ -137,6 +158,20 @@ function PersonEditor ({ id, person, peopleListState }) {
                 maxLength={30}
                 {...form.getInputProps('phone')}
                 key={form.key('phone')}
+              />
+              <TextInput
+                label='ZIP code'
+                inputMode='numeric'
+                maxLength={5}
+                {...form.getInputProps('homeZipCode')}
+                key={form.key('homeZipCode')}
+              />
+              <Textarea
+                label='Areas they’re usually around'
+                description='Use approximate areas such as neighborhoods.'
+                maxLength={255}
+                {...form.getInputProps('participationAreas')}
+                key={form.key('participationAreas')}
               />
               <Group>
                 <Button type='submit' loading={onSubmitMutation.isPending}>

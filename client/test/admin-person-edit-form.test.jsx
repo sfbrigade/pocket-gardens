@@ -37,7 +37,10 @@ const person = {
   lastName: 'Smith',
   email: 'john.smith@example.com',
   phone: '555-111-1111',
-  homeZipCode: null,
+  homeZipCode: '94110',
+  participationAreas: 'Mission',
+  hasAccount: false,
+  account: null,
   assignedPlots: [],
 };
 
@@ -102,32 +105,63 @@ describe('admin Person editing', () => {
 
     expect(await screen.findByLabelText('Email')).toBeTruthy();
     expect(screen.getByText('John Smith')).toBeTruthy();
+    expect(screen.getByLabelText(/^First name/).value).toBe(person.firstName);
+    expect(screen.getByLabelText('Last name').value).toBe(person.lastName);
     expect(screen.getByLabelText('Email').value).toBe(person.email);
     expect(screen.getByLabelText('Phone').value).toBe(person.phone);
+    expect(screen.getByLabelText('ZIP code').value).toBe(person.homeZipCode);
+    expect(screen.getByLabelText('Areas they’re usually around').value).toBe(person.participationAreas);
     expect(Api.people.get).toHaveBeenCalledWith(person.id);
   });
 
-  it('updates the email and phone and returns to the Person Detail page', async () => {
+  it('updates all Person information and returns to the Person Detail page', async () => {
     const { user } = renderPersonEditor();
-    const email = await screen.findByLabelText('Email');
-    const phone = screen.getByLabelText('Phone');
 
-    await user.clear(email);
-    await user.type(email, 'john.updated@example.com');
-    await user.clear(phone);
-    await user.type(phone, '555-222-2222');
+    await screen.findByLabelText('Email');
+
+    const updates = [
+      [/^First name/, 'Jonathan'],
+      ['Last name', 'Garcia'],
+      ['Email', 'john.updated@example.com'],
+      ['Phone', '555-222-2222'],
+      ['ZIP code', '94112'],
+      ['Areas they’re usually around', 'Excelsior'],
+    ];
+
+    for (const [label, value] of updates) {
+      const input = screen.getByLabelText(label);
+      await user.clear(input);
+      await user.type(input, value);
+    }
+
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(Api.people.update).toHaveBeenCalledWith(person.id, {
+      firstName: 'Jonathan',
+      lastName: 'Garcia',
       email: 'john.updated@example.com',
       phone: '555-222-2222',
+      homeZipCode: '94112',
+      participationAreas: 'Excelsior',
     }));
 
     expect(await screen.findByText('Person detail destination')).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe(detailPath);
   });
 
-  it('sends only the fields that have changed', async () => {
+  it('sends only the fields that have changed for a Person with an Account', async () => {
+    Api.people.get.mockResolvedValueOnce({
+      status: 200,
+      data: {
+        ...person,
+        hasAccount: true,
+        account: {
+          id: 'account-one',
+          email: 'account@example.com',
+        },
+      },
+    });
+
     const { user } = renderPersonEditor();
     const email = await screen.findByLabelText('Email');
 
@@ -142,41 +176,103 @@ describe('admin Person editing', () => {
     await screen.findByText('Person detail destination');
   });
 
-  it('sends null when optional contact information is cleared', async () => {
+  it.each([
+    ['Email', 'email'],
+    ['Phone', 'phone'],
+  ])('sends null when optional information and %s are cleared', async (label, field) => {
     const { user } = renderPersonEditor();
 
-    await user.clear(await screen.findByLabelText('Email'));
-    await user.clear(screen.getByLabelText('Phone'));
+    await screen.findByLabelText('Email');
+
+    await user.clear(screen.getByLabelText('Last name'));
+    await user.clear(screen.getByLabelText(label));
+    await user.clear(screen.getByLabelText('ZIP code'));
+    await user.clear(screen.getByLabelText('Areas they’re usually around'));
+
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
     await waitFor(() => expect(Api.people.update).toHaveBeenCalledWith(person.id, {
-      email: null,
-      phone: null,
+      lastName: null,
+      [field]: null,
+      homeZipCode: null,
+      participationAreas: null,
     }));
 
     await screen.findByText('Person detail destination');
   });
 
-  it('displays empty fields when contact information is missing', async () => {
+  it('displays empty fields and allows missing optional information to be added', async () => {
     Api.people.get.mockResolvedValueOnce({
       status: 200,
-      data: { ...person, email: null, phone: null },
+      data: {
+        ...person,
+        lastName: null,
+        email: null,
+        homeZipCode: null,
+        participationAreas: null,
+      },
     });
 
-    renderPersonEditor();
+    const { user } = renderPersonEditor();
 
     expect((await screen.findByLabelText('Email')).value).toBe('');
-    expect(screen.getByLabelText('Phone').value).toBe('');
-  });
+    expect(screen.getByLabelText('Last name').value).toBe('');
+    expect(screen.getByLabelText('ZIP code').value).toBe('');
+    expect(screen.getByLabelText('Areas they’re usually around').value).toBe('');
+    expect(screen.getByLabelText('Phone').value).toBe(person.phone);
 
-  it('does not submit an invalid email address', async () => {
-    const { user } = renderPersonEditor();
-    const email = await screen.findByLabelText('Email');
+    await user.type(screen.getByLabelText('Last name'), 'Smith');
+    await user.type(screen.getByLabelText('Email'), person.email);
+    await user.type(screen.getByLabelText('ZIP code'), '94110');
+    await user.type(screen.getByLabelText('Areas they’re usually around'), 'Mission');
 
-    await user.clear(email);
-    await user.type(email, 'invalid-email');
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
+    await waitFor(() => expect(Api.people.update).toHaveBeenCalledWith(person.id, {
+      lastName: 'Smith',
+      email: person.email,
+      homeZipCode: '94110',
+      participationAreas: 'Mission',
+    }));
+
+    await screen.findByText('Person detail destination');
+  });
+
+  it.each([
+    {
+      description: 'a missing first name',
+      fields: [[/^First name/, '']],
+      message: 'Enter a first name.',
+    },
+    {
+      description: 'missing contact information',
+      fields: [['Email', ''], ['Phone', '']],
+      message: 'Enter an email address or phone number.',
+    },
+    {
+      description: 'an invalid email address',
+      fields: [['Email', 'invalid-email']],
+      message: 'Enter a valid email address.',
+    },
+    {
+      description: 'an invalid ZIP code',
+      fields: [['ZIP code', '123']],
+      message: 'Enter a valid ZIP code.',
+    },
+  ])('does not submit $description', async ({ fields, message }) => {
+    const { user } = renderPersonEditor();
+
+    await screen.findByLabelText('Email');
+
+    for (const [label, value] of fields) {
+      const input = screen.getByLabelText(label);
+      await user.clear(input);
+      if (value) await user.type(input, value);
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByText(message)).toBeTruthy();
     expect(Api.people.update).not.toHaveBeenCalled();
     expect(screen.getByTestId('location').textContent).toBe(editPath);
   });
@@ -204,19 +300,29 @@ describe('admin Person editing', () => {
     expect(Api.people.update).not.toHaveBeenCalled();
   });
 
-  it('displays an update error and preserves the entered information', async () => {
-    Api.people.update.mockRejectedValueOnce({ _form: 'Unable to update person.' });
+  it.each([
+    'Unable to update person.',
+    'Person information has changed. Review the latest information before saving again.',
+  ])('displays an update error and preserves the entered information: %s', async (message) => {
+    Api.people.update.mockRejectedValueOnce({ _form: message });
 
     const { user } = renderPersonEditor();
     const email = await screen.findByLabelText('Email');
 
     await user.clear(email);
     await user.type(email, 'john.updated@example.com');
+
+    const firstName = screen.getByLabelText(/^First name/);
+    await user.clear(firstName);
+    await user.type(firstName, 'Jonathan');
+
     await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
-    expect(await screen.findByText('Unable to update person.')).toBeTruthy();
+    expect(await screen.findByText(message)).toBeTruthy();
     expect(screen.getByLabelText('Email').value).toBe('john.updated@example.com');
+    expect(screen.getByLabelText(/^First name/).value).toBe('Jonathan');
     expect(screen.getByTestId('location').textContent).toBe(editPath);
+    expect(screen.getByRole('button', { name: 'Save changes' }).matches(':disabled')).toBe(false);
   });
 
   it('allows retrying when Person information fails to load', async () => {
@@ -268,8 +374,17 @@ describe('admin Person editing', () => {
     await user.click(saveButton);
     await waitFor(() => expect(saveButton.matches(':disabled')).toBe(true));
 
-    expect(screen.getByLabelText('Email').matches(':disabled')).toBe(true);
-    expect(screen.getByLabelText('Phone').matches(':disabled')).toBe(true);
+    for (const label of [
+      /^First name/,
+      'Last name',
+      'Email',
+      'Phone',
+      'ZIP code',
+      'Areas they’re usually around',
+    ]) {
+      expect(screen.getByLabelText(label).matches(':disabled')).toBe(true);
+    }
+
     expect(screen.getByRole('button', { name: 'Cancel' }).matches(':disabled')).toBe(true);
 
     await user.click(saveButton);
