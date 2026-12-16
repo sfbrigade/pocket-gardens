@@ -133,7 +133,6 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
     window.addEventListener('pagehide', flushPendingScroll);
     return () => {
       window.removeEventListener('pagehide', flushPendingScroll);
-      // Flush the outgoing entry before restoring the next one.
       flushPendingScroll();
     };
   }, [active, entryKey, ready, flushPendingScroll]);

@@ -5,7 +5,7 @@ import '@fontsource-variable/public-sans';
 import '@fontsource-variable/fraunces';
 import '@fontsource/ibm-plex-mono/latin-400.css';
 import { AppShell, Container, Loader, MantineProvider } from '@mantine/core';
-import { useDisclosure } from '@mantine/hooks';
+import { useDisclosure, useMounted } from '@mantine/hooks';
 import { ModalsProvider } from '@mantine/modals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -15,7 +15,6 @@ import './GardenForms.css';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';
-import { useHydrated } from './useHydrated';
 import AppRedirects from './AppRedirects';
 import AppTheme from './AppTheme';
 import Header from './Header';
@@ -35,10 +34,11 @@ import UsersRoutes from './Users/UsersRoutes';
 const AdminRoutes = lazy(() => import('./Admin/AdminRoutes'));
 
 function AdminPage () {
-  const hydrated = useHydrated();
+  const mounted = useMounted();
   const loading = <Container ta='center'><Loader /></Container>;
-  // renderToString cannot resolve lazy routes on a cold request.
-  return <Suspense fallback={loading}>{hydrated ? <AdminRoutes /> : loading}</Suspense>;
+  // Defer lazy admin routes until mount so synchronous renderToString does not
+  // abort the Suspense boundary and force a client re-render during hydration.
+  return <Suspense fallback={loading}>{mounted ? <AdminRoutes /> : loading}</Suspense>;
 }
 
 function App () {

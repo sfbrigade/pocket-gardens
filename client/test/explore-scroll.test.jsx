@@ -56,7 +56,6 @@ it('throttles rapid scroll bursts to one trailing storage write with the latest 
   expect(setItemSpy).toHaveBeenCalledTimes(1);
   expect(readExploreSnapshot('entry-1').scrollTop).toBe(510);
 
-  // Subsequent continuous scroll burst triggers another bounded trailing write.
   list.scrollTop = 620;
   fireEvent.scroll(list);
   list.scrollTop = 740;
@@ -77,7 +76,6 @@ it('persists immediately on result click before the throttle timer fires and can
   fireEvent.scroll(list);
   expect(setItemSpy).not.toHaveBeenCalled();
 
-  // Scroll moves slightly before clicking a card; click should save the latest scrollTop immediately.
   list.scrollTop = 215;
   fireEvent.click(container.querySelector('a[data-explore-result="recBeta"]'));
   expect(setItemSpy).toHaveBeenCalledTimes(1);
@@ -87,7 +85,6 @@ it('persists immediately on result click before the throttle timer fires and can
     scrollTop: 215,
   });
 
-  // Advancing past the original throttle window must not perform a stale write.
   act(() => { vi.advanceTimersByTime(200); });
   expect(setItemSpy).toHaveBeenCalledTimes(1);
   expect(readExploreSnapshot('entry-click').scrollTop).toBe(215);
