@@ -15,6 +15,7 @@
  */
 
 import crypto from 'node:crypto';
+import { parseArgs } from 'node:util';
 
 import '../config.js';
 import { listAllRecords } from '#lib/airtable-fetch.js';
@@ -33,12 +34,16 @@ import {
   parseMapCoordinates,
 } from '#lib/airtable-schema.js';
 
-const args = process.argv.slice(2);
-const dryRun = args.includes('--dry-run');
-const tablesArg = args.find((a) => a.startsWith('--tables='));
-const onlyTables = tablesArg
-  ? tablesArg.slice('--tables='.length).split(',').map((s) => s.trim()).filter(Boolean)
-  : null;
+const { values } = parseArgs({
+  options: {
+    'dry-run': { type: 'boolean', default: false },
+    tables: { type: 'string' },
+    'plot-stage-resolutions': { type: 'string' },
+  },
+});
+const dryRun = values['dry-run'];
+const onlyTables = values.tables?.split(',').map(name => name.trim()).filter(Boolean);
+if (onlyTables?.length === 0) throw new Error('--tables requires at least one table name');
 
 const report = {
   dryRun,
@@ -187,8 +192,7 @@ async function main () {
   if (!dryRun || process.env.DATABASE_URL) {
     ({ default: prisma } = await import('#prisma/client.js'));
   }
-  const resolutionsArg = args.find((arg) => arg.startsWith('--plot-stage-resolutions='));
-  const resolutions = await readStageResolutions(resolutionsArg?.slice('--plot-stage-resolutions='.length));
+  const resolutions = await readStageResolutions(values['plot-stage-resolutions']);
   const idMaps = {
     neighborhood: new Map(),
     zipCode: new Map(),
@@ -532,20 +536,22 @@ async function main () {
     return id;
   }
 
-  /**
-   * Upsert resolved join rows. Only delete membership no longer in Airtable when
-   * every link resolved — unresolved links preserve existing membership.
-   */
-  async function syncJoinSet ({ linkAirtableIds, resolveOne, upsertOne, deleteMissing }) {
-    const plan = buildJoinSyncPlan(linkAirtableIds, resolveOne);
-    if (dryRun) return plan;
-    for (const targetId of plan.desiredIds) {
-      await upsertOne(targetId);
+  // Membership-only joins have no mutable columns. Unresolved links prevent pruning.
+  async function syncJoinSet ({ linkAirtableIds, resolveOne, model, parent, targetKey }) {
+    const { desiredIds, shouldDeleteMissing } = buildJoinSyncPlan(linkAirtableIds, resolveOne);
+    if (dryRun) return;
+    const join = prisma[model];
+    if (desiredIds.length) {
+      await join.createMany({
+        data: desiredIds.map(id => ({ ...parent, [targetKey]: id })),
+        skipDuplicates: true,
+      });
     }
-    if (plan.shouldDeleteMissing) {
-      await deleteMissing(plan.desiredIds);
+    if (shouldDeleteMissing) {
+      await join.deleteMany({
+        where: { ...parent, ...(desiredIds.length && { [targetKey]: { notIn: desiredIds } }) },
+      });
     }
-    return plan;
   }
 
   // ---------- Pass 2: relations (only write when dependency maps are ready) ----------
@@ -558,21 +564,9 @@ async function main () {
         resolveOne: (zipAirtableId) => resolveJoinId('zipCodes', idMaps.zipCode, zipAirtableId, {
           from: 'Neighborhoods', fromId: rec.id, field: 'Zip Codes', toId: zipAirtableId,
         }),
-        upsertOne: async (zipCodeId) => {
-          await prisma.neighborhoodZipCode.upsert({
-            where: { neighborhoodId_zipCodeId: { neighborhoodId, zipCodeId } },
-            create: { neighborhoodId, zipCodeId },
-            update: {},
-          });
-        },
-        deleteMissing: async (desired) => {
-          await prisma.neighborhoodZipCode.deleteMany({
-            where: {
-              neighborhoodId,
-              ...(desired.length ? { zipCodeId: { notIn: desired } } : {}),
-            },
-          });
-        },
+        model: 'neighborhoodZipCode',
+        parent: { neighborhoodId },
+        targetKey: 'zipCodeId',
       });
     }
   }
@@ -601,21 +595,9 @@ async function main () {
         resolveOne: (personAirtableId) => resolveJoinId('people', idMaps.person, personAirtableId, {
           from: 'Zip Codes', fromId: rec.id, field: 'Local Volunteers', toId: personAirtableId,
         }),
-        upsertOne: async (personId) => {
-          await prisma.personZipCode.upsert({
-            where: { personId_zipCodeId: { personId, zipCodeId } },
-            create: { personId, zipCodeId },
-            update: {},
-          });
-        },
-        deleteMissing: async (desired) => {
-          await prisma.personZipCode.deleteMany({
-            where: {
-              zipCodeId,
-              ...(desired.length ? { personId: { notIn: desired } } : {}),
-            },
-          });
-        },
+        model: 'personZipCode',
+        parent: { zipCodeId },
+        targetKey: 'personId',
       });
     }
   }
@@ -652,21 +634,9 @@ async function main () {
               from: 'Plots', fromId: rec.id, field: 'Neighborhood', toId: neighborhoodAirtableId,
             }
           ),
-          upsertOne: async (neighborhoodId) => {
-            await prisma.plotNeighborhood.upsert({
-              where: { plotId_neighborhoodId: { plotId, neighborhoodId } },
-              create: { plotId, neighborhoodId },
-              update: {},
-            });
-          },
-          deleteMissing: async (desired) => {
-            await prisma.plotNeighborhood.deleteMany({
-              where: {
-                plotId,
-                ...(desired.length ? { neighborhoodId: { notIn: desired } } : {}),
-              },
-            });
-          },
+          model: 'plotNeighborhood',
+          parent: { plotId },
+          targetKey: 'neighborhoodId',
         });
       }
 
@@ -676,21 +646,9 @@ async function main () {
           resolveOne: (personAirtableId) => resolveJoinId('people', idMaps.person, personAirtableId, {
             from: 'Plots', fromId: rec.id, field: 'Assigned Volunteer/s', toId: personAirtableId,
           }),
-          upsertOne: async (personId) => {
-            await prisma.plotAssignedVolunteer.upsert({
-              where: { plotId_personId: { plotId, personId } },
-              create: { plotId, personId },
-              update: {},
-            });
-          },
-          deleteMissing: async (desired) => {
-            await prisma.plotAssignedVolunteer.deleteMany({
-              where: {
-                plotId,
-                ...(desired.length ? { personId: { notIn: desired } } : {}),
-              },
-            });
-          },
+          model: 'plotAssignedVolunteer',
+          parent: { plotId },
+          targetKey: 'personId',
         });
       }
     }
