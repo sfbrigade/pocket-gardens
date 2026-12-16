@@ -9,9 +9,11 @@ import {
   PlantSchema,
 } from '#models/plant.js';
 
+const paginationLimits = { maxOffset: 2147483647 };
+
 const ListQuerySchema = z.strictObject({
-  ...offsetPaginationFields(),
-  search: z.string().trim().min(1).max(200).optional(),
+  ...offsetPaginationFields(paginationLimits),
+  search: z.string().trim().min(1).max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
 });
 
 export default async function (fastify, opts) {
@@ -25,7 +27,7 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const { skip, take, slice } = offsetPagination(request.query);
+    const { skip, take, slice } = offsetPagination(request.query, paginationLimits);
 
     const records = request.query.search
       ? await searchPlants(fastify.prisma, { search: request.query.search, skip, take })
