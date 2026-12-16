@@ -88,12 +88,13 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   const recovery = await prisma.verification.create({
     data: { identifier: 'reset-password:test-token-hash', value: admin.id, expiresAt: new Date('2030-01-01') },
   });
-  await execute(names.filter(name => name >= dropLegacy));
-  const remaining = await prisma.$queryRaw`
+  const legacyColumns = () => prisma.$queryRaw`
     SELECT column_name FROM information_schema.columns
     WHERE table_schema = current_schema() AND table_name = 'User'
       AND column_name IN ('isAdmin', 'hashedPassword', 'deactivatedAt', 'passwordResetToken', 'passwordResetExpiresAt')`;
-  assert.deepEqual(remaining, [], 'All five legacy columns must be gone');
+  assert.equal((await legacyColumns()).length, 5, 'Legacy columns must remain until the removal migration');
+  await execute(names.filter(name => name >= dropLegacy));
+  assert.deepEqual(await legacyColumns(), [], 'All five legacy columns must be gone');
   assert.deepEqual(await prisma.account.findMany(), [credential]);
   assert.deepEqual(await prisma.verification.findMany(), [recovery]);
 

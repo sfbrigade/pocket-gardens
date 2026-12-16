@@ -91,7 +91,7 @@ test('existing accounts use email links without registering again', async (t) =>
     assert.equal(profile.json().emailVerified, true);
     assert.equal(profile.json().firstName, original.firstName);
     assert.equal(profile.json().lastName, original.lastName);
-    assert.doesNotMatch(profile.body, /"role"|"banReason"|"accounts"/);
+    assert.doesNotMatch(profile.body, /"role"|"banReason"|"banExpires"/);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers })).json(), { canCreatePlot: true, canAssignCarers: true });
     assert.equal(await prisma.user.count(), userCount);
     assert.equal(await prisma.account.count({ where: { userId: original.id } }), 0);
