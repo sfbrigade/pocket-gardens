@@ -126,6 +126,7 @@ test('SSR redirects complete cleanly without throwing or logging errors', async 
 });
 
 test('unexpected SSR render failures log and return 500 without caching', async (t) => {
+  const consoleError = t.mock.method(console, 'error', () => {});
   const errors = [];
   const app = await buildRootApp(t, {
     errors,
@@ -141,7 +142,9 @@ test('unexpected SSR render failures log and return 500 without caching', async 
 
   assert.equal(response.statusCode, StatusCodes.INTERNAL_SERVER_ERROR);
   assert.equal(response.headers['cache-control'], 'private, no-store');
+  assert.equal(consoleError.mock.callCount(), 0);
   assert.equal(errors.length, 1);
+  assert.ok(errors[0].reqId);
   assert.equal(errors[0].err.message, 'render boom');
 });
 

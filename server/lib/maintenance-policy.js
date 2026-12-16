@@ -9,7 +9,13 @@ const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
   month: '2-digit',
   day: '2-digit',
 });
-export const today = () => maintenanceDateFormatter.format(new Date());
+
+export function today () {
+  // Visit validation compares ISO dates lexically, even if ICU falls back to a different locale.
+  const parts = maintenanceDateFormatter.formatToParts(new Date());
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
 
 export function allowsAnonymousMaintenance (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_MAINTENANCE_WRITES === 'true';

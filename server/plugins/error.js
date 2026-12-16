@@ -5,10 +5,13 @@ import { ValidationError } from '#lib/validation-error.js';
 
 function validationDetail (entry) {
   const issue = entry?.params?.issue;
-  let field = issue?.path?.[0];
-  if (field == null && typeof entry?.instancePath === 'string') {
-    // Ajv encodes field names as JSON Pointer segments.
-    field = entry.instancePath.split('/').find(Boolean)?.replaceAll('~1', '/').replaceAll('~0', '~');
+  const pointer = entry?.instancePath;
+  let field;
+  if (Array.isArray(issue?.path)) {
+    field = issue.path[0];
+  } else if (typeof pointer === 'string' && pointer.startsWith('/')) {
+    // Ajv uses JSON Pointer, where even an empty segment is a valid field name.
+    field = pointer.split('/', 2)[1].replaceAll('~1', '/').replaceAll('~0', '~');
   }
   const message = issue?.message ?? entry?.message;
   return {

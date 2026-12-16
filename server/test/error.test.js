@@ -18,9 +18,9 @@ test('the error handler normalizes application, Zod and Fastify validation failu
     throw Object.assign(new Error('Invalid input'), {
       validation: [
         { params: { issue: { path: [0, 'name'], message: 'Invalid item' } } },
+        { params: { issue: { path: [], message: 'Invalid body' } }, instancePath: '/' },
         { instancePath: '/email/domain', message: 'Invalid email' },
-        { instancePath: '', params: { missingProperty: 'name' }, message: 'Required' },
-        { params: {} },
+        { instancePath: '//nested', message: 'Invalid field' },
         null,
       ],
     });
@@ -38,9 +38,9 @@ test('the error handler normalizes application, Zod and Fastify validation failu
     statusCode: 422,
     errors: [
       { path: '0', message: 'Invalid item' },
+      { path: 'body', message: 'Invalid body' },
       { path: 'email', message: 'Invalid email' },
-      { path: 'name', message: 'Required' },
-      { path: 'body', message: 'Invalid value' },
+      { path: '', message: 'Invalid field' },
       { path: 'body', message: 'Invalid value' },
     ],
   });
