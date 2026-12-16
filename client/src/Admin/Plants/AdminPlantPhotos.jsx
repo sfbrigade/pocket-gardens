@@ -23,6 +23,7 @@ export default function AdminPlantPhotos ({ form, disabled }) {
         <Text size='sm' c='dimmed'>The first photo appears in the library. Choose JPEG, PNG, WebP or GIF files up to 10 MiB each.</Text>
         <DropzoneUploader
           multiple
+          networkMode='always'
           disabled={disabled}
           onQueued={queue}
           onUploaded={uploaded}

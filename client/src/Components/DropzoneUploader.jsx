@@ -6,7 +6,7 @@ import { v4 as uuid } from 'uuid';
 
 import uploadPhoto from '../upload-photo';
 
-function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
+function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
   const [statuses, statusList] = useListState([]);
   useEffect(() => { onStatusChange?.(statuses); }, [onStatusChange, statuses]);
   const [rejectedFiles, setRejectedFiles] = useState([]);
@@ -17,6 +17,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
   const previews = useRef(new Map());
   const mutation = useMutation({
     mutationFn: uploadPhoto,
+    networkMode,
     retry: false,
   });
 

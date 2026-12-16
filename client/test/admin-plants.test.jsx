@@ -547,15 +547,20 @@ it('preserves selection order during concurrent uploads and submits the reordere
   expect(update).toHaveBeenCalledWith(POPPY_ID, { photos: [{ upload: 'one.jpg' }, { id: 'p1' }, { upload: 'two.jpg' }] });
 });
 
-it('blocks failed uploads, allows retry and can remove the entire gallery', async () => {
+it('reports offline photo failures immediately, allows retry and can remove the entire gallery', async () => {
   vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({ data: detail });
   const update = vi.spyOn(Api.adminPlants, 'update').mockResolvedValue({ data: { ...detail, photos: [] } });
   vi.spyOn(Api.assets, 'create').mockResolvedValue({ data: { filename: 'one.jpg', url: '/one' } });
   vi.spyOn(Api.assets, 'upload').mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce({});
   const { user } = renderPlants(editPath);
   await screen.findByText('Choose or drop photos');
-  await user.upload(document.querySelector('input[type=file]'), new File(['data'], 'one.jpg', { type: 'image/jpeg' }));
-  await screen.findByText(/Upload failed/);
+  try {
+    onlineManager.setOnline(false);
+    await user.upload(document.querySelector('input[type=file]'), new File(['data'], 'one.jpg', { type: 'image/jpeg' }));
+    await screen.findByText(/Upload failed/);
+  } finally {
+    await act(async () => onlineManager.setOnline(true));
+  }
   expect(button('Save changes').disabled).toBe(true);
   await user.click(button('Retry upload'));
   await screen.findByText('Ready to save');
