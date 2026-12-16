@@ -5,20 +5,12 @@ import { MemoryRouter, Route, Routes, Link } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), profile: vi.fn(), hydrateSession: vi.fn() }));
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), profile: vi.fn() }));
 vi.mock('../src/auth-client', async () => {
   const { createAuthClient } = await import('better-auth/react');
   const client = createAuthClient({ baseURL: 'http://localhost/api/auth', fetchOptions: { customFetchImpl: mocks.fetch } });
-  const realHydrateSession = client.hydrateSession;
-  mocks.hydrateSession.mockImplementation((...args) => realHydrateSession(...args));
-  return {
-    authClient: new Proxy(client, {
-      get (target, prop, receiver) {
-        if (prop === 'hydrateSession') return mocks.hydrateSession;
-        return Reflect.get(target, prop, receiver);
-      },
-    }),
-  };
+  const { useSession, signIn, signOut, $store } = client;
+  return { authClient: { useSession, signIn, signOut, $store, hydrateSession: vi.fn(client.hydrateSession) } };
 });
 vi.mock('../src/Api', async () => {
   const { authClient } = await import('../src/auth-client');
@@ -63,7 +55,6 @@ it('keeps logout final through failed refreshes and permits a new session for th
   });
   // Seed the SDK once at browser startup (mirroring entry-client.jsx).
   authClient.hydrateSession(ssrSession);
-  expect(mocks.hydrateSession).toHaveBeenCalledTimes(1);
 
   function Controls () {
     const { user, signOut } = useAuthContext();
@@ -99,8 +90,6 @@ it('keeps logout final through failed refreshes and permits a new session for th
   );
   const user = userEvent.setup();
   await screen.findByText('Member');
-  // AuthContextProvider must never call hydrateSession during render.
-  expect(mocks.hydrateSession).toHaveBeenCalledTimes(1);
   queryClient.setQueryData(['private', 'account'], profile);
   const profileReads = mocks.profile.mock.calls.length;
   await user.click(screen.getByRole('button', { name: 'Log out' }));
@@ -115,9 +104,8 @@ it('keeps logout final through failed refreshes and permits a new session for th
   await user.click(screen.getByRole('link', { name: 'Login page' }));
   await screen.findByText('Public login');
   expect(screen.queryByText('Profile service unavailable')).toBeNull();
-  expect(mocks.hydrateSession).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole('button', { name: 'Sign in again' }));
   await screen.findByText('Member');
   expect(authClient.$store.atoms.session.get().data.session.id).toBe('new-session');
-  expect(mocks.hydrateSession).toHaveBeenCalledTimes(1);
+  expect(authClient.hydrateSession).toHaveBeenCalledTimes(1);
 });

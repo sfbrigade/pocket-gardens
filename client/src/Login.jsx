@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link, useLocation, useSearchParams } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, isEmail, useForm } from '@mantine/form';
@@ -30,14 +30,14 @@ function Login () {
   const flash = navigationState?.flash || (searchParams.get('passwordReset') === 'success' ? 'Your new password has been saved.' : null);
 
   useEffect(() => {
-    if (authContext.user) {
+    if (hydrated && authContext.user) {
       navigate(from, { replace: true });
     }
-  }, [authContext.user, from, navigate]);
+  }, [hydrated, authContext.user, from, navigate]);
 
   const form = useForm({
     initialValues: {
-      email: navigationState?.email || '',
+      email: location.state?.email || '',
       password: '',
     },
     validate: {
@@ -55,16 +55,6 @@ function Login () {
       }
     },
   });
-
-  const emailPrefilled = useRef(Boolean(navigationState?.email));
-  useEffect(() => {
-    if (!emailPrefilled.current && navigationState?.email) {
-      emailPrefilled.current = true;
-      if (!form.isDirty('email') && !form.getValues().email) {
-        form.setFieldValue('email', navigationState.email);
-      }
-    }
-  }, [navigationState?.email]);
 
   const onSubmitMutation = useMutation({
     mutationFn: ({ email, password }) => Api.auth.login(email, password),

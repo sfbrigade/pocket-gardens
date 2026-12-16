@@ -2,7 +2,7 @@ import ReactDOMServer from 'react-dom/server';
 import { StaticRouter } from 'react-router';
 import { createHead, UnheadProvider, renderSSRHead } from '@unhead/react/server';
 
-import { defaultValue } from './StaticContext';
+import { buildStaticContext } from './StaticContext';
 import StaticContextProvider from './StaticContextProvider';
 import { handleRedirects } from './AppRedirectsConfig';
 import App from './App';
@@ -20,9 +20,7 @@ export async function render (request, reply, staticContext) {
   });
   if (isRedirected) return undefined;
   staticContext.context = {
-    ...defaultValue,
-    ...staticContext.context,
-    env: { ...defaultValue.env, ...staticContext.context.env },
+    ...buildStaticContext(staticContext.context),
     authContext: {
       user: request.user?.toJSON() ?? null,
       session: request.authSession

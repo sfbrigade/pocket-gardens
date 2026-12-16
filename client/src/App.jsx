@@ -34,10 +34,16 @@ import UsersRoutes from './Users/UsersRoutes';
 
 const AdminRoutes = lazy(() => import('./Admin/AdminRoutes'));
 
+function AdminPage () {
+  const hydrated = useHydrated();
+  const loading = <Container ta='center'><Loader /></Container>;
+  // renderToString cannot resolve lazy routes on a cold request.
+  return <Suspense fallback={loading}>{hydrated ? <AdminRoutes /> : loading}</Suspense>;
+}
+
 function App () {
   const [queryClient] = useState(() => new QueryClient());
   const [opened, { close, toggle }] = useDisclosure();
-  const hydrated = useHydrated();
   const staticContext = useStaticContext();
   const siteTitle = staticContext?.env?.VITE_SITE_TITLE || 'Pocket Gardens';
   useHead({
@@ -79,17 +85,7 @@ function App () {
                     <Route path='/invites/*' element={<InvitesRoutes />} />
                     {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && <Route path='/register' element={<Register />} />}
                     <Route path='/account/*' element={<UsersRoutes />} />
-                    <Route
-                      path='/admin/*' element={
-                        hydrated
-                          ? (
-                            <Suspense fallback={<Container ta='center'><Loader /></Container>}>
-                              <AdminRoutes />
-                            </Suspense>
-                            )
-                          : <Container ta='center'><Loader /></Container>
-                      }
-                    />
+                    <Route path='/admin/*' element={<AdminPage />} />
                   </Routes>
                 </AppRedirects>
               </AppShell.Main>
