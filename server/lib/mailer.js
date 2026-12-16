@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import Email from 'email-templates';
 import nodemailer from 'nodemailer';

@@ -1,5 +1,5 @@
 import { allowsAnonymousMaintenance } from '#lib/maintenance-policy.js';
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { StatusCodes } from 'http-status-codes';
 import rateLimit from '@fastify/rate-limit';
 import { z } from 'zod';

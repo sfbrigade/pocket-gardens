@@ -1,10 +1,15 @@
-import { DateTime } from 'luxon';
 import { ValidationError } from '#lib/validation-error.js';
 
 export const activities = ['Watered', 'Weeded', 'Planted', 'Mulched', 'Cleared litter', 'Just had a look', 'Something else'];
 export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
-const maintenanceZone = 'America/Los_Angeles';
-export const today = () => DateTime.now().setZone(maintenanceZone).toISODate();
+
+const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+export const today = () => maintenanceDateFormatter.format(new Date());
 
 export function allowsAnonymousMaintenance (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_MAINTENANCE_WRITES === 'true';
