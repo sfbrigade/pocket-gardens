@@ -16,10 +16,8 @@ for direct connections and do not use blanket trust. Fastify passes the trusted
 client address to Better Auth for rate limits and session metadata. Forward
 `/api/...` unchanged. Email links open the web screens on `BASE_URL`.
 
-Review the [account migration and deployment steps](authentication.md#deployment-and-migration)
-before applying the Better Auth migrations. Existing users are treated as verified
-and sign in again using an email link, keeping their account IDs and roles. Deploy
-the server/client pair together for each release.
+Deploy the server and client together for each release; see
+[authentication](authentication.md#deployment) for auth setup and validation.
 
 ### Maintenance photo cleanup
 

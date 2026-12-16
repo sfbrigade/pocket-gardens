@@ -102,37 +102,13 @@ through email recovery. Reset and magic-link tokens are hashed before storage.
 Origin/CSRF checks, trusted proxy handling, and rate limits remain enabled; logs
 exclude usable authentication tokens. Forward `/api/...` unchanged to the backend.
 
-## Deployment and migration
+## Deployment
 
-1. Configure an HTTPS `BASE_URL`, a private `BETTER_AUTH_SECRET` of at least
-   32 characters, SMTP, and the actual `TRUSTED_PROXIES` addresses. Confirm that an
-   existing administrator can receive email before cutover.
-2. Back up the database and rehearse `20261116000000_better_auth`,
-   `20261118000000_verify_existing_accounts`, and
-   `20261216000000_drop_legacy_user_auth_columns` on an isolated copy. Deploy the
-   server and client together. Startup applies pending migrations without resetting
-   the database; earlier migrations remain unchanged.
-3. Verify email delivery, existing-admin login, plot submission, invitations,
-   registration/verification, password recovery, profile editing, and logout.
-
-The cutover preserves user IDs and garden relationships. It gives users with
-`isAdmin = true` the `admin` role and bans users whose `deactivatedAt` was set.
-Users sign in again and request fresh reset links because the migration skips
-old passwords, tokens, and sessions.
-
-The follow-up migration (`20261118000000_verify_existing_accounts`) treats
-pre-Better Auth accounts as verified by checking the historical `hashedPassword`
-column, so active existing users remain selectable as carers before their first
-new login while pending new signups remain unverified.
-`20261216000000_drop_legacy_user_auth_columns` then drops the five legacy `User`
-columns and the old reset token index in one transaction; keep both earlier
-migrations intact so fresh databases run the cutover and backfill before the drop.
-
-An application-only rollback across destructive schema changes is not safe on
-its own: restore a compatible application/database pair while accounting for
-writes since backup. Investigate failed migrations before retrying; never reset
-a database containing user or garden data. See [Dokku deployment](dokku.md) for
-hosting commands.
+Configure an HTTPS `BASE_URL`, a private `BETTER_AUTH_SECRET` of at least 32
+characters, SMTP, and `TRUSTED_PROXIES` before deploying. Deploy the server and
+client together; startup runs `prisma migrate deploy` automatically. Back up the
+database before schema changes and see [Dokku deployment](dokku.md) for hosting
+commands.
 
 ## Validation
 
