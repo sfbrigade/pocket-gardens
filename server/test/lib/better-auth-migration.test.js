@@ -12,7 +12,8 @@ import { createClient } from '#prisma/client.js';
 
 const migrations = fileURLToPath(new URL('../../prisma/migrations/', import.meta.url));
 const serverDir = fileURLToPath(new URL('../../', import.meta.url));
-const migrationName = '20261116000000_better_auth';
+const betterAuth = '20261116000000_better_auth';
+const dropLegacy = '20261216000000_drop_legacy_user_auth_columns';
 
 test('Better Auth upgrades existing accounts without replacing garden identities', async (t) => {
   const container = await new PostgreSqlContainer('postgres:18.3').start();
@@ -31,7 +32,7 @@ test('Better Auth upgrades existing accounts without replacing garden identities
       cwd: serverDir, env: { ...process.env, DATABASE_URL: databaseUrl },
     });
   }
-  await execute(names.filter(name => name < migrationName));
+  await execute(names.filter(name => name < betterAuth));
 
   const [admin, member] = await prisma.$queryRaw`INSERT INTO "User"
     (id, "firstName", "lastName", email, "hashedPassword", "isAdmin", "deactivatedAt", picture, "createdAt", "updatedAt",
@@ -67,15 +68,34 @@ test('Better Auth upgrades existing accounts without replacing garden identities
     assignments: await prisma.plotAssignedVolunteer.findMany(),
   };
 
-  await execute([migrationName]);
+  await execute([betterAuth]);
   const pending = await prisma.user.create({
     data: { firstName: 'Pending', lastName: 'Signup', name: 'Pending Signup', email: 'pending-after-cutover@example.com' },
   });
   assert.equal(pending.emailVerified, false);
   const [signup] = await prisma.$queryRaw`SELECT "hashedPassword" FROM "User" WHERE id = ${pending.id}::uuid`;
   assert.equal(signup.hashedPassword, null, 'Pending signups must be excluded from the verification backfill');
-  await execute(names.filter(name => name > migrationName));
+  await execute(names.filter(name => name > betterAuth && name < dropLegacy));
   assert.deepEqual(await legacyValues(), before.legacy);
+  assert.equal(await prisma.account.count(), 0, 'Legacy passwords are not imported');
+  assert.equal(await prisma.session.count(), 0, 'Legacy sessions are not imported');
+  assert.equal(await prisma.verification.count(), 0, 'Legacy reset tokens are not imported');
+
+  // Better Auth may have issued credentials and recovery links between releases.
+  const credential = await prisma.account.create({
+    data: { userId: admin.id, accountId: admin.id, providerId: 'credential', password: 'better-auth-hash' },
+  });
+  const recovery = await prisma.verification.create({
+    data: { identifier: 'reset-password:test-token-hash', value: admin.id, expiresAt: new Date('2030-01-01') },
+  });
+  await execute(names.filter(name => name >= dropLegacy));
+  const remaining = await prisma.$queryRaw`
+    SELECT column_name FROM information_schema.columns
+    WHERE table_schema = current_schema() AND table_name = 'User'
+      AND column_name IN ('isAdmin', 'hashedPassword', 'deactivatedAt', 'passwordResetToken', 'passwordResetExpiresAt')`;
+  assert.deepEqual(remaining, [], 'All five legacy columns must be gone');
+  assert.deepEqual(await prisma.account.findMany(), [credential]);
+  assert.deepEqual(await prisma.verification.findMany(), [recovery]);
 
   const users = await prisma.user.findMany({ where: { id: { in: [admin.id, member.id] } }, orderBy: { email: 'asc' } });
   assert.deepEqual(users.map(user => user.id), [admin.id, member.id]);
@@ -113,10 +133,8 @@ test('Better Auth upgrades existing accounts without replacing garden identities
   });
   assert.deepEqual(await prisma.maintenanceRecord.findUnique({ where: { id: record.id } }), before.record);
   assert.deepEqual(await prisma.plotAssignedVolunteer.findMany(), before.assignments);
-  assert.equal(await prisma.account.count(), 0, 'Legacy passwords are not imported');
-  assert.equal(await prisma.session.count(), 0, 'Legacy sessions are not imported');
   assert.equal((await prisma.user.findUnique({ where: { email: 'EXISTING.ADMIN@EXAMPLE.COM' } })).id, admin.id);
-  assert.equal((await prisma.user.findUnique({ where: { id: pending.id } })).emailVerified, false, 'The backfill must not verify pending Better Auth signups');
+  assert.deepEqual(await prisma.user.findUnique({ where: { id: pending.id } }), pending, 'The backfill must leave pending signups unchanged');
   const passwordless = await prisma.user.create({ data: { firstName: 'New', lastName: 'User', name: 'New User', email: 'new@example.com' } });
   assert.equal(passwordless.emailVerified, false, 'New accounts must still default to unverified');
   assert.equal(await prisma.account.count({ where: { userId: passwordless.id } }), 0, 'Signup does not require credentials');

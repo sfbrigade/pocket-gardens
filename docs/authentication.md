@@ -118,8 +118,8 @@ exclude usable authentication tokens. Forward `/api/...` unchanged to the backen
 
 The cutover preserves user IDs and garden relationships. It gives users with
 `isAdmin = true` the `admin` role and bans users whose `deactivatedAt` was set.
-Users sign in again and request
-fresh reset links because the migration skips old passwords, tokens and sessions.
+Users sign in again and request fresh reset links because the migration skips
+old passwords, tokens and sessions.
 
 The follow-up migration treats pre-Better Auth accounts as verified, so active
 existing users remain selectable as carers before their first new login. It
@@ -143,8 +143,11 @@ Prisma clients still select them, even on ordinary profile reads.
    above succeeded. Check that pre-cutover users are verified and pending signups
    remain unverified. Take a database backup, restore it in isolation and rehearse
    the removal and smoke tests there. Stop if any older client still runs.
-3. **Release B (removal)** drops `User.isAdmin`, `hashedPassword`, `deactivatedAt`,
-   `passwordResetToken` and `passwordResetExpiresAt` and the reset token index.
+3. **Release B (removal)** applies `20261216000000_drop_legacy_user_auth_columns`.
+   In one transaction it drops the reset token index and five columns from `User`
+   (`isAdmin`, `hashedPassword`, `deactivatedAt`, `passwordResetToken` and
+   `passwordResetExpiresAt`). Keep both historical migrations intact so a fresh
+   database runs the cutover and verification backfill before the drop.
    Verify migration status, magic-link and password login, password recovery,
    admin access, invitations and access to existing gardens.
 
