@@ -262,9 +262,8 @@ async function updatePlant (tx, id, body) {
   const existing = await tx.plant.findUnique({ where: { id }, select: { plantName: true } });
   if (!existing) return null;
   const data = plantFieldsFromBody(body);
-  if (!(data.plantName ?? existing.plantName)?.trim()) {
-    throw new ValidationError('plantName', 'Enter a plant name.');
-  }
+  const name = plantName.safeParse(data.plantName ?? existing.plantName);
+  if (!name.success) throw new ValidationError('plantName', name.error.issues[0].message);
   // A gallery-only edit has no scalar changes to trigger Prisma's @updatedAt.
   if (!Object.keys(data).length) data.updatedAt = new Date();
   return tx.plant.update({ where: { id }, data });

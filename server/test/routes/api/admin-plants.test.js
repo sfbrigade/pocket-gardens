@@ -343,11 +343,15 @@ test('/api/admin/plants', async (t) => {
     assert.equal((await patch({ plantName: 'Rose' }, 'invalid')).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     assert.equal((await patch({ plantName: 'Rose' }, randomUUID())).statusCode, StatusCodes.NOT_FOUND);
 
-    for (const plantName of ['  \t', null]) {
+    for (const [plantName, message] of [
+      ['  \t', 'Enter a plant name.'],
+      [null, 'Enter a plant name.'],
+      ['x'.repeat(201), 'Enter at most 200 characters.'],
+    ]) {
       await prisma.plant.update({ where: { id: PLANT_ALPHA_ID }, data: { plantName } });
       const invalid = await patch({ photos: [] });
       assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.deepEqual(invalid.json().errors, [{ path: 'plantName', message: 'Enter a plant name.' }]);
+      assert.deepEqual(invalid.json().errors, [{ path: 'plantName', message }]);
       assert.equal((await patch({ plantName: ' Poppy ' })).json().plantName, 'Poppy');
     }
   });
