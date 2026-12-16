@@ -12,7 +12,7 @@ import AdminPlantForm from './AdminPlantForm';
 import classes from './AdminPlantDetail.module.css';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
-function ReferenceField ({ label, value, italic = false, first = false }) {
+function ReferenceField ({ label, value, italic = false }) {
   const cleaned = cleanPlantValue(value);
   return (
     <Flex
@@ -21,9 +21,9 @@ function ReferenceField ({ label, value, italic = false, first = false }) {
       align={{ xs: 'baseline' }}
       px='md'
       py='sm'
-      style={first ? undefined : { borderTop: '1px solid var(--mantine-color-default-border)' }}
+      className={classes.referenceRow}
     >
-      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} style={{ flexShrink: 0 }}>
+      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} className={classes.referenceLabel}>
         {label}
       </Text>
       <Text
@@ -124,9 +124,9 @@ function AdminPlantDetail ({ edit = false }) {
 
         <Box mb='xl'>
           <Title order={2} size='h3' mb='xs'>Reference information</Title>
-          <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
+          <Paper withBorder radius='lg' className={classes.card}>
             <Stack component='dl' gap={0} m={0}>
-              <ReferenceField label='Plant name' value={plant.plantName} first />
+              <ReferenceField label='Plant name' value={plant.plantName} />
               <ReferenceField label='Common name' value={plant.commonName} />
               <ReferenceField label='Scientific name' value={plant.latinName} italic />
               <ReferenceField label='Characteristics' value={plant.characteristics} />
@@ -139,7 +139,7 @@ function AdminPlantDetail ({ edit = false }) {
           <Group align='baseline' gap='xs' mb='xs'>
             <Title order={2} size='h3'>Photos</Title>
             {photos.length > 0 && (
-              <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>{photos.length}</Text>
+              <Text size='sm' c='dimmed' className={classes.count}>{photos.length}</Text>
             )}
           </Group>
           {photos.length === 0
@@ -164,7 +164,7 @@ function AdminPlantDetail ({ edit = false }) {
         <Box>
           <Group align='baseline' gap='xs' mb='xs'>
             <Title order={2} size='h3'>Recorded gardens</Title>
-            <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>
+            <Text size='sm' c='dimmed' className={classes.count}>
               {gardens.length === 1 ? '1 garden' : `${gardens.length} gardens`}
             </Text>
           </Group>
@@ -175,10 +175,10 @@ function AdminPlantDetail ({ edit = false }) {
               </Paper>
               )
             : (
-              <Paper withBorder radius='lg' style={{ overflow: 'hidden' }}>
+              <Paper withBorder radius='lg' className={classes.card}>
                 <Table.ScrollContainer minWidth={560}>
                   <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
-                    <Table.Thead bg='var(--garden-tint)' c='dimmed' style={{ whiteSpace: 'nowrap' }}>
+                    <Table.Thead bg='var(--garden-tint)' c='dimmed' className={classes.tableHead}>
                       <Table.Tr>
                         <Table.Th>Garden</Table.Th>
                         <Table.Th>Address</Table.Th>
