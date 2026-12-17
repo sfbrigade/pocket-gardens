@@ -56,7 +56,7 @@ export async function setupPlotTests (t) {
   // Import the client renderer after installing the DOM so React enables input events.
   const { createRoot } = await import('react-dom/client');
   const { within } = await import('@testing-library/react');
-  const { MantineProvider } = await import('@mantine/core');
+  const { DEFAULT_THEME, MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { MemoryRouter, Route, Routes, useLocation, useNavigate } = await import('react-router');
@@ -90,6 +90,12 @@ export async function setupPlotTests (t) {
       Drawer: { defaultProps: { transitionProps: { duration: 0 } } },
     },
   };
+
+  function mockDesktop (test) {
+    const matchMedia = dom.window.matchMedia;
+    const desktop = `(min-width: ${DEFAULT_THEME.breakpoints.md})`;
+    test.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === desktop }));
+  }
 
   async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
@@ -178,5 +184,5 @@ export async function setupPlotTests (t) {
     };
   }
 
-  return { dom, Api, mount, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
+  return { dom, Api, mount, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
 }

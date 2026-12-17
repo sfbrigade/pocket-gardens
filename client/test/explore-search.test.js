@@ -19,7 +19,7 @@ const unpinned = {
 };
 
 test('Explore garden results and navigation', async (t) => {
-  const { dom, Api, mount } = await setupPlotTests(t);
+  const { dom, Api, mockDesktop, mount } = await setupPlotTests(t);
   setupMapTests(t);
   const plotResponse = (data, next) => ({ data, headers: next ? { 'x-next-offset': '25' } : {} });
   const result = (view, id) => {
@@ -122,8 +122,7 @@ test('Explore garden results and navigation', async (t) => {
   });
 
   await t.test('shows the same search results beside the desktop map and restores focus to the chosen control', async (t) => {
-    const matchMedia = dom.window.matchMedia;
-    t.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === '(min-width: 60em)' }));
+    mockDesktop(t);
     const index = t.mock.method(Api.plots, 'index', async () => plotResponse([garden, unpinned]));
     t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
     const view = await mount(t, { initialEntry: '/?q=Balboa', showHome: true });

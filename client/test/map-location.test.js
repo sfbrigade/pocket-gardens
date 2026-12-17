@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 test('current location on the map', async (t) => {
-  const { dom, Api, mount, readDraft } = await setupPlotTests(t);
+  const { dom, Api, mockDesktop, mount, readDraft } = await setupPlotTests(t);
   let map;
   const maps = setupMapTests(t, (instance) => { map = instance; });
   const getBounds = MapLibreMap.prototype.getBounds;
@@ -138,8 +138,7 @@ test('current location on the map', async (t) => {
   });
 
   await t.test('ignores a late recenter after opening a garden and still allows a fresh request', async (t) => {
-    const matchMedia = dom.window.matchMedia;
-    t.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === '(min-width: 60em)' }));
+    mockDesktop(t);
     const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });

@@ -415,7 +415,7 @@
   flex: 1 1 auto;
 }
 
-@media (min-width: 60em) {
+@media (min-width: $mantine-breakpoint-md) {
   .explore-content {
     flex-direction: row;
   }

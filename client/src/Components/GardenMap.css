@@ -253,7 +253,7 @@
   line-height: var(--garden-tap-compact);
 }
 
-@media (width < 60em) {
+@media (width < $mantine-breakpoint-md) {
   /* Give the area button its own row so it cannot cover pins or attribution. */
   .explore-map-controls:has(.explore-map-area) {
     display: contents;
@@ -281,7 +281,7 @@
   }
 }
 
-@media (min-width: 60em) {
+@media (min-width: $mantine-breakpoint-md) {
   .garden-map-legend button {
     display: none;
   }
@@ -300,7 +300,7 @@
   max-width: min(260px, calc(100% - 76px));
 }
 
-@media (width < 60em) {
+@media (width < $mantine-breakpoint-md) {
   .garden-map-controls {
     position: static;
     order: 1;

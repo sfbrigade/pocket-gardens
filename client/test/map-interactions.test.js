@@ -6,11 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 
 test('map viewport interactions', async (t) => {
-  const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  const desktopDetailMap = (t) => {
-    const matchMedia = dom.window.matchMedia;
-    t.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === '(min-width: 60em)' }));
-  };
+  const { dom, Api, mockDesktop, mount, readDraft } = await setupPlotTests(t);
   let map;
   const maps = setupMapTests(t, (instance) => { map = instance; });
   t.beforeEach(() => Object.assign(maps.size, { width: 800, height: 600 }));
@@ -108,7 +104,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('centers on a garden opened while the map is zooming', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
@@ -258,7 +254,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
     let results = [garden];
     t.mock.method(Api.plots, 'index', async () => ({ data: results, headers: {} }));
@@ -279,7 +275,7 @@ test('map viewport interactions', async (t) => {
 
   for (const entry of ['/', '/?q=Garden']) {
     await t.test(`shows fresh selected garden details in the map popup at ${entry}`, async (t) => {
-      desktopDetailMap(t);
+      mockDesktop(t);
       const summary = { id: 'fresh', Latitude: 37.775, Longitude: -122.42, stage: 'potential', 'Pocket Garden Name': 'Old name' };
       t.mock.method(Api.plots, 'index', async () => ({ data: [summary], headers: {} }));
       t.mock.method(Api.plots, 'get', async () => ({ data: { ...summary, stage: 'preparing', 'Pocket Garden Name': 'Current name' } }));
@@ -379,7 +375,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('restores a visible marker when switching gardens from the details map', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
     const west = { id: 'west', Latitude: 37.775, Longitude: -122.498 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [east, west], headers: {} }));
@@ -566,7 +562,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('retains the selected garden outside rendering and fetched coverage without duplicates', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     const selected = { id: 'selected', Latitude: 37.78, Longitude: -122.428 };
     const list = t.mock.method(Api.plots, 'index', async () => ({ data: [selected], headers: {} }));
     const view = await mount(t, { initialEntry: '/plots/selected', showHome: true, queryData: [[['plot', selected.id], selected]] });
@@ -599,7 +595,7 @@ test('map viewport interactions', async (t) => {
     ['Info', 'recGarden', 'Photo update', 'Browser Back'],
   ]) {
     await t.test(`${returnAction} restores the viewport after opening ${action} from ${tab} at /plots/${routeId}`, async (t) => {
-      desktopDetailMap(t);
+      mockDesktop(t);
       dom.window.sessionStorage.clear();
       const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
       t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
@@ -646,7 +642,7 @@ test('map viewport interactions', async (t) => {
     ['Print sign', 'Browser Back'],
   ]) {
     await t.test(`${returnAction} after ${action} restores the map, tab, and focus`, async (t) => {
-      desktopDetailMap(t);
+      mockDesktop(t);
       dom.window.sessionStorage.clear();
       const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.428 };
       t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
@@ -677,7 +673,7 @@ test('map viewport interactions', async (t) => {
   }
 
   await t.test('restores a wider detail zoom after starting an update from a searched garden', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     dom.window.sessionStorage.clear();
     const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
@@ -705,7 +701,7 @@ test('map viewport interactions', async (t) => {
   });
 
   await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
-    desktopDetailMap(t);
+    mockDesktop(t);
     dom.window.sessionStorage.clear();
     const alias = 'recGarden';
     const plot = { id: '11111111-1111-4111-8111-111111111111', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };

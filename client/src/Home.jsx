@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { Alert, Box, Button, Group, Tabs, VisuallyHidden } from '@mantine/core';
+import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
@@ -24,7 +24,8 @@ import { currentMapView } from './map-view';
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
   const mounted = useMounted();
-  const desktop = useMediaQuery('(min-width: 60em)', false);
+  const theme = useMantineTheme();
+  const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, false);
   const { plotId } = useParams();
   const invalidLink = unavailableLink || isReservedPlotId(plotId);
   const navigate = useNavigate();
