@@ -15,7 +15,7 @@ import './GardenForms.css';
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';
 import AppRoutes from './AppRoutes';
-import AppTheme from './AppTheme';
+import AppTheme, { cssVariablesResolver } from './AppTheme';
 import Header from './Header';
 import NavigationLinks from './NavigationLinks';
 
@@ -30,7 +30,7 @@ function App () {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={AppTheme}>
+      <MantineProvider theme={AppTheme} cssVariablesResolver={cssVariablesResolver}>
         <ModalsProvider>
           <AuthContextProvider>
             <AppShell

@@ -50,6 +50,8 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     const request = { url, urlData: () => url.split('?')[0], user: signedIn ? admin : null, authSession: signedIn ? session : null };
     const { html, head } = await render(request, {}, context);
     expect(html).not.toContain('<!--$!-->');
+    expect(html).toContain('--garden-ground:');
+    expect(html).toContain('--mantine-color-anchor: var(--garden-accent)');
     expect(html.includes('Demo')).toBe(signedIn);
     document.head.innerHTML = head.headTags;
     container.innerHTML = html;

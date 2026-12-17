@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
+import AppTheme, { cssVariablesResolver } from '../src/AppTheme.js';
+
+const theme = mergeMantineTheme(DEFAULT_THEME, AppTheme);
+const { variables, light, dark } = cssVariablesResolver(theme);
+
+test('garden defaults use the resolved palette before a color scheme is set', () => {
+  const gardenInk = [...theme.colors.gardenInk];
+  const leaf = [...theme.colors.leaf];
+  gardenInk[9] = '#123456';
+  leaf[7] = '#abcdef';
+  const { variables } = cssVariablesResolver({ ...theme, colors: { ...theme.colors, gardenInk, leaf } });
+  assert.equal(variables['--garden-ink'], gardenInk[9]);
+  assert.ok(variables['--garden-shadow'].includes(gardenInk[9]));
+  assert.equal(variables['--garden-accent'], leaf[7]);
+  assert.equal(variables['--garden-stage-active'], leaf[7]);
+  assert.equal(variables['--garden-surface'], theme.white);
+  assert.match(variables['--garden-display-font'], /Fraunces Variable/);
+  assert.equal(variables['--garden-tap'], '48px');
+  assert.equal(variables['--garden-tap-compact'], '44px');
+});
+
+test('anchors follow the garden accent before and after scheme selection', () => {
+  for (const section of [variables, light, dark]) {
+    assert.equal(section['--mantine-color-anchor'], 'var(--garden-accent)');
+  }
+  assert.equal(dark['--garden-accent'], '#a7c9af');
+});

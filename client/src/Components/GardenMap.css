@@ -80,8 +80,8 @@
 }
 
 .garden-placement {
-  width: 44px;
-  height: 44px;
+  width: var(--garden-tap-compact);
+  height: var(--garden-tap-compact);
   z-index: 2;
 }
 
@@ -147,7 +147,7 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  min-height: 44px;
+  min-height: var(--garden-tap-compact);
   padding: 0 10px;
   font: inherit;
   font-weight: 600;
@@ -194,13 +194,14 @@
 }
 
 .explore-map-locate {
+  --ai-size: var(--garden-tap-compact);
   position: absolute;
   right: 10px;
   top: 10px;
 }
 
 .explore-map-frame .maplibregl-ctrl-top-right {
-  top: 50px;
+  top: calc(var(--garden-tap-compact) + 6px);
 }
 
 .explore-map-actions {
@@ -214,7 +215,7 @@
 .explore-map-area {
   flex: none;
   margin-inline-start: auto;
-  min-height: 44px;
+  min-height: var(--garden-tap-compact);
 }
 
 .explore-location-status, .map-status {
@@ -247,9 +248,9 @@
 }
 
 .garden-map-layout .maplibregl-ctrl-group button {
-  width: 44px;
-  height: 44px;
-  line-height: 44px;
+  width: var(--garden-tap-compact);
+  height: var(--garden-tap-compact);
+  line-height: var(--garden-tap-compact);
 }
 
 @media (width < 60em) {

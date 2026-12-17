@@ -19,4 +19,52 @@ const AppTheme = createTheme({
   },
 });
 
+export function cssVariablesResolver (theme) {
+  const { gardenInk, leaf } = theme.colors;
+  // Mantine sets its own anchor color for each scheme.
+  const anchor = { '--mantine-color-anchor': 'var(--garden-accent)' };
+  return {
+    // SSR has no color-scheme attribute until Mantine mounts.
+    variables: {
+      ...anchor,
+      '--garden-ground': gardenInk[1],
+      '--garden-surface': theme.white,
+      '--garden-tint': gardenInk[0],
+      '--garden-ink': gardenInk[9],
+      '--garden-muted': gardenInk[7],
+      '--garden-line': gardenInk[2],
+      '--garden-line-soft': '#e5e9df',
+      '--garden-line-strong': gardenInk[5],
+      '--garden-accent': leaf[7],
+      '--garden-accent-deep': leaf[9],
+      '--garden-accent-soft': leaf[1],
+      '--garden-shadow': `0 1px 2px ${gardenInk[9]}12, 0 6px 18px ${gardenInk[9]}19`,
+      '--garden-display-font': '"Fraunces Variable", Georgia, serif',
+      '--garden-tap': '48px',
+      '--garden-tap-compact': '44px',
+      // Map markers stay on the same light basemap in both schemes.
+      '--garden-stage-potential': '#7e6520',
+      '--garden-stage-preparing': '#3b6a85',
+      '--garden-stage-active': leaf[7],
+      '--garden-stage-paused': '#697369',
+      '--garden-stage-archived': '#a9b1a6',
+    },
+    light: anchor,
+    dark: {
+      ...anchor,
+      '--garden-ground': '#19211b',
+      '--garden-surface': '#242d26',
+      '--garden-tint': '#303a32',
+      '--garden-ink': '#eef2e9',
+      '--garden-muted': '#c0c9bf',
+      '--garden-line': '#566258',
+      '--garden-line-soft': '#414c43',
+      '--garden-line-strong': '#929e93',
+      '--garden-accent': '#a7c9af',
+      '--garden-accent-deep': '#cbe0d0',
+      '--garden-accent-soft': '#324d3a',
+    },
+  };
+}
+
 export default AppTheme;

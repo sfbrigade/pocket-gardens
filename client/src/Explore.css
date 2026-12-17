@@ -65,8 +65,8 @@
 }
 
 .explore-search-input input {
-  height: 44px;
-  min-height: 44px;
+  height: var(--garden-tap-compact);
+  min-height: var(--garden-tap-compact);
   padding-inline: 10px 4px;
   border-color: var(--garden-line-strong);
   border-radius: var(--mantine-radius-md) 0 0 var(--mantine-radius-md);
@@ -85,8 +85,8 @@
 }
 
 .explore-search .explore-search-submit {
-  height: 44px;
-  width: 44px;
+  height: var(--garden-tap-compact);
+  width: var(--garden-tap-compact);
   padding: 0;
   margin-inline-start: -1px;
   border-color: var(--garden-line-strong);
@@ -459,7 +459,7 @@
 }
 
 .garden-detail-toolbar .garden-toolbar-action {
-  min-width: 48px;
+  min-width: var(--garden-tap);
   padding-inline: 6px;
 }
 

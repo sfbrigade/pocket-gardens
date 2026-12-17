@@ -199,7 +199,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
       {controls && mode !== 'pick' && createPortal(
         <>
           <ActionIcon
-            size={44} className='explore-map-locate' aria-label='Use my location' title='Use my location'
+            className='explore-map-locate' aria-label='Use my location' title='Use my location'
             disabled={disabled} loading={locating} variant='default' onClick={locate}
           ><LocateFixed size={20} aria-hidden='true' />
           </ActionIcon>
