@@ -360,3 +360,12 @@
 .garden-map-layout .maplibregl-ctrl-group button:disabled {
   opacity: .58;
 }
+
+/* MapLibre embeds dark SVGs for the zoom icons and supplies its own forced colors. */
+@media (forced-colors: none) {
+  .garden-map-layout .maplibregl-ctrl-group .maplibregl-ctrl-icon {
+    @mixin dark {
+      filter: invert(1);
+    }
+  }
+}

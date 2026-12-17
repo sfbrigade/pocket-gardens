@@ -1,10 +1,18 @@
-import { createTheme, Text } from '@mantine/core';
+import { createTheme, defaultVariantColorsResolver, Text } from '@mantine/core';
 
 const AppTheme = createTheme({
   cursorType: 'pointer',
   autoContrast: true,
   primaryColor: 'gardenInk',
   primaryShade: { light: 9, dark: 3 },
+  variantColorResolver (input) {
+    const colors = defaultVariantColorsResolver(input);
+    // Mantine's JS auto-contrast uses the light shade even when the background switches.
+    if (input.variant === 'filled' && input.color === input.theme.primaryColor && (input.autoContrast ?? input.theme.autoContrast)) {
+      return { ...colors, color: 'var(--mantine-primary-color-contrast)' };
+    }
+    return colors;
+  },
   colors: {
     gardenInk: ['#f5f7f1', '#edefe9', '#d6dbcf', '#c3cbbf', '#a5b0a2', '#858f83', '#667268', '#505c53', '#2e3c33', '#16201a'],
     leaf: ['#f2f7f2', '#dce8dd', '#bdcfbf', '#9ab5a0', '#7b9e85', '#618d71', '#497a5e', '#2e6b4b', '#275a40', '#1f4c35'],

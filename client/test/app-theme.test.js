@@ -22,6 +22,12 @@ test('garden defaults use the resolved palette before a color scheme is set', ()
   assert.equal(variables['--garden-tap-compact'], '44px');
 });
 
+test('filled primary controls follow the current scheme unless contrast is disabled', () => {
+  const input = { theme, color: theme.primaryColor, variant: 'filled' };
+  assert.equal(theme.variantColorResolver(input).color, 'var(--mantine-primary-color-contrast)');
+  assert.equal(theme.variantColorResolver({ ...input, autoContrast: false }).color, 'var(--mantine-color-white)');
+});
+
 test('anchors follow the garden accent before and after scheme selection', () => {
   for (const section of [variables, light, dark]) {
     assert.equal(section['--mantine-color-anchor'], 'var(--garden-accent)');
