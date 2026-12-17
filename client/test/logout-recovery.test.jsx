@@ -62,6 +62,7 @@ it('keeps logout final through failed refreshes and permits a new session for th
       <>
         <output>{user ? user.firstName : 'Signed out'}</output>
         <button onClick={() => signOut.mutate()}>Log out</button>
+        <button onClick={() => signOut.reset()}>Dismiss logout result</button>
         <Link to='/login'>Login page</Link>
         <button onClick={() => authClient.signIn.email({ email: 'member@example.com', password: 'test' })}>Sign in again</button>
       </>
@@ -98,6 +99,7 @@ it('keeps logout final through failed refreshes and permits a new session for th
   // reload an old profile or block public screens while that snapshot remains.
   expect(authClient.$store.atoms.session.get().data.session.id).toBe('revoked-session');
   await screen.findByText('Public home');
+  await user.click(screen.getByRole('button', { name: 'Dismiss logout result' }));
   expect(screen.getByText('Signed out')).toBeTruthy();
   expect(queryClient.getQueryData(['private', 'account'])).toBeUndefined();
   expect(mocks.profile).toHaveBeenCalledTimes(profileReads);

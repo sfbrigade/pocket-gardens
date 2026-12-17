@@ -46,10 +46,10 @@ function Location () {
   return <output data-testid='location'>{location.pathname}{location.search}{location.hash}</output>;
 }
 
-function open (entry = '/login', { accountEditor = false } = {}) {
+function open (entry = '/login', { accountEditor = false, initialUser = null } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <StaticContextProvider value={{ authContext: { user: null }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
+    <StaticContextProvider value={{ authContext: { user: initialUser }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[entry]}>
           <QueryClientProvider client={queryClient}>
@@ -199,6 +199,9 @@ describe('login choices', () => {
     await screen.findByText('Profile unavailable');
     expect(screen.queryByRole('link', { name: 'Previous!' })).toBeNull();
     expect(user.queryClient.getQueryData(['users', 'me', previous.id])).toBeUndefined();
+    Api.users.me.mockResolvedValue({ status: 200, data: profile });
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByRole('link', { name: 'Test!' });
   });
 
   it('cancels private queries and an old profile response when the SDK changes identity', async () => {
@@ -432,6 +435,25 @@ describe('verification and recovery branches', () => {
     } finally {
       vi.stubGlobal('window', originalWindow);
     }
+  });
+});
+
+describe('initial session resolution', () => {
+  it.each([
+    ['matches', profile],
+    ['signs out', null],
+    ['changes account', { ...profile, id: 'other', firstName: 'Other' }],
+  ])('uses the server profile until the SDK %s', async (_, next) => {
+    setSession(null, { isPending: true });
+    const { queryClient } = open('/account', { initialUser: profile });
+    expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
+    queryClient.setQueryData(['private'], 'cached');
+    Api.users.me.mockResolvedValue({ status: next ? 200 : 204, data: next });
+    await act(async () => setSession(next));
+    await screen.findByRole('link', { name: next ? `${next.firstName}!` : 'Log in' });
+    expect(queryClient.getQueryData(['private'])).toBe(next === profile ? 'cached' : undefined);
+    await act(async () => setSession(null, { isPending: true }));
+    expect(screen.queryByRole('link', { name: 'Test!' })).toBeNull();
   });
 });
 

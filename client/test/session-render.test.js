@@ -95,6 +95,24 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.deepEqual(reply.redirects, ['/']);
   });
 
+  for (const [url, requester, target] of [
+    ['/admin/?page=2', null, '/login?from=%2Fadmin%2F%3Fpage%3D2'],
+    ['/admin', { ...user, emailVerified: false }, '/'],
+    ['/admin/plants/new', { ...user, banned: true }, '/'],
+    ['/admin/', user, '/admin/users'],
+    ['/account/', null, '/login?from=%2Faccount%2F'],
+    ['/passwords/', user, '/passwords/forgot'],
+  ]) {
+    await t.test(`checks access before redirecting ${url} to ${target}`, async () => {
+      const reply = makeReply();
+      const context = { context: {} };
+      const result = await render({ url, urlData: () => url.split('?')[0], user: requester }, reply, context);
+      assert.equal(result, undefined);
+      assert.deepEqual(reply.redirects, [target]);
+      assert.equal(context.context.authContext, undefined);
+    });
+  }
+
   await t.test('canonical route redirects issue redirect and return undefined', async () => {
     const adminReply = makeReply();
     const adminResult = await render({ url: '/admin', urlData: () => '/admin', user }, adminReply, { context: {} });
