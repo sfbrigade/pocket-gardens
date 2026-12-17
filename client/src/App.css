@@ -65,6 +65,9 @@
 }
 
 .password-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: fit-content;
   max-width: 100%;
   min-height: var(--button-height);

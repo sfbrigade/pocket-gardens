@@ -26,6 +26,8 @@ test('filled primary controls follow the current scheme unless contrast is disab
   const input = { theme, color: theme.primaryColor, variant: 'filled' };
   assert.equal(theme.variantColorResolver(input).color, 'var(--mantine-primary-color-contrast)');
   assert.equal(theme.variantColorResolver({ ...input, autoContrast: false }).color, 'var(--mantine-color-white)');
+  assert.equal(theme.variantColorResolver({ ...input, variant: 'light' }).color, `var(--mantine-color-${theme.primaryColor}-light-color)`);
+  assert.equal(theme.variantColorResolver({ ...input, color: 'leaf' }).color, 'var(--mantine-color-white)');
 });
 
 test('anchors follow the garden accent before and after scheme selection', () => {
