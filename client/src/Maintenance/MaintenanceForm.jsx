@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Container, Group, Loader, Stack, Text, Textare
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useLocation } from 'react-router';
+import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { gardenReturnOptions } from '../explore';
@@ -113,7 +113,8 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   const navigate = useNavigate();
   const location = useLocation();
   const { to: updatesPath, ...exploreLink } = updatesLink;
-  const quickRequested = new URLSearchParams(location.search).get('quick') === 'photo';
+  const [searchParams] = useSearchParams();
+  const quickRequested = searchParams.get('quick') === 'photo';
   const client = useQueryClient();
   const [initialDraft] = useState(() => (
     readMaintenanceDraft(storageKey) ?? readMaintenanceDraft(previousKey) ??
@@ -234,6 +235,13 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     });
   }
 
+  function showDetails () {
+    setDetailsExpanded(true);
+    const search = new URLSearchParams(searchParams);
+    search.delete('quick');
+    navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
+  }
+
   function cancel () {
     if (saving) return;
     const goBack = () => navigate(updatesPath, exploreLink);
@@ -343,7 +351,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           )}
           {draft.uploadsPending && <Alert color='yellow'>A previous photo upload was interrupted. Reattach unfinished photos or continue without them.</Alert>}
           <MaintenancePhotos key={draft.submissionId} photos={draft.photos} disabled={locked} onUploadStateChange={setUploadState} onChange={(photos) => setFieldValue('photos', photos)} />
-          {quick && <Button variant='subtle' disabled={locked} onClick={() => { setDetailsExpanded(true); navigate(location.pathname, { replace: true, state: location.state }); }}>Add more details</Button>}
+          {quick && <Button variant='subtle' disabled={locked} onClick={showDetails}>Add more details</Button>}
           {!quick && <Textarea label='Anything to add?' disabled={locked} {...form.getInputProps('notes')} autosize minRows={3} />}
           {editing && conflicted && <Alert color='yellow'>Your draft has been preserved. <Button type='button' variant='subtle' loading={reloading} onClick={loadLatest}>Load latest update</Button></Alert>}
           {error && <Alert color='red' role='alert'>{error}{draft.attempt && !conflicted && <Text size='sm'>Retry sends the same attempted update. Review garden history if you no longer want to retry.</Text>}</Alert>}

@@ -5,7 +5,7 @@ import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
@@ -154,7 +154,8 @@ function GardenDetailsDraft ({ plot, routeId, storageKey }) {
 function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { state, search } = useLocation();
+  const { state } = useLocation();
+  const [searchParams] = useSearchParams();
   const backOptions = gardenReturnOptions(state, { replace: true });
   const modalId = useId();
   const summaryId = useId();
@@ -164,7 +165,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     ...section,
     fields: Object.keys(section.fields).filter((field) => Object.hasOwn(baseline, field)),
   })).filter(({ fields }) => fields.length > 0);
-  const requestedSection = new URLSearchParams(search).get('section');
+  const requestedSection = searchParams.get('section');
   const requestedSectionRef = useRef(null);
   const [expanded, setExpanded] = useState(() => {
     if (sections.some(({ id }) => id === requestedSection)) return [requestedSection];

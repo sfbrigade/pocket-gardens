@@ -4,7 +4,7 @@ import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import './Explore.css';
 
 import Api from './Api';
@@ -29,8 +29,8 @@ export default function Home ({ unavailableLink = false }) {
   const invalidLink = unavailableLink || isReservedPlotId(plotId);
   const navigate = useNavigate();
   const location = useLocation();
-  const search = new URLSearchParams(location.search);
-  const activeTab = gardenDetailTab(search.get('tab'));
+  const [searchParams] = useSearchParams();
+  const activeTab = gardenDetailTab(searchParams.get('tab'));
   const showGardenPanel = !!plotId || unavailableLink;
   const navigationState = mounted ? location.state : null;
   const origin = useMemo(() => exploreOrigin(navigationState), [navigationState]);
@@ -108,6 +108,7 @@ export default function Home ({ unavailableLink = false }) {
   const createOptions = showGardenPanel ? exploreLinkOptions(origin) : { state: { exploreReturn } };
   function selectTab (value) {
     const tab = gardenDetailTab(value);
+    const search = new URLSearchParams(searchParams);
     if (tab === 'info') search.delete('tab');
     else search.set('tab', tab);
     navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });

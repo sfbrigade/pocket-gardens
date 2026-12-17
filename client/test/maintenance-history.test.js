@@ -24,7 +24,7 @@ test('garden history loads on the History tab and preserves the selected garden'
   await t.test('tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
     const load = t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotAlpha', search: '?source=map', state: { created: true } }, showHome: true, queryData: [[['plot', plot.id], plot]] });
+    const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotAlpha', search: '?source=map', hash: '#garden', state: { created: true } }, showHome: true, queryData: [[['plot', plot.id], plot]] });
     assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls.length, 0);
     await view.click('History');
@@ -32,10 +32,12 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(view.container.querySelector('h1')?.textContent, 'Alpha Garden');
     assert.equal(load.mock.calls[0].arguments[0].plotId, plot.id);
     assert.equal(view.location.search, '?source=map&tab=updates');
+    assert.equal(view.location.hash, '#garden');
     assert.match(view.container.textContent, /Garden created/);
     await view.click('Info');
     assert.equal(view.path, '/plots/recPlotAlpha');
     assert.equal(view.location.search, '?source=map');
+    assert.equal(view.location.hash, '#garden');
   });
 
   await t.test('shows a placeholder instead of a link for a missing visit photo', async (t) => {

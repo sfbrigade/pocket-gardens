@@ -225,11 +225,14 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     t.mock.method(Api.assets, 'create', async () => ({ data: { filename: '55555555-aaaa-4555-8555-555555555555.jpg', url: '/upload', headers: {} } }));
     t.mock.method(Api.assets, 'upload', async () => ({}));
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { id: 'photo-save', ...payload } }));
-    const view = await mount(t, { initialEntry: '/plots/recPlotPhoto/updates/new?quick=photo', queryData: [[['plot', plot.id], plot]] });
+    const view = await mount(t, { initialEntry: { pathname: '/plots/recPlotPhoto/updates/new', search: '?quick=photo&source=map', hash: '#visit', state: { gardenReturnKey: 'garden' } }, queryData: [[['plot', plot.id], plot]] });
     await waitFor(() => assert.match(view.container.textContent, /Take or choose photos/));
     await view.upload();
     await waitFor(() => assert.match(view.container.textContent, /Ready to save/));
     await view.click('Add more details');
+    assert.equal(view.location.search, '?source=map');
+    assert.equal(view.location.hash, '#visit');
+    assert.equal(view.location.state.gardenReturnKey, 'garden');
     await waitFor(() => assert.equal(view.field('Anything to add?').value, ''));
     await view.change('Anything to add?', 'New growth');
     await view.submit();
