@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from '../Api';
+import { authPath } from '../LoginDestination';
 import { profileKey } from '../auth-session';
 import { useAuthContext } from '../AuthContext';
 import PhotoInput from '../Components/PhotoInput';
@@ -99,9 +100,9 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
         <Fieldset legend='Sign-in options' mt='md'>
           <Stack>
             <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
-            <Group>
-              <Button component={Link} variant='default' to='/passwords/forgot?from=%2Faccount' state={{ email: user.email }}>Set or reset your password</Button>
-            </Group>
+            <Button component={Link} variant='default' className='password-action' to={authPath('/passwords/forgot', '/account')} state={{ email: user.email }}>
+              Set or reset your password
+            </Button>
           </Stack>
         </Fieldset>
       )}

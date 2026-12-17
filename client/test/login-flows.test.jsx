@@ -415,6 +415,15 @@ describe('verification and recovery branches', () => {
     expect(screen.getByTestId('location').textContent).toBe(`/passwords/forgot?from=${encodeURIComponent(from)}`);
   });
 
+  it('offers another link to the same destination after a reset token is rejected', async () => {
+    Api.passwords.update.mockRejectedValueOnce({ _form: 'This link has expired.' });
+    const user = open(`/passwords/reset?token=expired&from=${encodeURIComponent(from)}`);
+    await user.type(screen.getByLabelText('New password'), 'new password{Enter}');
+    await screen.findByText('This link has expired.');
+    const recovery = screen.getByRole('link', { name: 'Request another?' });
+    expect(new URL(recovery.href).searchParams.get('from')).toBe(from);
+  });
+
   it('reloads into password login with the intended destination after a successful reset', async () => {
     const originalWindow = window;
     const assign = vi.fn();

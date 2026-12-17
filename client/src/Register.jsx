@@ -1,5 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { Anchor, Box, Container, Stack, Title } from '@mantine/core';
+import { Anchor, Container, Stack, Title } from '@mantine/core';
 import { useHead } from '@unhead/react';
 
 import RegistrationForm from './RegistrationForm';
@@ -19,9 +19,7 @@ function Register () {
       <Title mb='md'>Register</Title>
       <Stack>
         <RegistrationForm onSubmitMutation={onSubmitMutation} initialEmail={location.state?.email} />
-        <Box>
-          <Anchor component={Link} to={authPath('/login', from)} state={{ email: location.state?.email }}>Already have an account?</Anchor>
-        </Box>
+        <Anchor component={Link} w='fit-content' to={authPath('/login', from)} state={{ email: location.state?.email }}>Already have an account?</Anchor>
       </Stack>
     </Container>
   );

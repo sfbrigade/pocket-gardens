@@ -31,22 +31,18 @@ function ResetPassword () {
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 
+  const resetError = token ? form.errors._form : 'Sorry, this password reset link is invalid.';
+
   return (
     <Container>
       <Title mb='md'>Set your password</Title>
       <form onSubmit={form.onSubmit(onSubmitMutation.mutate)}>
         <Fieldset disabled={onSubmitMutation.isPending} variant='unstyled'>
           <Stack w={{ base: '100%', xs: 320 }}>
-            {!token && (
+            {resetError && (
               <Alert color='red'>
-                Sorry, this password reset link is invalid.<br />
-                <Button component={Link} variant='subtle' size='compact-sm' to={authPath('/passwords/forgot', from)}>Request another?</Button>
-              </Alert>
-            )}
-            {form.errors._form && (
-              <Alert color='red'>
-                {form.errors._form}<br />
-                <Button component={Link} variant='subtle' size='compact-sm' to={authPath('/passwords/forgot', from)}>Request another?</Button>
+                {resetError}<br />
+                <Button component={Link} variant='subtle' size='compact-sm' className='password-action' to={authPath('/passwords/forgot', from)}>Request another?</Button>
               </Alert>
             )}
             {token && (

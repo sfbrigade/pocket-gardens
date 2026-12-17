@@ -1,4 +1,4 @@
-import { createTheme, defaultVariantColorsResolver, Text } from '@mantine/core';
+import { alpha, createTheme, defaultVariantColorsResolver, getAutoContrastValue, Text } from '@mantine/core';
 
 const AppTheme = createTheme({
   cursorType: 'pointer',
@@ -8,7 +8,7 @@ const AppTheme = createTheme({
   variantColorResolver (input) {
     const colors = defaultVariantColorsResolver(input);
     // Mantine's JS auto-contrast uses the light shade even when the background switches.
-    if (input.variant === 'filled' && input.color === input.theme.primaryColor && (input.autoContrast ?? input.theme.autoContrast)) {
+    if (input.variant === 'filled' && input.color === input.theme.primaryColor && getAutoContrastValue(input.autoContrast, input.theme)) {
       return { ...colors, color: 'var(--mantine-primary-color-contrast)' };
     }
     return colors;
@@ -29,7 +29,7 @@ const AppTheme = createTheme({
 
 export function cssVariablesResolver (theme) {
   const { gardenInk, leaf } = theme.colors;
-  // Mantine sets its own anchor color for each scheme.
+  // A root-only override loses to Mantine's scheme selectors after hydration.
   const anchor = { '--mantine-color-anchor': 'var(--garden-accent)' };
   return {
     // SSR has no color-scheme attribute until Mantine mounts.
@@ -46,7 +46,7 @@ export function cssVariablesResolver (theme) {
       '--garden-accent': leaf[7],
       '--garden-accent-deep': leaf[9],
       '--garden-accent-soft': leaf[1],
-      '--garden-shadow': `0 1px 2px ${gardenInk[9]}12, 0 6px 18px ${gardenInk[9]}19`,
+      '--garden-shadow': `0 1px 2px ${alpha(gardenInk[9], 18 / 255)}, 0 6px 18px ${alpha(gardenInk[9], 25 / 255)}`,
       '--garden-display-font': '"Fraunces Variable", Georgia, serif',
       '--garden-tap': '48px',
       '--garden-tap-compact': '44px',

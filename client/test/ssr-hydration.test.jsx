@@ -50,8 +50,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     const request = { url, urlData: () => url.split('?')[0], user: signedIn ? admin : null, authSession: signedIn ? session : null };
     const { html, head } = await render(request, {}, context);
     expect(html).not.toContain('<!--$!-->');
-    expect(html).toContain('--garden-ground:');
-    expect(html).toContain('--mantine-color-anchor: var(--garden-accent)');
     expect(html.includes('Demo')).toBe(signedIn);
     document.head.innerHTML = head.headTags;
     container.innerHTML = html;
@@ -76,6 +74,16 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   expect(screen.queryByText('Demo!') !== null).toBe(signedIn);
   expect(errors).not.toHaveBeenCalled();
 }
+
+it('serves the garden palette before Mantine sets a color scheme', async () => {
+  const { render } = await import('../src/entry-server');
+  const { html } = await render({ url: '/', urlData: () => '/' }, {}, { context: {} });
+  document.documentElement.removeAttribute('data-mantine-color-scheme');
+  document.getElementById('root').innerHTML = html;
+  const styles = window.getComputedStyle(document.documentElement);
+  expect(styles.getPropertyValue('--garden-ground')).toBe('#edefe9');
+  expect(styles.getPropertyValue('--mantine-color-anchor')).toBe('var(--garden-accent)');
+});
 
 it.each([
   ['/', false, 'Map ready'],

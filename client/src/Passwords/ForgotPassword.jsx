@@ -50,9 +50,7 @@ function ForgotPassword () {
             <Group>
               <Button type='submit' loading={onSubmitMutation.isPending}>Email me a password link</Button>
             </Group>
-            <Box>
-              <Anchor component={Link} to={authPath('/login', from)} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</Anchor>
-            </Box>
+            <Anchor component={Link} w='fit-content' to={authPath('/login', from)} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</Anchor>
           </Stack>
         </Fieldset>
       </form>

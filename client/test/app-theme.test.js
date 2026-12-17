@@ -9,11 +9,11 @@ const { variables, light, dark } = cssVariablesResolver(theme);
 test('garden defaults use the resolved palette before a color scheme is set', () => {
   const gardenInk = [...theme.colors.gardenInk];
   const leaf = [...theme.colors.leaf];
-  gardenInk[9] = '#123456';
+  gardenInk[9] = '#123';
   leaf[7] = '#abcdef';
   const { variables } = cssVariablesResolver({ ...theme, colors: { ...theme.colors, gardenInk, leaf } });
   assert.equal(variables['--garden-ink'], gardenInk[9]);
-  assert.ok(variables['--garden-shadow'].includes(gardenInk[9]));
+  assert.equal(variables['--garden-shadow'].match(/rgba\(17, 34, 51, /g)?.length, 2);
   assert.equal(variables['--garden-accent'], leaf[7]);
   assert.equal(variables['--garden-stage-active'], leaf[7]);
   assert.equal(variables['--garden-surface'], theme.white);
@@ -35,9 +35,8 @@ test('anchors follow the garden accent before and after scheme selection', () =>
   assert.equal(dark['--garden-accent'], '#a7c9af');
 });
 
-for (const [scheme, overrides] of Object.entries({ light, dark })) {
-  test(`stage badges and the create icon have readable contrast in ${scheme} mode`, () => {
-    const tokens = { ...variables, ...overrides };
+for (const [scheme, tokens] of Object.entries({ light: variables, dark })) {
+  test(`stage palette has readable contrast in ${scheme} mode`, () => {
     for (const [foreground, background] of [
       ['stage-potential-color', 'stage-potential-bg'],
       ['stage-preparing-color', 'stage-preparing-bg'],
@@ -46,7 +45,8 @@ for (const [scheme, overrides] of Object.entries({ light, dark })) {
     ]) {
       const text = luminance(tokens[`--garden-${foreground}`]);
       const surface = luminance(tokens[`--garden-${background}`]);
-      const contrast = (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
+      const [lighter, darker] = scheme === 'dark' ? [text, surface] : [surface, text];
+      const contrast = (lighter + 0.05) / (darker + 0.05);
       assert.ok(contrast >= 4.5, `${foreground} on ${background} has contrast ${contrast}`);
     }
   });
