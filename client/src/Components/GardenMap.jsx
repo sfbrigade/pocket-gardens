@@ -19,7 +19,7 @@ class MapErrorBoundary extends Component {
   }
 }
 
-export default function GardenMap (props) {
+export default function GardenMap ({ ref, ...props }) {
   const mounted = useMounted();
   const [controls, setControls] = useState(null);
   const [legendOpen, { toggle: toggleLegend }] = useDisclosure();
@@ -43,7 +43,7 @@ export default function GardenMap (props) {
       <div className='garden-map-viewport'>
         <MapErrorBoundary>
           <Suspense fallback={loadingMap}>
-            {mounted ? <MapLibreContainer {...props} controls={controls} /> : loadingMap}
+            {mounted ? <MapLibreContainer ref={ref} {...props} controls={controls} /> : loadingMap}
           </Suspense>
         </MapErrorBoundary>
       </div>

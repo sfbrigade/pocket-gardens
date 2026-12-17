@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -244,11 +244,12 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
   );
 }
 
-export default function MapLibreContainer ({ mode = 'explore', mapRef, disabled, onCreatePlot, ...props }) {
+export default function MapLibreContainer ({ mode = 'explore', ref, disabled, onCreatePlot, ...props }) {
   const container = useRef(null);
   const [map, setMap] = useState(null);
   const [basemap, setBasemap] = useState('loading');
   const ready = basemap === 'ready';
+  useImperativeHandle(ref, () => map, [map]);
 
   function retry () {
     setBasemap('loading');
@@ -290,13 +291,9 @@ export default function MapLibreContainer ({ mode = 'explore', mapRef, disabled,
       checkCoverage = false;
       setBasemap('ready');
     });
-    if (mapRef) mapRef.current = instance;
     setMap(instance);
-    return () => {
-      if (mapRef) mapRef.current = null;
-      instance.remove();
-    };
-  }, [mapRef, mode]);
+    return () => { instance.remove(); };
+  }, [mode]);
 
   return (
     <>

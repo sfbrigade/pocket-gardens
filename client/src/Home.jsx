@@ -227,7 +227,7 @@ export default function Home ({ unavailableLink = false }) {
               </div>
             )}
             <GardenMap
-              mapRef={mapRef}
+              ref={mapRef}
               selectedPlot={plot} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}
