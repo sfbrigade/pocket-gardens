@@ -141,8 +141,8 @@
   place-items: center;
   flex: 0 0 30px;
   height: 30px;
-  color: var(--garden-stage-potential);
-  background: #f0e8ce;
+  color: var(--garden-stage-potential-color);
+  background: var(--garden-stage-potential-bg);
   border-radius: var(--mantine-radius-sm);
   font-size: 1.25rem;
 }
@@ -236,20 +236,6 @@
   font-size: .8125rem;
   overflow-wrap: anywhere;
 }
-
-.garden-stage {
-  background: var(--garden-tint);
-  color: var(--garden-muted);
-  text-transform: none;
-  padding-inline: 8px;
-  height: 24px;
-  font-size: .75rem;
-  flex-shrink: 0;
-}
-
-.garden-stage[data-stage='active'] { background: var(--garden-accent-soft); color: var(--garden-accent-deep); }
-.garden-stage[data-stage='potential'] { background: #f0e8ce; color: #654f19; }
-.garden-stage[data-stage='preparing'] { background: #dce8ee; color: #244e68; }
 
 .garden-photo {
   display: grid;

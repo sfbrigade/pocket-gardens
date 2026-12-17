@@ -234,7 +234,7 @@ export default function PlotForm () {
         >
           <Fieldset disabled={mutation.isPending || !!pendingPosition} variant='unstyled'>
             <Stack gap='lg'>
-              {restored && <Alert color='green' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
+              {restored && <Alert color='leaf' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
               {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? savedGardenOptions : undefined)}>View saved garden</Button>}</Alert>}
               <Fieldset className='garden-form-section' legend='Location'>
                 <Stack>

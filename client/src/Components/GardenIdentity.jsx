@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 
 export function GardenStageBadge ({ stage }) {
-  return <Badge className='garden-stage' variant='light' autoContrast={false} data-stage={stage}>{plotStageLabel(stage)}</Badge>;
+  return <Badge className='garden-stage' data-stage={stage}>{plotStageLabel(stage)}</Badge>;
 }
 
 export function GardenPhoto ({ photo, hero = false, alt = '' }) {

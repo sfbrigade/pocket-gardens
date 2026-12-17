@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_THEME, mergeMantineTheme } from '@mantine/core';
+import { DEFAULT_THEME, luminance, mergeMantineTheme } from '@mantine/core';
 import AppTheme, { cssVariablesResolver } from '../src/AppTheme.js';
 
 const theme = mergeMantineTheme(DEFAULT_THEME, AppTheme);
@@ -28,3 +28,20 @@ test('anchors follow the garden accent before and after scheme selection', () =>
   }
   assert.equal(dark['--garden-accent'], '#a7c9af');
 });
+
+for (const [scheme, overrides] of Object.entries({ light, dark })) {
+  test(`stage badges and the create icon have readable contrast in ${scheme} mode`, () => {
+    const tokens = { ...variables, ...overrides };
+    for (const [foreground, background] of [
+      ['stage-potential-color', 'stage-potential-bg'],
+      ['stage-preparing-color', 'stage-preparing-bg'],
+      ['accent-deep', 'accent-soft'],
+      ['muted', 'tint'],
+    ]) {
+      const text = luminance(tokens[`--garden-${foreground}`]);
+      const surface = luminance(tokens[`--garden-${background}`]);
+      const contrast = (Math.max(text, surface) + 0.05) / (Math.min(text, surface) + 0.05);
+      assert.ok(contrast >= 4.5, `${foreground} on ${background} has contrast ${contrast}`);
+    }
+  });
+}

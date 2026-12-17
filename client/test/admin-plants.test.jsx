@@ -254,12 +254,12 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
 
   const alphaLink = screen.getByRole('link', { name: 'Alpha Garden' });
   expect(alphaLink.getAttribute('href')).toBe(`/plots/${ALPHA_PLOT_ID}?tab=plants`);
-  expect(screen.getByText('Active')).toBeTruthy();
+  expect(screen.getByText('Active').closest('[data-stage]').dataset.stage).toBe('active');
   expect(screen.getByText('Current')).toBeTruthy();
 
   const betaLink = screen.getByRole('link', { name: 'Pocket garden' });
   expect(betaLink.getAttribute('href')).toBe(`/plots/${BETA_PLOT_ID}?tab=plants`);
-  expect(screen.getByText('Preparing')).toBeTruthy();
+  expect(screen.getByText('Preparing').closest('[data-stage]').dataset.stage).toBe('preparing');
   expect(screen.getByText('Planned')).toBeTruthy();
 
   const back = screen.getByRole('link', { name: 'Back to Plant Library' });
@@ -372,6 +372,7 @@ it('hides cached plant details when access is denied on refresh', async () => {
     .mockRejectedValueOnce({ response: { status: 403 } });
   const { queryClient } = renderPlants('/admin/plants/' + POPPY_ID);
   await screen.findByText('Alpha Garden');
+  expect(screen.getByText('Stage not recorded')).toBeTruthy();
   await act(async () => queryClient.invalidateQueries({ queryKey: ['admin-plants'] }));
   await screen.findByText('Unable to load plant record.');
   expect(screen.queryByText('Alpha Garden')).toBeNull();

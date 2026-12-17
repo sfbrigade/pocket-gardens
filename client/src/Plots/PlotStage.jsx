@@ -77,7 +77,7 @@ export default function PlotStage ({ plot, accountId }) {
       {needsCheck && !checking && !blocked && <Button variant='subtle' onClick={() => verification.refetch()}>Check garden stage</Button>}
       {checking && <Text size='sm' role='status'>Checking garden stage…</Text>}
       {(attempt?.status === 'success' || (verify && verification.isSuccess)) && (
-        <Alert color={plot.stage === 'preparing' ? 'green' : 'blue'} role='status' w='100%'>
+        <Alert color={plot.stage === 'preparing' ? 'leaf' : 'blue'} role='status' w='100%'>
           {plot.stage === 'preparing'
             ? (verify ? 'This garden is already Preparing.' : 'Garden moved to Preparing.')
             : (plot.stage === 'potential' ? 'This garden is still a Potential site. Try moving it again.' : 'The garden stage has changed. Review its current stage above.')}

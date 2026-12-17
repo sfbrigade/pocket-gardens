@@ -48,6 +48,10 @@ export function cssVariablesResolver (theme) {
       '--garden-stage-active': leaf[7],
       '--garden-stage-paused': '#697369',
       '--garden-stage-archived': '#a9b1a6',
+      '--garden-stage-potential-color': '#654f19',
+      '--garden-stage-potential-bg': '#f0e8ce',
+      '--garden-stage-preparing-color': '#244e68',
+      '--garden-stage-preparing-bg': '#dce8ee',
     },
     light: anchor,
     dark: {
@@ -63,6 +67,10 @@ export function cssVariablesResolver (theme) {
       '--garden-accent': '#a7c9af',
       '--garden-accent-deep': '#cbe0d0',
       '--garden-accent-soft': '#324d3a',
+      '--garden-stage-potential-color': theme.colors.yellow[2],
+      '--garden-stage-potential-bg': '#493c20',
+      '--garden-stage-preparing-color': theme.colors.blue[2],
+      '--garden-stage-preparing-bg': '#223e50',
     },
   };
 }

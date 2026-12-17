@@ -6,7 +6,8 @@ import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
 
 import Api from 'src/Api';
-import { plotStageColor, plotStageLabel, publicPlotPath } from 'src/plots';
+import { GardenStageBadge } from 'components/GardenIdentity';
+import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
 import classes from './AdminPlantDetail.module.css';
@@ -182,12 +183,10 @@ function AdminPlantDetail ({ edit = false }) {
                               {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' tt='none' fw={600} color={plotStageColor(garden.stage)}>
-                                {plotStageLabel(garden.stage)}
-                              </Badge>
+                              <GardenStageBadge stage={garden.stage} />
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' tt='none' fw={600} color={garden.state === 'planned' ? 'blue' : 'leaf'}>
+                              <Badge className='garden-planting-status' radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
                                 {garden.state === 'planned' ? 'Planned' : 'Current'}
                               </Badge>
                             </Table.Td>
