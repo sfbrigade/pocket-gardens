@@ -7,7 +7,7 @@ function AdminUsersRoutes () {
   return (
     <Routes>
       <Route path=':userId' element={<UserForm />} />
-      <Route path='' element={<AdminUsersList />} />
+      <Route index element={<AdminUsersList />} />
     </Routes>
   );
 }

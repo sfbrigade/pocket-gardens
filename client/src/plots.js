@@ -1,6 +1,6 @@
 import { keepPreviousData } from '@tanstack/react-query';
 import Api from './Api.js';
-import { isActiveAdmin } from './AppRedirectsConfig.js';
+import { isActiveAdmin } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
 const explorePlotsKey = ['plots', 'explore'];

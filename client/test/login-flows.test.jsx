@@ -20,7 +20,7 @@ import ForgotPassword from '../src/Passwords/ForgotPassword';
 import ResetPassword from '../src/Passwords/ResetPassword';
 import Invite from '../src/Invites/Invite';
 import UserForm from '../src/Users/UserForm';
-import AppRedirects from '../src/AppRedirects';
+import { RequireAuth, RequireGuest } from '../src/RouteGuards';
 
 vi.mock('../src/Api', () => ({
   default: {
@@ -60,19 +60,21 @@ function open (entry = '/login', { accountEditor = false, initialUser = null, ob
                 <Header opened={false} close={() => {}} toggle={() => {}} />
                 <Location />
                 {observer}
-                <AppRedirects>
-                  <Routes>
+                <Routes>
+                  <Route element={<RequireGuest />}>
                     <Route path='/login' element={<Login />} />
-                    <Route path='/register' element={<Register />} />
-                    <Route path='/invites/:inviteId' element={<Invite />} />
-                    <Route path='/passwords/forgot' element={<ForgotPassword />} />
-                    <Route path='/passwords/reset' element={<ResetPassword />} />
-                    <Route path='/auth/verify-email' element={<EmailLink action='verify-email' />} />
-                    <Route path='/auth/magic-link' element={<EmailLink action='magic-link' />} />
+                  </Route>
+                  <Route path='/register' element={<Register />} />
+                  <Route path='/invites/:inviteId' element={<Invite />} />
+                  <Route path='/passwords/forgot' element={<ForgotPassword />} />
+                  <Route path='/passwords/reset' element={<ResetPassword />} />
+                  <Route path='/auth/verify-email' element={<EmailLink action='verify-email' />} />
+                  <Route path='/auth/magic-link' element={<EmailLink action='magic-link' />} />
+                  <Route element={<RequireAuth />}>
                     <Route path='/account' element={accountEditor ? <UserForm /> : <div>Account destination</div>} />
-                    <Route path='/' element={<div>Home destination</div>} />
-                  </Routes>
-                </AppRedirects>
+                  </Route>
+                  <Route path='/' element={<div>Home destination</div>} />
+                </Routes>
               </AuthContextProvider>
             </MantineProvider>
           </QueryClientProvider>

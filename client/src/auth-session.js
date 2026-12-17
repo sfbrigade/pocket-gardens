@@ -2,6 +2,10 @@ import { authPath, loginDestination } from './LoginDestination.js';
 
 export const profileKey = (id) => ['users', 'me', id];
 
+export function isActiveAdmin (user) {
+  return Boolean(user?.isAdmin && user.emailVerified && !user.banned);
+}
+
 export function clearAccountQueries (queryClient) {
   // Keep public garden reads mounted while identity resolves. Editor and access
   // queries use account-specific keys and are removed with other private data.

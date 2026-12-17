@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, Link, useLocation, useSearchParams } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, isEmail, useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
@@ -7,16 +7,13 @@ import { useMutation } from '@tanstack/react-query';
 import { Head } from '@unhead/react';
 
 import Api from './Api';
-import { useAuthContext } from './AuthContext';
 import { useStaticContext } from './StaticContext';
 import { authPath, loginDestination } from './LoginDestination';
 
 function Login () {
   const staticContext = useStaticContext();
-  const authContext = useAuthContext();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const mounted = useMounted();
   const navigationState = mounted ? location.state : null;
   const [selectedLoginMethod, setSelectedLoginMethod] = useState(null);
@@ -28,12 +25,6 @@ function Login () {
 
   const from = loginDestination(navigationState?.from || searchParams.get('from'));
   const flash = navigationState?.flash || (searchParams.get('passwordReset') === 'success' ? 'Your new password has been saved.' : null);
-
-  useEffect(() => {
-    if (mounted && authContext.user) {
-      navigate(from, { replace: true });
-    }
-  }, [mounted, authContext.user, from, navigate]);
 
   const form = useForm({
     initialValues: {

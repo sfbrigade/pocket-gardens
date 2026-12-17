@@ -7,7 +7,7 @@ function AdminInvitesRoutes () {
   return (
     <Routes>
       <Route path='new' element={<AdminInviteForm />} />
-      <Route path='' element={<AdminInvitesList />} />
+      <Route index element={<AdminInvitesList />} />
     </Routes>
   );
 }

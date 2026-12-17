@@ -7,7 +7,7 @@ import AdminPersonForm from './AdminPersonForm';
 function AdminPeopleRoutes () {
   return (
     <Routes>
-      <Route path='' element={<AdminPeopleList />} />
+      <Route index element={<AdminPeopleList />} />
       <Route path='new' element={<AdminPersonForm />} />
       <Route path=':id' element={<AdminPersonDetail />} />
     </Routes>

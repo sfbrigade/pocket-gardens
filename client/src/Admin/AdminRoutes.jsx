@@ -1,4 +1,4 @@
-import { Navigate, Routes, Route } from 'react-router';
+import { Routes, Route } from 'react-router';
 
 import AdminInvitesRoutes from './Invites/AdminInvitesRoutes';
 import AdminPeopleRoutes from './People/AdminPeopleRoutes';
@@ -12,7 +12,6 @@ function AdminRoutes () {
       <Route path='people/*' element={<AdminPeopleRoutes />} />
       <Route path='plants/*' element={<AdminPlantsRoutes />} />
       <Route path='users/*' element={<AdminUsersRoutes />} />
-      <Route path='' element={<Navigate to='users' />} />
     </Routes>
   );
 }

@@ -1,0 +1,39 @@
+import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
+import { Alert, Button, Container, Loader } from '@mantine/core';
+import { useMounted } from '@mantine/hooks';
+
+import { useAuthContext } from './AuthContext';
+import { isActiveAdmin } from './auth-session';
+import { loginDestination } from './LoginDestination';
+
+export function RequireAuth () {
+  const location = useLocation();
+  const { user, isPending, profileError, refetchProfile } = useAuthContext();
+  if (isPending) return <Container><Loader aria-label='Loading session' /></Container>;
+  if (profileError && !user) {
+    return (
+      <Container>
+        <Alert color='red'>
+          {profileError.message}
+          <Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button>
+        </Alert>
+      </Container>
+    );
+  }
+  return user ? <Outlet /> : <Navigate to='/login' state={{ from: location }} replace />;
+}
+
+export function RequireAdmin () {
+  const { user } = useAuthContext();
+  return isActiveAdmin(user) ? <Outlet /> : <Navigate to='/' replace />;
+}
+
+export function RequireGuest () {
+  const { user } = useAuthContext();
+  const { state } = useLocation();
+  const [searchParams] = useSearchParams();
+  const mounted = useMounted();
+  // History state is unavailable during SSR and takes precedence over the query.
+  if (!mounted || !user) return <Outlet />;
+  return <Navigate to={loginDestination(state?.from || searchParams.get('from'))} replace />;
+}

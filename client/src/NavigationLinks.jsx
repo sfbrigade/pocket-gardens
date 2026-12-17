@@ -1,7 +1,7 @@
 import { Link, NavLink, useMatch } from 'react-router';
 import { Alert, Anchor, Avatar, Group, Menu, Stack, Text } from '@mantine/core';
 
-import { isActiveAdmin } from './AppRedirectsConfig';
+import { isActiveAdmin } from './auth-session';
 import { useAuthContext } from './AuthContext';
 import PocketGardensLinks from './Components/PocketGardensLinks';
 

@@ -7,7 +7,7 @@ import AdminPlantDetail from './AdminPlantDetail';
 function AdminPlantsRoutes () {
   return (
     <Routes>
-      <Route path='' element={<AdminPlantsList />} />
+      <Route index element={<AdminPlantsList />} />
       <Route path='new' element={<AdminPlantForm />} />
       <Route path=':id/edit' element={<AdminPlantDetail edit />} />
       <Route path=':id' element={<AdminPlantDetail />} />

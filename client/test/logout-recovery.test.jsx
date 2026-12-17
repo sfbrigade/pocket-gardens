@@ -20,7 +20,7 @@ vi.mock('../src/Api', async () => {
 import { authClient } from '../src/auth-client';
 import { useAuthContext } from '../src/AuthContext';
 import AuthContextProvider from '../src/AuthContextProvider';
-import AppRedirects from '../src/AppRedirects';
+import { RequireAuth, RequireGuest } from '../src/RouteGuards';
 import StaticContextProvider from '../src/StaticContextProvider';
 
 it('keeps logout final through failed refreshes and permits a new session for the same account', async () => {
@@ -76,13 +76,15 @@ it('keeps logout final through failed refreshes and permits a new session for th
           <MantineProvider>
             <AuthContextProvider>
               <Controls />
-              <AppRedirects>
-                <Routes>
+              <Routes>
+                <Route element={<RequireAuth />}>
                   <Route path='/account' element={<div>Private account</div>} />
-                  <Route path='/' element={<div>Public home</div>} />
+                </Route>
+                <Route path='/' element={<div>Public home</div>} />
+                <Route element={<RequireGuest />}>
                   <Route path='/login' element={<div>Public login</div>} />
-                </Routes>
-              </AppRedirects>
+                </Route>
+              </Routes>
             </AuthContextProvider>
           </MantineProvider>
         </QueryClientProvider>
