@@ -1,4 +1,4 @@
-import { StatusCodes } from 'http-status-codes';
+import { ReasonPhrases, StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { ValidationError } from '#lib/validation-error.js';
@@ -21,7 +21,7 @@ export default async function (fastify, opts) {
       response: {
         [StatusCodes.OK]: PersonDetailResponseSchema,
         ...fastify.authResponses,
-        [StatusCodes.NOT_FOUND]: z.null(),
+        [StatusCodes.NOT_FOUND]: { description: ReasonPhrases.NOT_FOUND },
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
@@ -40,7 +40,7 @@ export default async function (fastify, opts) {
     });
 
     if (!existing) {
-      return reply.code(StatusCodes.NOT_FOUND).send(null);
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
 
     const { firstName, lastName, email, phone, homeZipCode, participationAreas } = request.body;
