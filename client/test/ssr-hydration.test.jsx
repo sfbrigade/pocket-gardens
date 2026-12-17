@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { createAuthClient } from 'better-auth/react';
 
@@ -75,15 +75,16 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
 }
 
 it.each([
-  ['/', false, 'Map ready'],
-  ['/', true, 'Map ready'],
-  ['/?view=list', false, 'No gardens recorded.'],
-  ['/?view=list', true, 'No gardens recorded.'],
+  ['/', false, 'Map ready', 'Pocket Gardens'],
+  ['/', true, 'Map ready', 'Pocket Gardens'],
+  ['/?view=list', false, 'No gardens recorded.', 'Pocket Gardens'],
+  ['/?view=list', true, 'No gardens recorded.', 'Pocket Gardens'],
   ['/account', true, 'My Account'],
   ['/admin/users', true, 'Manage Users'],
-])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
+])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content, title = content) => {
   await loadPage(url, { signedIn });
   expect(await screen.findByText(content)).toBeTruthy();
+  await waitFor(() => expect(document.title).toBe(`${title} - Runtime title`));
 });
 
 it('applies login history after hydration and preserves registration defaults', async () => {
@@ -102,7 +103,9 @@ it('redirects an already signed-in user directly to the destination saved in his
 });
 
 it('mounts an empty production preview root without hydration', async () => {
+  document.title = '';
   await loadPage('/login', { ssr: false });
+  await waitFor(() => expect(document.title).toBe('Log in - Runtime title'));
 });
 
 it('uses createRoot in development even with existing markup', async () => {

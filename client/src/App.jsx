@@ -25,7 +25,6 @@ function App () {
   const staticContext = useStaticContext();
   const siteTitle = staticContext?.env?.VITE_SITE_TITLE || 'Pocket Gardens';
   useHead({
-    title: siteTitle,
     titleTemplate: (title) => title && title !== siteTitle ? `${title} - ${siteTitle}` : siteTitle
   });
 

@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Container, Fieldset, Group, Paper, Stack, Text, 
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
@@ -85,11 +85,11 @@ export default function AdminPlantForm ({ plant }) {
   }
 
   const title = plant ? 'Edit plant' : 'Add plant';
+  useHead({ title });
   const count = plant?.gardens?.length ?? 0;
   const cancelTo = plant ? '/admin/plants/' + plant.id : { pathname: '/admin/plants', search: plantListQueryString };
   return (
     <Container size='sm' pb='xl'>
-      <Head><title>{title}</title></Head>
       <Title>{title}</Title>
       <Text c='dimmed' size='sm'>
         {plant

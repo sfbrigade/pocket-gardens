@@ -2,12 +2,13 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert, Button, Checkbox, Container, Fieldset, Group, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import InviteAccessField from '../Invites/InviteAccessField';
 
 function AdminPersonForm () {
+  useHead({ title: 'Add Person' });
   const { state } = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -76,53 +77,50 @@ function AdminPersonForm () {
   const canInvite = Boolean(form.values.email.trim());
 
   return (
-    <>
-      <Head><title>Add Person</title></Head>
-      <Container>
-        <Title mb='md'>Add Person</Title>
-        <form onSubmit={form.onSubmit((values) => savePerson.mutate(values))} noValidate>
-          <Fieldset variant='unstyled' disabled={savePerson.isPending}>
-            <Stack maw={480}>
-              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
-              <TextInput label='First name' autoComplete='given-name' maxLength={100} required {...form.getInputProps('firstName')} />
-              <TextInput label='Last name' autoComplete='family-name' maxLength={100} {...form.getInputProps('lastName')} />
-              <TextInput
-                label='Email'
-                description='Enter an email address, a phone number, or both.'
-                type='email'
-                autoComplete='email'
-                {...form.getInputProps('email')}
-                onChange={updateEmail}
-              />
-              <TextInput label='Phone' type='tel' autoComplete='tel' maxLength={30} {...form.getInputProps('phone')} />
-              <TextInput label='ZIP code' inputMode='numeric' maxLength={5} {...form.getInputProps('homeZipCode')} />
-              <Textarea
-                label='Areas they’re usually around'
-                description='Use approximate areas such as neighborhoods.'
-                maxLength={255}
-                {...form.getInputProps('participationAreas')}
-              />
-              <Checkbox
-                label='Send account invitation now'
-                description={!canInvite ? 'Add an email to invite now, or save the Person and invite them later.' : undefined}
-                disabled={!canInvite}
-                {...form.getInputProps('inviteNow', { type: 'checkbox' })}
-              />
-              {form.values.inviteNow && (
-                <>
-                  <InviteAccessField {...form.getInputProps('intendedRole')} />
-                  <Textarea label='Invitation message' {...form.getInputProps('message')} />
-                </>
-              )}
-              <Group>
-                <Button type='submit' loading={savePerson.isPending}>Save Person</Button>
-                <Button component={Link} to={{ pathname: '/admin/people', search: peopleListQueryString }} variant='default'>Cancel</Button>
-              </Group>
-            </Stack>
-          </Fieldset>
-        </form>
-      </Container>
-    </>
+    <Container>
+      <Title mb='md'>Add Person</Title>
+      <form onSubmit={form.onSubmit((values) => savePerson.mutate(values))} noValidate>
+        <Fieldset variant='unstyled' disabled={savePerson.isPending}>
+          <Stack maw={480}>
+            {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
+            <TextInput label='First name' autoComplete='given-name' maxLength={100} required {...form.getInputProps('firstName')} />
+            <TextInput label='Last name' autoComplete='family-name' maxLength={100} {...form.getInputProps('lastName')} />
+            <TextInput
+              label='Email'
+              description='Enter an email address, a phone number, or both.'
+              type='email'
+              autoComplete='email'
+              {...form.getInputProps('email')}
+              onChange={updateEmail}
+            />
+            <TextInput label='Phone' type='tel' autoComplete='tel' maxLength={30} {...form.getInputProps('phone')} />
+            <TextInput label='ZIP code' inputMode='numeric' maxLength={5} {...form.getInputProps('homeZipCode')} />
+            <Textarea
+              label='Areas they’re usually around'
+              description='Use approximate areas such as neighborhoods.'
+              maxLength={255}
+              {...form.getInputProps('participationAreas')}
+            />
+            <Checkbox
+              label='Send account invitation now'
+              description={!canInvite ? 'Add an email to invite now, or save the Person and invite them later.' : undefined}
+              disabled={!canInvite}
+              {...form.getInputProps('inviteNow', { type: 'checkbox' })}
+            />
+            {form.values.inviteNow && (
+              <>
+                <InviteAccessField {...form.getInputProps('intendedRole')} />
+                <Textarea label='Invitation message' {...form.getInputProps('message')} />
+              </>
+            )}
+            <Group>
+              <Button type='submit' loading={savePerson.isPending}>Save Person</Button>
+              <Button component={Link} to={{ pathname: '/admin/people', search: peopleListQueryString }} variant='default'>Cancel</Button>
+            </Group>
+          </Stack>
+        </Fieldset>
+      </form>
+    </Container>
   );
 }
 

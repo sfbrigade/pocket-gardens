@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import InviteAccessField from './InviteAccessField';
@@ -89,6 +89,7 @@ function InviteFormFields ({ person, draft }) {
 }
 
 function AdminInviteForm () {
+  useHead({ title: 'Invite a new User' });
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const personId = searchParams.get('personId');
@@ -104,30 +105,25 @@ function AdminInviteForm () {
   });
 
   return (
-    <>
-      <Head>
-        <title>Invite a new User</title>
-      </Head>
-      <Container>
-        <Title mb='md'>Invite a new User</Title>
-        {personId && isLoading && <Loader />}
-        {personId && isError && (
-          <Stack>
-            <Alert color='red'>Unable to load person for this invitation.</Alert>
-            <Anchor component={Link} to='/admin/people'>Back to People</Anchor>
-          </Stack>
-        )}
-        {personId && person?.account && (
-          <Stack>
-            <Alert>This person already has a linked account ({person.account.email}).</Alert>
-            <Anchor component={Link} to={`/admin/people/${person.id}`}>Back to Person</Anchor>
-          </Stack>
-        )}
-        {(!personId || (person && !person.account)) && (
-          <InviteFormFields key={person?.id ?? 'new'} person={person ?? null} draft={person ? state : null} />
-        )}
-      </Container>
-    </>
+    <Container>
+      <Title mb='md'>Invite a new User</Title>
+      {personId && isLoading && <Loader />}
+      {personId && isError && (
+        <Stack>
+          <Alert color='red'>Unable to load person for this invitation.</Alert>
+          <Anchor component={Link} to='/admin/people'>Back to People</Anchor>
+        </Stack>
+      )}
+      {personId && person?.account && (
+        <Stack>
+          <Alert>This person already has a linked account ({person.account.email}).</Alert>
+          <Anchor component={Link} to={`/admin/people/${person.id}`}>Back to Person</Anchor>
+        </Stack>
+      )}
+      {(!personId || (person && !person.account)) && (
+        <InviteFormFields key={person?.id ?? 'new'} person={person ?? null} draft={person ? state : null} />
+      )}
+    </Container>
   );
 }
 

@@ -439,6 +439,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(screen.queryByRole('textbox')).toBeNull();
   await act(async () => fresh.resolve({ data: detail }));
   await screen.findByDisplayValue('California Poppy');
+  await waitFor(() => expect(document.title).toBe('Edit plant'));
   expect(field('Common name').value).toBe('Poppy');
   expect(button('Save changes').disabled).toBe(true);
   expect(index).not.toHaveBeenCalled();
@@ -460,6 +461,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   await screen.findByText(/Unable to refresh plant details/);
   expect(screen.getByText('Plant updated.')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Golden poppy' })).toBeTruthy();
+  await waitFor(() => expect(document.title).toBe('Golden poppy'));
   expect(screen.getByText('Full sun Little water').classList.contains(detailClasses.referenceValue)).toBe(true);
   expect(screen.getByRole('link', { name: 'Alpha Garden' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Back to Plant Library' }).getAttribute('href')).toBe('/admin/plants?page=2');

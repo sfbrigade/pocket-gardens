@@ -52,6 +52,21 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.equal(context.context.authContext, undefined);
   });
 
+  for (const [url, title, privateLink = false] of [
+    ['/account', 'My Account'],
+    ['/plots/garden/updates/new?quick=photo', 'Add an update'],
+    ['/plots/garden/updates/record/edit', 'Edit update'],
+    ['/auth/verify-email?token=test', 'Verify your email', true],
+    ['/auth/magic-link?token=test', 'Log in with your email link', true],
+    ['/passwords/reset/test', 'Set your password', true],
+  ]) {
+    await t.test(`renders page metadata before loading ${url}`, async () => {
+      const { head } = await render({ url, urlData: () => url.split('?')[0], user }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
+      assert.ok(head.headTags.includes(`<title>${title} - Test site</title>`), head.headTags);
+      assert.equal(head.headTags.includes('name="referrer" content="no-referrer"'), privateLink);
+    });
+  }
+
   const makeReply = () => {
     const redirects = [];
     return {

@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Container, Group, Loader, Stack, Text, Textare
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
@@ -34,6 +35,7 @@ function ChoiceCard ({ value, disabled }) {
 
 export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
+  useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
   const { account, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));

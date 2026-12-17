@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from '../Api';
 import { profileKey } from '../auth-session';
@@ -15,6 +15,9 @@ function UserForm () {
   const authContext = useAuthContext();
   const params = useParams();
   const userId = params.userId ?? authContext.user.id;
+  const editingSelf = userId === authContext.user.id;
+  const pageTitle = editingSelf ? 'My Account' : 'Edit Profile';
+  useHead({ title: pageTitle });
   const query = useQuery({
     queryKey: ['users', userId],
     queryFn: () => Api.users.get(userId),
@@ -23,15 +26,13 @@ function UserForm () {
 
   if (query.isPending) return <Container><Loader aria-label='Loading account' /></Container>;
   if (query.isError && !query.data) return <Container><Alert color='red' title='Unable to load account'><Button variant='subtle' onClick={() => query.refetch()}>Try again</Button></Alert></Container>;
-  return <UserEditor key={userId} userId={userId} user={query.data.data} />;
+  return <UserEditor key={userId} userId={userId} user={query.data.data} editingSelf={editingSelf} pageTitle={pageTitle} />;
 }
 
-function UserEditor ({ userId, user }) {
+function UserEditor ({ userId, user, editingSelf, pageTitle }) {
   const authContext = useAuthContext();
   const queryClient = useQueryClient();
   const location = useLocation();
-  const editingSelf = userId === authContext.user.id;
-  const pageTitle = editingSelf ? 'My Account' : 'Edit Profile';
 
   const form = useForm({
     mode: 'uncontrolled',
@@ -63,52 +64,47 @@ function UserEditor ({ userId, user }) {
   const [success, setSuccess] = useState(false);
 
   return (
-    <>
-      <Head>
-        <title>{pageTitle}</title>
-      </Head>
-      <Container>
-        <Title mb='md'>{pageTitle}</Title>
-        <form onSubmit={form.onSubmit(onSubmitMutation.mutate)}>
-          <Fieldset disabled={onSubmitMutation.isPending} legend='Profile'>
-            <Stack w={{ base: '100%', xs: 320 }}>
-              {location.state?.flash && <Alert>{location.state?.flash}</Alert>}
-              {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
-              {success && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
-              <PhotoInput
-                {...form.getInputProps('picture')}
-                key={form.key('picture')}
-                label='Picture'
-                valueUrl={user.pictureUrl}
-              />
-              <TextInput
-                {...form.getInputProps('firstName')}
-                key={form.key('firstName')}
-                label='First name'
-              />
-              <TextInput
-                {...form.getInputProps('lastName')}
-                key={form.key('lastName')}
-                label='Last name'
-              />
-              <TextInput value={user.email} label='Email' type='email' readOnly />
-              <Group>
-                <Button disabled={onSubmitMutation.isPending} type='submit'>Submit</Button>
-              </Group>
-            </Stack>
-          </Fieldset>
-        </form>
-        {editingSelf && (
-          <Fieldset legend='Sign-in options' mt='md'>
-            <Stack>
-              <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
-              <Link to='/passwords/forgot?from=%2Faccount' state={{ email: user.email }}>Set or reset your password</Link>
-            </Stack>
-          </Fieldset>
-        )}
-        {authContext.user.isAdmin && <UserRoleForm user={user} />}
-      </Container>
-    </>
+    <Container>
+      <Title mb='md'>{pageTitle}</Title>
+      <form onSubmit={form.onSubmit(onSubmitMutation.mutate)}>
+        <Fieldset disabled={onSubmitMutation.isPending} legend='Profile'>
+          <Stack w={{ base: '100%', xs: 320 }}>
+            {location.state?.flash && <Alert>{location.state?.flash}</Alert>}
+            {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
+            {success && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
+            <PhotoInput
+              {...form.getInputProps('picture')}
+              key={form.key('picture')}
+              label='Picture'
+              valueUrl={user.pictureUrl}
+            />
+            <TextInput
+              {...form.getInputProps('firstName')}
+              key={form.key('firstName')}
+              label='First name'
+            />
+            <TextInput
+              {...form.getInputProps('lastName')}
+              key={form.key('lastName')}
+              label='Last name'
+            />
+            <TextInput value={user.email} label='Email' type='email' readOnly />
+            <Group>
+              <Button disabled={onSubmitMutation.isPending} type='submit'>Submit</Button>
+            </Group>
+          </Stack>
+        </Fieldset>
+      </form>
+      {editingSelf && (
+        <Fieldset legend='Sign-in options' mt='md'>
+          <Stack>
+            <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
+            <Link to='/passwords/forgot?from=%2Faccount' state={{ email: user.email }}>Set or reset your password</Link>
+          </Stack>
+        </Fieldset>
+      )}
+      {authContext.user.isAdmin && <UserRoleForm user={user} />}
+    </Container>
   );
 }
 

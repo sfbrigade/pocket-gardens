@@ -4,13 +4,14 @@ import { Alert, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title
 import { hasLength, isEmail, useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { useMutation } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from './Api';
 import { useStaticContext } from './StaticContext';
 import { authPath, loginDestination } from './LoginDestination';
 
 function Login () {
+  useHead({ title: 'Log in' });
   const staticContext = useStaticContext();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -82,68 +83,63 @@ function Login () {
   }
 
   return (
-    <>
-      <Head>
-        <title>Log in</title>
-      </Head>
-      <Container>
-        <Title mb='md'>Log in</Title>
-        <form onSubmit={form.onSubmit(onSubmit)}>
-          <Fieldset disabled={onSubmitMutation.isPending || magicLinkMutation.isPending || verificationMutation.isPending} variant='unstyled'>
-            <Stack w={{ base: '100%', xs: 320 }}>
-              {flash && <Alert>{flash}</Alert>}
-              {form.errors._form && <Alert color='red'>{form.errors._form}</Alert>}
-              {form.errors._code === 'EMAIL_NOT_VERIFIED' && (
-                <Button
-                  type='button' variant='light' loading={verificationMutation.isPending} onClick={() => {
-                    if (!form.validateField('email').hasError) verificationMutation.mutate();
-                  }}
-                >
-                  Resend verification email
-                </Button>
-              )}
-              {verificationMutation.isSuccess && <Alert>Please check your email for a verification link.</Alert>}
-              <TextInput
-                {...form.getInputProps('email')}
-                key={form.key('email')}
-                label='Email'
-                type='email'
-                autoComplete='email'
-              />
-              <Radio.Group label='Login method' value={loginMethod} onChange={onLoginMethodChange}>
-                <Stack mt='xs'>
-                  <Radio value='magic-link' label='Email me a login link' />
-                  <Radio value='password' label='Log in with password' />
-                  {loginMethod === 'password' && (
-                    <TextInput
-                      {...form.getInputProps('password')}
-                      key={form.key('password')}
-                      label='Password'
-                      type='password'
-                      autoComplete='current-password'
-                    />
-                  )}
-                </Stack>
-              </Radio.Group>
-              <Button type='submit' loading={onSubmitMutation.isPending || magicLinkMutation.isPending}>
-                {loginMethod === 'password' ? 'Log in with password' : 'Email me a login link'}
+    <Container>
+      <Title mb='md'>Log in</Title>
+      <form onSubmit={form.onSubmit(onSubmit)}>
+        <Fieldset disabled={onSubmitMutation.isPending || magicLinkMutation.isPending || verificationMutation.isPending} variant='unstyled'>
+          <Stack w={{ base: '100%', xs: 320 }}>
+            {flash && <Alert>{flash}</Alert>}
+            {form.errors._form && <Alert color='red'>{form.errors._form}</Alert>}
+            {form.errors._code === 'EMAIL_NOT_VERIFIED' && (
+              <Button
+                type='button' variant='light' loading={verificationMutation.isPending} onClick={() => {
+                  if (!form.validateField('email').hasError) verificationMutation.mutate();
+                }}
+              >
+                Resend verification email
               </Button>
-              {magicLinkMutation.error && <Alert color='red'>{magicLinkMutation.error._form}</Alert>}
-              {magicLinkMutation.isSuccess && <Alert>If this email belongs to an eligible account, a login link will arrive shortly. Check your inbox.</Alert>}
-              <Box>
-                <Link to={authPath('/passwords/forgot', from)} state={{ email: form.getValues().email }}>Forgot your password?</Link>
-                {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && (
-                  <>
-                    <br />
-                    <Link to={authPath('/register', from)} state={{ email: form.values.email }}>Need an account?</Link>
-                  </>
+            )}
+            {verificationMutation.isSuccess && <Alert>Please check your email for a verification link.</Alert>}
+            <TextInput
+              {...form.getInputProps('email')}
+              key={form.key('email')}
+              label='Email'
+              type='email'
+              autoComplete='email'
+            />
+            <Radio.Group label='Login method' value={loginMethod} onChange={onLoginMethodChange}>
+              <Stack mt='xs'>
+                <Radio value='magic-link' label='Email me a login link' />
+                <Radio value='password' label='Log in with password' />
+                {loginMethod === 'password' && (
+                  <TextInput
+                    {...form.getInputProps('password')}
+                    key={form.key('password')}
+                    label='Password'
+                    type='password'
+                    autoComplete='current-password'
+                  />
                 )}
-              </Box>
-            </Stack>
-          </Fieldset>
-        </form>
-      </Container>
-    </>
+              </Stack>
+            </Radio.Group>
+            <Button type='submit' loading={onSubmitMutation.isPending || magicLinkMutation.isPending}>
+              {loginMethod === 'password' ? 'Log in with password' : 'Email me a login link'}
+            </Button>
+            {magicLinkMutation.error && <Alert color='red'>{magicLinkMutation.error._form}</Alert>}
+            {magicLinkMutation.isSuccess && <Alert>If this email belongs to an eligible account, a login link will arrive shortly. Check your inbox.</Alert>}
+            <Box>
+              <Link to={authPath('/passwords/forgot', from)} state={{ email: form.getValues().email }}>Forgot your password?</Link>
+              {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && (
+                <>
+                  <br />
+                  <Link to={authPath('/register', from)} state={{ email: form.values.email }}>Need an account?</Link>
+                </>
+              )}
+            </Box>
+          </Stack>
+        </Fieldset>
+      </form>
+    </Container>
   );
 }
 
