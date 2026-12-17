@@ -13,6 +13,8 @@ import './PlotSign.css';
 export default function PlotSign () {
   useHead({
     title: 'Print garden sign',
+    // PlotSign.css loads on every route. Scope margins to this page's lifetime
+    // without relying on named pages in browsers such as Safari.
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();

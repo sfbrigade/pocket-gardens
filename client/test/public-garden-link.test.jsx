@@ -238,11 +238,14 @@ it.each(['AbortError', 'NotAllowedError'])('keeps the link selectable after shar
 });
 
 it('opens a one-garden sign from the public garden page and prints it on request', async () => {
+  const zeroMargins = /@page\s*\{\s*margin:\s*0;?\s*\}/;
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
   const user = openGarden('/plots/recGarden?tab=updates');
   const sign = await screen.findByRole('link', { name: 'Print sign' });
   expect(sign.getAttribute('href')).toBe(`/plots/${plot.id}/sign`);
+  expect(document.head.textContent).not.toMatch(zeroMargins);
   await user.click(sign);
+  await waitFor(() => expect(document.head.textContent).toMatch(zeroMargins));
 
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
@@ -254,6 +257,7 @@ it('opens a one-garden sign from the public garden page and prints it on request
   await user.click(screen.getByRole('link', { name: 'Back to garden' }));
   expect(await screen.findByRole('tab', { name: 'History', selected: true })).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Print sign' }));
+  await waitFor(() => expect(document.head.textContent).not.toMatch(zeroMargins));
 });
 
 it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {
