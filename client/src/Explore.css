@@ -110,6 +110,7 @@
 }
 
 .explore-create, .garden-result-card {
+  text-decoration: none;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -155,7 +156,6 @@
 
 .explore-create:hover, .garden-result-card:hover {
   background: var(--garden-tint);
-  text-decoration: none;
 }
 
 .explore-list {

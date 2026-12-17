@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Alert, Button, Container, Stack, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Container, Stack, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
@@ -46,7 +46,7 @@ function Invite () {
             </>
             )
           : <RegistrationForm onSubmitMutation={onSubmitMutation} initialEmail={invite.email} />)}
-        <Link to={user ? '/account' : authPath('/login', from)}>{user ? 'Back to your account' : 'Back to login'}</Link>
+        <Anchor component={Link} w='fit-content' to={user ? '/account' : authPath('/login', from)}>{user ? 'Back to your account' : 'Back to login'}</Anchor>
       </Stack>
     </Container>
   );

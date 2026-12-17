@@ -326,6 +326,14 @@ describe('verification and recovery branches', () => {
     expect(Api.auth.login).toHaveBeenCalledTimes(1);
   });
 
+  it('opens password recovery from the account with the profile email and return path', async () => {
+    setSession(profile);
+    const user = open('/account');
+    await user.click(await screen.findByRole('link', { name: 'Set or reset your password' }));
+    expect(screen.getByTestId('location').textContent).toBe('/passwords/forgot?from=%2Faccount');
+    expect(screen.getByLabelText('Email', { exact: true }).value).toBe(email);
+  });
+
   it('retains the email and return page when opening and leaving password recovery', async () => {
     const user = open(loginEntry);
     await user.type(screen.getByLabelText('Email', { exact: true }), email);

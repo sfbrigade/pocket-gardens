@@ -40,13 +40,13 @@ function ResetPassword () {
             {!token && (
               <Alert color='red'>
                 Sorry, this password reset link is invalid.<br />
-                <Link to={authPath('/passwords/forgot', from)}>Request another?</Link>
+                <Button component={Link} variant='subtle' size='compact-sm' to={authPath('/passwords/forgot', from)}>Request another?</Button>
               </Alert>
             )}
             {form.errors._form && (
               <Alert color='red'>
                 {form.errors._form}<br />
-                <Link to={authPath('/passwords/forgot', from)}>Request another?</Link>
+                <Button component={Link} variant='subtle' size='compact-sm' to={authPath('/passwords/forgot', from)}>Request another?</Button>
               </Alert>
             )}
             {token && (

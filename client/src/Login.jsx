@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
-import { Alert, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, isEmail, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -126,11 +126,11 @@ function Login () {
             {magicLinkMutation.error && <Alert color='red'>{magicLinkMutation.error._form}</Alert>}
             {magicLinkMutation.isSuccess && <Alert>If this email belongs to an eligible account, a login link will arrive shortly. Check your inbox.</Alert>}
             <Box>
-              <Link to={authPath('/passwords/forgot', from)} state={{ email: form.getValues().email }}>Forgot your password?</Link>
+              <Anchor component={Link} to={authPath('/passwords/forgot', from)} state={{ email: form.getValues().email }}>Forgot your password?</Anchor>
               {staticContext?.env?.VITE_FEATURE_REGISTRATION === 'true' && (
                 <>
                   <br />
-                  <Link to={authPath('/register', from)} state={{ email: form.values.email }}>Need an account?</Link>
+                  <Anchor component={Link} to={authPath('/register', from)} state={{ email: form.values.email }}>Need an account?</Anchor>
                 </>
               )}
             </Box>

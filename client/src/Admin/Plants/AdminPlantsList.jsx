@@ -137,7 +137,7 @@ function AdminPlantsList () {
                           ? (
                             <Group gap='xs'>
                               <Text>No plants on this page.</Text>
-                              <Anchor component={Link} to={plantLibraryHref(search, 1)} c='leaf.7' fw={600} underline='always'>Go to page 1</Anchor>
+                              <Anchor component={Link} to={plantLibraryHref(search, 1)} fw={600} underline='always'>Go to page 1</Anchor>
                             </Group>
                             )
                           : search
@@ -154,7 +154,7 @@ function AdminPlantsList () {
                         <Table.Td>
                           <Group gap='sm' wrap='nowrap'>
                             <PlantThumbnail src={plant.photos?.[0]?.url} alt='' />
-                            <Anchor component={Link} to={plant.id} state={plantListState} c='leaf.7' fw={600} underline='always'>
+                            <Anchor component={Link} to={plant.id} state={plantListState} fw={600} underline='always'>
                               {plantDisplayTitle(plant)}
                             </Anchor>
                           </Group>

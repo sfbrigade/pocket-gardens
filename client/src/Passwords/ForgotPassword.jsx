@@ -1,5 +1,5 @@
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { Alert, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -51,7 +51,7 @@ function ForgotPassword () {
               <Button type='submit' loading={onSubmitMutation.isPending}>Email me a password link</Button>
             </Group>
             <Box>
-              <Link to={authPath('/login', from)} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</Link>
+              <Anchor component={Link} to={authPath('/login', from)} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</Anchor>
             </Box>
           </Stack>
         </Fieldset>

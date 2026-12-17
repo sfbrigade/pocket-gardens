@@ -99,7 +99,9 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
         <Fieldset legend='Sign-in options' mt='md'>
           <Stack>
             <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
-            <Link to='/passwords/forgot?from=%2Faccount' state={{ email: user.email }}>Set or reset your password</Link>
+            <Group>
+              <Button component={Link} variant='default' to='/passwords/forgot?from=%2Faccount' state={{ email: user.email }}>Set or reset your password</Button>
+            </Group>
           </Stack>
         </Fieldset>
       )}

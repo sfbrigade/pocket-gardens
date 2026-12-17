@@ -175,7 +175,7 @@ function AdminPlantDetail ({ edit = false }) {
                         return (
                           <Table.Tr key={garden.plotId}>
                             <Table.Td>
-                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} c='leaf.7' fw={600} underline='always'>
+                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
                                 {gardenName}
                               </Anchor>
                             </Table.Td>
