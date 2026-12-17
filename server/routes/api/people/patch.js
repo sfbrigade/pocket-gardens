@@ -20,7 +20,7 @@ export default async function (fastify, opts) {
       body: PersonUpdateSchema,
       response: {
         [StatusCodes.OK]: PersonDetailResponseSchema,
-        [StatusCodes.FORBIDDEN]: z.null(),
+        ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: z.null(),
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
@@ -88,6 +88,6 @@ export default async function (fastify, opts) {
       });
     }
 
-    reply.send(formatPerson(record));
+    return reply.send(formatPerson(record));
   });
 }

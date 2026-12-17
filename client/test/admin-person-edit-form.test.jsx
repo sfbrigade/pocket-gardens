@@ -9,10 +9,10 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import Api from '../src/Api';
 import { setSession } from './mock-auth-client';
 import { profileKey } from '../src/auth-session';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import AdminPersonEditForm from '../src/Admin/People/AdminPersonEditForm';
-import AppRedirects from '../src/AppRedirects';
+import { RequireAuth, RequireAdmin } from '../src/RouteGuards';
 
 vi.mock('../src/Api', () => ({
   default: {
@@ -58,27 +58,29 @@ function renderPersonEditor (initialEntry = editPath) {
   window.scrollTo = vi.fn();
 
   render(
-    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+    <StaticContext value={{ authContext: { user: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[initialEntry]}>
           <QueryClientProvider client={queryClient}>
             <MantineProvider>
               <AuthContextProvider>
                 <Location />
-                <AppRedirects>
-                  <Routes>
-                    <Route path='/admin/people/:id/edit' element={<AdminPersonEditForm />} />
-                    <Route path='/admin/people/:id' element={<div>Person detail destination</div>} />
-                    <Route path='/login' element={<div>Login destination</div>} />
-                    <Route path='/' element={<div>Home destination</div>} />
-                  </Routes>
-                </AppRedirects>
+                <Routes>
+                  <Route element={<RequireAuth />}>
+                    <Route element={<RequireAdmin />}>
+                      <Route path='/admin/people/:id/edit' element={<AdminPersonEditForm />} />
+                      <Route path='/admin/people/:id' element={<div>Person detail destination</div>} />
+                    </Route>
+                  </Route>
+                  <Route path='/login' element={<div>Login destination</div>} />
+                  <Route path='/' element={<div>Home destination</div>} />
+                </Routes>
               </AuthContextProvider>
             </MantineProvider>
           </QueryClientProvider>
         </MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
 
   return { user, queryClient };

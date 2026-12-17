@@ -8,7 +8,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
 import { profileKey } from '../src/auth-session';
-import { authContext } from '../src/AuthContext';
+import { AuthContext } from '../src/AuthContext';
 import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
 
 function renderPeople (initialEntry) {
@@ -33,12 +33,12 @@ function renderPeople (initialEntry) {
       <MemoryRouter initialEntries={[initialEntry]}>
         <QueryClientProvider client={queryClient}>
           <MantineProvider>
-            <authContext.Provider value={{ user: admin }}>
+            <AuthContext value={{ user: admin }}>
               <TrackNavigation />
               <Routes>
                 <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
               </Routes>
-            </authContext.Provider>
+            </AuthContext>
           </MantineProvider>
         </QueryClientProvider>
       </MemoryRouter>

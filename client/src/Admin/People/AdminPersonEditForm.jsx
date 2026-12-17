@@ -2,13 +2,14 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Head } from '@unhead/react';
+import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import { profileKey } from '../../auth-session';
 import { useAuthContext } from '../../AuthContext';
 
 function AdminPersonEditForm () {
+  useHead({ title: 'Edit Person' });
   const { id } = useParams();
   const { state } = useLocation();
   const peopleListState = state?.peopleListQueryString
@@ -112,85 +113,80 @@ function PersonEditor ({ id, person, peopleListState }) {
   }
 
   return (
-    <>
-      <Head>
-        <title>Edit Person</title>
-      </Head>
-      <Container>
-        <Anchor component={Link} to={`/admin/people/${id}`} state={peopleListState}>
-          Back to Person
-        </Anchor>
-        <Title mb='md'>Edit Person</Title>
-        <Text mb='md'>
-          {[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}
-        </Text>
-        <form onSubmit={form.onSubmit(handleSubmit)} noValidate>
-          <Fieldset variant='unstyled' disabled={onSubmitMutation.isPending}>
-            <Stack maw={480}>
-              {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
-              <TextInput
-                label='First name'
-                autoComplete='given-name'
-                maxLength={100}
-                required
-                {...form.getInputProps('firstName')}
-                key={form.key('firstName')}
-              />
-              <TextInput
-                label='Last name'
-                autoComplete='family-name'
-                maxLength={100}
-                {...form.getInputProps('lastName')}
-                key={form.key('lastName')}
-              />
-              <TextInput
-                label='Email'
-                description='Enter an email address, a phone number, or both.'
-                type='email'
-                autoComplete='email'
-                {...form.getInputProps('email')}
-                key={form.key('email')}
-              />
-              <TextInput
-                label='Phone'
-                type='tel'
-                autoComplete='tel'
-                maxLength={30}
-                {...form.getInputProps('phone')}
-                key={form.key('phone')}
-              />
-              <TextInput
-                label='ZIP code'
-                inputMode='numeric'
-                maxLength={5}
-                {...form.getInputProps('homeZipCode')}
-                key={form.key('homeZipCode')}
-              />
-              <Textarea
-                label='Areas they’re usually around'
-                description='Use approximate areas such as neighborhoods.'
-                maxLength={255}
-                {...form.getInputProps('participationAreas')}
-                key={form.key('participationAreas')}
-              />
-              <Group>
-                <Button type='submit' loading={onSubmitMutation.isPending}>
-                  Save changes
-                </Button>
-                <Button
-                  type='button'
-                  variant='default'
-                  disabled={onSubmitMutation.isPending}
-                  onClick={() => navigate(`/admin/people/${id}`, { state: peopleListState })}
-                >
-                  Cancel
-                </Button>
-              </Group>
-            </Stack>
-          </Fieldset>
-        </form>
-      </Container>
-    </>
+    <Container>
+      <Anchor component={Link} to={`/admin/people/${id}`} state={peopleListState}>
+        Back to Person
+      </Anchor>
+      <Title mb='md'>Edit Person</Title>
+      <Text mb='md'>
+        {[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}
+      </Text>
+      <form onSubmit={form.onSubmit(handleSubmit)} noValidate>
+        <Fieldset variant='unstyled' disabled={onSubmitMutation.isPending}>
+          <Stack maw={480}>
+            {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}</Alert>}
+            <TextInput
+              label='First name'
+              autoComplete='given-name'
+              maxLength={100}
+              required
+              {...form.getInputProps('firstName')}
+              key={form.key('firstName')}
+            />
+            <TextInput
+              label='Last name'
+              autoComplete='family-name'
+              maxLength={100}
+              {...form.getInputProps('lastName')}
+              key={form.key('lastName')}
+            />
+            <TextInput
+              label='Email'
+              description='Enter an email address, a phone number, or both.'
+              type='email'
+              autoComplete='email'
+              {...form.getInputProps('email')}
+              key={form.key('email')}
+            />
+            <TextInput
+              label='Phone'
+              type='tel'
+              autoComplete='tel'
+              maxLength={30}
+              {...form.getInputProps('phone')}
+              key={form.key('phone')}
+            />
+            <TextInput
+              label='ZIP code'
+              inputMode='numeric'
+              maxLength={5}
+              {...form.getInputProps('homeZipCode')}
+              key={form.key('homeZipCode')}
+            />
+            <Textarea
+              label='Areas they’re usually around'
+              description='Use approximate areas such as neighborhoods.'
+              maxLength={255}
+              {...form.getInputProps('participationAreas')}
+              key={form.key('participationAreas')}
+            />
+            <Group>
+              <Button type='submit' loading={onSubmitMutation.isPending}>
+                Save changes
+              </Button>
+              <Button
+                type='button'
+                variant='default'
+                disabled={onSubmitMutation.isPending}
+                onClick={() => navigate(`/admin/people/${id}`, { state: peopleListState })}
+              >
+                Cancel
+              </Button>
+            </Group>
+          </Stack>
+        </Fieldset>
+      </form>
+    </Container>
   );
 }
 
