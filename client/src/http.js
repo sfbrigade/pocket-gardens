@@ -8,7 +8,7 @@ async function send (url, options) {
     options.signal?.throwIfAborted();
     return response;
   } catch (cause) {
-    if (cause.name === 'AbortError') throw cause;
+    if (options.signal?.aborted || cause?.name === 'AbortError') throw cause;
     throw new ApiError('Unable to connect. Please try again.', { code: 'NETWORK_ERROR', cause });
   }
 }
@@ -32,7 +32,7 @@ export async function request (path, { method = 'GET', params, data, signal, all
     const text = await response.text();
     if (text) body = JSON.parse(text);
   } catch (cause) {
-    if (cause.name === 'AbortError') throw cause;
+    if (signal?.aborted || cause?.name === 'AbortError') throw cause;
     if (response.ok) throw new ApiError('Unable to read the server response.', { code: 'INVALID_RESPONSE', cause });
     // A proxy can return HTML for an HTTP failure. Keep the original status.
   }
@@ -41,8 +41,13 @@ export async function request (path, { method = 'GET', params, data, signal, all
     const issues = status === 422 && Array.isArray(body?.errors)
       ? body.errors.filter(issue => typeof issue?.message === 'string')
       : [];
-    const message = typeof body?.message === 'string' ? body.message : issues[0]?.message;
-    throw new ApiError(message || statusText || 'Request failed', { status, issues, code: body?.code, plotId: body?.plotId });
+    const message = typeof body?.message === 'string' && body.message ? body.message : issues[0]?.message;
+    throw new ApiError(message || statusText || 'Request failed', {
+      status,
+      issues,
+      code: body?.code ?? (message ? undefined : 'HTTP_ERROR'),
+      plotId: body?.plotId,
+    });
   }
   return { data: body, status, headers: Object.fromEntries(response.headers) };
 }
@@ -50,6 +55,6 @@ export async function request (path, { method = 'GET', params, data, signal, all
 // A presigned storage URL uses its own headers and has no application session.
 export async function upload (url, headers, file, signal) {
   const response = await send(url, { method: 'PUT', body: file, headers, signal, credentials: 'omit' });
-  if (!response.ok) throw new ApiError('Photo upload failed.', { status: response.status });
+  if (!response.ok) throw new ApiError('Photo upload failed.', { status: response.status, code: 'HTTP_ERROR' });
   return { data: null, status: response.status, headers: Object.fromEntries(response.headers) };
 }

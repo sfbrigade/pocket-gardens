@@ -34,7 +34,7 @@ export function maintenanceHistoryOptions (plotId) {
     initialPageParam: 0,
     queryFn: async ({ signal, pageParam }) => {
       const { data, headers } = await Api.maintenance.index({ plotId, offset: pageParam, pageSize: 20 }, signal);
-      return { records: data, nextOffset: headers['x-next-offset'] };
+      return { records: data, nextOffset: headers?.['x-next-offset'] };
     },
     getNextPageParam: page => page.nextOffset,
   });

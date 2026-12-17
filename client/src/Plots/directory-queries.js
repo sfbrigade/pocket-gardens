@@ -7,7 +7,7 @@ function directoryOptions (key, search, load) {
     initialPageParam: 0,
     queryFn: async ({ signal, pageParam }) => {
       const { data, headers } = await load({ search, pageSize: 10, offset: pageParam }, signal);
-      return { items: data, nextOffset: headers['x-next-offset'] };
+      return { items: data, nextOffset: headers?.['x-next-offset'] };
     },
     getNextPageParam: page => page.nextOffset,
   });

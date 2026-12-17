@@ -1,13 +1,35 @@
 import { useEffect, useId } from 'react';
 import { Alert, Button, Group, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { v4 as uuid } from 'uuid';
 import { accountSignal } from '../auth-session';
-import { discardSettled, needsVerification, stageVerificationOptions } from './stage-recovery';
 import Api from '../Api';
 import { cacheUpdatedPlot } from '../plots';
+
+function stageVerificationOptions (accountId, plotId) {
+  return queryOptions({
+    queryKey: ['plot-stage-verification', accountId, plotId],
+    queryFn: ({ signal }) => Api.plots.get(plotId, signal).then(({ data }) => data),
+    retry: false,
+    networkMode: 'always',
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+function needsVerification (error) {
+  return !!error && error.name !== 'AbortError' && (!error.status || error.status === 409 || error.status >= 500);
+}
+
+// Only the latest move and its latest check need to survive a remount.
+function discardSettled (client, mutationKey) {
+  const cache = client.getMutationCache();
+  for (const mutation of cache.findAll({ mutationKey, exact: true })) {
+    if (mutation.state.status !== 'pending') cache.remove(mutation);
+  }
+}
 
 export default function PlotStage ({ plot, accountId }) {
   const { plotId: routeId } = useParams();
@@ -18,7 +40,7 @@ export default function PlotStage ({ plot, accountId }) {
   const moves = useMutationState({ filters: { mutationKey: moveKey, exact: true } });
   const checks = useMutationState({ filters: { mutationKey: checkKey, exact: true } });
   const attempt = moves.at(-1);
-  const verification = checks.findLast(check => check.variables?.attemptId === attempt?.variables?.attemptId);
+  const verification = attempt ? checks.findLast(check => check.variables?.attemptId === attempt.variables?.attemptId) : undefined;
 
   const verify = useMutation({
     mutationKey: checkKey,

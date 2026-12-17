@@ -157,7 +157,7 @@ export function plotsQueryOptions (bounds) {
       do {
         const response = await Api.plots.index({ ...bounds, offset, pageSize: 100 }, signal);
         plots.push(...response.data);
-        offset = response.headers['x-next-offset'];
+        offset = response.headers?.['x-next-offset'];
       } while (offset);
       return plots.filter(hasCoordinates);
     },
@@ -177,7 +177,7 @@ export function exploreQueryOptions ({ query, area, page }) {
         offset: (page - 1) * EXPLORE_PAGE_SIZE,
         pageSize: EXPLORE_PAGE_SIZE,
       }, signal);
-      return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
+      return { plots: response.data, hasNext: Boolean(response.headers?.['x-next-offset']) };
     },
   });
 }

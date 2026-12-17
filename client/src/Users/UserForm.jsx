@@ -1,5 +1,3 @@
-import { formErrors } from '../api-error.js';
-import { userQueryOptions } from './user-queries';
 import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
@@ -7,10 +5,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from '../Api';
+import { formErrors } from '../api-error';
 import { authPath } from '../LoginDestination';
 import { accountSignal, profileKey } from '../auth-session';
 import { useAuthContext } from '../AuthContext';
 import PhotoInput from '../Components/PhotoInput';
+import { userQueryOptions } from './user-queries';
 import UserRoleForm from './UserRoleForm';
 
 function UserForm () {
@@ -49,9 +49,6 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
     mutationFn: (values) => Api.users.update(userId, values),
     onSuccess: ({ data }, _variables, account) => {
       if (account.aborted) return;
-      // This callback can finish after logout or after the editor unmounts.
-      const currentUser = queryClient.getQueryData(profileKey(authContext.user.id));
-      if (currentUser?.id !== authContext.user.id) return;
       queryClient.setQueryData(userQueryOptions(userId).queryKey, data);
       if (editingSelf) {
         queryClient.setQueryData(profileKey(userId), data);

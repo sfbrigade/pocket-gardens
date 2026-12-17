@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Api from '../src/Api.js';
+import { errorMessage } from '../src/api-error.js';
 
 test('bodyless actions and paginated reads send only the required options', async t => {
   const { signal } = new AbortController();
@@ -29,11 +30,39 @@ test('bodyless actions and paginated reads send only the required options', asyn
 
 test('non-JSON failures retain status, malformed successes reject, cancellation survives', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('<html>', { status: 502, statusText: 'Bad Gateway' }));
-  await assert.rejects(Api.users.get('member'), { status: 502, message: 'Bad Gateway' });
+  await assert.rejects(Api.users.get('member'), error => {
+    assert.equal(error.status, 502);
+    assert.equal(error.message, 'Bad Gateway');
+    assert.equal(errorMessage(error, 'Fallback'), 'Fallback');
+    return true;
+  });
+
   fetch.mock.mockImplementation(async () => new Response('<html>'));
-  await assert.rejects(Api.users.get('member'), { code: 'INVALID_RESPONSE' });
-  fetch.mock.mockImplementation(async (_, { signal }) => signal.throwIfAborted());
+  await assert.rejects(Api.users.get('member'), error => {
+    assert.equal(error.code, 'INVALID_RESPONSE');
+    assert.equal(errorMessage(error, 'Fallback'), 'Fallback');
+    return true;
+  });
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: 'Server detail' }, { status: 409 }));
+  await assert.rejects(Api.users.get('member'), error => {
+    assert.equal(error.status, 409);
+    assert.equal(errorMessage(error, 'Fallback'), 'Server detail');
+    return true;
+  });
+
+  const before = fetch.mock.calls.length;
   await assert.rejects(Api.users.get('member', AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(fetch.mock.calls.length, before);
+
+  const controller = new AbortController();
+  const reason = new DOMException('Timed out', 'TimeoutError');
+  fetch.mock.mockImplementation((_, { signal }) => new Promise((_resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }));
+  const pending = Api.users.get('member', controller.signal);
+  controller.abort(reason);
+  await assert.rejects(pending, caught => caught === reason);
 });
 
 test('storage uploads use only signed headers and never redirect to login', async t => {
@@ -45,7 +74,11 @@ test('storage uploads use only signed headers and never redirect to login', asyn
   globalThis.window = { location };
   t.after(() => { delete globalThis.window; });
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401 }));
-  await assert.rejects(Api.assets.upload(url, headers, file, signal), { status: 401 });
+  await assert.rejects(Api.assets.upload(url, headers, file, signal), error => {
+    assert.equal(error.status, 401);
+    assert.equal(errorMessage(error, 'Custom upload guidance'), 'Custom upload guidance');
+    return true;
+  });
   assert.equal(window.location, location);
   assert.deepEqual(fetch.mock.calls[0].arguments, [url, { method: 'PUT', body: file, headers, signal, credentials: 'omit' }]);
 });

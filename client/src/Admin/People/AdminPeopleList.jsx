@@ -47,50 +47,52 @@ function AdminPeopleList () {
         </Group>
       </form>
       <AdminQueryStatus query={query} message='Unable to load people.' />
-      <Table.ScrollContainer>
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Name</Table.Th>
-              <Table.Th>Email</Table.Th>
-              <Table.Th>Phone</Table.Th>
-              <Table.Th>Account</Table.Th>
-              <Table.Th>Actions</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading &&
+      {!query.isError && (
+        <Table.ScrollContainer>
+          <Table striped highlightOnHover>
+            <Table.Thead>
               <Table.Tr>
-                <Table.Td colSpan={5}>
-                  <Group justify='center' py='lg'><Loader /></Group>
-                </Table.Td>
-              </Table.Tr>}
-            {!isLoading && !isPlaceholderData && people?.length === 0 &&
-              <Table.Tr>
-                <Table.Td colSpan={5}>
-                  No people found.
-                </Table.Td>
-              </Table.Tr>}
-            {!isLoading && people?.map((person) => (
-              <Table.Tr key={person.id}>
-                <Table.Td>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
-                <Table.Td>
-                  {person.email && (
-                    <Anchor href={`mailto:${person.email}`}>
-                      {person.email}
-                    </Anchor>
-                  )}
-                </Table.Td>
-                <Table.Td>{person.phone}</Table.Td>
-                <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
-                <Table.Td>
-                  <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
-                </Table.Td>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Email</Table.Th>
+                <Table.Th>Phone</Table.Th>
+                <Table.Th>Account</Table.Th>
+                <Table.Th>Actions</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+            </Table.Thead>
+            <Table.Tbody>
+              {isLoading &&
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    <Group justify='center' py='lg'><Loader /></Group>
+                  </Table.Td>
+                </Table.Tr>}
+              {!isLoading && !isPlaceholderData && people?.length === 0 &&
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    No people found.
+                  </Table.Td>
+                </Table.Tr>}
+              {!isLoading && people?.map((person) => (
+                <Table.Tr key={person.id}>
+                  <Table.Td>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
+                  <Table.Td>
+                    {person.email && (
+                      <Anchor href={`mailto:${person.email}`}>
+                        {person.email}
+                      </Anchor>
+                    )}
+                  </Table.Td>
+                  <Table.Td>{person.phone}</Table.Td>
+                  <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
+                  <Table.Td>
+                    <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
       {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} otherParams={{ search }} />}
     </Container>
   );

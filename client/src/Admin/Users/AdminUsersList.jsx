@@ -28,44 +28,46 @@ function AdminUsersList () {
       </Group>
       <Title order={2}>Users</Title>
       <AdminQueryStatus query={query} message='Unable to load users.' />
-      <Table.ScrollContainer>
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th w='15%'>First name</Table.Th>
-              <Table.Th w='15%'>Last name</Table.Th>
-              <Table.Th w='20%'>Email</Table.Th>
-              <Table.Th w='20%'>Admin?</Table.Th>
-              <Table.Th w='30%'>Actions</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading && (
+      {!query.isError && (
+        <Table.ScrollContainer>
+          <Table striped highlightOnHover>
+            <Table.Thead>
               <Table.Tr>
-                <Table.Td colSpan={5}>
-                  <Group justify='center' py='lg'><Loader /></Group>
-                </Table.Td>
+                <Table.Th w='15%'>First name</Table.Th>
+                <Table.Th w='15%'>Last name</Table.Th>
+                <Table.Th w='20%'>Email</Table.Th>
+                <Table.Th w='20%'>Admin?</Table.Th>
+                <Table.Th w='30%'>Actions</Table.Th>
               </Table.Tr>
-            )}
-            {!isPlaceholderData && users?.length === 0 && (
-              <Table.Tr><Table.Td colSpan={5}>No users found.</Table.Td></Table.Tr>
-            )}
-            {!isLoading && users?.map((user) => (
-              <Table.Tr key={user.id}>
-                <Table.Td>{user.firstName}</Table.Td>
-                <Table.Td>{user.lastName}</Table.Td>
-                <Table.Td>
-                  <Anchor href={`mailto:${user.email}`}>{user.email}</Anchor>
-                </Table.Td>
-                <Table.Td>{user.isAdmin && 'Admin'}</Table.Td>
-                <Table.Td>
-                  <Anchor component={Link} to={`${user.id}`}>Edit&nbsp;Profile</Anchor>
-                </Table.Td>
-              </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
+            </Table.Thead>
+            <Table.Tbody>
+              {isLoading && (
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    <Group justify='center' py='lg'><Loader /></Group>
+                  </Table.Td>
+                </Table.Tr>
+              )}
+              {!isPlaceholderData && users?.length === 0 && (
+                <Table.Tr><Table.Td colSpan={5}>No users found.</Table.Td></Table.Tr>
+              )}
+              {!isLoading && users?.map((user) => (
+                <Table.Tr key={user.id}>
+                  <Table.Td>{user.firstName}</Table.Td>
+                  <Table.Td>{user.lastName}</Table.Td>
+                  <Table.Td>
+                    <Anchor href={`mailto:${user.email}`}>{user.email}</Anchor>
+                  </Table.Td>
+                  <Table.Td>{user.isAdmin && 'Admin'}</Table.Td>
+                  <Table.Td>
+                    <Anchor component={Link} to={`${user.id}`}>Edit&nbsp;Profile</Anchor>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
       {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} />}
     </Container>
   );

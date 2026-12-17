@@ -30,7 +30,7 @@ export function participationOptions (id, page) {
     retry: false,
     queryFn: async ({ signal }) => {
       const { data, headers } = await Api.maintenance.index({ volunteerId: id, offset: (page - 1) * pageSize, pageSize }, signal);
-      return { records: data, hasMore: headers['x-next-offset'] != null };
+      return { records: data, hasMore: headers?.['x-next-offset'] != null };
     },
   });
 }
