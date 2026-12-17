@@ -88,7 +88,7 @@ it.each([
 });
 
 it('applies login history after hydration and preserves registration defaults', async () => {
-  await loadPage('/login', { state: loginState });
+  await loadPage('/login?from=%2Fadmin%2Fusers', { state: loginState });
   expect(screen.getByText(loginState.flash)).toBeTruthy();
   expect(screen.getByLabelText('Password', { exact: true })).toBeTruthy();
   expect(screen.getByLabelText('Email', { exact: true }).value).toBe(profile.email);
@@ -98,8 +98,9 @@ it('applies login history after hydration and preserves registration defaults', 
 
 it('redirects an already signed-in user directly to the destination saved in history', async () => {
   const replace = vi.spyOn(window.history, 'replaceState');
-  await loadPage('/login', { signedIn: true, state: loginState });
-  expect(replace.mock.calls.map(([, , url]) => url)).toEqual(['/login', '/account']);
+  const url = '/login?from=%2Fadmin%2Fusers';
+  await loadPage(url, { signedIn: true, state: loginState });
+  expect(replace.mock.calls.map(([, , url]) => url)).toEqual([url, '/account']);
 });
 
 it('mounts an empty production preview root without hydration', async () => {

@@ -48,10 +48,10 @@ function Location () {
   return <output data-testid='location'>{location.pathname}{location.search}{location.hash}</output>;
 }
 
-function open (entry = '/login', { accountEditor = false, initialUser = null, observer } = {}) {
+function open (entry = '/login', { accountEditor = false, initialAuth = { user: null }, observer } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <StaticContext value={{ authContext: { user: initialUser }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
+    <StaticContext value={{ authContext: initialAuth, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[entry]}>
           <QueryClientProvider client={queryClient}>
@@ -463,7 +463,7 @@ describe('initial session resolution', () => {
     ['changes account', { ...profile, id: 'other', firstName: 'Other' }],
   ])('uses the server profile until the SDK %s', async (_, next) => {
     setSession(null, { isPending: true });
-    const { queryClient } = open('/account', { initialUser: profile });
+    const { queryClient } = open('/account', { initialAuth: { user: profile } });
     expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
     queryClient.setQueryData(['private'], 'cached');
     Api.users.me.mockResolvedValue({ status: next ? 200 : 204, data: next });
@@ -510,6 +510,19 @@ describe('session refresh across tabs', () => {
 });
 
 describe('leaving a session', () => {
+  it('revokes the server session when logout precedes the first SDK snapshot', async () => {
+    const session = { user: { id: profile.id }, session: { id: 'server-session' } };
+    setSession(null, { isPending: true });
+    Api.auth.logout.mockResolvedValueOnce({ data: { status: true } });
+    const user = open('/account', { initialAuth: { user: profile, session } });
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
+    await screen.findByText('Home destination');
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeTruthy();
+    await act(async () => setSession(profile, { data: session }));
+    expect(screen.getByRole('link', { name: 'Log in' })).toBeTruthy();
+    expect(user.queryClient.getQueryData(['users', 'me', profile.id])).toBeUndefined();
+  });
+
   it('keeps a newer session when a previous logout finishes late', async () => {
     const logout = Promise.withResolvers();
     Api.auth.logout.mockReturnValueOnce(logout.promise);
@@ -518,9 +531,11 @@ describe('leaving a session', () => {
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     await screen.findByRole('button', { name: 'Logging out…' });
     await act(async () => setSession(profile, { data: { user: profile, session: { id: 'new-session' } } }));
+    user.queryClient.setQueryData(['private'], 'new session');
     await act(async () => logout.resolve({ data: { status: true } }));
     await screen.findByText('Home destination');
     expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
+    expect(user.queryClient.getQueryData(['private'])).toBe('new session');
   });
 
   for (const switchAccount of [false, true]) {

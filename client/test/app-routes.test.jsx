@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { createPath, MemoryRouter, useLocation, useNavigationType } from 'react-router';
+import { createPath, matchRoutes, MemoryRouter, useLocation, useNavigationType } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import { setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
 import Api from '../src/Api';
 import App from '../src/App';
+import { getAppRoutes } from '../src/AppRoutes';
 
 vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 vi.mock('../src/Api', () => ({
@@ -24,6 +25,11 @@ function Location () {
   const action = useNavigationType();
   return <output>{action} {createPath(location)}</output>;
 }
+
+it('only registers public signup when enabled', () => {
+  expect(matchRoutes(getAppRoutes({ VITE_FEATURE_REGISTRATION: 'false' }), '/register')).toBeNull();
+  expect(matchRoutes(getAppRoutes({ VITE_FEATURE_REGISTRATION: 'true' }), '/register')).toBeTruthy();
+});
 
 it.each([
   ['/account/profile?tab=profile#password', null, '/login', 'Log in'],

@@ -34,6 +34,8 @@ export function RequireGuest () {
   const [searchParams] = useSearchParams();
   const mounted = useMounted();
   // History state is unavailable during SSR and takes precedence over the query.
-  if (!mounted || !user) return <Outlet />;
-  return <Navigate to={loginDestination(state?.from || searchParams.get('from'))} replace />;
+  const navigationState = mounted ? state : null;
+  const from = loginDestination(navigationState?.from || searchParams.get('from'));
+  if (mounted && user) return <Navigate to={from} replace />;
+  return <Outlet context={{ from, navigationState }} />;
 }
