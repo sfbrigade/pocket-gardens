@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -13,15 +13,9 @@ import { StaticContext } from '../src/StaticContext';
 import { useAuthContext } from '../src/AuthContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import Header from '../src/Header';
-import Login from '../src/Login';
-import EmailLink from '../src/EmailLink';
-import Register from '../src/Register';
-import ForgotPassword from '../src/Passwords/ForgotPassword';
-import ResetPassword from '../src/Passwords/ResetPassword';
-import Invite from '../src/Invites/Invite';
-import UserForm from '../src/Users/UserForm';
-import { RequireAuth, RequireGuest } from '../src/RouteGuards';
+import AppRoutes from '../src/AppRoutes';
 
+vi.mock('../src/Home', () => ({ default: () => <div>Home destination</div> }));
 vi.mock('../src/Api', () => ({
   default: {
     auth: {
@@ -48,7 +42,7 @@ function Location () {
   return <output data-testid='location'>{location.pathname}{location.search}{location.hash}</output>;
 }
 
-function open (entry = '/login', { accountEditor = false, initialAuth = { user: null }, observer } = {}) {
+function open (entry = '/login', { initialAuth = { user: null }, observer } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <StaticContext value={{ authContext: initialAuth, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
@@ -60,21 +54,7 @@ function open (entry = '/login', { accountEditor = false, initialAuth = { user: 
                 <Header opened={false} close={() => {}} toggle={() => {}} />
                 <Location />
                 {observer}
-                <Routes>
-                  <Route element={<RequireGuest />}>
-                    <Route path='/login' element={<Login />} />
-                  </Route>
-                  <Route path='/register' element={<Register />} />
-                  <Route path='/invites/:inviteId' element={<Invite />} />
-                  <Route path='/passwords/forgot' element={<ForgotPassword />} />
-                  <Route path='/passwords/reset' element={<ResetPassword />} />
-                  <Route path='/auth/verify-email' element={<EmailLink action='verify-email' />} />
-                  <Route path='/auth/magic-link' element={<EmailLink action='magic-link' />} />
-                  <Route element={<RequireAuth />}>
-                    <Route path='/account' element={accountEditor ? <UserForm /> : <div>Account destination</div>} />
-                  </Route>
-                  <Route path='/' element={<div>Home destination</div>} />
-                </Routes>
+                <AppRoutes />
               </AuthContextProvider>
             </MantineProvider>
           </QueryClientProvider>
@@ -89,6 +69,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   setSession(null);
   Api.users.me.mockResolvedValue({ status: 200, data: profile });
+  Api.users.get.mockResolvedValue({ data: profile });
   Api.auth.login.mockImplementation(async () => { setSession(profile); return { data: { user: profile } }; });
   Api.auth.logout.mockImplementation(async () => { setSession(null); return { data: { status: true } }; });
   Api.auth.sendMagicLink.mockResolvedValue({ data: { status: true } });
@@ -123,7 +104,7 @@ describe('login choices', () => {
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
     await user.type(screen.getByLabelText('Password', { exact: true }), 'test{Enter}');
     await waitFor(() => expect(Api.auth.login).toHaveBeenCalledWith(email, 'test'));
-    expect(await screen.findByText('Account destination')).toBeTruthy();
+    expect(await screen.findByText('My Account')).toBeTruthy();
     expect(screen.getByTestId('location').textContent).toBe(from);
   });
 
@@ -174,7 +155,7 @@ describe('login choices', () => {
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
     await user.type(screen.getByLabelText('Password', { exact: true }), 'test{Enter}');
-    await screen.findByText('Account destination');
+    await screen.findByText('My Account');
     await act(async () => { complete({ email: 'private@example.com' }); await pending; });
     expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
@@ -193,6 +174,7 @@ describe('login choices', () => {
     const previous = { ...profile, id: 'previous', firstName: 'Previous' };
     setSession(previous);
     Api.users.me.mockResolvedValue({ status: 200, data: previous });
+    Api.users.get.mockResolvedValueOnce({ data: previous });
     const user = open('/account');
     await screen.findByRole('link', { name: 'Previous!' });
     let rejectProfile;
@@ -485,7 +467,7 @@ describe('session refresh across tabs', () => {
       const previous = { ...profile, id: 'previous', firstName: 'Previous' };
       setSession(previous);
       Api.users.me.mockResolvedValue({ status: 200, data: previous });
-      const user = open('/account');
+      const user = open('/');
       await screen.findByRole('link', { name: 'Previous!' });
       user.queryClient.setQueryData(['users', previous.id], { data: previous });
       user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
@@ -558,7 +540,7 @@ describe('leaving a session', () => {
         Api.users.me.mockResolvedValue({ status: 200, data: current });
         return { data: current };
       });
-      const user = open('/account', { accountEditor: true });
+      const user = open('/account');
       await user.type(await screen.findByLabelText('First name'), 'Edited');
       await user.click(screen.getByRole('button', { name: 'Submit', exact: true }));
       await waitFor(() => expect(Api.users.update).toHaveBeenCalled());
@@ -592,7 +574,7 @@ describe('leaving a session', () => {
       Api.users.get.mockResolvedValue({ data: updated });
       return { data: updated };
     });
-    const user = open('/account', { accountEditor: true });
+    const user = open('/account');
     const firstName = await screen.findByLabelText('First name');
     await user.clear(firstName);
     await user.type(firstName, updated.firstName);
@@ -621,7 +603,7 @@ describe('leaving a session', () => {
     expect(Api.auth.logout).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a logout error and keeps the current user signed in when logout fails', async () => {
+  it('keeps the current user signed in and limits a logout error to that session', async () => {
     setSession(profile);
     Api.users.me.mockResolvedValue({ status: 200, data: profile });
     Api.auth.logout.mockRejectedValueOnce({ _form: 'Unable to log out. Please try again.' });
@@ -629,6 +611,10 @@ describe('leaving a session', () => {
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('Unable to log out. Please try again.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
+
+    await act(async () => setSession(null));
+    await screen.findByRole('button', { name: 'Email me a login link' });
+    expect(screen.queryByText('Unable to log out. Please try again.')).toBeNull();
   });
 
   it('clears cached private profiles on logout before another account can log in', async () => {

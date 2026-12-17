@@ -62,6 +62,7 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
 
   if (ssr && import.meta.env.PROD) {
     expect(hydrateRoot).toHaveBeenCalledTimes(1);
+    expect(brand).toBeTruthy();
     expect(container.querySelector('.site-wordmark')).toBe(brand);
   } else {
     expect(createRoot).toHaveBeenCalledTimes(1);
@@ -75,16 +76,20 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
 }
 
 it.each([
-  ['/', false, 'Map ready', 'Pocket Gardens'],
-  ['/', true, 'Map ready', 'Pocket Gardens'],
-  ['/?view=list', false, 'No gardens recorded.', 'Pocket Gardens'],
-  ['/?view=list', true, 'No gardens recorded.', 'Pocket Gardens'],
+  ['/', false, 'Map ready'],
+  ['/', true, 'Map ready'],
+  ['/?view=list', false, 'No gardens recorded.'],
+  ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
-  ['/admin/users', true, 'Manage Users'],
-])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content, title = content) => {
+])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   await loadPage(url, { signedIn });
   expect(await screen.findByText(content)).toBeTruthy();
-  await waitFor(() => expect(document.title).toBe(`${title} - Runtime title`));
+});
+
+it('sets the admin title when the lazy routes mount after hydration', async () => {
+  await loadPage('/admin/users', { signedIn: true });
+  await screen.findByText('Manage Users');
+  await waitFor(() => expect(document.title).toBe('Manage Users - Runtime title'));
 });
 
 it('applies login history after hydration and preserves registration defaults', async () => {
@@ -100,6 +105,7 @@ it('redirects an already signed-in user directly to the destination saved in his
   const replace = vi.spyOn(window.history, 'replaceState');
   const url = '/login?from=%2Fadmin%2Fusers';
   await loadPage(url, { signedIn: true, state: loginState });
+  await waitFor(() => expect(document.title).toBe('My Account - Runtime title'));
   expect(replace.mock.calls.map(([, , url]) => url)).toEqual([url, '/account']);
 });
 

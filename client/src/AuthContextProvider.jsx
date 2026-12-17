@@ -20,7 +20,7 @@ function AuthContextProvider ({ children }) {
   // The SDK's server snapshot is pending. Until it settles, logout and the
   // displayed profile must refer to the same session from the request.
   const initial = !sessionObserved && session.isPending && !session.error;
-  const sessionId = (initial ? initialSession : session.data)?.session?.id;
+  const sessionId = (initial ? initialSession : session.data)?.session?.id ?? null;
   // A failed refresh can leave the revoked session in the SDK's store.
   const signedOut = signedOutSessionId !== null && signedOutSessionId === sessionId;
   const identity = signedOut ? null : (initial ? initialUser : session.data?.user)?.id ?? null;
@@ -53,8 +53,8 @@ function AuthContextProvider ({ children }) {
     },
   });
 
-  const { mutate, reset, error, isPending: loggingOut } = useMutation({
-    onMutate: () => sessionId ?? null,
+  const { mutate, reset, error: logoutError, context: logoutSessionId, isPending: loggingOut } = useMutation({
+    onMutate: () => sessionId,
     mutationFn: () => Api.auth.logout(),
     onSuccess: (_, options, revokedId) => {
       setSignedOutSessionId(revokedId);
@@ -63,6 +63,7 @@ function AuthContextProvider ({ children }) {
       }
     },
   });
+  const error = logoutSessionId === sessionId ? logoutError : null;
   const signOut = useMemo(() => ({
     mutate, reset, error, isPending: loggingOut || isNavigatingHome,
   }), [mutate, reset, error, loggingOut, isNavigatingHome]);
