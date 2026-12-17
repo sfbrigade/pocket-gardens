@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,6 +10,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import Api from '../src/Api';
 import { setSession } from './mock-auth-client';
 import StaticContextProvider from '../src/StaticContextProvider';
+import { useAuthContext } from '../src/AuthContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import Header from '../src/Header';
 import Login from '../src/Login';
@@ -46,7 +48,7 @@ function Location () {
   return <output data-testid='location'>{location.pathname}{location.search}{location.hash}</output>;
 }
 
-function open (entry = '/login', { accountEditor = false, initialUser = null } = {}) {
+function open (entry = '/login', { accountEditor = false, initialUser = null, observer } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <StaticContextProvider value={{ authContext: { user: initialUser }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
@@ -57,6 +59,7 @@ function open (entry = '/login', { accountEditor = false, initialUser = null } =
               <AuthContextProvider>
                 <Header opened={false} close={() => {}} toggle={() => {}} />
                 <Location />
+                {observer}
                 <AppRedirects>
                   <Routes>
                     <Route path='/login' element={<Login />} />
@@ -438,6 +441,19 @@ describe('verification and recovery branches', () => {
   });
 });
 
+it('preserves the auth context value across public navigation', async () => {
+  const observed = vi.fn();
+  function Observer () {
+    const auth = useAuthContext();
+    useEffect(() => { observed(auth); }, [auth]);
+    return null;
+  }
+  const user = open('/login', { observer: <Observer /> });
+  await user.click(screen.getByRole('link', { name: 'Forgot your password?' }));
+  await screen.findByRole('button', { name: 'Email me a password link' });
+  expect(observed).toHaveBeenCalledTimes(1);
+});
+
 describe('initial session resolution', () => {
   it.each([
     ['matches', profile],
@@ -492,6 +508,19 @@ describe('session refresh across tabs', () => {
 });
 
 describe('leaving a session', () => {
+  it('keeps a newer session when a previous logout finishes late', async () => {
+    const logout = Promise.withResolvers();
+    Api.auth.logout.mockReturnValueOnce(logout.promise);
+    setSession(profile);
+    const user = open('/account');
+    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    await screen.findByRole('button', { name: 'Logging out…' });
+    await act(async () => setSession(profile, { data: { user: profile, session: { id: 'new-session' } } }));
+    await act(async () => logout.resolve({ data: { status: true } }));
+    await screen.findByText('Home destination');
+    expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
+  });
+
   for (const switchAccount of [false, true]) {
     it(`ignores an old profile save after ${switchAccount ? 'logging in as another account' : 'logging out'}`, async () => {
       const previous = { ...profile, id: 'previous', firstName: 'Previous', picture: null, emailVerified: true };

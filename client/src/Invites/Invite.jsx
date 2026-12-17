@@ -45,7 +45,7 @@ function Invite () {
               <>
                 <Alert>You are signed in as {user.email}. Log out before accepting an invitation for another account.</Alert>
                 {signOut.error && <Alert color='red'>{signOut.error._form || 'Unable to log out. Please try again.'}</Alert>}
-                <Button loading={signOut.isPending || signOut.isSuccess} onClick={() => signOut.mutate({ stayOnPage: true })}>Log out to accept invitation</Button>
+                <Button loading={signOut.isPending} onClick={() => signOut.mutate({ stayOnPage: true })}>Log out to accept invitation</Button>
               </>
               )
             : <RegistrationForm onSubmitMutation={onSubmitMutation} initialEmail={invite.email} />)}
