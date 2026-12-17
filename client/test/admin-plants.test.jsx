@@ -19,6 +19,7 @@ const LAVENDER_ID = 'a2222222-2222-4222-8222-222222222222';
 const SPARSE_ID = 'a3333333-3333-4333-8333-333333333333';
 const ALPHA_PLOT_ID = '11111111-1111-4111-8111-111111111111';
 const BETA_PLOT_ID = '22222222-2222-4222-8222-222222222222';
+const OAK_PLOT_ID = '33333333-3333-4333-8333-333333333333';
 
 function renderPlants (initialEntry = '/admin/plants') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -235,7 +236,7 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
       gardens: [
         { plotId: ALPHA_PLOT_ID, name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active', state: 'current' },
         { plotId: BETA_PLOT_ID, name: null, streetAddress: null, stage: 'preparing', state: 'planned' },
-        { plotId: '33333333-3333-4333-8333-333333333333', name: 'Oak Garden', state: 'current' },
+        { plotId: OAK_PLOT_ID, name: 'Oak Garden', state: 'current' },
       ],
     },
   });
@@ -253,18 +254,17 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
   fireEvent.error(broken);
   expect(screen.getByText('Photo unavailable')).toBeTruthy();
 
-  const alphaLink = screen.getByRole('link', { name: 'Alpha Garden' });
-  expect(alphaLink.getAttribute('href')).toBe(`/plots/${ALPHA_PLOT_ID}?tab=plants`);
-  const alpha = within(alphaLink.closest('tr'));
-  expect(alpha.getByText('Active').closest('.garden-stage').dataset.stage).toBe('active');
-  expect(alpha.getByText('Current')).toBeTruthy();
-
-  const betaLink = screen.getByRole('link', { name: 'Pocket garden' });
-  expect(betaLink.getAttribute('href')).toBe(`/plots/${BETA_PLOT_ID}?tab=plants`);
-  const beta = within(betaLink.closest('tr'));
-  expect(beta.getByText('Preparing').closest('.garden-stage').dataset.stage).toBe('preparing');
-  expect(beta.getByText('Planned')).toBeTruthy();
-  expect(screen.getByText('Stage not recorded')).toBeTruthy();
+  for (const { name, plotId, label, stage, status } of [
+    { name: /Alpha Garden/, plotId: ALPHA_PLOT_ID, label: 'Active', stage: 'active', status: 'Current' },
+    { name: /Pocket garden/, plotId: BETA_PLOT_ID, label: 'Preparing', stage: 'preparing', status: 'Planned' },
+    { name: /Oak Garden/, plotId: OAK_PLOT_ID, label: 'Stage not recorded', status: 'Current' },
+  ]) {
+    const row = within(screen.getByRole('row', { name }));
+    expect(row.getByRole('link', { name }).getAttribute('href')).toBe(`/plots/${plotId}?tab=plants`);
+    const stageCell = row.getByRole('cell', { name: label });
+    expect(stageCell.querySelector('[data-stage]')?.dataset.stage).toBe(stage);
+    expect(row.getByRole('cell', { name: status })).toBeTruthy();
+  }
 
   const back = screen.getByRole('link', { name: 'Back to Plant Library' });
   expect(back.getAttribute('href')).toBe(listPath);

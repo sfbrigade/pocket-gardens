@@ -6,7 +6,8 @@ import { useHead } from '@unhead/react';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import RegistrationForm from '../RegistrationForm';
-import { authPath, loginDestination } from '../LoginDestination';
+import { loginDestination } from '../LoginDestination';
+import LoginLink from '../LoginLink';
 import useRegistration from '../useRegistration';
 
 function Invite () {
@@ -46,7 +47,9 @@ function Invite () {
             </>
             )
           : <RegistrationForm onSubmitMutation={onSubmitMutation} initialEmail={invite.email} />)}
-        <Anchor component={Link} w='fit-content' to={user ? '/account' : authPath('/login', from)}>{user ? 'Back to your account' : 'Back to login'}</Anchor>
+        {user
+          ? <Anchor component={Link} w='fit-content' to='/account'>Back to your account</Anchor>
+          : <LoginLink from={from} />}
       </Stack>
     </Container>
   );

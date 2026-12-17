@@ -1,11 +1,12 @@
-import { Link, useLocation, useSearchParams } from 'react-router';
-import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
+import { useLocation, useSearchParams } from 'react-router';
+import { Alert, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from '../Api';
 import { authPath, loginDestination } from '../LoginDestination';
+import LoginLink from '../LoginLink';
 
 function ForgotPassword () {
   useHead({ title: 'Set or reset your password' });
@@ -50,7 +51,7 @@ function ForgotPassword () {
             <Group>
               <Button type='submit' loading={onSubmitMutation.isPending}>Email me a password link</Button>
             </Group>
-            <Anchor component={Link} w='fit-content' to={authPath('/login', from)} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</Anchor>
+            <LoginLink from={from} state={{ email: form.values.email, loginMethod: 'password' }}>Back to login...</LoginLink>
           </Stack>
         </Fieldset>
       </form>

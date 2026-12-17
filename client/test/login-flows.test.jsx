@@ -614,11 +614,14 @@ describe('leaving a session', () => {
       Api.users.me.mockResolvedValue({ status: 204, data: null });
       return { data: { status: true } };
     });
-    const user = open('/invites/invitation-id');
+    const inviteEntry = `/invites/invitation-id?from=${encodeURIComponent(from)}`;
+    const user = open(inviteEntry);
+    expect((await screen.findByRole('link', { name: 'Back to your account' })).getAttribute('href')).toBe('/account');
     await user.click(await screen.findByRole('button', { name: 'Log out to accept invitation' }));
     expect(await screen.findByLabelText('Email', { exact: true })).toBeTruthy();
     expect(screen.getByLabelText('Email', { exact: true }).value).toBe(invitedEmail);
-    expect(screen.getByTestId('location').textContent).toBe('/invites/invitation-id');
+    expect(screen.getByTestId('location').textContent).toBe(inviteEntry);
+    expect(screen.getByRole('link', { name: 'Back to login' }).getAttribute('href')).toBe(loginEntry);
     expect(screen.queryByRole('link', { name: 'Test!' })).toBeNull();
     expect(Api.auth.logout).toHaveBeenCalledTimes(1);
   });

@@ -1,10 +1,11 @@
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Alert, Anchor, Button, Container, Stack, Title } from '@mantine/core';
+import { useNavigate, useSearchParams } from 'react-router';
+import { Alert, Button, Container, Stack, Title } from '@mantine/core';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from './Api';
 import { authPath, loginDestination } from './LoginDestination';
+import LoginLink from './LoginLink';
 import { magicLinkConfirmationURL } from './auth-session';
 
 const callbackMessages = new Map([
@@ -40,7 +41,7 @@ export default function EmailLink ({ action }) {
         {(!token || callbackError) && <Alert color='red'>{callbackMessage}</Alert>}
         {mutation.error && <Alert color='red'>{mutation.error._form}</Alert>}
         {token && !callbackError && <Button loading={mutation.isPending} onClick={() => verifyingEmail ? mutation.mutate() : window.location.assign(magicLinkConfirmationURL(token, from))}>{verifyingEmail ? 'Verify email' : 'Log in'}</Button>}
-        <Anchor component={Link} w='fit-content' to={authPath('/login', from)}>Back to login</Anchor>
+        <LoginLink from={from} />
       </Stack>
     </Container>
   );
