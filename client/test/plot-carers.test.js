@@ -1,3 +1,5 @@
+import { mockPhoton } from './helpers/photon.js';
+import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPlotDraft } from '../src/Plots/plot-form.js';
@@ -10,10 +12,10 @@ test('registered carer picker', async (t) => {
   t.beforeEach(() => dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify({
     ...createPlotDraft(), position: { latitude: 37.77, longitude: -122.43 }, locator: 'Gate', addressEdited: true,
   })));
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+  mockPhoton(t);
   await t.test('staff select carers and retain them across refresh and save retries', async (t) => {
     const other = { id: 'aa1fdcf6-a63c-454e-9775-2d6fd116fdb1', displayName: 'Another User' };
-    const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Response lost'), { _form: 'Response lost' }); });
+    const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Response lost'); });
     let view = await mount(t);
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     assert.ok(view.field('Who looks after it'));
@@ -70,7 +72,7 @@ test('registered carer picker', async (t) => {
       addressEdited: true,
       carers: [{ userId: user.id, displayName: user.displayName }],
     }));
-    const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Unavailable carer'), { carerUserIds: 'A selected carer is no longer available' }); });
+    const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Unavailable carer', { status: 422, issues: [{ path: 'carerUserIds', message: 'A selected carer is no longer available' }] }); });
     const view = await mount(t);
     await waitFor(() => assert.match(view.container.textContent, /Regular User/));
     await view.submit();

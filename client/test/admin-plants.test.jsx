@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -281,7 +282,7 @@ it('handles sparse records with no photos or gardens, invalid IDs, 404s, and ret
   expect(get).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: 'Back to Plant Library' }).getAttribute('href')).toBe('/admin/plants');
 
-  get.mockRejectedValueOnce({ response: { status: 404 } });
+  get.mockRejectedValueOnce(new ApiError('Request failed', { status: 404 }));
   await view.navigate(`/admin/plants/${LAVENDER_ID}`);
   expect(await screen.findByRole('heading', { name: 'Plant not found' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
@@ -373,7 +374,7 @@ it('refreshes the library even when its first read is still pending at save time
 it('hides cached plant details when access is denied on refresh', async () => {
   vi.spyOn(Api.adminPlants, 'get')
     .mockResolvedValueOnce({ data: detail })
-    .mockRejectedValueOnce({ response: { status: 403 } });
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }));
   const { queryClient } = renderPlants('/admin/plants/' + POPPY_ID);
   await screen.findByText('Alpha Garden');
   await act(async () => queryClient.invalidateQueries({ queryKey: ['admin-plants'] }));
@@ -474,20 +475,16 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
 it('submits optional fields despite failed duplicate lookup and keeps values through save errors', async () => {
   const index = vi.spyOn(Api.adminPlants, 'index').mockRejectedValue(new Error('Offline'));
   const create = vi.spyOn(Api.adminPlants, 'create')
-    .mockRejectedValueOnce({
-      response: {
-        status: 422,
-        data: {
-          errors: [
-            { path: 'photos', message: 'Reattach this photo.' },
-            { path: 'body', message: 'Review the form.' },
-            { path: 'commonName', message: 'Check this name.' },
-          ]
-        }
-      }
-    })
-    .mockRejectedValueOnce({ response: { status: 403 } })
-    .mockRejectedValueOnce({ response: { status: 500 } });
+    .mockRejectedValueOnce(new ApiError('Validation', {
+      status: 422,
+      issues: [
+        { path: 'photos', message: 'Reattach this photo.' },
+        { path: 'body', message: 'Review the form.' },
+        { path: 'commonName', message: 'Check this name.' },
+      ]
+    }))
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }))
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 500 }));
   const { user } = renderPlants('/admin/plants/new');
   await user.type(field(/Plant name/), 'Sage');
   await user.type(field('Common name'), 'White sage');
@@ -516,7 +513,7 @@ it('submits optional fields despite failed duplicate lookup and keeps values thr
 
 it('requires a real name on sparse edits and handles a missing record during save', async () => {
   const get = vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({ data: { ...sparse, gardens: [] } });
-  const update = vi.spyOn(Api.adminPlants, 'update').mockRejectedValue({ response: { status: 404 } });
+  const update = vi.spyOn(Api.adminPlants, 'update').mockRejectedValue(new ApiError('Request failed', { status: 404 }));
   const view = renderPlants('/admin/plants/invalid/edit');
   expect(await screen.findByText('Plant not found')).toBeTruthy();
   expect(get).not.toHaveBeenCalled();

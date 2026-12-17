@@ -37,7 +37,7 @@ function UserRoleForm ({ user }) {
           <Text>Email verification: {user.emailVerified ? 'Verified' : 'Pending'}</Text>
           {editingSelf && <Alert>Ask another administrator to change your administrator access.</Alert>}
           {!user.emailVerified && <Alert>This user must verify their email before becoming an administrator.</Alert>}
-          {mutation.error && <Alert color='red'>{mutation.error._form || 'Unable to update administrator access. Please try again.'}</Alert>}
+          {mutation.error && <Alert color='red'>{mutation.error.message || 'Unable to update administrator access. Please try again.'}</Alert>}
           {mutation.isSuccess && <Alert>Administrator access has been updated.</Alert>}
           <Checkbox
             label='Is an Administrator?'

@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -117,7 +118,7 @@ describe('login choices', () => {
   });
 
   it('clears an old verification error and resend action when the email changes', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -129,7 +130,7 @@ describe('login choices', () => {
   });
 
   it('keeps the email and clears old errors when switching methods', async () => {
-    Api.auth.sendMagicLink.mockRejectedValue({ _form: 'Too many attempts. Please try again in a few minutes.' });
+    Api.auth.sendMagicLink.mockRejectedValue(new ApiError('Too many attempts. Please try again in a few minutes.'));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), `${email}{Enter}`);
     await screen.findByText(/Too many attempts/);
@@ -303,8 +304,8 @@ describe('verification and recovery branches', () => {
   });
 
   it('keeps the resend action available after a temporary verification delivery failure', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
-    Api.auth.sendVerificationEmail.mockRejectedValueOnce({ _form: 'Email delivery failed. Please try again.' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
+    Api.auth.sendVerificationEmail.mockRejectedValueOnce(new ApiError('Email delivery failed. Please try again.'));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -316,7 +317,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('resends verification with the intended return page', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
     const user = open(loginEntry);
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -348,7 +349,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('clears a recovery error when the email is edited', async () => {
-    Api.passwords.reset.mockRejectedValueOnce({ _form: 'Temporary network failure.' });
+    Api.passwords.reset.mockRejectedValueOnce(new ApiError('Temporary network failure.'));
     const user = open('/passwords/forgot');
     await user.type(screen.getByLabelText('Email', { exact: true }), `${email}{Enter}`);
     await screen.findByText('Temporary network failure.');
@@ -416,7 +417,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('offers another link to the same destination after a reset token is rejected', async () => {
-    Api.passwords.update.mockRejectedValueOnce({ _form: 'This link has expired.' });
+    Api.passwords.update.mockRejectedValueOnce(new ApiError('This link has expired.'));
     const user = open(`/passwords/reset?token=expired&from=${encodeURIComponent(from)}`);
     await user.type(screen.getByLabelText('New password'), 'new password{Enter}');
     await screen.findByText('This link has expired.');
@@ -629,7 +630,7 @@ describe('leaving a session', () => {
   it('keeps the current user signed in and limits a logout error to that session', async () => {
     setSession(profile);
     Api.users.me.mockResolvedValue({ status: 200, data: profile });
-    Api.auth.logout.mockRejectedValueOnce({ _form: 'Unable to log out. Please try again.' });
+    Api.auth.logout.mockRejectedValueOnce(new ApiError('Unable to log out. Please try again.'));
     const user = open('/account');
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('Unable to log out. Please try again.')).toBeTruthy();

@@ -63,7 +63,7 @@ function AdminPlantDetail ({ edit = false }) {
     },
   });
 
-  const status = query.error?.response?.status;
+  const status = query.error?.status;
   const unavailable = !validId || [404, 422].includes(status);
   const plant = unavailable || [401, 403].includes(status) ? null : query.data;
   const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';

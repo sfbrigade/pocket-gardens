@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
@@ -93,7 +94,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     t.mock.method(Api.plots, 'get', async () => ({ data: saved }));
     const patch = t.mock.method(Api.plots, 'update', async (id, payload) => {
       assert.equal(id, garden.id);
-      if (++attempt === 1) throw Object.assign(new Error('Validation'), { response: { status: 422, data: { errors: [{ path: 'Pocket Garden Name', message: 'Check this title' }] } } });
+      if (++attempt === 1) throw new ApiError('Validation', { status: 422, issues: [{ path: 'Pocket Garden Name', message: 'Check this title' }] });
       saved = { ...garden, ...payload };
       return { data: saved };
     });
@@ -170,7 +171,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     t.after(() => dom.window.sessionStorage.removeItem(draftKey));
     const view = await mount(t, { initialEntry: `${gardenPath}/edit`, user: admin, queryData });
     const patch = t.mock.method(Api.plots, 'update', async () => {
-      throw Object.assign(new Error('Forbidden'), { response: { status: 403 } });
+      throw new ApiError('Forbidden', { status: 403 });
     });
     await waitFor(() => view.field('Garden title'));
     await view.change('Garden title', 'Unsaved change');
@@ -188,7 +189,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     t.mock.method(Api.plots, 'get', async () => ({ data: saved }));
     const patch = t.mock.method(Api.plots, 'update', async (_id, _changes, original) => {
       assert.deepEqual(original, { environmentalNotes: garden.environmentalNotes });
-      throw Object.assign(new Error('Conflict'), { response: { status: 409 } });
+      throw new ApiError('Conflict', { status: 409 });
     });
     const view = await mount(t, { initialEntry: `${gardenPath}/edit`, user: admin, queryData, showHome: true });
     await waitFor(() => view.field('Environmental notes'));

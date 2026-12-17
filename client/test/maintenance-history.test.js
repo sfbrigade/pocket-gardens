@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
@@ -152,7 +153,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     let deleted = false;
     t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
     t.mock.method(Api.maintenance, 'get', async () => {
-      if (deleted) throw Object.assign(new Error('Deleted'), { response: { status: 404 } });
+      if (deleted) throw new ApiError('Deleted', { status: 404 });
       return { data: record };
     });
     t.mock.method(Api.maintenance, 'remove', async () => { deleted = true; });
@@ -210,7 +211,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     const remove = t.mock.method(Api.maintenance, 'remove', async (_id, version) => {
       if (version === 1) {
         conflicted = true;
-        throw Object.assign(new Error('Conflict'), { response: { status: 409 } });
+        throw new ApiError('Conflict', { status: 409 });
       }
       deleted = true;
     });

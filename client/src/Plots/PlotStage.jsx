@@ -27,7 +27,7 @@ export default function PlotStage ({ plot, accountId }) {
   useEffect(() => () => modals.close(modalId), [modalId]);
 
   const writeError = attempt?.error;
-  const writeStatus = writeError?.response?.status;
+  const writeStatus = writeError?.status;
   const verify = !!writeError && (!writeStatus || writeStatus === 409 || writeStatus >= 500);
   const verification = useQuery({
     queryKey: ['plot-stage-verification', accountId, plot.id, attempt?.id],
@@ -47,7 +47,7 @@ export default function PlotStage ({ plot, accountId }) {
   if (plot.stage !== 'potential' && !attempt) return null;
 
   const error = verify ? verification.error : writeError;
-  const status = error?.response?.status;
+  const status = error?.status;
   const blocked = [401, 403, 404].includes(status);
   const saving = attempt?.status === 'pending';
   const checking = verify && verification.isFetching;

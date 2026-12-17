@@ -1,3 +1,5 @@
+import { mockPhoton } from './helpers/photon.js';
+import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPlotDraft } from '../src/Plots/plot-form.js';
@@ -16,7 +18,7 @@ test('garden photos upload only when submitted', async (t) => {
   t.mock.method(Api.assets, 'create', async () => response());
   t.mock.method(Api.assets, 'upload', async () => {});
   t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_saved' } }));
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+  mockPhoton(t);
 
   await t.test('selection, removal and confirmed discard create no remote upload', async (t) => {
     const sign = t.mock.method(Api.assets, 'create', async () => response());
@@ -115,7 +117,7 @@ test('garden photos upload only when submitted', async (t) => {
       dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(original));
       const sign = t.mock.method(Api.assets, 'create', async () => response());
       const upload = t.mock.method(Api.assets, 'upload', async () => {});
-      const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Lost'), { _form: 'Save response lost' }); });
+      const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Save response lost'); });
       const addressKey = ['nearby-address', '37.77000', '-122.43000'];
       let view = await mount(t, { queryData: [[addressKey, { position: original.position, address: 'Custom suggested address' }]] });
       await waitFor(() => assert.equal(view.field('Garden title').value, 'Custom suggested address · Gate'));
@@ -244,9 +246,9 @@ test('garden photos upload only when submitted', async (t) => {
       original.submissionAttempt = preparePlotSubmission(original, { position: original.position, address });
       const sent = original.submissionAttempt.payload;
       dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(original));
-      t.mock.method(globalThis, 'fetch', async () => { throw new Error('Address lookup unavailable'); });
+      mockPhoton(t, async () => { throw new Error('Address lookup unavailable'); });
       t.mock.method(Api.assets, 'create', async () => response(replacement));
-      const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Missing'), { Photos: 'Photo missing' }); });
+      const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Missing', { status: 422, issues: [{ path: 'Photos', message: 'Photo missing' }] }); });
       let view = await mount(t);
       await waitFor(() => assert.equal(view.field('Address or cross street').value, address));
       await view.submit();
@@ -268,7 +270,7 @@ test('garden photos upload only when submitted', async (t) => {
       const original = { ...draft(), photo: filename, photoWasSelected: true, name: 'My title', nameEdited: true };
       dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(original));
       const sign = t.mock.method(Api.assets, 'create', async () => response(replacement));
-      const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Missing'), { Photos: 'Photo missing. Reattach it or continue without a photo.' }); });
+      const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Missing', { status: 422, issues: [{ path: 'Photos', message: 'Photo missing. Reattach it or continue without a photo.' }] }); });
       const view = await mount(t);
       await waitFor(() => assert.match(view.container.textContent, /Photo uploaded and attached/));
       await view.submit();
@@ -289,7 +291,7 @@ test('garden photos upload only when submitted', async (t) => {
   }
 
   await t.test('server photo validation releases the local preview and requires a new choice', async (t) => {
-    t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Rejected'), { Photos: 'Choose another photo' }); });
+    t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Rejected', { status: 422, issues: [{ path: 'Photos', message: 'Choose another photo' }] }); });
     const view = await mount(t);
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     const id = readDraft().submissionId;
@@ -305,7 +307,7 @@ test('garden photos upload only when submitted', async (t) => {
   });
 
   await t.test('server upload errors keep selection retryable without losing fields', async (t) => {
-    t.mock.method(Api.assets, 'create', async () => { throw Object.assign(new Error('Rejected'), { response: { data: { errors: [{ message: 'Choose a photo up to 10 MiB.' }] } } }); });
+    t.mock.method(Api.assets, 'create', async () => { throw new ApiError('Rejected', { status: 422, issues: [{ message: 'Choose a photo up to 10 MiB.' }] }); });
     const view = await mount(t);
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     await view.upload();

@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import axios from 'axios';
+import { hasCoordinates, plotsQueryOptions } from '../src/plots.js';
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 
 const requests = [];
 let respond;
-axios.defaults.adapter = async (config) => {
-  requests.push(config);
-  return { config, status: 200, statusText: 'OK', headers: {}, data: [], ...await respond(config) };
-};
-const { hasCoordinates, plotsQueryOptions } = await import('../src/plots.js');
-
 const bounds = { north: 37.82, south: 37.75, east: -122.38, west: -122.45 };
 const garden = { id: 'garden', Latitude: 37.78, Longitude: -122.42 };
 
 test('viewport plot queries', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    const params = Object.fromEntries(new URL(url, 'http://localhost').searchParams);
+    requests.push({ params, signal });
+    const { data, headers, status } = await respond({ params });
+    return Response.json(data, { headers, status });
+  });
   t.beforeEach(() => { requests.length = 0; });
 
   await t.test('loads all pages for the same bounds and skips invalid coordinates', async () => {
@@ -27,7 +27,7 @@ test('viewport plot queries', async (t) => {
     const plots = await plotsQueryOptions(bounds).queryFn({ signal: controller.signal });
     assert.equal(plots.length, 101);
     const expected = Object.fromEntries(new URLSearchParams({ ...bounds, pageSize: 100 }));
-    const params = requests.map((config) => Object.fromEntries(new URL(axios.getUri(config), 'http://localhost').searchParams));
+    const params = requests.map(request => request.params);
     assert.deepEqual(params, [expected, { ...expected, offset: '100' }]);
     assert.ok(requests.every(({ signal }) => signal === controller.signal));
   });
@@ -89,7 +89,7 @@ test('viewport plot queries', async (t) => {
     const nextPage = Promise.withResolvers();
     respond = async () => nextPage.promise;
     observer.setOptions(plotsQueryOptions({ ...bounds, west: -122.44 }));
-    assert.strictEqual(observer.getCurrentResult().data[0], garden);
+    assert.deepEqual(observer.getCurrentResult().data[0], garden);
     assert.equal(observer.getCurrentResult().isPlaceholderData, true);
 
     nextPage.resolve({ data: [{ ...garden, id: 'current-area' }] });
@@ -99,13 +99,13 @@ test('viewport plot queries', async (t) => {
   });
 
   await t.test('preserves HTTP and network errors instead of returning partial plots', async () => {
-    for (const response of [undefined, { status: 503 }]) {
-      const error = new axios.AxiosError('Unable to load gardens', 'ERR_NETWORK', undefined, undefined, response);
+    for (const status of [undefined, 503]) {
       respond = async ({ params }) => {
-        if (params.offset) throw error;
-        return { data: [garden], headers: { 'x-next-offset': '100' } };
+        if (!params.offset) return { data: [garden], headers: { 'x-next-offset': '100' } };
+        if (status) return { status, data: { message: 'Unable to load gardens' } };
+        throw new TypeError('Offline');
       };
-      await assert.rejects(plotsQueryOptions(bounds).queryFn({}), (caught) => caught === error);
+      await assert.rejects(plotsQueryOptions(bounds).queryFn({}), { name: 'ApiError', status });
     }
   });
 
@@ -119,7 +119,7 @@ test('viewport plot queries', async (t) => {
 
     const oldPage = Promise.withResolvers();
     const newBounds = { ...bounds, west: -122.44 };
-    respond = async ({ params }) => params.west === bounds.west
+    respond = async ({ params }) => !params.offset && params.west === String(bounds.west)
       ? oldPage.promise
       : { data: [{ ...garden, id: 'new-area' }] };
     observer.setOptions(plotsQueryOptions(bounds));

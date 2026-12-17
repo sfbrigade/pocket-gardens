@@ -1,3 +1,4 @@
+import { formErrors } from './api-error.js';
 import { useState } from 'react';
 import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import { Alert, Anchor, Box, Button, Container, Fieldset, Radio, Stack, TextInput, Title } from '@mantine/core';
@@ -48,13 +49,13 @@ function Login () {
 
   const onSubmitMutation = useMutation({
     mutationFn: ({ email, password }) => Api.auth.login(email, password),
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 
   const verificationMutation = useMutation({
     mutationFn: () => Api.auth.sendVerificationEmail(form.getValues().email, authPath('/login', from)),
-    onError: (errors) => form.setErrors({ ...form.errors, ...errors }),
+    onError: error => form.setErrors(formErrors(error)),
   });
 
   const magicLinkMutation = useMutation({
@@ -88,7 +89,7 @@ function Login () {
           <Stack w={{ base: '100%', xs: 320 }}>
             {flash && <Alert>{flash}</Alert>}
             {form.errors._form && <Alert color='red'>{form.errors._form}</Alert>}
-            {form.errors._code === 'EMAIL_NOT_VERIFIED' && (
+            {onSubmitMutation.error?.code === 'EMAIL_NOT_VERIFIED' && (
               <Button
                 type='button' variant='light' loading={verificationMutation.isPending} onClick={() => {
                   if (!form.validateField('email').hasError) verificationMutation.mutate();
@@ -123,7 +124,7 @@ function Login () {
             <Button type='submit' loading={onSubmitMutation.isPending || magicLinkMutation.isPending}>
               {loginMethod === 'password' ? 'Log in with password' : 'Email me a login link'}
             </Button>
-            {magicLinkMutation.error && <Alert color='red'>{magicLinkMutation.error._form}</Alert>}
+            {magicLinkMutation.error && <Alert color='red'>{magicLinkMutation.error.message}</Alert>}
             {magicLinkMutation.isSuccess && <Alert>If this email belongs to an eligible account, a login link will arrive shortly. Check your inbox.</Alert>}
             <Box>
               <Anchor component={Link} to={authPath('/passwords/forgot', from)} state={{ email: form.getValues().email }}>Forgot your password?</Anchor>

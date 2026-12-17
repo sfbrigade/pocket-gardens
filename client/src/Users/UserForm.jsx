@@ -1,3 +1,4 @@
+import { formErrors } from '../api-error.js';
 import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
@@ -59,7 +60,7 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
       queryClient.invalidateQueries({ queryKey: ['users'] });
       setSuccess(true);
     },
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
   const [success, setSuccess] = useState(false);

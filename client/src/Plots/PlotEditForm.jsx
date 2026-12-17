@@ -120,7 +120,7 @@ export default function PlotEditForm () {
     401: 'Sign in again to edit garden details.',
     403: 'You can edit gardens and notes you submitted. Staff can edit any garden.',
     404: 'Garden not found.',
-  }[garden.error?.response?.status];
+  }[garden.error?.status];
   return (
     <Container py='md'>
       <Stack>
@@ -227,7 +227,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const changed = Object.keys(changedFields(form.values, baseline));
   const dirty = changed.length > 0;
   const conflicts = changed.filter((field) => Object.hasOwn(draft.baseline, field) && draft.baseline[field] !== baseline[field].trim());
-  const status = mutation.error?.response?.status;
+  const status = mutation.error?.status;
   const unavailable = status === 401 || status === 403 || status === 404;
   const stale = status === 409;
 
@@ -238,8 +238,8 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     mutation.mutate({ changes, snapshot: readDraft(storageKey) }, {
       onSuccess: () => navigate(backPath, { ...backOptions, state: { ...backOptions.state, edited: true } }),
       onError: (error) => {
-        if (error.response?.status === 422) {
-          const errors = error.response.data?.errors;
+        if (error.status === 422) {
+          const errors = error.issues;
           if (Array.isArray(errors)) {
             const fieldErrors = Object.fromEntries(errors.filter((issue) => Object.hasOwn(fieldLabels, issue?.path)).map(({ path, message }) => [path, message]));
             form.setErrors(fieldErrors);

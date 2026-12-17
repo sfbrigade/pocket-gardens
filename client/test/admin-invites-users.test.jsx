@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,7 +106,7 @@ it('keeps AdminUsersList pagination in the query cache per page when an earlier 
 it('displays form errors without unhandled rejection and shows flash state after creating an invite', async () => {
   vi.spyOn(Api.invites, 'index').mockResolvedValue({ data: [] });
   const create = vi.spyOn(Api.invites, 'create')
-    .mockRejectedValueOnce({ _form: 'An invite already exists for this email.' })
+    .mockRejectedValueOnce(new ApiError('An invite already exists for this email.'))
     .mockResolvedValueOnce({ data: { id: 'inv-1' } });
 
   const view = renderAdmin('/admin/invites/new');

@@ -1,3 +1,4 @@
+import { formErrors } from '../api-error.js';
 import { useLocation, useSearchParams } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
@@ -28,7 +29,7 @@ function ForgotPassword () {
 
   const onSubmitMutation = useMutation({
     mutationFn: (values) => Api.passwords.reset(values.email, authPath('/passwords/reset', from)),
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 

@@ -1,3 +1,4 @@
+import { formErrors } from '../../api-error.js';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, isNotEmpty, useForm } from '@mantine/form';
@@ -45,7 +46,7 @@ function InviteFormFields ({ person, draft }) {
       if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
       navigate('/admin/invites', { state: { flash: 'Invite sent!' } });
     },
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api-error.js';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title, useMantineTheme } from '@mantine/core';
@@ -112,7 +113,7 @@ export default function PlotForm () {
           payload = completed.payload;
         } catch (error) {
           if (controller.signal.aborted || error.name === 'AbortError') throw error;
-          const message = error.response?.data?.errors?.map(({ message }) => message).join(' ') || error.response?.data?.message || 'Photo upload failed. Try Create garden again, or remove the photo.';
+          const message = errorMessage(error, 'Photo upload failed. Try Create garden again, or remove the photo.');
           throw Object.assign(new Error(message), { photoUpload: message });
         } finally {
           if (uploadController.current === controller) uploadController.current = null;

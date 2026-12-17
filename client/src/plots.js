@@ -60,7 +60,7 @@ export function plotQueryOptions (id) {
 }
 
 export function isUnavailableGarden (error) {
-  return [403, 404, 410].includes(error?.response?.status);
+  return [403, 404, 410].includes(error?.status);
 }
 
 export function isReservedPlotId (id) {

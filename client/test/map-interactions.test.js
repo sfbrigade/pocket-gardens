@@ -1,3 +1,4 @@
+import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
@@ -837,7 +838,7 @@ test('map viewport interactions', async (t) => {
 
   await t.test('creation shortcut respects permissions, bounds, markers and controls, then prefills the form', async (t) => {
     dom.window.sessionStorage.clear();
-    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+    mockPhoton(t);
     t.mock.method(Api.plots, 'index', async () => ({ data: [{ id: 'garden', Latitude: 37.775, Longitude: -122.42 }], headers: {} }));
     const create = t.mock.method(Api.plots, 'create', async () => { throw new Error('Unexpected save'); });
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });

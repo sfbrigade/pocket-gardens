@@ -20,10 +20,10 @@ function Invite () {
   const { data: invite, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: ['invite', inviteId],
     queryFn: () => Api.invites.get(inviteId).then(response => response.data),
-    retry: (count, error) => ![404, 410, 422].includes(error.response?.status) && count < 2,
+    retry: (count, error) => ![404, 410, 422].includes(error.status) && count < 2,
   });
 
-  const unavailable = [404, 410, 422].includes(error?.response?.status);
+  const unavailable = [404, 410, 422].includes(error?.status);
 
   const onSubmitMutation = useRegistration({ from, inviteId });
 
@@ -42,7 +42,7 @@ function Invite () {
           ? (
             <>
               <Alert>You are signed in as {user.email}. Log out before accepting an invitation for another account.</Alert>
-              {signOut.error && <Alert color='red'>{signOut.error._form || 'Unable to log out. Please try again.'}</Alert>}
+              {signOut.error && <Alert color='red'>{signOut.error.message || 'Unable to log out. Please try again.'}</Alert>}
               <Button loading={signOut.isPending} onClick={() => signOut.mutate({ stayOnPage: true })}>Log out to accept invitation</Button>
             </>
             )

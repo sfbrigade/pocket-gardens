@@ -1,3 +1,4 @@
+import { formErrors } from '../api-error.js';
 import { useParams, useSearchParams, Link } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
@@ -27,7 +28,7 @@ function ResetPassword () {
     mutationFn: (values) => Api.passwords.update(token, values.password),
     // Reload the current session and discard cached profiles after session revocation.
     onSuccess: () => window.location.assign(authPath('/login?passwordReset=success', from)),
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 

@@ -1,3 +1,4 @@
+import { errorMessage } from '../api-error.js';
 import { Box, Button, CloseButton, Image, Input, Loader, Text } from '@mantine/core';
 import { useUncontrolled } from '@mantine/hooks';
 
@@ -45,7 +46,7 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
                     <Image src={s.file.preview} alt='' />
                     <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />
                     <Loader className={classes.spinner} />
-                    {s.status === 'error' && <Box p='xs'><Text c='red' role='alert'>{s.error?.response?.data?.errors?.map(({ message }) => message).join(' ') || s.error?.response?.data?.message || 'Photo upload failed.'}</Text><Button disabled={disabled} type='button' size='xs' onClick={(event) => { event.stopPropagation(); onRetry(s); }}>Retry upload</Button></Box>}
+                    {s.status === 'error' && <Box p='xs'><Text c='red' role='alert'>{errorMessage(s.error, 'Photo upload failed.')}</Text><Button disabled={disabled} type='button' size='xs' onClick={(event) => { event.stopPropagation(); onRetry(s); }}>Retry upload</Button></Box>}
                   </Box>
                 ));
               } else if (statuses.length === 0 && _value) {

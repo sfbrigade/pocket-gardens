@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPlotDraft, hasDraftContent, plotDraftErrors, plotPayload, plotFormErrors } from '../src/Plots/plot-form.js';
@@ -32,7 +33,15 @@ test('switching stage omits hidden fields without removing their draft values', 
 });
 
 test('server field names map to form controls and preserve form-level feedback', () => {
-  assert.deepEqual(plotFormErrors({ Latitude: 'Set a pin', 'Location Description': 'Describe it', carerUserIds: 'Select an active user', _form: 'Failed', plotId: 'saved' }), {
+  assert.deepEqual(plotFormErrors(new ApiError('Invalid', {
+    issues: [
+      { path: 'Latitude', message: 'Set a pin' },
+      { path: 'Location Description', message: 'Describe it' },
+      { path: 'carerUserIds', message: 'Select an active user' },
+      { path: 'body', message: 'Failed' },
+    ],
+    plotId: 'saved'
+  })), {
     position: 'Set a pin', locator: 'Describe it', carers: 'Select an active user', _form: 'Failed',
   });
 });

@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
@@ -111,7 +112,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
   await t.test('stage conflict verification survives navigation, refreshes both IDs, and performs no second write', async (t) => {
     const alias = '22222222-2222-4222-8222-222222222222';
     const checking = Promise.withResolvers();
-    const patch = t.mock.method(Api.plots, 'update', async () => { throw Object.assign(new Error('Conflict'), { response: { status: 409 } }); });
+    const patch = t.mock.method(Api.plots, 'update', async () => { throw new ApiError('Conflict', { status: 409 }); });
     const get = t.mock.method(Api.plots, 'get', async () => ({ data: await checking.promise }));
     const view = await mount(t, { initialEntry: `/plots/${alias}`, user: admin, showHome: true, queryData: [...queryData, [['plot', alias], garden]] });
 

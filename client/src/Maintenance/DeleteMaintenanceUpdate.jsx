@@ -1,3 +1,4 @@
+import { errorMessage } from '../api-error.js';
 import { useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -25,7 +26,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
     },
   });
   const saving = mutation.isPending;
-  const conflicted = mutation.error?.response?.status === 409;
+  const conflicted = mutation.error?.status === 409;
 
   return (
     <>
@@ -33,7 +34,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
       <Modal opened={version !== null} onClose={() => { if (!saving) setVersion(null); }} title='Delete this update?' closeOnEscape={!saving} closeOnClickOutside={!saving}>
         <Stack>
           <Text>This removes the update from garden history. Its data and attached photos are retained internally. There is no restore screen.</Text>
-          {mutation.isError && <Alert color='red' role='alert'>{mutation.error.response?.data?.message || 'Unable to delete this update. Try again.'}</Alert>}
+          {mutation.isError && <Alert color='red' role='alert'>{errorMessage(mutation.error, 'Unable to delete this update. Try again.')}</Alert>}
           {conflicted && <Button variant='light' onClick={() => { setVersion(null); client.invalidateQueries(historyQuery); }}>Refresh history to review</Button>}
           <Group>
             <Button color='red' loading={saving} disabled={conflicted} onClick={() => mutation.mutate({ id: record.id, version }, { onSuccess: () => setVersion(null) })}>Delete this update</Button>

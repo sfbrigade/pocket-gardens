@@ -55,7 +55,7 @@ export default function MaintenanceForm () {
 
   const storageKey = draftKey(account, gardenId, recordId);
   const previousKey = plotId !== gardenId ? draftKey(account, plotId, recordId) : null;
-  const recordUnavailable = !!(recordId && record.isError && record.error.response?.status === 404);
+  const recordUnavailable = !!(recordId && record.isError && record.error.status === 404);
   if (recordId && !record.data) {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;
     return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
@@ -168,7 +168,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   const saved = latestSave?.data?.data;
   const saving = latestSave?.status === 'pending';
   const failure = latestSave?.error;
-  const status = failure?.response?.status;
+  const status = failure?.status;
   const conflicted = status === 409;
   const deleted = status === 404 || status === 410;
   const reloading = editing && conflicted && record.isFetching;

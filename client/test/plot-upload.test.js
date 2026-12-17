@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
@@ -67,7 +68,7 @@ test('shared photo inputs upload immediately', async (t) => {
   });
 
   await t.test('format, size and server errors remain actionable', async (t) => {
-    const sign = t.mock.method(Api.assets, 'create', async () => { throw Object.assign(new Error('Rejected'), { response: { data: { errors: [{ message: 'Choose a photo up to 10 MiB.' }] } } }); });
+    const sign = t.mock.method(Api.assets, 'create', async () => { throw new ApiError('Rejected', { status: 422, issues: [{ message: 'Choose a photo up to 10 MiB.' }] }); });
     const view = await mount(t, { initialEntry: '/photo-input' });
     await view.upload(new dom.window.File(['<svg/>'], 'unsafe.svg', { type: 'image/svg+xml' }));
     await waitFor(() => assert.match(view.container.textContent, /File type must be/));
