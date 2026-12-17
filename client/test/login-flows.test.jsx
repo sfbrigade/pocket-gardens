@@ -505,17 +505,20 @@ describe('leaving a session', () => {
     expect(user.queryClient.getQueryData(['users', 'me', profile.id])).toBeUndefined();
   });
 
-  it('keeps a newer session when a previous logout finishes late', async () => {
+  it('keeps a newer session on its page when a previous logout finishes late', async () => {
     const logout = Promise.withResolvers();
     Api.auth.logout.mockReturnValueOnce(logout.promise);
+    Api.users.get.mockResolvedValue({ data: profile });
     setSession(profile);
     const user = open('/account');
+    await screen.findByText('My Account');
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     await screen.findByRole('button', { name: 'Logging out…' });
     await act(async () => setSession(profile, { data: { user: profile, session: { id: 'new-session' } } }));
+    await screen.findByRole('button', { name: 'Log out' });
     user.queryClient.setQueryData(['private'], 'new session');
     await act(async () => logout.resolve({ data: { status: true } }));
-    await screen.findByText('Home destination');
+    expect(screen.getByTestId('location').textContent).toBe('/account');
     expect(screen.getByRole('link', { name: 'Test!' })).toBeTruthy();
     expect(user.queryClient.getQueryData(['private'])).toBe('new session');
   });

@@ -53,17 +53,18 @@ function AuthContextProvider ({ children }) {
     },
   });
 
-  const { mutate, reset, error: logoutError, context: logoutSessionId, isPending: loggingOut } = useMutation({
+  const { mutate, reset, error: logoutError, context: logoutSessionId, isPending: logoutPending } = useMutation({
     onMutate: () => sessionId,
     mutationFn: () => Api.auth.logout(),
     onSuccess: (_, options, revokedId) => {
       setSignedOutSessionId(revokedId);
-      if (!options?.stayOnPage) {
+      if (!options?.stayOnPage && (!sessionId || sessionId === revokedId)) {
         startLogoutNavigation(() => navigate('/', { replace: true }));
       }
     },
   });
-  const error = logoutSessionId === sessionId ? logoutError : null;
+  const loggingOut = logoutPending && (!sessionId || logoutSessionId === sessionId);
+  const error = identity && logoutSessionId === sessionId ? logoutError : null;
   const signOut = useMemo(() => ({
     mutate, reset, error, isPending: loggingOut || isNavigatingHome,
   }), [mutate, reset, error, loggingOut, isNavigatingHome]);
