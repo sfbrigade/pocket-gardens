@@ -1,4 +1,14 @@
 import { authPath, loginDestination } from './LoginDestination.js';
+import { isPlotDetailKey, isPublicPlotList } from './plot-keys.js';
+
+// Mutation callbacks can outlive their screen, even through logout and a new
+// login by the same person. Capture this signal when a private write starts.
+const accounts = new WeakMap();
+
+export function accountSignal (client) {
+  if (!accounts.has(client)) accounts.set(client, new AbortController());
+  return accounts.get(client).signal;
+}
 
 export const profileKey = (id) => ['users', 'me', id];
 
@@ -7,9 +17,11 @@ export function isActiveAdmin (user) {
 }
 
 export function clearAccountQueries (queryClient) {
-  // Keep public garden reads mounted while identity resolves. Editor and access
-  // queries use account-specific keys and are removed with other private data.
-  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'plot' || queryKey.length !== 2 });
+  accounts.get(queryClient)?.abort();
+  accounts.delete(queryClient);
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => !isPlotDetailKey(queryKey) && !isPublicPlotList(queryKey),
+  });
 }
 
 export function magicLinkConfirmationURL (token, destination) {

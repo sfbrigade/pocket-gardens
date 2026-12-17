@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
+import { isPublicPlotList, plotKey } from '../plot-keys';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import { canAdministerPlots, plotCapabilitiesOptions, publicPlotPath } from '../plots';
@@ -121,8 +122,8 @@ export default function PlotForm () {
     },
     onSettled: () => { submitting.current = false; },
     onSuccess: ({ data }) => {
-      queryClient.setQueryData(['plot', data.id], data);
-      queryClient.invalidateQueries({ queryKey: ['plots'] });
+      queryClient.setQueryData(plotKey(data.id), data);
+      queryClient.invalidateQueries({ predicate: ({ queryKey }) => isPublicPlotList(queryKey) });
     },
   });
   const previousAttempt = matchingPlotSubmission(form.values);

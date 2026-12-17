@@ -4,6 +4,7 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { accountSignal } from '../../auth-session';
 import Api from 'src/Api';
 import AdminQueryStatus from '../AdminQueryStatus';
 import { invitesQueryOptions } from '../../Invites/invite-queries';
@@ -40,8 +41,10 @@ function AdminInvitesList () {
   const invites = results?.invites;
 
   const inviteActionMutation = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: ({ action, invite }) => Api.invites[action](invite.id),
-    onSuccess: (_response, { action, invite }) => {
+    onSuccess: (_response, { action, invite }, account) => {
+      if (account.aborted) return;
       queryClient.invalidateQueries({ queryKey: ['invites'] });
       if (action === 'revoke' && invite.personId) {
         queryClient.invalidateQueries({ queryKey: ['people'] });

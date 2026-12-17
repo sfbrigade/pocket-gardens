@@ -1,9 +1,9 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { explorePlotsKey, isPlotDetailKey, isViewportKey, plotKey } from './plot-keys.js';
 import Api from './Api.js';
 import { isActiveAdmin } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
-const explorePlotsKey = ['plots', 'explore'];
 
 export const plotStageLabels = {
   potential: 'Potential site', preparing: 'Preparing', active: 'Active', paused: 'Paused', archived: 'Archived',
@@ -79,7 +79,7 @@ export function plotEditAccessOptions (id, accountId) {
 
 export function plotQueryOptions (id) {
   return queryOptions({
-    queryKey: ['plot', id],
+    queryKey: plotKey(id),
     queryFn: ({ signal }) => Api.plots.get(id, signal).then(({ data }) => data),
   });
 }
@@ -96,24 +96,25 @@ export function isReservedPlotId (id) {
 export function plotDetailQueries (id, routeId = id) {
   return {
     queryKey: ['plot'],
-    predicate: ({ queryKey, state }) => queryKey.length === 2 && (queryKey[1] === routeId || queryKey[1] === id || state.data?.id === id),
+    predicate: ({ queryKey, state }) => isPlotDetailKey(queryKey) && (queryKey[1] === routeId || queryKey[1] === id || state.data?.id === id),
   };
 }
 
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
   const detail = plotDetailQueries(plot.id, routeId);
-  const changes = Object.fromEntries(fields.map((field) => [field, plot[field]]));
+  const { staffPermissionNotes, editableFields, ...publicPlot } = plot;
+  const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
-  const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => queryKey.length === 2 && typeof queryKey[1] === 'object' };
+  const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => isViewportKey(queryKey) };
   const queries = affectsMap ? [detail, viewports, { queryKey: explorePlotsKey }] : [detail];
   // Cancel reads that may have started before the save, including empty caches.
   await Promise.all(queries.map((query) => client.cancelQueries(query)));
-  const current = client.getQueryData(['plot', plot.id]) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? plot;
+  const current = client.getQueryData(plotKey(plot.id)) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? publicPlot;
   client.setQueriesData(detail, (cached) => cached && { ...cached, ...changes });
   for (const id of ids) {
-    if (client.getQueryData(['plot', id]) === undefined) client.setQueryData(['plot', id], { ...current, ...changes });
+    if (client.getQueryData(plotKey(id)) === undefined) client.setQueryData(plotKey(id), { ...current, ...changes });
   }
   if (affectsMap) {
     client.setQueriesData(viewports, (rows) => rows?.map((row) => row.id === plot.id ? { ...row, ...mapChanges } : row));

@@ -8,7 +8,7 @@ import { useHead } from '@unhead/react';
 
 import Api from '../Api';
 import { authPath } from '../LoginDestination';
-import { profileKey } from '../auth-session';
+import { accountSignal, profileKey } from '../auth-session';
 import { useAuthContext } from '../AuthContext';
 import PhotoInput from '../Components/PhotoInput';
 import UserRoleForm from './UserRoleForm';
@@ -45,8 +45,10 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
   });
 
   const onSubmitMutation = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: (values) => Api.users.update(userId, values),
-    onSuccess: ({ data }) => {
+    onSuccess: ({ data }, _variables, account) => {
+      if (account.aborted) return;
       // This callback can finish after logout or after the editor unmounts.
       const currentUser = queryClient.getQueryData(profileKey(authContext.user.id));
       if (currentUser?.id !== authContext.user.id) return;

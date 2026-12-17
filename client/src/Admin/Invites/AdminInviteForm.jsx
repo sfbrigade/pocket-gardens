@@ -5,6 +5,7 @@ import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { accountSignal } from '../../auth-session';
 import Api from 'src/Api';
 import { personQueryOptions } from '../People/people-queries';
 import InviteAccessField from './InviteAccessField';
@@ -29,6 +30,7 @@ function InviteFormFields ({ person, draft }) {
   });
 
   const onSubmitMutation = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: (values) => {
       const firstName = values.firstName.trim();
       const lastName = values.lastName.trim();
@@ -42,7 +44,8 @@ function InviteFormFields ({ person, draft }) {
         ...(person ? { personId: person.id, intendedRole: values.intendedRole } : {}),
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, _variables, account) => {
+      if (account.aborted) return;
       queryClient.invalidateQueries({ queryKey: ['invites'] });
       if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
       navigate('/admin/invites', { state: { flash: 'Invite sent!' } });

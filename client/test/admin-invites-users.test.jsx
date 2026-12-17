@@ -11,7 +11,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
 import { AuthContext } from '../src/AuthContext';
-import { profileKey } from '../src/auth-session';
+import { clearAccountQueries, profileKey } from '../src/auth-session';
 import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
 import AdminUsersRoutes from '../src/Admin/Users/AdminUsersRoutes';
 
@@ -255,4 +255,21 @@ it.each(['users', 'invites'])('keeps %s rows while paging, disables stale contro
   await view.user.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('No ' + resource + ' found.');
   expect(view.path).toBe('/admin/' + resource + '?page=2');
+});
+
+it('ignores a late role change after a different session loads the same member', async () => {
+  const pending = Promise.withResolvers();
+  vi.spyOn(Api.users, 'get').mockResolvedValue({ data: member });
+  const setRole = vi.spyOn(Api.users, 'setRole').mockReturnValue(pending.promise);
+  const { user, queryClient } = renderAdmin('/admin/users/' + member.id);
+  await user.click(await screen.findByRole('checkbox', { name: 'Is an Administrator?' }));
+  await user.click(screen.getByRole('button', { name: 'Save administrator access' }));
+  await waitFor(() => expect(setRole).toHaveBeenCalledTimes(1));
+  clearAccountQueries(queryClient);
+  const newer = { ...member, firstName: 'Updated elsewhere' };
+  queryClient.setQueryData(['users', member.id], newer);
+  await act(async () => pending.resolve({ data: { user: { role: 'admin' } } }));
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(queryClient.getQueryData(['users', member.id])).toEqual(newer);
+  expect(queryClient.getQueryState(['users', member.id]).isInvalidated).toBe(false);
 });

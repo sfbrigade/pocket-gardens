@@ -5,6 +5,7 @@ import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
+import { accountSignal } from '../auth-session';
 import Api from '../Api';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { gardenReturnOptions } from '../explore';
@@ -145,11 +146,13 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   const mutationKey = ['maintenance-save', storageKey];
   const saveFilter = { mutationKey, exact: true };
   const mutation = useMutation({
+    onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
-    onSuccess: ({ data }, { submissionId }) => {
+    onSuccess: ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
+      if (account.aborted) return;
       client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));

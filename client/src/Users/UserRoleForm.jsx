@@ -3,6 +3,7 @@ import { Alert, Button, Checkbox, Fieldset, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { userQueryOptions } from './user-queries';
+import { accountSignal } from '../auth-session';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 
@@ -15,8 +16,10 @@ function UserRoleForm ({ user }) {
   useEffect(() => setIsAdmin(user.isAdmin), [user.id, user.isAdmin]);
 
   const mutation = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: () => Api.users.setRole(user.id, isAdmin ? 'admin' : 'user'),
-    onSuccess: ({ data }) => {
+    onSuccess: ({ data }, _variables, account) => {
+      if (account.aborted) return;
       // Keep the confirmed role even if the background profile refresh fails.
       queryClient.setQueryData(userQueryOptions(user.id).queryKey, cached => cached && ({
         ...cached,
