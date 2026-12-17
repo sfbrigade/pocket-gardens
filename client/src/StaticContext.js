@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export const staticContext = createContext();
+export const StaticContext = createContext();
 
 export function buildStaticContext (context) {
   return {
@@ -16,5 +16,5 @@ export function buildStaticContext (context) {
 }
 
 export function useStaticContext () {
-  return useContext(staticContext);
+  return useContext(StaticContext);
 }

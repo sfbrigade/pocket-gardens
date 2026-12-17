@@ -2,8 +2,7 @@ import ReactDOMServer from 'react-dom/server';
 import { matchRoutes, StaticRouter } from 'react-router';
 import { createHead, UnheadProvider, renderSSRHead } from '@unhead/react/server';
 
-import { buildStaticContext } from './StaticContext';
-import StaticContextProvider from './StaticContextProvider';
+import { buildStaticContext, StaticContext } from './StaticContext';
 import { createAppRoutes } from './AppRoutes';
 import { isActiveAdmin } from './auth-session';
 import App from './App';
@@ -40,13 +39,13 @@ export async function render (request, reply, staticContext) {
   };
   const head = createHead();
   const html = ReactDOMServer.renderToString(
-    <StaticContextProvider value={staticContext.context}>
+    <StaticContext value={staticContext.context}>
       <UnheadProvider value={head}>
         <StaticRouter location={request.url}>
           <App />
         </StaticRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   return { head: await renderSSRHead(head), html };
 }

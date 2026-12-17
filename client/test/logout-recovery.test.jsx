@@ -21,7 +21,7 @@ import { authClient } from '../src/auth-client';
 import { useAuthContext } from '../src/AuthContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import { RequireAuth, RequireGuest } from '../src/RouteGuards';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 
 it('keeps logout final through failed refreshes and permits a new session for the same account', async () => {
   const profile = { id: 'member', firstName: 'Member', isAdmin: false };
@@ -70,7 +70,7 @@ it('keeps logout final through failed refreshes and permits a new session for th
   }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <StaticContextProvider value={{ authContext: { user: profile, session: ssrSession } }}>
+    <StaticContext value={{ authContext: { user: profile, session: ssrSession } }}>
       <MemoryRouter initialEntries={['/account']}>
         <QueryClientProvider client={queryClient}>
           <MantineProvider>
@@ -89,7 +89,7 @@ it('keeps logout final through failed refreshes and permits a new session for th
           </MantineProvider>
         </QueryClientProvider>
       </MemoryRouter>
-    </StaticContextProvider>
+    </StaticContext>
   );
   const user = userEvent.setup();
   await screen.findByText('Member');

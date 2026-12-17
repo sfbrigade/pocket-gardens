@@ -74,7 +74,7 @@ export async function setupPlotTests (t) {
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
   const { default: Api } = await vite.ssrLoadModule('/src/Api.js');
-  const { authContext } = await vite.ssrLoadModule('/src/AuthContext.js');
+  const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
   t.mock.method(Api.plots, 'getForEdit', async (...args) => {
     const { data } = await Api.plots.get(...args);
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
@@ -120,7 +120,7 @@ export async function setupPlotTests (t) {
     }
     await interact(() => root.render(h(QueryClientProvider, { client },
       h(MantineProvider, { theme },
-        h(authContext.Provider, { value: { user, isPending: false } },
+        h(AuthContext, { value: { user, isPending: false } },
           h(ModalsProvider, null, h(UnheadProvider, { value: createHead() },
             h(MemoryRouter, { initialEntries: [initialEntry] },
               h(Location),

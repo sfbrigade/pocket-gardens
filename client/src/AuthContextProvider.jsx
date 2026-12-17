@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import Api from './Api';
 import { authClient } from './auth-client';
-import { authContext } from './AuthContext';
+import { AuthContext } from './AuthContext';
 import { useStaticContext } from './StaticContext';
 import { clearAccountQueries, profileKey } from './auth-session';
 
@@ -76,7 +76,7 @@ function AuthContextProvider ({ children }) {
     user, isPending, profileError, refetchProfile, signOut,
   }), [user, isPending, profileError, refetchProfile, signOut]);
 
-  return <authContext.Provider value={value}>{children}</authContext.Provider>;
+  return <AuthContext value={value}>{children}</AuthContext>;
 }
 
 export default AuthContextProvider;

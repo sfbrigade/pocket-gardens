@@ -9,7 +9,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
 import Api from '../src/Api';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 
 vi.mock('../src/Api', () => ({
   default: {
@@ -32,11 +32,11 @@ const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
 function openGarden (path = '/plots/recGarden') {
   render(
-    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+    <StaticContext value={{ authContext: { user: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   return userEvent.setup();
 }
@@ -60,9 +60,9 @@ it.each([
   const originalUrl = window.location.href;
   const originalState = window.history.state;
   const app = (router) => (
-    <StaticContextProvider value={{ authContext: { user: null }, env: {} }}>
+    <StaticContext value={{ authContext: { user: null }, env: {} }}>
       <UnheadProvider head={createHead()}>{router}</UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   const container = document.createElement('div');
   container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));

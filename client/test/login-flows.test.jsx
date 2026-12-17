@@ -9,7 +9,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
 import { setSession } from './mock-auth-client';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 import { useAuthContext } from '../src/AuthContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import Header from '../src/Header';
@@ -51,7 +51,7 @@ function Location () {
 function open (entry = '/login', { accountEditor = false, initialUser = null, observer } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
-    <StaticContextProvider value={{ authContext: { user: initialUser }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
+    <StaticContext value={{ authContext: { user: initialUser }, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[entry]}>
           <QueryClientProvider client={queryClient}>
@@ -80,7 +80,7 @@ function open (entry = '/login', { accountEditor = false, initialUser = null, ob
           </QueryClientProvider>
         </MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   return Object.assign(userEvent.setup(), { queryClient });
 }

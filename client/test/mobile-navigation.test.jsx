@@ -7,7 +7,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
 import Api from '../src/Api';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 
 vi.mock('../src/Api', () => ({ default: { auth: { logout: vi.fn() }, users: { me: vi.fn(), get: vi.fn() } } }));
 
@@ -26,11 +26,11 @@ it('provides account, admin and logout actions in the mobile navigation', async 
     return { data: { status: true } };
   });
   render(
-    <StaticContextProvider value={{ authContext: { user: profile }, env: {} }}>
+    <StaticContext value={{ authContext: { user: profile }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={['/account']}><App /></MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Open navigation' }));
@@ -56,11 +56,11 @@ it('finishes logout after the mobile drawer closes while the request is pending'
   const logoutResponse = new Promise(resolve => { finishLogout = resolve; });
   Api.auth.logout.mockReturnValue(logoutResponse);
   render(
-    <StaticContextProvider value={{ authContext: { user: profile }, env: {} }}>
+    <StaticContext value={{ authContext: { user: profile }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={['/account']}><App /></MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Open navigation' }));
@@ -92,11 +92,11 @@ it.each(['/admin/plants', '/admin/plants/new', '/admin/plants/a1111111-1111-4111
     setSession(profile);
     Api.users.me.mockResolvedValue({ status: 200, data: profile });
     const view = render(
-      <StaticContextProvider value={{ authContext: { user: profile }, env: {} }}>
+      <StaticContext value={{ authContext: { user: profile }, env: {} }}>
         <UnheadProvider head={createHead()}>
           <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
         </UnheadProvider>
-      </StaticContextProvider>
+      </StaticContext>
     );
     const user = userEvent.setup();
     expect(await screen.findByRole('heading', { name: 'Home', exact: true })).toBeTruthy();

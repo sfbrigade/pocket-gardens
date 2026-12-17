@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
-import { authContext } from '../src/AuthContext';
+import { AuthContext } from '../src/AuthContext';
 import { profileKey } from '../src/auth-session';
 import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
 import AdminUsersRoutes from '../src/Admin/Users/AdminUsersRoutes';
@@ -36,12 +36,12 @@ function renderAdmin (initialEntry) {
           <MantineProvider>
             <ModalsProvider>
               <TrackNavigation />
-              <authContext.Provider value={{ user: admin }}>
+              <AuthContext value={{ user: admin }}>
                 <Routes>
                   <Route path='/admin/invites/*' element={<AdminInvitesRoutes />} />
                   <Route path='/admin/users/*' element={<AdminUsersRoutes />} />
                 </Routes>
-              </authContext.Provider>
+              </AuthContext>
             </ModalsProvider>
           </MantineProvider>
         </QueryClientProvider>

@@ -4,7 +4,7 @@ import { createPath, MemoryRouter, useLocation, useNavigationType } from 'react-
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import { setSession } from './mock-auth-client';
-import StaticContextProvider from '../src/StaticContextProvider';
+import { StaticContext } from '../src/StaticContext';
 import Api from '../src/Api';
 import App from '../src/App';
 
@@ -36,14 +36,14 @@ it.each([
   setSession(user);
   Api.users.me.mockResolvedValue({ status: 200, data: user });
   render(
-    <StaticContextProvider value={{ authContext: { user }, env: {} }}>
+    <StaticContext value={{ authContext: { user }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}>
           <Location />
           <App />
         </MemoryRouter>
       </UnheadProvider>
-    </StaticContextProvider>
+    </StaticContext>
   );
   await screen.findByText(`REPLACE ${target}`);
   await screen.findByRole('heading', { name: heading });
