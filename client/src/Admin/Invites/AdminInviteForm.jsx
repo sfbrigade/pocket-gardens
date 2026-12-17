@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
+import { personQueryOptions } from '../People/people-queries';
 import InviteAccessField from './InviteAccessField';
 
 function InviteFormFields ({ person, draft }) {
@@ -96,13 +97,8 @@ function AdminInviteForm () {
   const personId = searchParams.get('personId');
 
   const { data: person, isLoading, isError } = useQuery({
-    queryKey: ['people', personId],
-    queryFn: async () => {
-      const response = await Api.people.get(personId);
-      return response.data;
-    },
+    ...personQueryOptions(personId),
     enabled: Boolean(personId),
-    retry: false,
   });
 
   return (

@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
+import AdminQueryStatus from '../AdminQueryStatus';
+import { invitesQueryOptions } from '../../Invites/invite-queries';
 import Pagination from 'components/Pagination';
 import { parsePageParam } from '../admin-pagination';
 
@@ -32,16 +34,9 @@ function AdminInvitesList () {
   const { state } = useLocation();
   const page = parsePageParam(searchParams);
 
-  const { data: results, isPending } = useQuery({
-    queryKey: ['invites', page],
-    queryFn: async () => {
-      const response = await Api.invites.index(page);
-      return {
-        invites: response.data,
-        lastPage: Api.calculateLastPage(response, page),
-      };
-    },
-  });
+  const query = useQuery(invitesQueryOptions(page));
+  const { isLoading, isPlaceholderData } = query;
+  const results = query.isError ? undefined : query.data;
   const invites = results?.invites;
 
   const inviteActionMutation = useMutation({
@@ -69,6 +64,7 @@ function AdminInvitesList () {
         </Button>
       </Group>
       <Title order={2}>Invites</Title>
+      <AdminQueryStatus query={query} message='Unable to load invites.' />
       <Table.ScrollContainer mb='lg'>
         <Table striped highlightOnHover>
           <Table.Thead>
@@ -81,14 +77,17 @@ function AdminInvitesList () {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {isPending && (
+            {isLoading && (
               <Table.Tr>
                 <Table.Td colSpan={5}>
                   <Group justify='center' py='lg'><Loader /></Group>
                 </Table.Td>
               </Table.Tr>
             )}
-            {!isPending && invites?.map((invite) => (
+            {!isPlaceholderData && invites?.length === 0 && (
+              <Table.Tr><Table.Td colSpan={5}>No invites found.</Table.Td></Table.Tr>
+            )}
+            {!isLoading && invites?.map((invite) => (
               <Table.Tr key={invite.id}>
                 <Table.Td>{invite.firstName}</Table.Td>
                 <Table.Td>{invite.lastName}</Table.Td>
@@ -100,7 +99,7 @@ function AdminInvitesList () {
                   <Anchor
                     component='button'
                     type='button'
-                    disabled={inviteActionMutation.isPending}
+                    disabled={inviteActionMutation.isPending || isPlaceholderData}
                     onClick={() => confirmInviteAction('resend', invite, () => inviteActionMutation.mutate({ action: 'resend', invite }))}
                   >
                     Resend&nbsp;Invite
@@ -109,7 +108,7 @@ function AdminInvitesList () {
                   <Anchor
                     component='button'
                     type='button'
-                    disabled={inviteActionMutation.isPending}
+                    disabled={inviteActionMutation.isPending || isPlaceholderData}
                     onClick={() => confirmInviteAction('revoke', invite, () => inviteActionMutation.mutate({ action: 'revoke', invite }))}
                   >
                     Revoke&nbsp;Invite
@@ -128,7 +127,7 @@ function AdminInvitesList () {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      {results && <Pagination page={page} lastPage={results.lastPage} />}
+      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} />}
     </Container>
   );
 }

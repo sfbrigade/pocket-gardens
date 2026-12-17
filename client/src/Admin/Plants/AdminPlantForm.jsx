@@ -7,6 +7,7 @@ import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
+import { adminPlantOptions, plantSuggestionsOptions } from './plant-queries';
 import AdminPlantPhotos from './AdminPlantPhotos';
 
 function SimilarPlants ({ plant, name }) {
@@ -14,12 +15,7 @@ function SimilarPlants ({ plant, name }) {
   const [search] = useDebouncedValue(normalized, 300);
   const pageSize = plant ? 4 : 3;
   const enabled = search.length >= 2 && search === normalized && search !== cleanPlantValue(plant?.plantName);
-  const query = useQuery({
-    queryKey: ['admin-plants', 'suggestions', search, pageSize],
-    enabled,
-    retry: false,
-    queryFn: ({ signal }) => Api.adminPlants.index({ search, pageSize }, signal).then(({ data }) => data),
-  });
+  const query = useQuery({ ...plantSuggestionsOptions(search, pageSize), enabled });
   if (!enabled || !query.data) return null;
   const matches = query.data.filter(match => match.id !== plant?.id).slice(0, 3);
   if (!matches.length) return null;
@@ -54,7 +50,7 @@ export default function AdminPlantForm ({ plant }) {
     onSuccess: async ({ data }) => {
       const queries = [
         { queryKey: ['admin-plants', 'list'] },
-        { queryKey: ['admin-plants', 'detail', data.id] },
+        { queryKey: adminPlantOptions(data.id).queryKey },
         { queryKey: ['plant-directory'] },
       ];
       // Invalidation alone can reuse an in-flight first read from before the save.
@@ -74,7 +70,7 @@ export default function AdminPlantForm ({ plant }) {
     save.mutate(payload, {
       onError: error => form.setErrors(plantSaveErrors(error)),
       onSuccess: ({ data }) => {
-        client.setQueryData(['admin-plants', 'detail', data.id], data);
+        client.setQueryData(adminPlantOptions(data.id).queryKey, data);
         navigate('/admin/plants/' + data.id, {
           replace: true,
           state: { plantListQueryString, plantSaved: plant ? 'updated' : 'added' },

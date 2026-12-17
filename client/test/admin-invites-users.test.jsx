@@ -64,7 +64,7 @@ it('renders AdminUsersList loading indicator inside a table row and normalizes i
   const index = vi.spyOn(Api.users, 'index').mockReturnValueOnce(pending.promise);
 
   renderAdmin('/admin/users?page=not-a-number');
-  expect(index).toHaveBeenCalledWith(1);
+  expect(index).toHaveBeenCalledWith(1, expect.any(AbortSignal));
 
   expect(document.querySelector('tbody > td')).toBeNull();
   const loadingCell = document.querySelector('tbody > tr > td[colspan="5"]');
@@ -152,7 +152,7 @@ it('resends and revokes invites via mutations without in-place cache mutation an
   const view = renderAdmin('/admin/invites?page=0');
   const invalidateSpy = vi.spyOn(view.queryClient, 'invalidateQueries');
 
-  expect(index).toHaveBeenCalledWith(1);
+  expect(index).toHaveBeenCalledWith(1, expect.any(AbortSignal));
   expect(await screen.findByRole('cell', { name: 'Alice' })).toBeTruthy();
 
   await view.user.click(screen.getByRole('button', { name: /Resend\s+Invite/ }));
@@ -231,4 +231,28 @@ it('caches plain users and keeps a confirmed role when the background refresh fa
   await waitFor(() => expect(queryClient.getQueryState(['users', member.id]).status).toBe('error'));
   expect(queryClient.getQueryData(['users', member.id])).toEqual({ ...member, isAdmin: true });
   expect(checkbox.checked).toBe(true);
+});
+
+it.each(['users', 'invites'])('keeps %s rows while paging, disables stale controls and retries a failed page', async resource => {
+  const next = Promise.withResolvers();
+  vi.spyOn(Api[resource], 'index')
+    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { link: '</api/list?page=3>; rel="last"' } })
+    .mockReturnValueOnce(next.promise)
+    .mockResolvedValueOnce({ data: [] });
+  const view = renderAdmin('/admin/' + resource);
+  await view.user.click(await screen.findByRole('link', { name: '2' }));
+  await screen.findByText('Loading page…');
+  expect(screen.getByRole('cell', { name: member.firstName })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: '3' })).toBeNull();
+  expect(screen.getByRole('button', { name: '3' }).disabled).toBe(true);
+  if (resource === 'invites') {
+    expect(screen.getByRole('button', { name: /Resend\s+Invite/ }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /Revoke\s+Invite/ }).disabled).toBe(true);
+  }
+  await act(async () => next.reject(new Error('Offline')));
+  await screen.findByText('Unable to load ' + resource + '.');
+  expect(screen.queryByRole('cell', { name: member.firstName })).toBeNull();
+  await view.user.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('No ' + resource + ' found.');
+  expect(view.path).toBe('/admin/' + resource + '?page=2');
 });

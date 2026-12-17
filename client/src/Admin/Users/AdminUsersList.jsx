@@ -3,7 +3,8 @@ import { Anchor, Button, Container, Group, Loader, Table, Title } from '@mantine
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from 'src/Api';
+import AdminQueryStatus from '../AdminQueryStatus';
+import { usersQueryOptions } from '../../Users/user-queries';
 import Pagination from 'components/Pagination';
 import { parsePageParam } from '../admin-pagination';
 
@@ -12,16 +13,9 @@ function AdminUsersList () {
   const [searchParams] = useSearchParams();
   const page = parsePageParam(searchParams);
 
-  const { data: results, isPending } = useQuery({
-    queryKey: ['users', page],
-    queryFn: async () => {
-      const response = await Api.users.index(page);
-      return {
-        users: response.data,
-        lastPage: Api.calculateLastPage(response, page),
-      };
-    },
-  });
+  const query = useQuery(usersQueryOptions(page));
+  const { isLoading, isPlaceholderData } = query;
+  const results = query.isError ? undefined : query.data;
   const users = results?.users;
 
   return (
@@ -33,6 +27,7 @@ function AdminUsersList () {
         </Button>
       </Group>
       <Title order={2}>Users</Title>
+      <AdminQueryStatus query={query} message='Unable to load users.' />
       <Table.ScrollContainer>
         <Table striped highlightOnHover>
           <Table.Thead>
@@ -45,14 +40,17 @@ function AdminUsersList () {
             </Table.Tr>
           </Table.Thead>
           <Table.Tbody>
-            {isPending && (
+            {isLoading && (
               <Table.Tr>
                 <Table.Td colSpan={5}>
                   <Group justify='center' py='lg'><Loader /></Group>
                 </Table.Td>
               </Table.Tr>
             )}
-            {!isPending && users?.map((user) => (
+            {!isPlaceholderData && users?.length === 0 && (
+              <Table.Tr><Table.Td colSpan={5}>No users found.</Table.Td></Table.Tr>
+            )}
+            {!isLoading && users?.map((user) => (
               <Table.Tr key={user.id}>
                 <Table.Td>{user.firstName}</Table.Td>
                 <Table.Td>{user.lastName}</Table.Td>
@@ -68,7 +66,7 @@ function AdminUsersList () {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      {results && <Pagination page={page} lastPage={results.lastPage} />}
+      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} />}
     </Container>
   );
 }

@@ -3,7 +3,8 @@ import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } fro
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from 'src/Api';
+import AdminQueryStatus from '../AdminQueryStatus';
+import { peopleQueryOptions } from './people-queries';
 import Pagination from 'components/Pagination';
 import { parsePageParam } from '../admin-pagination';
 import { useSearchDraft } from '../useSearchDraft';
@@ -18,13 +19,9 @@ function AdminPeopleList () {
   const peopleListState = { peopleListQueryString };
   const { value: searchInput, setValue: setSearchInput, clearDraft } = useSearchDraft(search);
 
-  const { data: results, isLoading } = useQuery({
-    queryKey: ['people', page, search],
-    queryFn: async () => {
-      const response = await Api.people.index(page, search);
-      return { people: response.data, lastPage: Api.calculateLastPage(response, page) };
-    },
-  });
+  const query = useQuery(peopleQueryOptions(page, search));
+  const { isLoading, isPlaceholderData } = query;
+  const results = query.isError ? undefined : query.data;
   const people = results?.people;
 
   return (
@@ -49,6 +46,7 @@ function AdminPeopleList () {
           <Button type='submit'>Search</Button>
         </Group>
       </form>
+      <AdminQueryStatus query={query} message='Unable to load people.' />
       <Table.ScrollContainer>
         <Table striped highlightOnHover>
           <Table.Thead>
@@ -67,7 +65,7 @@ function AdminPeopleList () {
                   <Group justify='center' py='lg'><Loader /></Group>
                 </Table.Td>
               </Table.Tr>}
-            {!isLoading && people?.length === 0 &&
+            {!isLoading && !isPlaceholderData && people?.length === 0 &&
               <Table.Tr>
                 <Table.Td colSpan={5}>
                   No people found.
@@ -93,7 +91,7 @@ function AdminPeopleList () {
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>
-      {results && <Pagination page={page} lastPage={results.lastPage} otherParams={{ search }} />}
+      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} otherParams={{ search }} />}
     </Container>
   );
 }

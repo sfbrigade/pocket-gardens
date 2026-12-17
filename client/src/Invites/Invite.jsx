@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Container, Stack, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from '../Api';
+import { inviteQueryOptions, unavailableInvite } from './invite-queries';
 import { useAuthContext } from '../AuthContext';
 import RegistrationForm from '../RegistrationForm';
 import { loginDestination } from '../LoginDestination';
@@ -17,13 +17,9 @@ function Invite () {
   const [searchParams] = useSearchParams();
   const from = loginDestination(searchParams.get('from'));
 
-  const { data: invite, isPending, isError, error, refetch, isFetching } = useQuery({
-    queryKey: ['invite', inviteId],
-    queryFn: () => Api.invites.get(inviteId).then(response => response.data),
-    retry: (count, error) => ![404, 410, 422].includes(error.status) && count < 2,
-  });
+  const { data: invite, isPending, isError, error, refetch, isFetching } = useQuery(inviteQueryOptions(inviteId));
 
-  const unavailable = [404, 410, 422].includes(error?.status);
+  const unavailable = unavailableInvite(error);
 
   const onSubmitMutation = useRegistration({ from, inviteId });
 
