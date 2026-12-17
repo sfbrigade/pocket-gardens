@@ -1,4 +1,5 @@
 import { Badge, Box, Image, Text } from '@mantine/core';
+import { Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 
@@ -13,7 +14,9 @@ export function GardenPhoto ({ photo, hero = false, alt = '' }) {
     <Box className='garden-photo' data-hero={hero || undefined}>
       {showPhoto
         ? <Image src={photo} alt={alt} loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
-        : <span className='garden-leaf' role={hero ? 'img' : undefined} aria-label={hero ? (photo ? 'Garden photo unavailable' : 'No garden photo recorded yet') : undefined} aria-hidden={!hero || undefined} />}
+        : hero
+          ? <Leaf size={30} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No garden photo recorded yet'} />
+          : <Leaf size={20} aria-hidden='true' />}
     </Box>
   );
 }

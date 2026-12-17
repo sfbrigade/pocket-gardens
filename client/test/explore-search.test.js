@@ -61,7 +61,7 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(image.getAttribute('loading'), 'lazy');
     await interact(() => image.dispatchEvent(new dom.window.Event('error')));
     assert.equal(card.querySelector('img'), null);
-    assert.ok(card.querySelector('.garden-leaf'));
+    assert.ok(card.querySelector('.garden-photo svg[aria-hidden="true"]'));
   });
 
   await t.test('shares global results and paging between views and restores result focus', async (t) => {

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, SegmentedControl, Text, TextInput } from '@mantine/core';
-import { ChevronRight, Search } from 'lucide-react';
+import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
@@ -60,7 +60,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
 export function ExploreCreateLink (props) {
   return (
     <Link {...props} className='explore-create' aria-label='Start a Pocket Garden'>
-      <span className='explore-create-icon' aria-hidden='true'>+</span>
+      <span className='explore-create-icon'><Plus size={20} aria-hidden='true' /></span>
       <span><strong>Start a Pocket Garden</strong><small>Put a spot on the map and tell us what you know.</small></span>
       <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
     </Link>

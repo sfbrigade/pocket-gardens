@@ -144,7 +144,6 @@
   color: var(--garden-stage-potential-color);
   background: var(--garden-stage-potential-bg);
   border-radius: var(--mantine-radius-sm);
-  font-size: 1.25rem;
 }
 
 .garden-chevron {
@@ -261,28 +260,7 @@
   border-radius: 0;
 }
 
-.garden-leaf {
-  position: relative;
-  width: 19px;
-  height: 12px;
-  border: 1.7px solid currentColor;
-  border-radius: 90% 12% 90% 12%;
-  transform: rotate(-24deg);
-}
-
-.garden-leaf::after {
-  content: '';
-  position: absolute;
-  width: 70%;
-  height: 1.5px;
-  left: 1px;
-  top: 55%;
-  background: currentColor;
-  transform: rotate(-12deg);
-}
-
-.garden-photo[data-hero] .garden-leaf {
-  transform: rotate(-24deg) scale(1.45);
+.garden-photo[data-hero] > svg {
   opacity: .7;
 }
 

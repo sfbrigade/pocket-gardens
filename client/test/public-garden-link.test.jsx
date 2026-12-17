@@ -1,6 +1,6 @@
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
@@ -107,6 +107,7 @@ it('opens a signed-out garden deep link in the full-height details panel', async
   const garden = within(await screen.findByRole('complementary', { name: 'Garden details' }));
 
   expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(garden.getByRole('img', { name: 'No garden photo recorded yet' })).toBeTruthy();
   expect(garden.getByText(plot['Street Address'])).toBeTruthy();
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
@@ -127,6 +128,13 @@ it('opens a signed-out garden deep link in the full-height details panel', async
   expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
   expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
   expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();
+});
+
+it('distinguishes a failed garden photo from a missing one', async () => {
+  Api.plots.get.mockResolvedValue({ data: { ...plot, Photos: ['/broken.jpg'] } });
+  openGarden();
+  fireEvent.error(await screen.findByRole('img', { name: 'Reference photo of Oak Street Garden' }));
+  expect(screen.getByRole('img', { name: 'Garden photo unavailable' })).toBeTruthy();
 });
 
 it.each([
