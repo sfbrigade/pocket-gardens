@@ -76,6 +76,7 @@ export async function setupPlotTests (t) {
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
   const { default: Api } = await vite.ssrLoadModule('/src/Api.js');
   const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
+  const { clearAccountQueries } = await vite.ssrLoadModule('/src/auth-session.js');
   t.mock.method(Api.plots, 'getForEdit', async (...args) => {
     const { data } = await Api.plots.get(...args);
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
@@ -185,5 +186,5 @@ export async function setupPlotTests (t) {
     };
   }
 
-  return { dom, Api, mount, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
+  return { dom, Api, mount, clearAccountQueries, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
 }
