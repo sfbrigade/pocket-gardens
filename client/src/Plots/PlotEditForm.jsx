@@ -11,7 +11,7 @@ import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import { authPath } from '../LoginDestination';
 import { gardenReturnOptions } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from '../plots';
 import { permissions } from './plot-form';
 
 const editorSections = [
@@ -96,13 +96,8 @@ export default function PlotEditForm () {
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
-    // Keep administrator-only data separate from public detail and map caches.
-    queryKey: ['plot-editor', canEdit ? user.id : undefined, plotId, isStaff],
-    queryFn: ({ signal }) => Api.plots.getForEdit(plotId, signal).then(({ data }) => data),
+    ...plotEditorOptions(plotId, canEdit ? user.id : undefined, isStaff),
     enabled: mounted && canEdit,
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
   });
 
   if (!mounted || isPending || (canEdit && garden.isPending && !garden.isPaused)) {

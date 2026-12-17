@@ -6,7 +6,8 @@ import Api from './Api';
 import { authClient } from './auth-client';
 import { AuthContext } from './AuthContext';
 import { useStaticContext } from './StaticContext';
-import { clearAccountQueries, profileKey } from './auth-session';
+import { profileQueryOptions } from './Users/user-queries';
+import { clearAccountQueries } from './auth-session';
 
 function AuthContextProvider ({ children }) {
   const { user: initialUser, session: initialSession } = useStaticContext().authContext ?? {};
@@ -36,21 +37,9 @@ function AuthContextProvider ({ children }) {
   }, [session.isPending, identity, changingIdentity, queryClient]);
 
   const profile = useQuery({
-    queryKey: profileKey(identity),
+    ...profileQueryOptions(identity, session.refetch),
     enabled: !!identity && !changingIdentity,
     initialData: !sessionObserved && identity === initialUser?.id ? initialUser : undefined,
-    queryFn: async ({ signal }) => {
-      const response = await Api.users.me(signal);
-      signal.throwIfAborted();
-      // Ask the SDK to recheck a missing or mismatched session; application
-      // profile data never establishes an authentication identity itself.
-      if (response.status === 204 || (response.status === 200 && response.data?.id !== identity)) {
-        await session.refetch();
-        signal.throwIfAborted();
-      }
-      if (response.status !== 200 || response.data?.id !== identity) throw new Error('Unable to load your account. Please try again.');
-      return response.data;
-    },
   });
 
   const { mutate, reset, error: logoutError, context: logoutSessionId, isPending: logoutPending } = useMutation({

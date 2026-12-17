@@ -32,7 +32,7 @@ test('forms initialize from their owner instead of copying defaults with effects
   await t.test('cached account data and its photo are present in the initial render', () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], { data: user });
+    client.setQueryData(['users', user.id], user);
     const html = render(h(UserForm), client);
     assert.match(html, /value="Avery"/);
     assert.match(html, /value="Gardener"/);
@@ -51,7 +51,7 @@ test('forms initialize from their owner instead of copying defaults with effects
   await t.test('a failed background refresh keeps the loaded account editor', async () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], { data: user });
+    client.setQueryData(['users', user.id], user);
     await assert.rejects(client.fetchQuery({
       queryKey: ['users', user.id], queryFn: async () => { throw new Error('Offline'); }, retry: false,
     }));

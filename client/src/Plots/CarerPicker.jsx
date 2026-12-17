@@ -2,21 +2,18 @@ import { useState } from 'react';
 import { Button, Combobox, Group, Loader, Stack, Text, TextInput, useCombobox } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Api from '../Api';
+import { carerDirectoryOptions } from './directory-queries';
 
 export default function CarerPicker ({ value, onChange, error, disabled, canAssign }) {
   const [search, setSearch] = useState('');
   const [debounced] = useDebouncedValue(search.trim(), 300);
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
   const query = useInfiniteQuery({
-    queryKey: ['carer-directory', debounced],
-    queryFn: ({ signal, pageParam }) => Api.plots.carers({ search: debounced, offset: pageParam, pageSize: 10 }, signal),
-    initialPageParam: 0,
-    getNextPageParam: (response) => response.headers['x-next-offset'] ?? undefined,
+    ...carerDirectoryOptions(debounced),
     enabled: !!debounced && !disabled && canAssign,
   });
   const currentSearch = debounced === search.trim();
-  const matches = currentSearch ? query.data?.pages.flatMap(({ data }) => data).filter(({ id }) => !value.some(({ userId }) => userId === id)) ?? [] : [];
+  const matches = currentSearch ? query.data?.pages.flatMap(page => page.items).filter(({ id }) => !value.some(({ userId }) => userId === id)) ?? [] : [];
   return (
     <Stack gap='xs'>
       <Combobox

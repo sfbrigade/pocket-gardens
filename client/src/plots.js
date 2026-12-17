@@ -1,4 +1,4 @@
-import { keepPreviousData } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import Api from './Api.js';
 import { isActiveAdmin } from './auth-session.js';
 
@@ -52,11 +52,36 @@ export function canAdministerPlots (user) {
   return isActiveAdmin(user);
 }
 
+export function plotCapabilitiesOptions () {
+  return queryOptions({
+    queryKey: ['plots', 'capabilities'],
+    queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data),
+  });
+}
+
+export function plotEditorOptions (id, accountId, isStaff) {
+  return queryOptions({
+    queryKey: ['plot-editor', accountId, id, isStaff],
+    queryFn: ({ signal }) => Api.plots.getForEdit(id, signal).then(({ data }) => data),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function plotEditAccessOptions (id, accountId) {
+  return queryOptions({
+    queryKey: ['plot-edit-access', id, accountId],
+    queryFn: ({ signal }) => Api.plots.editAccess(id, signal).then(({ data }) => data),
+    retry: false,
+  });
+}
+
 export function plotQueryOptions (id) {
-  return {
+  return queryOptions({
     queryKey: ['plot', id],
     queryFn: ({ signal }) => Api.plots.get(id, signal).then(({ data }) => data),
-  };
+  });
 }
 
 export function isUnavailableGarden (error) {
@@ -118,7 +143,7 @@ export function bufferedBounds (visible, padding = 0.25) {
 }
 
 export function plotsQueryOptions (bounds) {
-  return {
+  return queryOptions({
     queryKey: ['plots', bounds],
     enabled: bounds !== null,
     // Reopening a picker can reuse recent results; saves still invalidate them.
@@ -135,11 +160,11 @@ export function plotsQueryOptions (bounds) {
       } while (offset);
       return plots.filter(hasCoordinates);
     },
-  };
+  });
 }
 
 export function exploreQueryOptions ({ query, area, page }) {
-  return {
+  return queryOptions({
     queryKey: [...explorePlotsKey, query, page, ...(area ? [area] : [])],
     staleTime: 30_000,
     retry: false,
@@ -153,5 +178,5 @@ export function exploreQueryOptions ({ query, area, page }) {
       }, signal);
       return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
     },
-  };
+  });
 }

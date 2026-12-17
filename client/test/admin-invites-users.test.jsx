@@ -217,3 +217,18 @@ it.each([
   expect(Api.users.update).toHaveBeenCalledWith(account.id, expect.objectContaining({ firstName: updated.firstName }));
   expect(queryClient.getQueryData(profileKey(admin.id))).toEqual(editingSelf ? updated : admin);
 });
+
+it('caches plain users and keeps a confirmed role when the background refresh fails', async () => {
+  const get = vi.spyOn(Api.users, 'get').mockResolvedValueOnce({ data: member }).mockRejectedValue(new Error('Offline'));
+  vi.spyOn(Api.users, 'setRole').mockResolvedValue({ data: { user: { role: 'user,admin' } } });
+  const { user, queryClient } = renderAdmin('/admin/users/' + member.id);
+  const checkbox = await screen.findByRole('checkbox', { name: 'Is an Administrator?' });
+  expect(get).toHaveBeenCalledWith(member.id, expect.any(AbortSignal));
+  expect(queryClient.getQueryData(['users', member.id])).toEqual(member);
+  await user.click(checkbox);
+  await user.click(screen.getByRole('button', { name: 'Save administrator access' }));
+  await screen.findByText('Administrator access has been updated.');
+  await waitFor(() => expect(queryClient.getQueryState(['users', member.id]).status).toBe('error'));
+  expect(queryClient.getQueryData(['users', member.id])).toEqual({ ...member, isAdmin: true });
+  expect(checkbox.checked).toBe(true);
+});

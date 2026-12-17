@@ -1,5 +1,5 @@
 import { formErrors } from '../api-error.js';
-import { useState } from 'react';
+import { userQueryOptions } from './user-queries';
 import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
@@ -21,14 +21,13 @@ function UserForm () {
   const pageTitle = editingSelf ? 'My Account' : 'Edit Profile';
   useHead({ title: pageTitle });
   const query = useQuery({
-    queryKey: ['users', userId],
-    queryFn: () => Api.users.get(userId),
+    ...userQueryOptions(userId),
     enabled: !!userId,
   });
 
   if (query.isPending) return <Container><Loader aria-label='Loading account' /></Container>;
   if (query.isError && !query.data) return <Container><Alert color='red' title='Unable to load account'><Button variant='subtle' onClick={() => query.refetch()}>Try again</Button></Alert></Container>;
-  return <UserEditor key={userId} userId={userId} user={query.data.data} editingSelf={editingSelf} pageTitle={pageTitle} />;
+  return <UserEditor key={userId} userId={userId} user={query.data} editingSelf={editingSelf} pageTitle={pageTitle} />;
 }
 
 function UserEditor ({ userId, user, editingSelf, pageTitle }) {
@@ -47,33 +46,30 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
 
   const onSubmitMutation = useMutation({
     mutationFn: (values) => Api.users.update(userId, values),
-    onMutate: () => setSuccess(false),
-    onSuccess: (response) => {
+    onSuccess: ({ data }) => {
       // This callback can finish after logout or after the editor unmounts.
       const currentUser = queryClient.getQueryData(profileKey(authContext.user.id));
       if (currentUser?.id !== authContext.user.id) return;
-      queryClient.setQueryData(['users', userId], response);
+      queryClient.setQueryData(userQueryOptions(userId).queryKey, data);
       if (editingSelf) {
-        queryClient.setQueryData(profileKey(userId), response.data);
+        queryClient.setQueryData(profileKey(userId), data);
       }
-      form.setValues({ firstName: response.data.firstName, lastName: response.data.lastName, picture: response.data.picture });
+      form.setValues({ firstName: data.firstName, lastName: data.lastName, picture: data.picture });
       queryClient.invalidateQueries({ queryKey: ['users'] });
-      setSuccess(true);
     },
     onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
-  const [success, setSuccess] = useState(false);
 
   return (
     <Container>
       <Title mb='md'>{pageTitle}</Title>
-      <form onSubmit={form.onSubmit(onSubmitMutation.mutate)}>
+      <form onSubmit={form.onSubmit(values => onSubmitMutation.mutate(values))}>
         <Fieldset disabled={onSubmitMutation.isPending} legend='Profile'>
           <Stack w={{ base: '100%', xs: 320 }}>
             {location.state?.flash && <Alert>{location.state?.flash}</Alert>}
             {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
-            {success && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
+            {onSubmitMutation.isSuccess && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
             <PhotoInput
               {...form.getInputProps('picture')}
               key={form.key('picture')}

@@ -12,15 +12,7 @@ import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } 
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { useMaintenanceCapabilities } from './maintenance-queries';
-
-function maintenanceRecordQuery (recordId) {
-  return {
-    queryKey: ['maintenance-record', recordId],
-    queryFn: ({ signal }) => Api.maintenance.get(recordId, signal).then(({ data }) => data),
-    retry: false,
-  };
-}
+import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
 
 function ChoiceCard ({ value, disabled }) {
   return (
@@ -40,7 +32,7 @@ export default function MaintenanceForm () {
   const { account, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
-    ...maintenanceRecordQuery(recordId),
+    ...maintenanceRecordOptions(recordId),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
@@ -158,8 +150,8 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     onSuccess: ({ data }, { submissionId }) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
-      client.setQueryData(['maintenance-record', data.id], data);
-      client.invalidateQueries({ queryKey: ['maintenance', plotId], exact: true });
+      client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
+      client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });

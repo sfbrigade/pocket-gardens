@@ -200,7 +200,7 @@ describe('login choices', () => {
     Api.users.me.mockReturnValueOnce(new Promise(resolve => { finishProfile = resolve; }));
     const user = open('/auth/magic-link?token=test-token');
     await waitFor(() => expect(Api.users.me).toHaveBeenCalled());
-    user.queryClient.setQueryData(['users', previous.id], { data: previous });
+    user.queryClient.setQueryData(['users', previous.id], previous);
     user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
     user.queryClient.setQueryData(['plot-editor', previous.id, 'garden', true], { staffPermissionNotes: 'Staff only' });
     const publicGarden = { id: 'garden', stage: 'potential' };
@@ -488,7 +488,7 @@ describe('session refresh across tabs', () => {
       Api.users.me.mockResolvedValue({ status: 200, data: previous });
       const user = open('/');
       await screen.findByRole('link', { name: 'Previous!' });
-      user.queryClient.setQueryData(['users', previous.id], { data: previous });
+      user.queryClient.setQueryData(['users', previous.id], previous);
       user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
       const privatePerson = { email: 'private@example.com' };
       user.queryClient.setQueryData(['people', 'private-person'], privatePerson);
@@ -501,7 +501,7 @@ describe('session refresh across tabs', () => {
       await act(async () => { setSession(nextUser); await user.queryClient.invalidateQueries({ queryKey: ['users', 'me', nextUser?.id] }); });
       await screen.findByRole('link', { name: nextUser ? `${nextUser.firstName}!` : 'Log in', exact: true });
       expect(user.queryClient.getQueryData(['users', 'me', nextUser?.id]) ?? null).toEqual(nextUser);
-      expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : { data: previous });
+      expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : previous);
       expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
       expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
       await act(async () => { complete(privatePerson); await pending; });
@@ -652,7 +652,7 @@ describe('leaving a session', () => {
     });
     const user = open('/account');
     await screen.findByRole('button', { name: 'Log out' });
-    user.queryClient.setQueryData(['users', profile.id], { data: profile });
+    user.queryClient.setQueryData(['users', profile.id], profile);
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByText('Home destination');
     await waitFor(() => {

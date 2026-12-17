@@ -11,7 +11,7 @@ import { v4 as uuid } from 'uuid';
 
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
-import { canAdministerPlots, publicPlotPath } from '../plots';
+import { canAdministerPlots, plotCapabilitiesOptions, publicPlotPath } from '../plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from '../explore';
 import uploadPhoto from '../upload-photo';
 import { isMapPosition } from '../map-location';
@@ -53,7 +53,7 @@ export default function PlotForm () {
   useEffect(() => () => uploadController.current?.abort(), []);
   const [photoReset, setPhotoReset] = useState(0);
   const [mapOpened, { open: openMap, close: closeMap }] = useDisclosure();
-  const capability = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
+  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const form = useForm({
     name: 'plot-submission',
     mode: 'controlled',
