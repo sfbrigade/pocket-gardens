@@ -1,8 +1,9 @@
+import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 import { hasCoordinates, plotsQueryOptions } from '../src/plots.js';
-import { QueryClient, QueryObserver } from '@tanstack/react-query';
+import { QueryObserver } from '@tanstack/react-query';
 
 const requests = [];
 let respond;
@@ -50,7 +51,7 @@ test('viewport plot queries', async (t) => {
   });
 
   await t.test('reuses recent bounds on remount but refreshes invalidated or expired results', async (t) => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = createQueryClient({ queries: { retry: false } });
     const options = plotsQueryOptions(bounds);
     respond = async () => ({ data: [garden] });
     await client.fetchQuery(options);
@@ -79,7 +80,7 @@ test('viewport plot queries', async (t) => {
   });
 
   await t.test('keeps markers mounted during a bounds refresh, then replaces them with current results', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const client = createQueryClient({ queries: { retry: false, gcTime: 0 } });
     const observer = new QueryObserver(client, plotsQueryOptions(bounds));
     respond = async () => ({ data: [garden] });
     const unsubscribe = observer.subscribe(() => {});
@@ -110,7 +111,7 @@ test('viewport plot queries', async (t) => {
   });
 
   await t.test('waits for bounds, cancels obsolete requests and keeps late results out of the new viewport', async () => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const client = createQueryClient({ queries: { retry: false, gcTime: 0 } });
     const observer = new QueryObserver(client, plotsQueryOptions(null));
     const unsubscribe = observer.subscribe(() => {});
     t.after(() => { unsubscribe(); client.clear(); });

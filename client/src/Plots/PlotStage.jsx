@@ -18,7 +18,6 @@ export default function PlotStage ({ plot, accountId }) {
   const modalId = useId();
   const mutation = useMutation({
     mutationKey,
-    networkMode: 'always',
     // An uncertain write still needs checking when the administrator returns.
     gcTime: Infinity,
     mutationFn: () => Api.plots.update(plot.id, { stage: 'preparing', expectedStage: 'potential' }),

@@ -1,3 +1,4 @@
+import { createQueryClient } from '../src/query-client.js';
 import { ApiError } from '../src/api-error.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
@@ -5,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { ModalsProvider } from '@mantine/modals';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
@@ -18,7 +19,7 @@ const admin = { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', email: 'ada@
 const member = { id: 'member-2', firstName: 'Ben', lastName: 'Gardener', email: 'ben@example.test', isAdmin: false, emailVerified: true };
 
 function renderAdmin (initialEntry) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false } });
   queryClient.setQueryData(profileKey(admin.id), admin);
   const user = userEvent.setup();
   let location;

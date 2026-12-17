@@ -92,8 +92,6 @@ export default function PlotForm () {
   }, [mounted, capability.data?.canCreatePlot, location.key]);
 
   const mutation = useMutation({
-    // A queued write could use another account's cookie after reconnecting.
-    networkMode: 'always',
     mutationFn: async ({ draft, attempt, file, staffPermissionNotes, checkSavedGarden }) => {
       if (checkSavedGarden) return Api.plots.getSubmission(draft.submissionId);
       let payload = attempt.payload;

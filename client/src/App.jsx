@@ -1,3 +1,4 @@
+import { createQueryClient } from './query-client.js';
 import { useState } from 'react';
 import '@mantine/core/styles.css';
 import '@fontsource-variable/public-sans';
@@ -6,7 +7,7 @@ import '@fontsource/ibm-plex-mono/latin-400.css';
 import { AppShell, MantineProvider } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { ModalsProvider } from '@mantine/modals';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import './App.css';
@@ -20,7 +21,7 @@ import Header from './Header';
 import NavigationLinks from './NavigationLinks';
 
 function App () {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(createQueryClient);
   const [opened, { close, toggle }] = useDisclosure();
   const staticContext = useStaticContext();
   const siteTitle = staticContext?.env?.VITE_SITE_TITLE || 'Pocket Gardens';

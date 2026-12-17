@@ -58,7 +58,8 @@ export async function setupPlotTests (t) {
   const { within } = await import('@testing-library/react');
   const { DEFAULT_THEME, MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createQueryClient } = await import('../../src/query-client.js');
+  const { QueryClientProvider } = await import('@tanstack/react-query');
   const { MemoryRouter, Route, Routes, useLocation, useNavigate } = await import('react-router');
   const { createHead, UnheadProvider } = await import('@unhead/react/server');
   const vite = await createServer({
@@ -98,7 +99,7 @@ export async function setupPlotTests (t) {
   }
 
   async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
+    const client = createQueryClient({ queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } });
     client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');

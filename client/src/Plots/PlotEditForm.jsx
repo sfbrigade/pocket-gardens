@@ -211,7 +211,6 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   });
   const mutation = useMutation({
     mutationKey,
-    networkMode: 'always',
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
     onSuccess: async ({ data }, { changes, snapshot }) => {
       try {

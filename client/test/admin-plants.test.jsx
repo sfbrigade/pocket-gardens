@@ -1,3 +1,4 @@
+import { createQueryClient } from '../src/query-client.js';
 import { ApiError } from '../src/api-error.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
@@ -5,7 +6,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, StaticRouter, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
@@ -23,7 +24,7 @@ const BETA_PLOT_ID = '22222222-2222-4222-8222-222222222222';
 const OAK_PLOT_ID = '33333333-3333-4333-8333-333333333333';
 
 function renderPlants (initialEntry = '/admin/plants') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false } });
   const user = userEvent.setup();
   let location;
   let navigate;
@@ -196,7 +197,7 @@ it('keeps current browse page when clearing an unsubmitted draft', async () => {
 });
 
 it('server-renders creation while detail and edit wait for the requested plant', () => {
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   const renderRoute = location => renderToString(
     <UnheadProvider head={createHead()}>
       <StaticRouter location={location}>

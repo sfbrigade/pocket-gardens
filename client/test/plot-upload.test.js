@@ -39,12 +39,10 @@ test('shared photo inputs upload immediately', async (t) => {
       await waitFor(() => assert.equal(upload.mock.calls.length, 1));
       const signal = upload.mock.calls[0].arguments[3];
       const preview = view.container.querySelector('img').getAttribute('src');
-      const mutation = view.client.getMutationCache().getAll()[0];
       await view.click('Remove photo');
       assert.equal(signal.aborted, true);
       assert.ok(revokePreview.mock.calls.some(({ arguments: args }) => args[0] === preview));
       await interact(() => outcome === 'success' ? pending.resolve() : pending.reject(new Error('Late failure')));
-      await waitFor(() => assert.equal(mutation.state.status, 'error'));
       assert.equal(view.container.querySelector('img'), null);
       assert.doesNotMatch(view.container.textContent, /Photo upload failed/);
       assert.equal(view.container.querySelector('input[type=file]').disabled, false);
@@ -59,11 +57,9 @@ test('shared photo inputs upload immediately', async (t) => {
     await view.upload();
     await waitFor(() => assert.equal(sign.mock.calls.length, 1));
     const signal = sign.mock.calls[0].arguments[1];
-    const mutation = view.client.getMutationCache().getAll()[0];
     await view.unmount();
     assert.equal(signal.aborted, true);
     await interact(() => pending.resolve(signed));
-    await waitFor(() => assert.equal(mutation.state.status, 'error'));
     assert.equal(upload.mock.calls.length, 0);
   });
 

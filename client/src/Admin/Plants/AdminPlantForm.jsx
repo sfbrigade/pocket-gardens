@@ -49,7 +49,6 @@ export default function AdminPlantForm ({ plant }) {
     validate: { plantName: value => value.trim() ? null : 'Enter a plant name.' },
   });
   const save = useMutation({
-    networkMode: 'always',
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
     onSuccess: async ({ data }) => {
