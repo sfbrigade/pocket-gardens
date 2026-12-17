@@ -1,4 +1,3 @@
-import { createQueryClient } from './query-client.js';
 import { useState } from 'react';
 import '@mantine/core/styles.css';
 import '@fontsource-variable/public-sans';
@@ -12,6 +11,8 @@ import { useHead } from '@unhead/react';
 
 import './App.css';
 import './GardenForms.css';
+
+import { createQueryClient } from './query-client';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';

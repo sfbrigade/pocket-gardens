@@ -1,10 +1,10 @@
-import { formErrors } from '../../api-error.js';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { formErrors } from '../../api-error';
 import { accountSignal } from '../../auth-session';
 import Api from 'src/Api';
 import { personQueryOptions } from '../People/people-queries';

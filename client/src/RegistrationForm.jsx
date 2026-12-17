@@ -1,6 +1,7 @@
-import { formErrors } from './api-error.js';
 import { Alert, Button, Fieldset, Radio, Stack, TextInput } from '@mantine/core';
 import { isEmail, hasLength, useForm } from '@mantine/form';
+
+import { formErrors } from './api-error';
 
 function RegistrationForm ({ onSubmitMutation, initialEmail = '' }) {
   const form = useForm({

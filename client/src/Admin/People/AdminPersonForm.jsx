@@ -1,10 +1,10 @@
-import { formErrors } from '../../api-error.js';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert, Button, Checkbox, Container, Fieldset, Group, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { formErrors } from '../../api-error';
 import { accountSignal } from '../../auth-session';
 import Api from 'src/Api';
 import InviteAccessField from '../Invites/InviteAccessField';

@@ -1,4 +1,3 @@
-import { formErrors } from '../api-error.js';
 import { useLocation, useSearchParams } from 'react-router';
 import { Alert, Box, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
@@ -6,6 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from '../Api';
+import { formErrors } from '../api-error';
 import { authPath, loginDestination } from '../LoginDestination';
 import LoginLink from '../LoginLink';
 

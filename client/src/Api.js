@@ -40,12 +40,12 @@ const authMessages = {
 async function authResult (request) {
   try {
     const result = await request;
-    if (result.error) throw result.error;
+    if (result?.error) throw result.error;
     return result;
   } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    const { code, status } = error;
-    const message = authMessages[code] || (status === 429 ? 'Too many attempts. Please try again in a few minutes.' : error.message);
+    if (error?.name === 'AbortError') throw error;
+    const { code, status } = error ?? {};
+    const message = authMessages[code] || (status === 429 ? 'Too many attempts. Please try again in a few minutes.' : error?.message);
     throw new ApiError(message, { code, status, cause: error });
   }
 }

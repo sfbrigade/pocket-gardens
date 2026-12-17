@@ -1,7 +1,7 @@
-import { errorMessage } from '../api-error.js';
 import { useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { errorMessage } from '../api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
 import { accountSignal } from '../auth-session';
 import Api from '../Api';

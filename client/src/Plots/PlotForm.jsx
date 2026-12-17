@@ -1,4 +1,3 @@
-import { errorMessage } from '../api-error.js';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title, useMantineTheme } from '@mantine/core';
@@ -9,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
+import { errorMessage } from '../api-error';
 import { isPublicPlotList, plotKey } from '../plot-keys';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
