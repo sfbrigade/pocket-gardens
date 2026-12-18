@@ -6,7 +6,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import { setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
 import App from '../src/App';
-import { getAppRoutes } from '../src/AppRoutes';
+import { appRoutes } from '../src/AppRoutes';
 
 vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 vi.mock('../src/Api', () => ({
@@ -25,18 +25,20 @@ function Location () {
   return <output>{action} {createPath(location)}</output>;
 }
 
-it('only registers public signup when enabled', () => {
-  expect(matchRoutes(getAppRoutes({ VITE_FEATURE_REGISTRATION: 'false' }), '/register')).toBeNull();
-  expect(matchRoutes(getAppRoutes({ VITE_FEATURE_REGISTRATION: 'true' }), '/register')).toBeTruthy();
+it('registers public signup unconditionally and omits removed password and invite routes', () => {
+  expect(matchRoutes(appRoutes, '/register')).toBeTruthy();
+  expect(matchRoutes(appRoutes, '/invites/some-id')).toBeNull();
+  expect(matchRoutes(appRoutes, '/passwords/forgot')).toBeNull();
+  expect(matchRoutes(appRoutes, '/auth/verify-email')).toBeNull();
 });
 
 it.each([
-  ['/account/profile?tab=profile#password', null, '/login', 'Log in'],
+  ['/account/profile?tab=profile#info', null, '/login', 'Log in'],
   ['/admin/', null, '/login', 'Log in'],
   ['/admin/users?page=2#selected', null, '/login', 'Log in'],
   ['/admin', member, '/', 'Home'],
+  ['/register', member, '/', 'Home'],
   ['/admin/', admin, '/admin/users', 'Manage Users'],
-  ['/passwords/', member, '/passwords/forgot', 'Set or reset your password'],
 ])('replaces %s with the expected destination', async (path, user, target, heading) => {
   setSession(user);
   render(
@@ -52,7 +54,7 @@ it.each([
   await screen.findByText(`REPLACE ${target}`);
   await screen.findByRole('heading', { name: heading });
   if (target === '/login') {
-    const recovery = screen.getByRole('link', { name: 'Forgot your password?' });
-    expect(new URL(recovery.href).searchParams.get('from')).toBe(path);
+    const registration = screen.getByRole('link', { name: 'Need an account?' });
+    expect(new URL(registration.href).searchParams.get('from')).toBe(path);
   }
 });

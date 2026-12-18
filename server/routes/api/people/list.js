@@ -28,13 +28,6 @@ export default async function (fastify, opts) {
         page,
         perPage,
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
-        include: {
-          invites: {
-            where: { acceptedAt: null, revokedAt: null },
-            select: { id: true },
-            take: 1,
-          },
-        },
       };
 
       const trimmedSearch = search?.trim();
@@ -61,7 +54,6 @@ export default async function (fastify, opts) {
           email: data.email,
           phone: data.phone,
           hasAccount: Boolean(data.userId),
-          hasPendingInvite: !data.userId && data.invites.length > 0,
         })));
     }
   );

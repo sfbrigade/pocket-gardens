@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Alert, Button, Checkbox, Container, Fieldset, Group, Stack, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Container, Fieldset, Group, Stack, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -7,7 +7,6 @@ import { useHead } from '@unhead/react';
 import { formErrors } from 'src/api-error';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
-import InviteAccessField from 'src/Admin/Invites/InviteAccessField';
 
 function AdminPersonForm () {
   useHead({ title: 'Add Person' });
@@ -23,9 +22,6 @@ function AdminPersonForm () {
       phone: '',
       homeZipCode: '',
       participationAreas: '',
-      inviteNow: false,
-      intendedRole: 'user',
-      message: '',
     },
     validate: {
       firstName: value => value.trim() ? null : 'Enter a first name.',
@@ -36,50 +32,17 @@ function AdminPersonForm () {
 
   const savePerson = useMutation({
     onMutate: () => accountSignal(queryClient),
-    mutationFn: async ({ inviteNow, intendedRole, message, ...details }) => {
-      const account = accountSignal(queryClient);
-      const { data: person } = await Api.people.create(details);
-      if (account.aborted || !inviteNow) return { person };
-
-      const trimmedMessage = message.trim();
-      const inviteDraft = {
-        intendedRole,
-        ...(trimmedMessage ? { message: trimmedMessage } : {}),
-      };
-      try {
-        await Api.invites.create({
-          ...inviteDraft,
-          personId: person.id,
-          firstName: person.firstName,
-          ...(person.lastName ? { lastName: person.lastName } : {}),
-          email: person.email,
-        });
-        return { person, inviteSent: true };
-      } catch (error) {
-        return { person, inviteDraft, inviteError: error.message };
-      }
-    },
-    onSuccess: ({ person, ...inviteState }, _variables, account) => {
+    mutationFn: details => Api.people.create(details),
+    onSuccess: ({ data: person }, _variables, account) => {
       if (account.aborted) return;
       queryClient.invalidateQueries({ queryKey: ['people'] });
-      if (inviteState.inviteSent || inviteState.inviteError) {
-        queryClient.invalidateQueries({ queryKey: ['invites'] });
-      }
       navigate(`/admin/people/${person.id}`, {
         replace: true,
-        state: { peopleListQueryString, personSaved: true, ...inviteState },
+        state: { peopleListQueryString, personSaved: true },
       });
     },
     onError: error => form.setErrors(formErrors(error)),
   });
-
-  function updateEmail (event) {
-    const email = event.currentTarget.value;
-    form.setFieldValue('email', email);
-    if (!email.trim() && form.values.inviteNow) form.setFieldValue('inviteNow', false);
-  }
-
-  const canInvite = Boolean(form.values.email.trim());
 
   return (
     <Container>
@@ -96,7 +59,6 @@ function AdminPersonForm () {
               type='email'
               autoComplete='email'
               {...form.getInputProps('email')}
-              onChange={updateEmail}
             />
             <TextInput label='Phone' type='tel' autoComplete='tel' maxLength={30} {...form.getInputProps('phone')} />
             <TextInput label='ZIP code' inputMode='numeric' maxLength={5} {...form.getInputProps('homeZipCode')} />
@@ -106,18 +68,6 @@ function AdminPersonForm () {
               maxLength={255}
               {...form.getInputProps('participationAreas')}
             />
-            <Checkbox
-              label='Send account invitation now'
-              description={!canInvite ? 'Add an email to invite now, or save the Person and invite them later.' : undefined}
-              disabled={!canInvite}
-              {...form.getInputProps('inviteNow', { type: 'checkbox' })}
-            />
-            {form.values.inviteNow && (
-              <>
-                <InviteAccessField {...form.getInputProps('intendedRole')} />
-                <Textarea label='Invitation message' {...form.getInputProps('message')} />
-              </>
-            )}
             <Group>
               <Button type='submit' loading={savePerson.isPending}>Save Person</Button>
               <Button component={Link} to={{ pathname: '/admin/people', search: peopleListQueryString }} variant='default'>Cancel</Button>

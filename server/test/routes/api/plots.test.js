@@ -205,7 +205,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('POST / creates a plot', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({
       method: 'POST',
       url: '/api/plots',
@@ -229,7 +229,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('PATCH /:id updates a plot', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({
       method: 'PATCH',
       url: '/api/plots/recPlotBeta',
@@ -252,7 +252,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('PATCH /:id does not clear lat/lng on bad Map Coordinates', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const before = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
     const response = await app.inject({
       method: 'PATCH',
@@ -275,7 +275,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('POST / attaches uploaded photos', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const filename = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
@@ -303,7 +303,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('PATCH /:id attaches uploaded photos', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const filename = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg';
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
@@ -330,7 +330,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('POST / stores the full scalar form and survives a detail read and viewport query', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const payload = {
       ...validPlot,
       stage: 'active',
@@ -369,7 +369,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('POST / accepts legacy coordinates, defaults stage and generates a name with the public ID', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({
       method: 'POST',
       url: '/api/plots',
@@ -386,7 +386,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('POST / reports invalid inputs without inserting any plots', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const before = await prisma.plot.count();
     for (const payload of [
       {},
@@ -426,7 +426,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('PATCH / preserves omitted values and validates stage and planting dates', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const patch = (payload) => app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', headers, payload });
     for (const stage of ['potential', 'preparing', 'active', 'paused', 'archived']) {
       assert.equal((await patch({ stage })).json().stage, stage);
@@ -449,7 +449,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('a guarded stage change updates only a plot that is still at the expected stage', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const url = '/api/plots/recPlotBeta';
     const patch = (payload) => app.inject({ method: 'PATCH', url, headers, payload });
     const initial = await patch({ stage: 'potential', permissionStatus: 'needed' });
@@ -471,11 +471,11 @@ test('/api/plots', async (t) => {
     assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: validPlot })).statusCode, StatusCodes.UNAUTHORIZED);
     assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', payload: { stage: 'preparing', expectedStage: 'potential' } })).statusCode, StatusCodes.UNAUTHORIZED);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: false, canAssignCarers: false });
-    const member = await authenticate(app, 'regular.user@test.com', 'test');
+    const member = await authenticate(app, 'regular.user@test.com');
     assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers: member, payload: validPlot })).statusCode, StatusCodes.CREATED);
     assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotAlpha', headers: member, payload: { 'Pocket Garden Name': 'Not my garden' } })).statusCode, StatusCodes.FORBIDDEN);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: member })).json(), { canCreatePlot: true, canAssignCarers: false });
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    const admin = await authenticate(app, 'admin.user@test.com');
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: admin })).json(), { canCreatePlot: true, canAssignCarers: true });
   });
 
@@ -522,9 +522,9 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('plot creators and note authors can edit their submissions, with staff access across plots', async () => {
-    const owner = await authenticate(app, 'regular.user@test.com', 'test');
-    const stranger = await authenticate(app, 'another.user@test.com', 'test');
-    const staff = await authenticate(app, 'admin.user@test.com', 'test');
+    const owner = await authenticate(app, 'regular.user@test.com');
+    const stranger = await authenticate(app, 'another.user@test.com');
+    const staff = await authenticate(app, 'admin.user@test.com');
     const created = await app.inject({ method: 'POST', url: '/api/plots', headers: owner, payload: { ...validPlot, gardenCareNote: 'Owner care note' } });
     assert.equal(created.statusCode, StatusCodes.CREATED, created.body);
     assert.equal(created.json().createdById, undefined);
@@ -559,7 +559,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('editor saves compare only the fields being updated with their original values', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const url = '/api/plots/recPlotAlpha';
     const patch = (payload) => app.inject({ method: 'PATCH', url, headers, payload });
     const opened = (await app.inject({ url: `${url}/edit`, headers })).json();
@@ -577,7 +577,7 @@ test('/api/plots', async (t) => {
   });
 
   await t.test('staff permission notes require administrator access and appear only in the editor response', async () => {
-    const member = await authenticate(app, 'regular.user@test.com', 'test');
+    const member = await authenticate(app, 'regular.user@test.com');
     const before = await prisma.plot.count();
     for (const note of ['Staff note supplied by a user', '']) {
       const response = await app.inject({
@@ -590,7 +590,7 @@ test('/api/plots', async (t) => {
     }
     assert.equal(await prisma.plot.count(), before);
 
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const note = 'Permission evidence for staff';
     const payload = { ...validPlot, submissionId: '87c0ed72-2e5f-45a8-9d33-5982a6ec3666', staffPermissionNotes: note };
     const created = await app.inject({

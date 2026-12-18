@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('../src/auth-client', async () => {
   const { createAuthClient } = await import('better-auth/react');
   const client = createAuthClient({ baseURL: 'http://localhost/api/auth', fetchOptions: { customFetchImpl: mocks.fetch } });
-  const { useSession, signIn, signOut, $store } = client;
-  return { authClient: { useSession, signIn, signOut, $store, hydrateSession: vi.fn(client.hydrateSession) } };
+  const { useSession, signOut, $store } = client;
+  return { authClient: { useSession, signOut, $store, hydrateSession: vi.fn(client.hydrateSession) } };
 });
 vi.mock('../src/Api', async () => {
   const { authClient } = await import('../src/auth-client');
@@ -36,11 +36,6 @@ it('keeps logout final through failed refreshes and permits a new session for th
       unavailable = true;
       return Response.json({ success: true });
     }
-    if (path.endsWith('/sign-in/email')) {
-      unavailable = false;
-      session = { user: profile, session: { id: 'new-session' } };
-      return Response.json(session);
-    }
     if (path.endsWith('/get-session')) {
       if (unavailable) {
         failedRefreshes++;
@@ -53,14 +48,14 @@ it('keeps logout final through failed refreshes and permits a new session for th
   authClient.hydrateSession(ssrSession);
 
   function Controls () {
-    const { user, signOut } = useAuthContext();
+    const { user, signOut, refetchProfile } = useAuthContext();
     return (
       <>
         <output>{user ? user.firstName : 'Signed out'}</output>
         <button onClick={() => signOut.mutate()}>Log out</button>
         <button onClick={() => signOut.reset()}>Dismiss logout result</button>
         <Link to='/account'>Account</Link>
-        <button onClick={() => authClient.signIn.email({ email: 'member@example.com', password: 'test' })}>Sign in again</button>
+        <button onClick={() => refetchProfile()}>Refresh session</button>
       </>
     );
   }
@@ -103,7 +98,9 @@ it('keeps logout final through failed refreshes and permits a new session for th
 
   await user.click(screen.getByRole('link', { name: 'Account' }));
   await screen.findByText('Public login');
-  await user.click(screen.getByRole('button', { name: 'Sign in again' }));
+  unavailable = false;
+  session = { user: profile, session: { id: 'new-session' } };
+  await user.click(screen.getByRole('button', { name: 'Refresh session' }));
   await screen.findByText('Private account');
   expect(screen.getByText('Member')).toBeTruthy();
   expect(authClient.$store.atoms.session.get().data.session.id).toBe('new-session');

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { UploadFilenameSchema } from '#lib/upload-policy.js';
 import { assetUrl } from '#lib/assets.js';
 
-const UserAttributesSchema = z.object({
+export const UserRegisterSchema = z.object({
   firstName: z
     .string()
     .min(2, 'First name must be between 2 and 30 characters long')
@@ -15,11 +15,7 @@ const UserAttributesSchema = z.object({
   email: z.email('Please enter a valid email address.'),
 });
 
-export const UserRegisterSchema = UserAttributesSchema.extend({
-  inviteId: z.uuid().optional(),
-});
-
-export const UserResponseSchema = UserAttributesSchema.extend({
+export const UserResponseSchema = UserRegisterSchema.extend({
   id: z.uuid(),
   image: z.string().nullable(),
   imageUrl: z.string().nullable(),
@@ -31,8 +27,8 @@ export const UserResponseSchema = UserAttributesSchema.extend({
 });
 
 export const UserUpdateSchema = z.strictObject({
-  firstName: UserAttributesSchema.shape.firstName,
-  lastName: UserAttributesSchema.shape.lastName,
+  firstName: UserRegisterSchema.shape.firstName,
+  lastName: UserRegisterSchema.shape.lastName,
   image: UploadFilenameSchema.nullable(),
 }).partial();
 

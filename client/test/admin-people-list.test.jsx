@@ -218,19 +218,19 @@ it('preserves list context in the return link when the person fails to load', as
   expect(view.path).toBe(listPath);
 });
 
-it('renders joined names, single names, and fallback text for unnamed people', async () => {
+it('shows account status alongside joined, single and missing names', async () => {
   vi.spyOn(Api.people, 'index').mockResolvedValue({
     data: [
-      { id: 'p1', firstName: 'Community', lastName: 'Volunteer', email: null, phone: null, hasAccount: false, hasPendingInvite: false },
-      { id: 'p2', firstName: 'Madonna', lastName: null, email: null, phone: null, hasAccount: false, hasPendingInvite: false },
-      { id: 'p3', firstName: '   ', lastName: null, email: 'mystery@example.com', phone: null, hasAccount: false, hasPendingInvite: false },
+      { id: 'p1', firstName: 'Community', lastName: 'Volunteer', email: null, phone: null, hasAccount: true },
+      { id: 'p2', firstName: 'Madonna', lastName: null, email: null, phone: null, hasAccount: false },
+      { id: 'p3', firstName: '   ', lastName: null, email: 'mystery@example.com', phone: null, hasAccount: false },
     ],
   });
 
   renderPeople('/admin/people');
 
-  expect(await screen.findByRole('cell', { name: 'Community Volunteer' })).toBeTruthy();
-  expect(screen.getByRole('cell', { name: 'Madonna' })).toBeTruthy();
+  expect(await screen.findByRole('row', { name: /Community Volunteer.*Linked/ })).toBeTruthy();
+  expect(screen.getByRole('row', { name: /Madonna.*None/ })).toBeTruthy();
   expect(screen.getByRole('cell', { name: 'Unnamed Person' })).toBeTruthy();
 });
 
@@ -270,4 +270,91 @@ it('keeps participation history while paging and drops it when switching people'
   expect(screen.queryByText('Alice visit')).toBeNull();
   await act(async () => other.resolve({ data: [], headers: {} }));
   await screen.findByText('No participation history.');
+});
+
+it('shows linked account details on Person Detail without invite actions', async () => {
+  const seth = {
+    id: '6dfa9e71-ed3b-43f6-960d-6d03428e560c',
+    firstName: 'Seth',
+    lastName: 'Thomas',
+    email: 'seth@example.com',
+    phone: '415-555-0101',
+    homeZipCode: '94110',
+    hasAccount: true,
+    account: {
+      id: 'u-1',
+      email: 'seth@example.com',
+    },
+    assignedPlots: [],
+  };
+
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: seth });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  renderPeople(`/admin/people/${seth.id}`);
+
+  expect(await screen.findByText('Linked account: seth@example.com')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'View Account' }).getAttribute('href')).toBe('/admin/users/u-1');
+});
+
+it('falls back to default labels for an unnamed unlinked person on detail', async () => {
+  const unnamed = {
+    id: '7dfa9e71-ed3b-43f6-960d-6d03428e560c',
+    firstName: null,
+    lastName: null,
+    email: null,
+    phone: null,
+    homeZipCode: null,
+    hasAccount: false,
+    account: null,
+    assignedPlots: [],
+  };
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: unnamed });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  renderPeople(`/admin/people/${unnamed.id}`);
+
+  expect(await screen.findByRole('heading', { name: 'Unnamed Person' })).toBeTruthy();
+  expect(screen.getByText('No linked account.')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Invite to create account' })).toBeNull();
+});
+
+it('saves a phone-only Person from People without invite fields', async () => {
+  const person = {
+    id: 'new-person',
+    firstName: 'Ren',
+    lastName: null,
+    phone: '415-555-0140',
+    email: null,
+    homeZipCode: '94110',
+    participationAreas: 'Mission',
+    account: null,
+    assignedPlots: [],
+  };
+  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [] });
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: person });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  const { user } = renderPeople('/admin/people?search=Ren&page=2');
+  await user.click(await screen.findByRole('link', { name: 'Add Person' }));
+  const create = vi.spyOn(Api.people, 'create').mockResolvedValue({ data: person });
+  await user.type(screen.getByRole('textbox', { name: 'First name' }), 'Ren');
+  await user.click(screen.getByRole('button', { name: 'Save Person' }));
+  expect(screen.getByText('Enter an email address or phone number.')).toBeTruthy();
+  expect(create).not.toHaveBeenCalled();
+
+  expect(screen.queryByRole('checkbox', { name: 'Send account invitation now' })).toBeNull();
+  await user.type(screen.getByLabelText('Phone'), '415-555-0140');
+  await user.type(screen.getByLabelText('ZIP code'), '94110');
+  await user.type(screen.getByLabelText(/Areas.*usually around/), 'Mission');
+  await user.click(screen.getByRole('button', { name: 'Save Person' }));
+
+  expect(await screen.findByRole('heading', { name: 'Ren' })).toBeTruthy();
+  expect(create).toHaveBeenCalledWith({
+    firstName: 'Ren', lastName: '', email: '', phone: '415-555-0140', homeZipCode: '94110', participationAreas: 'Mission',
+  });
+  expect(screen.getByText('Person saved.')).toBeTruthy();
+  expect(screen.getByText('ZIP code: 94110')).toBeTruthy();
+  expect(screen.getByText(/Areas usually around: Mission/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Back to People' }).getAttribute('href')).toBe('/admin/people?search=Ren&page=2');
 });

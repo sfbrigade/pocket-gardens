@@ -1,13 +1,12 @@
 import { useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router';
-import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
+import { useLocation, useParams } from 'react-router';
+import { Alert, Button, Container, Fieldset, Group, Loader, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
 import { formErrors } from 'src/api-error';
-import { authPath } from 'src/LoginDestination';
 import { accountSignal } from 'src/auth-session';
 import { useAuthContext } from 'src/AuthContext';
 import PhotoInput from 'components/PhotoInput';
@@ -113,16 +112,6 @@ function UserEditor ({ user, editingSelf, pageTitle }) {
           </Stack>
         </Fieldset>
       </form>
-      {editingSelf && (
-        <Fieldset legend='Sign-in options' mt='md'>
-          <Stack>
-            <Text size='sm'>You can log in with an email link without a password. Add a password if you also want to use password login.</Text>
-            <Button component={Link} variant='default' className='password-action' to={authPath('/passwords/forgot', '/account')} state={{ email: user.email }}>
-              Set or reset your password
-            </Button>
-          </Stack>
-        </Fieldset>
-      )}
       {authContext.user.isAdmin && <UserRoleForm user={user} />}
     </Container>
   );

@@ -7,8 +7,8 @@ test('expired-session redirects preserve the application destination', async (t)
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   });
-  t.mock.method(globalThis, 'fetch', async url => String(url).includes('/sign-in/email')
-    ? Response.json({ code: 'EMAIL_NOT_VERIFIED' }, { status: 401 })
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('/sign-in/magic-link')
+    ? Response.json({ message: 'Too many requests' }, { status: 429 })
     : new Response(null, { status: 401, statusText: 'Unauthorized' }));
 
   const { default: Api } = await import('../src/Api.js');
@@ -24,7 +24,7 @@ test('expired-session redirects preserve the application destination', async (t)
   await t.test('authentication errors stay on the form', async () => {
     const location = { pathname: '/login', search: '?from=%2Faccount', hash: '' };
     globalThis.window = { location };
-    await assert.rejects(Api.auth.login('member@example.com', 'incorrect-password'), { code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email before logging in.' });
+    await assert.rejects(Api.auth.sendMagicLink('member@example.com'), { status: 429, message: 'Too many attempts. Please try again in a few minutes.' });
     assert.equal(window.location, location);
   });
 

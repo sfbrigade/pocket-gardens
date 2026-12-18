@@ -2,14 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Api from '../src/Api.js';
 import { errorMessage } from '../src/api-error.js';
+import { request } from '../src/http.js';
 
 test('bodyless actions and paginated reads send only the required options', async t => {
   const { signal } = new AbortController();
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([], {
     headers: { Link: '</api/people?page=3>; rel="last"', 'X-Next-Offset': '25' },
   }));
-  await Api.invites.resend('a/b', signal);
-  await Api.invites.revoke('a/b', signal);
+  await request('/api/people/a%2Fb', { method: 'PATCH', signal });
+  await request('/api/people/a%2Fb', { method: 'DELETE', signal });
+  await Api.users.get('a/b', signal);
   const result = await Api.people.index(2, 'A & B', signal);
   await Api.plots.index({ offset: 0, north: 0, search: null }, signal);
   assert.equal(Api.calculateLastPage(result, 2), 3);
@@ -21,8 +23,9 @@ test('bodyless actions and paginated reads send only the required options', asyn
     assert.equal(options.body, undefined);
     return [options.method, url];
   }), [
-    ['PATCH', '/api/invites/a%2Fb/resend'],
-    ['DELETE', '/api/invites/a%2Fb'],
+    ['PATCH', '/api/people/a%2Fb'],
+    ['DELETE', '/api/people/a%2Fb'],
+    ['GET', '/api/users/a%2Fb'],
     ['GET', '/api/people?page=2&search=A+%26+B'],
     ['GET', '/api/plots?north=0&offset=0&pageSize=100'],
   ]);

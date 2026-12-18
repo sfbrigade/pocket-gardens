@@ -7,7 +7,7 @@ import { authenticate, build } from '#test/helper.js';
 test('/api/people', async (t) => {
   const app = await build(t);
   let adminHeaders;
-  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com', 'test'); });
+  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com'); });
 
   await t.test('POST saves a discoverable phone-only Person without an account', async () => {
     const response = await app.inject().post('/api/people').headers(adminHeaders).payload({
@@ -25,12 +25,10 @@ test('/api/people', async (t) => {
       email: null,
       phone: '(415) 555-0100',
       hasAccount: false,
-      hasPendingInvite: false,
       homeZipCode: '02108',
       participationAreas: 'Mission and Bernal Heights',
       assignedPlots: [],
       account: null,
-      pendingInvite: null,
     });
 
     const detail = await app.inject().get(`/api/people/${person.id}`).headers(adminHeaders);
@@ -97,7 +95,7 @@ test('/api/people', async (t) => {
   await t.test('POST is restricted to Staff/Admin', async () => {
     const create = () => app.inject().post('/api/people').payload({ firstName: 'Jo', email: 'jo@example.com' });
     assert.equal((await create()).statusCode, StatusCodes.UNAUTHORIZED);
-    const headers = await authenticate(app, 'regular.user@test.com', 'test');
+    const headers = await authenticate(app, 'regular.user@test.com');
     assert.equal((await create().headers(headers)).statusCode, StatusCodes.FORBIDDEN);
   });
 
@@ -212,7 +210,7 @@ test('/api/people', async (t) => {
     });
 
     await t.test('forbids non-admin users', async (t) => {
-      const userHeaders = await authenticate(app, 'regular.user@test.com', 'test');
+      const userHeaders = await authenticate(app, 'regular.user@test.com');
 
       const person = await app.prisma.person.findFirst({
         where: { firstName: 'Alice', lastName: 'Smith' },
@@ -349,7 +347,7 @@ test('/api/people', async (t) => {
   });
 
   await t.test('forbids non-admin users', async (t) => {
-    const userHeaders = await authenticate(app, 'regular.user@test.com', 'test');
+    const userHeaders = await authenticate(app, 'regular.user@test.com');
 
     const response = await app.inject({
       url: '/api/people'

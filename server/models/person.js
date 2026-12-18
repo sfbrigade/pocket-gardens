@@ -25,19 +25,11 @@ export const PersonResponseSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   hasAccount: z.boolean(),
-  hasPendingInvite: z.boolean(),
 });
 
 const PersonAccountSchema = z.object({
   id: z.uuid(),
   email: z.string(),
-});
-
-const PersonPendingInviteSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  createdAt: z.coerce.date(),
-  intendedRole: z.enum(['user', 'admin']),
 });
 
 const AssignedPlotSchema = z.object({
@@ -52,7 +44,6 @@ export const PersonDetailResponseSchema = PersonResponseSchema.extend({
   participationAreas: z.string().nullable(),
   assignedPlots: z.array(AssignedPlotSchema),
   account: PersonAccountSchema.nullable(),
-  pendingInvite: PersonPendingInviteSchema.nullable(),
 });
 
 export function derivePersonDisplayName (person, fallback = null) {

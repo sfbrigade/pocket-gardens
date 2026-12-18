@@ -40,7 +40,6 @@ test('OpenAPI distinguishes empty responses from JSON error responses', async (t
   assert.equal(paths['/api/users/{id}'].get.description, 'Returns a User object by id.');
   const remove = paths['/api/maintenance-records/{id}'].delete;
   for (const operation of [
-    paths['/api/invites/'].post,
     paths['/api/people/'].post,
     paths['/api/users/{id}'].get,
     paths['/api/plots/'].post,
@@ -70,7 +69,6 @@ test('OpenAPI distinguishes empty responses from JSON error responses', async (t
   assert.equal(remove.responses[204].content, undefined);
   assert.equal(remove.responses[404].content, undefined);
   for (const status of [409, 422]) assert.ok(remove.responses[status].content['application/json']);
-  assert.ok(paths['/api/invites/'].post.responses[404].content['application/json']);
 });
 
 for (const [mode, enabled] of [['test', true], ['development', true], ['production', false], [undefined, false]]) {
@@ -89,7 +87,11 @@ for (const [mode, enabled] of [['test', true], ['development', true], ['producti
       const { paths } = schema.json();
       assert.ok(paths['/get-session'].get);
       assert.ok(paths['/sign-in/magic-link'].post);
-      for (const path of ['/update-user', '/admin/update-user', '/admin/set-user-password']) assert.equal(paths[path], undefined);
+      assert.ok(paths['/magic-link/verify'].get);
+      assert.deepEqual(Object.keys(paths).filter(path => path.includes('password')), []);
+      for (const path of ['/update-user', '/admin/update-user', '/sign-up/email', '/sign-in/email', '/send-verification-email', '/verify-email']) {
+        assert.equal(paths[path], undefined);
+      }
     }
   });
 }

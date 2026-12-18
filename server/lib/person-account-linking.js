@@ -1,129 +1,34 @@
-function normalizeEmail (email) {
-  const trimmed = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  return trimmed || null;
-}
-
-function buildLinkPatch (person, user, { backfillEmail = false } = {}) {
-  const patch = { userId: user.id };
-  const email = normalizeEmail(user.email);
-  if (backfillEmail && !person.email?.trim() && email) patch.email = email;
-  if (!person.firstName?.trim() && user.firstName?.trim()) patch.firstName = user.firstName.trim();
-  if (!person.lastName?.trim() && user.lastName?.trim()) patch.lastName = user.lastName.trim();
-  return patch;
-}
-
-export async function isInvitePersonAvailable (adapter, invite) {
-  if (!invite?.personId) return true;
-  const target = await adapter.findOne({ model: 'person', where: [{ field: 'id', value: invite.personId }] });
-  return Boolean(target && target.userId === null);
-}
-
-async function claimCandidate (adapter, candidate, user, { outcome, backfillEmail = false, logger } = {}) {
-  if (candidate.userId !== null) {
-    logger?.warn?.('Skipped automatic person linking because matching person is already linked.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
-    return { outcome: 'conflict', personId: null };
-  }
-  const count = await adapter.updateMany({
-    model: 'person',
-    where: [
-      { field: 'id', value: candidate.id },
-      { field: 'userId', value: null },
-    ],
-    update: buildLinkPatch(candidate, user, { backfillEmail }),
+export async function resolvePersonForVerifiedUser (tx, userId, logger) {
+  // Claim the work once across concurrent sign-ins. Rolling back a failed
+  // transaction restores the flag, but an intentional conflict stays resolved.
+  const [user] = await tx.user.updateManyAndReturn({
+    where: { id: userId, emailVerified: true, banned: false, personLinkPending: true },
+    data: { personLinkPending: false },
+    select: { email: true, firstName: true, lastName: true },
   });
-  if (count === 1) return { outcome, personId: candidate.id };
+  if (!user || await tx.person.findUnique({ where: { userId } })) return;
 
-  logger?.warn?.('Skipped automatic person linking after concurrent update.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
-  return { outcome: 'conflict', personId: null };
-}
-
-export async function resolvePersonForVerifiedUser (adapter, user, { invite, logger } = {}) {
-  if (!user?.id || !user.emailVerified) {
-    return { outcome: 'unverified', personId: null };
+  const email = user.email.trim().toLowerCase();
+  const firstName = user.firstName.trim() || null;
+  const lastName = user.lastName.trim() || null;
+  const matches = await tx.person.findMany({ where: { email }, take: 2 });
+  if (matches.length > 1) {
+    logger.warn('Skipped automatic person linking due to multiple matching person records.', { userId });
+    return;
+  }
+  const [person] = matches;
+  if (!person) {
+    await tx.person.create({ data: { userId, firstName, lastName, email } });
+    return;
   }
 
-  const existing = await adapter.findOne({
-    model: 'person',
-    where: [{ field: 'userId', value: user.id }],
-  });
-  if (existing) {
-    return { outcome: 'already_linked', personId: existing.id };
-  }
-
-  const acceptedInvite = invite ?? await adapter.findOne({
-    model: 'invite',
-    where: [
-      { field: 'acceptedById', value: user.id },
-      { field: 'acceptedAt', operator: 'ne', value: null },
-      { field: 'revokedAt', value: null },
-      { field: 'personId', operator: 'ne', value: null },
-    ],
-  });
-  const email = normalizeEmail(user.email);
-
-  if (acceptedInvite?.personId) {
-    const target = await adapter.findOne({
-      model: 'person',
-      where: [{ field: 'id', value: acceptedInvite.personId }],
-    });
-    if (!target) return { outcome: 'conflict', personId: null };
-    const result = await claimCandidate(adapter, target, user, {
-      outcome: 'linked_via_invite',
-      backfillEmail: true,
-      logger,
-    });
-
-    // Gate promotion on the first link so later verifications or sign-ins cannot undo an admin demotion.
-    if (
-      result.outcome === 'linked_via_invite' &&
-      acceptedInvite.intendedRole === 'admin' &&
-      acceptedInvite.acceptedAt && !acceptedInvite.revokedAt &&
-      acceptedInvite.acceptedById === user.id && email &&
-      normalizeEmail(acceptedInvite.email) === email
-    ) {
-      const count = await adapter.updateMany({
-        model: 'user',
-        where: [
-          { field: 'id', value: user.id },
-          { field: 'email', value: email },
-          { field: 'emailVerified', value: true },
-          { field: 'banned', value: false },
-          { field: 'role', value: 'user' },
-        ],
-        update: { role: 'admin' },
-      });
-      if (count === 1) return { ...result, role: 'admin' };
-    }
-    return result;
-  }
-
-  if (email) {
-    const matches = await adapter.findMany({
-      model: 'person',
-      where: [{ field: 'email', value: email }],
-      limit: 2,
-    });
-    if (matches.length > 1) {
-      logger?.warn?.('Skipped automatic person linking due to multiple matching person records.', { userId: user.id, matchCount: matches.length, outcome: 'ambiguous' });
-      return { outcome: 'ambiguous', personId: null };
-    }
-    if (matches.length === 1) {
-      return claimCandidate(adapter, matches[0], user, {
-        outcome: 'linked_via_email',
-        backfillEmail: false,
-        logger,
-      });
-    }
-  }
-
-  const created = await adapter.create({
-    model: 'person',
+  const { count } = await tx.person.updateMany({
+    where: { id: person.id, email, userId: null },
     data: {
-      userId: user.id,
-      firstName: user.firstName?.trim() || null,
-      lastName: user.lastName?.trim() || null,
-      email,
+      userId,
+      ...(!person.firstName?.trim() && { firstName }),
+      ...(!person.lastName?.trim() && { lastName }),
     },
   });
-  return { outcome: 'created', personId: created.id };
+  if (!count) logger.warn('Skipped automatic person linking because the matching person changed or is already linked.', { userId, personId: person.id });
 }

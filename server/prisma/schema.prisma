@@ -26,6 +26,7 @@ model User {
   email                   String    @unique @db.Citext
   name                    String    @default("")
   emailVerified           Boolean   @default(false)
+  personLinkPending       Boolean   @default(false)
   image                   String?
   role                    String    @default("user")
   banned                  Boolean   @default(false)
@@ -34,9 +35,6 @@ model User {
   volunteerRecord         Person?
   sessions                Session[]
   accounts                Account[]
-  createdInvites          Invite[]  @relation("CreatedByUser")
-  acceptedInvites         Invite[]  @relation("AcceptedByUser")
-  revokedInvites          Invite[]  @relation("RevokedByUser")
   updatedAt               DateTime  @updatedAt
   createdAt               DateTime  @default(now())
 }
@@ -80,7 +78,6 @@ model Verification {
   id           String   @id @default(uuid()) @db.Uuid
   identifier   String   @unique
   value        String
-  registration Json?
   expiresAt    DateTime
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -91,29 +88,6 @@ model RateLimit {
   key         String @unique
   count       Int
   lastRequest BigInt
-}
-
-model Invite {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  firstName               String
-  lastName                String?
-  email                   String    @db.Citext
-  message                 String?
-  intendedRole            String    @default("user")
-  updatedAt               DateTime  @updatedAt
-  createdAt               DateTime  @default(now())
-  createdBy               User      @relation("CreatedByUser", fields: [createdById], references: [id])
-  createdById             String    @db.Uuid
-  acceptedAt              DateTime?
-  acceptedBy              User?     @relation("AcceptedByUser", fields: [acceptedById], references: [id])
-  acceptedById            String?   @db.Uuid
-  revokedAt               DateTime?
-  revokedBy               User?     @relation("RevokedByUser", fields: [revokedById], references: [id])
-  revokedById             String?   @db.Uuid
-  personId                String?   @db.Uuid
-  person                  Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
-
-  @@index([personId])
 }
 
 // --- Domain models migrated from Airtable ---
@@ -171,7 +145,6 @@ model Person {
 
   homeZip              ZipCode?                  @relation("PersonHomeZip", fields: [homeZipId], references: [id], onDelete: SetNull)
   user                 User?                     @relation(fields: [userId], references: [id], onDelete: SetNull)
-  invites              Invite[]
   assignedPlots        PlotAssignedVolunteer[]
   lastVolunteerPlots   Plot[]                    @relation("PlotLastVolunteer")
   maintenanceRecords   MaintenanceRecord[]

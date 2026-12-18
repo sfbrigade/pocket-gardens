@@ -64,22 +64,6 @@
   padding-block: var(--app-shell-header-offset) 0;
 }
 
-.password-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: 100%;
-  min-height: var(--button-height);
-  height: auto;
-  padding-block: .25em;
-}
-
-.password-action .mantine-Button-label {
-  white-space: normal;
-  line-height: 1.25;
-}
-
 .garden-stage, .garden-planting-status {
   --badge-height: 24px;
   --badge-fz: .75rem;

@@ -34,7 +34,7 @@ it('provides account, admin and logout actions in the mobile navigation', async 
   const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
   expect(navigation.getByRole('link', { name: 'Admin!' }).getAttribute('href')).toBe('/account');
   expect(navigation.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
-  expect(navigation.getByRole('link', { name: 'Invites' }).getAttribute('href')).toBe('/admin/invites');
+  expect(navigation.queryByRole('link', { name: 'Invites' })).toBeNull();
   expect(navigation.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
   expect(navigation.getByRole('link', { name: 'Plant Library' }).getAttribute('href')).toBe('/admin/plants');
   await user.click(navigation.getByRole('button', { name: 'Log out' }));

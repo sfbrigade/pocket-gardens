@@ -1,5 +1,4 @@
 import { createQueryClient } from '../src/query-client.js';
-import { ApiError } from '../src/api-error.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,7 +11,6 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import Api from '../src/Api';
 import { AuthContext } from '../src/AuthContext';
 import { clearAccountQueries } from '../src/auth-session';
-import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
 import AdminUsersRoutes from '../src/Admin/Users/AdminUsersRoutes';
 
 const admin = { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', email: 'ada@example.test', isAdmin: true, emailVerified: true };
@@ -40,7 +38,6 @@ function renderAdmin (initialEntry) {
               <TrackNavigation />
               <AuthContext value={{ user: admin, refetchProfile }}>
                 <Routes>
-                  <Route path='/admin/invites/*' element={<AdminInvitesRoutes />} />
                   <Route path='/admin/users/*' element={<AdminUsersRoutes />} />
                 </Routes>
               </AuthContext>
@@ -79,6 +76,7 @@ it('renders AdminUsersList loading indicator inside a table row and normalizes i
 
   expect(await screen.findByRole('cell', { name: 'Alice' })).toBeTruthy();
   expect(screen.getByRole('cell', { name: 'Admin' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Invite a new User' })).toBeNull();
 });
 
 it('keeps AdminUsersList pagination in the query cache per page when an earlier request resolves late', async () => {
@@ -105,91 +103,14 @@ it('keeps AdminUsersList pagination in the query cache per page when an earlier 
   expect(screen.queryByRole('link', { name: '5' })).toBeNull();
 });
 
-it('displays form errors without unhandled rejection and shows flash state after creating an invite', async () => {
-  vi.spyOn(Api.invites, 'index').mockResolvedValue({ data: [] });
-  const create = vi.spyOn(Api.invites, 'create')
-    .mockRejectedValueOnce(new ApiError('An invite already exists for this email.'))
-    .mockResolvedValueOnce({ data: { id: 'inv-1' } });
-
-  const view = renderAdmin('/admin/invites/new');
-
-  await view.user.type(screen.getByLabelText('First name'), 'Alice');
-  await view.user.type(screen.getByLabelText('Email'), 'alice@example.com');
-  await view.user.click(screen.getByRole('button', { name: 'Submit' }));
-
-  expect(await screen.findByText('An invite already exists for this email.')).toBeTruthy();
-  expect(view.path).toBe('/admin/invites/new');
-
-  await view.user.click(screen.getByRole('button', { name: 'Submit' }));
-
-  expect(await screen.findByText('Invite sent!')).toBeTruthy();
-  expect(view.path).toBe('/admin/invites');
-  expect(create).toHaveBeenCalledTimes(2);
-});
-
-it('resends and revokes invites via mutations without in-place cache mutation and surfaces errors', async () => {
-  const invite = Object.freeze({
-    id: 'inv-1',
-    firstName: 'Alice',
-    lastName: null,
-    email: 'alice@example.com',
-    personId: 'person-1',
-    updatedAt: '2026-01-01T00:00:00Z',
-  });
-  const resentInvite = Object.freeze({
-    ...invite,
-    updatedAt: '2026-02-01T00:00:00Z',
-  });
-
-  const index = vi.spyOn(Api.invites, 'index')
-    .mockResolvedValueOnce({ data: [invite] })
-    .mockResolvedValueOnce({ data: [resentInvite] })
-    .mockResolvedValueOnce({ data: [] });
-  const resend = vi.spyOn(Api.invites, 'resend').mockResolvedValueOnce({ status: 200, data: resentInvite });
-  const revoke = vi.spyOn(Api.invites, 'revoke')
-    .mockRejectedValueOnce(new Error('Gone'))
-    .mockResolvedValueOnce({ status: 200, data: invite });
-
-  const view = renderAdmin('/admin/invites?page=0');
-  const invalidateSpy = vi.spyOn(view.queryClient, 'invalidateQueries');
-
-  expect(index).toHaveBeenCalledWith(1, expect.any(AbortSignal));
-  expect(await screen.findByRole('cell', { name: 'Alice' })).toBeTruthy();
-
-  await view.user.click(screen.getByRole('button', { name: /Resend\s+Invite/ }));
-  expect(await screen.findByText('Alice <alice@example.com>?')).toBeTruthy();
-  await view.user.click(screen.getByRole('button', { name: 'Yes' }));
-
-  await waitFor(() => {
-    expect(resend).toHaveBeenCalledWith('inv-1');
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['invites'] });
-    expect(index).toHaveBeenCalledTimes(2);
-  });
-  expect(invite.updatedAt).toBe('2026-01-01T00:00:00Z');
-
-  await view.user.click(screen.getByRole('button', { name: /Revoke\s+Invite/ }));
-  await view.user.click(screen.getByRole('button', { name: 'Yes' }));
-  expect(await screen.findByText('Unable to revoke invite.')).toBeTruthy();
-
-  await view.user.click(screen.getByRole('button', { name: /Revoke\s+Invite/ }));
-  await view.user.click(screen.getByRole('button', { name: 'Yes' }));
-
-  await waitFor(() => {
-    expect(revoke).toHaveBeenCalledTimes(2);
-    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['people'] });
-    expect(screen.queryByRole('cell', { name: 'Alice' })).toBeNull();
-    expect(screen.queryByText('Unable to revoke invite.')).toBeNull();
-  });
-});
-
-it.each(['users', 'invites'])('keeps %s pagination outside the table scroll container', async resource => {
-  vi.spyOn(Api[resource], 'index').mockResolvedValue({
+it('keeps users pagination outside the table scroll container', async () => {
+  vi.spyOn(Api.users, 'index').mockResolvedValue({
     data: [{ ...member, updatedAt: '2026-01-01T00:00:00Z' }],
-    headers: { link: `</api/${resource}?page=2>; rel="last"` },
+    headers: { link: '</api/users?page=2>; rel="last"' },
   });
-  renderAdmin(`/admin/${resource}?page=1`);
+  renderAdmin('/admin/users?page=1');
   const page = await screen.findByRole('link', { name: '2' });
-  expect(page.getAttribute('href')).toBe(`/admin/${resource}?page=2`);
+  expect(page.getAttribute('href')).toBe('/admin/users?page=2');
   const scroller = screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer');
   expect(scroller).toBeTruthy();
   expect(scroller.contains(page)).toBe(false);
@@ -207,7 +128,7 @@ it.each([
   expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
   await waitFor(() => expect(document.title).toBe(title));
   const editingSelf = account.id === admin.id;
-  expect(screen.queryByText('Sign-in options') !== null).toBe(editingSelf);
+  expect(screen.queryByText('Sign-in options')).toBeNull();
   expect(screen.getByText('Administrator access')).toBeTruthy();
 
   const firstName = screen.getByLabelText('First name');
@@ -235,28 +156,24 @@ it('caches plain users and keeps a confirmed role when the background refresh fa
   expect(checkbox.checked).toBe(true);
 });
 
-it.each(['users', 'invites'])('keeps %s rows while paging, disables stale controls and retries a failed page', async resource => {
+it('keeps users rows while paging, disables stale controls and retries a failed page', async () => {
   const next = Promise.withResolvers();
-  vi.spyOn(Api[resource], 'index')
+  vi.spyOn(Api.users, 'index')
     .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { link: '</api/list?page=3>; rel="last"' } })
     .mockReturnValueOnce(next.promise)
     .mockResolvedValueOnce({ data: [] });
-  const view = renderAdmin('/admin/' + resource);
+  const view = renderAdmin('/admin/users');
   await view.user.click(await screen.findByRole('link', { name: '2' }));
   await screen.findByText('Loading page…');
   expect(screen.getByRole('cell', { name: member.firstName })).toBeTruthy();
   expect(screen.queryByRole('link', { name: '3' })).toBeNull();
   expect(screen.getByRole('button', { name: '3' }).disabled).toBe(true);
-  if (resource === 'invites') {
-    expect(screen.getByRole('button', { name: /Resend\s+Invite/ }).disabled).toBe(true);
-    expect(screen.getByRole('button', { name: /Revoke\s+Invite/ }).disabled).toBe(true);
-  }
   await act(async () => next.reject(new Error('Offline')));
-  await screen.findByText('Unable to load ' + resource + '.');
+  await screen.findByText('Unable to load users.');
   expect(screen.queryByRole('cell', { name: member.firstName })).toBeNull();
   await view.user.click(screen.getByRole('button', { name: 'Try again' }));
-  await screen.findByText('No ' + resource + ' found.');
-  expect(view.path).toBe('/admin/' + resource + '?page=2');
+  await screen.findByText('No users found.');
+  expect(view.path).toBe('/admin/users?page=2');
 });
 
 it('ignores a late role change after a different session loads the same member', async () => {

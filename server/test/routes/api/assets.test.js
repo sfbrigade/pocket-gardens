@@ -12,7 +12,7 @@ const valid = { contentType: 'image/jpeg', byteSize: photo.length };
 test('/api/assets', async (t) => {
   const app = await build(t);
   let userHeaders;
-  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com', 'test'); });
+  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const create = (payload = valid, headers = userHeaders) => app.inject({ method: 'POST', url: '/api/assets', payload, headers });
 
   await t.test('anonymous issuance is denied', async () => {
@@ -87,7 +87,7 @@ test('/api/assets', async (t) => {
     assert.equal(rejected.json().errors[0].path, 'image');
     assert.equal((await app.prisma.user.findUnique({ where: { id: user.id } })).image, good.filename);
     assert.ok(await s3.objectExists(permanent), 'invalid replacement must preserve the previous image');
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    const admin = await authenticate(app, 'admin.user@test.com');
     const garden = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Review fixture', Photos: [bad.filename] } });
     assert.equal(garden.statusCode, 422);
     assert.equal(garden.json().errors[0].path, 'Photos');
@@ -106,7 +106,7 @@ test('/api/assets', async (t) => {
       assert.ok((await fetch(issued.url, { method: 'PUT', headers: issued.headers, body: changed })).ok);
       return copy(...args);
     });
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    const admin = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Changing source', Photos: [issued.filename] } });
     assert.equal(response.statusCode, 422);
     assert.equal(response.json().errors[0].path, 'Photos');
@@ -116,7 +116,7 @@ test('/api/assets', async (t) => {
 
   await t.test('issuance is rate limited per signed-in user before signing another URL', async (t) => {
     const signing = t.mock.method(s3, 'getSignedUploadUrl');
-    const other = await authenticate(app, 'admin.user@test.com', 'test');
+    const other = await authenticate(app, 'admin.user@test.com');
     let response;
     for (let i = 0; i < 31; i++) {
       response = await create();

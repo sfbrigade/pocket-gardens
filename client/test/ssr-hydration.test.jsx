@@ -9,13 +9,12 @@ vi.mock('../src/Components/MapLibreContainer', () => ({ default: () => <div>Map 
 const profile = { id: 'admin', firstName: 'Demo', lastName: 'Gardener', email: 'demo@example.test', isAdmin: true, emailVerified: true };
 const admin = { ...profile, toJSON: () => profile };
 const session = { user: profile, session: { id: 'ssr-session', userId: profile.id } };
-const loginState = { flash: 'Email verified.', loginMethod: 'password', from: '/account', email: profile.email };
+const loginState = { flash: 'Check your inbox.', from: '/account', email: profile.email };
 
 beforeEach(() => {
   // Each page load has its own entry module and Better Auth session store.
   vi.resetModules();
   vi.stubEnv('PROD', true);
-  vi.stubEnv('VITE_FEATURE_REGISTRATION', 'true');
   vi.stubEnv('VITE_SITE_TITLE', 'Default title');
   document.body.innerHTML = '<div id="root"></div>';
 });
@@ -53,7 +52,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     container.innerHTML = html;
   }
   window.STATIC_CONTEXT = JSON.parse(JSON.stringify(context.context));
-  delete window.STATIC_CONTEXT.env.VITE_FEATURE_REGISTRATION;
   const brand = container.querySelector('.site-wordmark');
   const errors = vi.spyOn(console, 'error');
   await act(async () => { await import('../src/entry-client'); });
@@ -89,6 +87,7 @@ it.each([
   ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
+  ['/register', false, 'Email me a registration link'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   const requests = vi.spyOn(globalThis, 'fetch');
   try {
@@ -106,13 +105,11 @@ it('sets the admin title when the lazy routes mount after hydration', async () =
   await waitFor(() => expect(document.title).toBe('Manage Users - Runtime title'));
 });
 
-it('applies login history after hydration and preserves registration defaults', async () => {
+it('applies login history after hydration and shows registration link', async () => {
   await loadPage('/login?from=%2Fadmin%2Fusers', { state: loginState });
   expect(screen.getByText(loginState.flash)).toBeTruthy();
-  expect(screen.getByLabelText('Password', { exact: true })).toBeTruthy();
   expect(screen.getByLabelText('Email', { exact: true }).value).toBe(profile.email);
-  expect(screen.getByText('Forgot your password?').search).toBe('?from=%2Faccount');
-  expect(screen.getByText('Need an account?')).toBeTruthy();
+  expect(screen.getByText('Need an account?').search).toBe('?from=%2Faccount');
 });
 
 it('redirects an already signed-in user directly to the destination saved in history', async () => {

@@ -20,7 +20,6 @@ export default function NavigationLinks ({ close, mobile = false }) {
             {isActiveAdmin(user) && (mobile
               ? (
                 <>
-                  <Anchor component={NavLink} to='/admin/invites' onClick={close}>Invites</Anchor>
                   <Anchor component={NavLink} to='/admin/people' onClick={close}>People</Anchor>
                   <Anchor component={NavLink} to='/admin/plants' onClick={close}>Plant Library</Anchor>
                   <Anchor component={NavLink} to='/admin/users' onClick={close}>Users</Anchor>
@@ -32,7 +31,6 @@ export default function NavigationLinks ({ close, mobile = false }) {
                     <Anchor component={NavLink} to='/admin' onClick={close}>Admin</Anchor>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Item component={Link} to='/admin/invites' onClick={close}>Invites</Menu.Item>
                     <Menu.Item component={Link} to='/admin/people' onClick={close}>People</Menu.Item>
                     <Menu.Item component={Link} to='/admin/plants' onClick={close}>Plant Library</Menu.Item>
                     <Menu.Item component={Link} to='/admin/users' onClick={close}>Users</Menu.Item>

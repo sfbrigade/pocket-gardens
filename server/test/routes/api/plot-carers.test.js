@@ -13,7 +13,7 @@ test('registered carer selection and plot assignments', async (t) => {
   const { prisma } = app;
 
   await t.test('staff search active users by full name or email and can page through matches', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({ url: '/api/plots/carers?pageSize=1', headers });
     assert.equal(response.statusCode, 200);
     assert.equal(response.json().length, 1);
@@ -35,15 +35,15 @@ test('registered carer selection and plot assignments', async (t) => {
 
   await t.test('only active administrators can search carers', async () => {
     assert.equal((await app.inject({ url: '/api/plots/carers' })).statusCode, 401);
-    const member = await authenticate(app, 'regular.user@test.com', 'test');
+    const member = await authenticate(app, 'regular.user@test.com');
     assert.equal((await app.inject({ url: '/api/plots/carers', headers: member })).statusCode, 403);
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    const admin = await authenticate(app, 'admin.user@test.com');
     await prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { banned: true } });
     assert.equal((await app.inject({ url: '/api/plots/carers', headers: admin })).statusCode, 403);
   });
 
   await t.test('multiple carers save atomically and retries return the same assignments', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const payload = { ...validPlot, submissionId: crypto.randomUUID(), carerUserIds: [regularId, anotherId] };
     const created = await app.inject({ method: 'POST', url: '/api/plots', headers, payload });
     assert.equal(created.statusCode, 201, created.body);
@@ -64,7 +64,7 @@ test('registered carer selection and plot assignments', async (t) => {
   });
 
   await t.test('unverified users cannot be selected as new carers', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     await prisma.user.update({ where: { id: regularId }, data: { emailVerified: false } });
     const response = await app.inject({ url: '/api/plots/carers?search=regular', headers });
     assert.deepEqual(response.json(), []);
@@ -75,7 +75,7 @@ test('registered carer selection and plot assignments', async (t) => {
   });
 
   await t.test('unavailable, malformed, duplicate and names-only carers insert nothing', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const before = { plots: await prisma.plot.count(), people: await prisma.person.count() };
     for (const fields of [
       { carerUserIds: [regularId, crypto.randomUUID()] },
@@ -92,7 +92,7 @@ test('registered carer selection and plot assignments', async (t) => {
   });
 
   await t.test('existing volunteer links and history are preserved without inferring identity', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const person = await prisma.person.findUnique({ where: { airtableId: 'recPersonAlpha' } });
     const originalPlot = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
     await prisma.person.update({ where: { id: person.id }, data: { userId: regularId } });
@@ -109,7 +109,7 @@ test('registered carer selection and plot assignments', async (t) => {
   });
 
   await t.test('concurrent plots reuse one volunteer record per registered account', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com', 'test');
+    const headers = await authenticate(app, 'admin.user@test.com');
     const responses = await Promise.all([[regularId, anotherId], [anotherId, regularId]].map((carerUserIds) => app.inject({
       method: 'POST',
       url: '/api/plots',
@@ -130,7 +130,7 @@ test('registered carer selection and plot assignments', async (t) => {
       process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION = 'true';
       assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: true, canAssignCarers: false, allowAnonymous: true });
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: { ...validPlot, carerUserIds: [regularId] } })).statusCode, 401);
-      const headers = await authenticate(app, 'regular.user@test.com', 'test');
+      const headers = await authenticate(app, 'regular.user@test.com');
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, carerUserIds: [regularId] } })).statusCode, 403);
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: { ...validPlot, carerUserIds: [] } })).statusCode, 201);
       assert.equal(await prisma.person.count({ where: { userId: { not: null } } }), 0);
