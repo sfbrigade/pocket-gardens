@@ -127,7 +127,10 @@ test('/api/users', async (t) => {
 
       assert.ok(await assetExists(path.join('users', `${data.id}`, 'image', image)));
       const session = await app.inject({ url: '/api/auth/get-session', headers: userHeaders });
-      assert.strictEqual(session.json().user.image, image);
+      const snapshot = session.json();
+      assert.deepEqual(Object.keys(snapshot.session).sort(), ['expiresAt', 'id', 'userId']);
+      assert.equal(snapshot.session.userId, data.id);
+      assert.deepEqual(snapshot.user, { ...response.json(), role: 'user' });
       const profile = await app.inject({ url: '/api/users/me', headers: userHeaders });
       assert.strictEqual(profile.statusCode, 200, profile.body);
       assert.strictEqual(profile.json().imageUrl, `/api/assets/users/${data.id}/image/${image}`);

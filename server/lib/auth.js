@@ -2,9 +2,9 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin } from 'better-auth/plugins';
+import { admin, customSession } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
-import { UserRegisterSchema } from '#models/user.js';
+import { formatUser, UserRegisterSchema } from '#models/user.js';
 import mailer from '#lib/mailer.js';
 import { magicRegistrationProfile, registrationMagicLink } from '#lib/auth-magic-registration.js';
 import { isInvitePersonAvailable, resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
@@ -235,7 +235,11 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           session: ['list', 'revoke'],
         }),
       },
-    })],
+    }), customSession(async ({ user, session }) => ({
+      // Fastify derives request permissions from the canonical role on this same endpoint.
+      user: { ...formatUser(user), role: user.role },
+      session: { id: session.id, userId: session.userId, expiresAt: session.expiresAt },
+    }))],
     rateLimit: { enabled: true, storage: 'database' },
   });
   return auth;

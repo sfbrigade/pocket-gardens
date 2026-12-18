@@ -33,6 +33,9 @@ test('Better Auth administration', async (t) => {
         .payload({ userId: member.user.id, role });
       assert.equal(response.statusCode, 200, response.body);
       assert.equal((await prisma.user.findUnique({ where: { id: member.user.id } })).role, role);
+      const session = (await app.inject({ url: '/api/auth/get-session', headers: member.headers })).json();
+      assert.equal(session.user.role, role);
+      assert.equal(session.user.isAdmin, role === 'admin');
       assert.equal((await app.inject({ url: '/api/users', headers: member.headers })).statusCode, expectedStatus);
       assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: member.headers })).json(), {
         canCreatePlot: true, canAssignCarers: role === 'admin',

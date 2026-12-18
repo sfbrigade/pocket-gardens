@@ -12,6 +12,7 @@ test('web client authentication through the application routes', async (t) => {
   globalThis.fetch = async (url, options = {}) => {
     const requestURL = new URL(url, process.env.BASE_URL);
     if (!requestURL.pathname.startsWith('/api/')) return previousFetch(url, options);
+    assert.notEqual(requestURL.pathname, '/api/users/me');
     const method = (options.method || 'GET').toUpperCase();
     if (method === 'GET' && unavailableProfileId && requestURL.pathname === `/api/users/${unavailableProfileId}`) {
       return Response.json({ message: 'Temporary profile read failure' }, { status: 503 });
@@ -29,9 +30,16 @@ test('web client authentication through the application routes', async (t) => {
   const { default: Api } = await import('../../../../client/src/Api.js');
   t.beforeEach(() => { cookie = ''; unavailableProfileId = undefined; });
 
+  const { authClient } = await import('../../../../client/src/auth-client.js');
+  async function currentProfile () {
+    const { data, error } = await authClient.getSession();
+    assert.ifError(error);
+    return { data: data?.user ?? null };
+  }
+
   async function loginProfile (email, password) {
     await Api.auth.login(email, password);
-    return Api.users.me();
+    return currentProfile();
   }
 
   async function confirmMagicLink (token, from = '/account?tab=profile#password') {
@@ -49,7 +57,7 @@ test('web client authentication through the application routes', async (t) => {
     }
     assert.equal(result.headers.location, `${process.env.BASE_URL}${from}`);
     if (result.cookies.length) cookie = result.cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
-    return Api.users.me();
+    return currentProfile();
   }
 
   await t.test('login emails retain the requested application destination and reject external destinations', async () => {
@@ -109,7 +117,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(signedIn.data.emailVerified, true);
     assert.equal(signedIn.data.isAdmin, false);
     assert.equal(await app.prisma.account.count({ where: { userId: signedIn.data.id } }), 0);
-    assert.equal((await Api.users.me()).data.id, signedIn.data.id);
+    assert.equal((await currentProfile()).data.id, signedIn.data.id);
   });
 
   await t.test('a confirmed role update succeeds even when profile reads are unavailable', async () => {
@@ -143,12 +151,12 @@ test('web client authentication through the application routes', async (t) => {
     const adminCookie = cookie;
     assert.equal((await Api.users.setRole(userId, 'admin')).data.user.role, 'admin');
     cookie = memberCookie;
-    assert.equal((await Api.users.me()).data.isAdmin, true);
+    assert.equal((await currentProfile()).data.isAdmin, true);
     assert.equal((await Api.users.index()).status, 200, 'Promotion must apply without logging in again');
     cookie = adminCookie;
     assert.equal((await Api.users.setRole(userId, 'user')).data.user.role, 'user');
     cookie = memberCookie;
-    assert.equal((await Api.users.me()).data.isAdmin, false);
+    assert.equal((await currentProfile()).data.isAdmin, false);
     await assert.rejects(Api.users.index(), { name: 'ApiError', status: 403 }, 'Demotion must apply without logging in again');
   });
 
@@ -165,7 +173,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(promoted.data.user.emailVerified, true);
     assert.equal((await Api.users.setRole(memberId, 'user')).data.user.role, 'user');
     await assert.rejects(Api.users.setRole(pendingId, 'admin'), { name: 'ApiError', message: 'This user must verify their email before becoming an administrator.' });
-    assert.equal((await Api.users.me()).data.id, admin.data.id);
+    assert.equal((await currentProfile()).data.id, admin.data.id);
     await Api.auth.logout();
     await loginProfile('regular.user@test.com', 'test');
     await assert.rejects(Api.users.setRole(memberId, 'admin'));
@@ -200,7 +208,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(login.data.isAdmin, true);
     assert.equal((await Api.users.index()).status, 200);
     await Api.auth.logout();
-    assert.equal((await Api.users.me()).status, 204);
+    assert.equal((await currentProfile()).data, null);
   });
 
   for (const email of ['regular.user@test.com', 'admin.user@test.com']) {
@@ -212,7 +220,7 @@ test('web client authentication through the application routes', async (t) => {
       assert.equal(saved.data.firstName, 'Updated');
       assert.equal(saved.data.email, email);
       assert.equal(saved.data.isAdmin, login.data.isAdmin);
-      assert.equal((await Api.users.me()).data.firstName, 'Updated');
+      assert.equal((await currentProfile()).data.firstName, 'Updated');
     });
   }
 
@@ -226,7 +234,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.ok(token);
     await loginProfile(email, password);
     await Api.passwords.update(token, `${password}Changed`);
-    assert.equal((await Api.users.me()).status, 204, 'Password reset must revoke the old browser session');
+    assert.equal((await currentProfile()).data, null, 'Password reset must revoke the old browser session');
     await assert.rejects(Api.passwords.update(token, password), { name: 'ApiError', message: 'This link is invalid or has expired. Please request a new one.' });
     await assert.rejects(Api.auth.login(email, password), { name: 'ApiError', message: 'Invalid email and/or password.' });
     const login = await loginProfile(email, `${password}Changed`);
@@ -237,7 +245,7 @@ test('web client authentication through the application routes', async (t) => {
     const login = await loginProfile('admin.user@test.com', 'test');
     await Api.passwords.reset('regular.user@test.com');
     await Api.passwords.update(await mailToken(nodemailerMock.mock), `${password}Changed`);
-    assert.equal((await Api.users.me()).data.id, login.data.id);
+    assert.equal((await currentProfile()).data.id, login.data.id);
     await Api.auth.logout();
     assert.equal((await loginProfile('regular.user@test.com', `${password}Changed`)).data.email, 'regular.user@test.com');
   });
@@ -246,7 +254,7 @@ test('web client authentication through the application routes', async (t) => {
     const email = 'new.user@example.com';
     const signup = await Api.auth.register({ email, password, firstName: 'New', lastName: 'User' });
     assert.equal(signup.data.token, null);
-    assert.equal((await Api.users.me()).status, 204);
+    assert.equal((await currentProfile()).data, null);
     await assert.rejects(Api.auth.login(email, password), { name: 'ApiError', message: 'Please verify your email before logging in.', code: 'EMAIL_NOT_VERIFIED' });
     await Api.auth.sendVerificationEmail(email);
     await Api.auth.verifyEmail(await mailToken(nodemailerMock.mock));
@@ -282,13 +290,13 @@ test('web client authentication through the application routes', async (t) => {
   await t.test('a magic email link establishes the browser session', async () => {
     const requested = await Api.auth.sendMagicLink('regular.user@test.com');
     assert.equal(requested.error, null);
-    assert.equal((await Api.users.me()).status, 204, 'Requesting a link must not sign the browser in');
+    assert.equal((await currentProfile()).data, null, 'Requesting a link must not sign the browser in');
     const token = await mailToken(nodemailerMock.mock);
     const login = await confirmMagicLink(token);
     assert.equal(login.data.email, 'regular.user@test.com');
-    assert.equal((await Api.users.me()).data.id, login.data.id);
+    assert.equal((await currentProfile()).data.id, login.data.id);
     assert.ok((await confirmMagicLink(token)).error);
-    assert.equal((await Api.users.me()).data.id, login.data.id, 'A failed link must preserve an existing session');
+    assert.equal((await currentProfile()).data.id, login.data.id, 'A failed link must preserve an existing session');
   });
 
   await t.test('expired magic links show a useful error without signing in', async () => {
@@ -296,7 +304,7 @@ test('web client authentication through the application routes', async (t) => {
     const token = await mailToken(nodemailerMock.mock);
     await app.prisma.verification.updateMany({ data: { expiresAt: new Date(0) } });
     assert.ok((await confirmMagicLink(token)).error);
-    assert.equal((await Api.users.me()).status, 204);
+    assert.equal((await currentProfile()).data, null);
   });
 
   await t.test('magic-link requests keep account eligibility private', async () => {
