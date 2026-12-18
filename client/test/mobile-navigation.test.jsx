@@ -16,7 +16,7 @@ vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 beforeEach(() => vi.clearAllMocks());
 
 it('provides account, admin and logout actions in the mobile navigation', async () => {
-  const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, picture: null };
+  const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, image: null };
   setSession(profile);
   Api.users.me.mockResolvedValue({ status: 200, data: profile });
   Api.users.get.mockResolvedValue({ status: 200, data: profile });
@@ -48,7 +48,7 @@ it('provides account, admin and logout actions in the mobile navigation', async 
 });
 
 it('finishes logout after the mobile drawer closes while the request is pending', async () => {
-  const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, picture: null };
+  const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, image: null };
   setSession(profile);
   Api.users.me.mockResolvedValue({ status: 200, data: profile });
   Api.users.get.mockResolvedValue({ status: 200, data: profile });
@@ -86,8 +86,8 @@ it('finishes logout after the mobile drawer closes while the request is pending'
 
 it.each(['/admin/plants', '/admin/plants/new', '/admin/plants/a1111111-1111-4111-8111-111111111111/edit'])('hides admin navigation and redirects inactive administrators away from %s', async (path) => {
   for (const profile of [
-    { id: 'unverified-admin', firstName: 'Pending', lastName: 'Admin', email: 'pending@example.com', isAdmin: true, emailVerified: false, banned: false, picture: null },
-    { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, picture: null },
+    { id: 'unverified-admin', firstName: 'Pending', lastName: 'Admin', email: 'pending@example.com', isAdmin: true, emailVerified: false, banned: false, image: null },
+    { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, image: null },
   ]) {
     setSession(profile);
     Api.users.me.mockResolvedValue({ status: 200, data: profile });

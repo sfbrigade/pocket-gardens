@@ -74,19 +74,19 @@ test('/api/assets', async (t) => {
     const good = (await create()).json();
     assert.ok((await fetch(good.url, { method: 'PUT', headers: good.headers, body: photo })).ok);
     const user = await app.prisma.user.findUnique({ where: { email: 'regular.user@test.com' } });
-    const patchPicture = (picture) => app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: userHeaders, payload: { picture } });
-    assert.equal((await patchPicture(good.filename)).statusCode, 200);
-    const permanent = `users/${user.id}/picture/${good.filename}`;
+    const patchImage = (image) => app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: userHeaders, payload: { image } });
+    assert.equal((await patchImage(good.filename)).statusCode, 200);
+    const permanent = `users/${user.id}/image/${good.filename}`;
     assert.ok(await s3.objectExists(permanent));
     const bad = (await create()).json();
     const forged = Buffer.alloc(photo.length, 32);
     forged.write('<html>not a photo</html>');
     assert.ok((await fetch(bad.url, { method: 'PUT', headers: bad.headers, body: forged })).ok);
-    const rejected = await patchPicture(bad.filename);
+    const rejected = await patchImage(bad.filename);
     assert.equal(rejected.statusCode, 422);
-    assert.equal(rejected.json().errors[0].path, 'picture');
-    assert.equal((await app.prisma.user.findUnique({ where: { id: user.id } })).picture, good.filename);
-    assert.ok(await s3.objectExists(permanent), 'invalid replacement must preserve the previous picture');
+    assert.equal(rejected.json().errors[0].path, 'image');
+    assert.equal((await app.prisma.user.findUnique({ where: { id: user.id } })).image, good.filename);
+    assert.ok(await s3.objectExists(permanent), 'invalid replacement must preserve the previous image');
     const admin = await authenticate(app, 'admin.user@test.com', 'test');
     const garden = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Review fixture', Photos: [bad.filename] } });
     assert.equal(garden.statusCode, 422);
@@ -130,9 +130,21 @@ test('/api/assets', async (t) => {
     assert.equal((await create(valid, other)).statusCode, 200, 'another account has its own allowance');
   });
 
-  await t.test('GET redirects to a signed asset url', async () => {
-    const response = await app.inject().get('/api/assets/users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg');
+  await t.test('only signs an image currently attached to its user', async () => {
+    const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
+    const image = `${crypto.randomUUID()}.jpg`;
+    const url = `/api/assets/users/${id}/image/${image}`;
+    await app.prisma.user.update({ where: { id }, data: { image } });
+    const response = await app.inject(url);
     assert.equal(response.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.ok(response.headers.location.includes('users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg'));
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    assert.ok(response.headers.location.includes(`users/${id}/image/${image}`));
+    for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url + 'x']) {
+      assert.equal((await app.inject(path)).statusCode, 404);
+    }
+    await app.prisma.user.update({ where: { id }, data: { image: null } });
+    const removed = await app.inject(url);
+    assert.equal(removed.statusCode, 404);
+    assert.equal(removed.headers['cache-control'], 'private, no-store');
   });
 });

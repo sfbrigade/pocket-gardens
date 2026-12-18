@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { UploadFilenameSchema } from '#lib/upload-policy.js';
 import { assetUrl } from '#lib/assets.js';
 
 const UserAttributesSchema = z.object({
@@ -20,8 +21,8 @@ export const UserRegisterSchema = UserAttributesSchema.extend({
 
 export const UserResponseSchema = UserAttributesSchema.extend({
   id: z.uuid(),
-  picture: z.string().nullable(),
-  pictureUrl: z.string().nullable(),
+  image: z.string().nullable(),
+  imageUrl: z.string().nullable(),
   isAdmin: z.boolean(),
   emailVerified: z.boolean(),
   createdAt: z.coerce.date(),
@@ -32,7 +33,7 @@ export const UserResponseSchema = UserAttributesSchema.extend({
 export const UserUpdateSchema = z.strictObject({
   firstName: UserAttributesSchema.shape.firstName,
   lastName: UserAttributesSchema.shape.lastName,
-  picture: z.string().nullable(),
+  image: UploadFilenameSchema.nullable(),
 }).partial();
 
 function userRoles (data) {
@@ -40,14 +41,14 @@ function userRoles (data) {
 }
 
 function publicUserFields (data, roles) {
-  const { id, firstName, lastName, email, picture, emailVerified, createdAt, updatedAt, banned } = data;
+  const { id, firstName, lastName, email, image, emailVerified, createdAt, updatedAt, banned } = data;
   return {
     id,
     firstName,
     lastName,
     email,
-    picture: picture ?? null,
-    pictureUrl: assetUrl('users', id, 'picture', picture),
+    image: image ?? null,
+    imageUrl: assetUrl('users', id, 'image', image),
     isAdmin: roles.includes('admin'),
     emailVerified: Boolean(emailVerified),
     createdAt,

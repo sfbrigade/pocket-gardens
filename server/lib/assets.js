@@ -5,8 +5,12 @@ import { validatePhotoUpload } from '#lib/photo-upload.js';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
 
+export function isSafeAssetFilename (file) {
+  return typeof file === 'string' && file.length > 0 && file !== '.' && file !== '..' && !/[/\\\0]/.test(file);
+}
+
 export function assetKey (table, id, attribute, file) {
-  return file ? path.posix.join(table, String(id), attribute, file) : null;
+  return isSafeAssetFilename(file) ? path.posix.join(table, String(id), attribute, file) : null;
 }
 
 export function assetUrl (table, id, attribute, file) {
@@ -18,8 +22,9 @@ export async function replaceAsset ({ table, id, attribute, previousFile, newFil
   if (previousFile === newFile) return;
 
   if (newFile) {
-    const sourceETag = await validatePhotoUpload(newFile, field);
     const newKey = assetKey(table, id, attribute, newFile);
+    if (!newKey) throw new ValidationError(field, 'Invalid upload filename');
+    const sourceETag = await validatePhotoUpload(newFile, field);
     onCopyTarget?.(newKey);
     try {
       await s3.copyObject(path.posix.join(process.env.AWS_S3_BUCKET, '_uploads', newFile), newKey, sourceETag);
@@ -34,6 +39,7 @@ export async function replaceAsset ({ table, id, attribute, previousFile, newFil
 
   if (previousFile) {
     const previousKey = assetKey(table, id, attribute, previousFile);
+    if (!previousKey) return;
     if (onRemoveTarget) onRemoveTarget(previousKey);
     else await s3.deleteObject(previousKey);
   }

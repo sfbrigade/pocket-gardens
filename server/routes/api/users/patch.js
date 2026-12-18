@@ -32,7 +32,7 @@ export default async function (fastify, opts) {
       if (data.id !== request.user.id && !request.user.isAdmin) {
         return reply.code(StatusCodes.FORBIDDEN).send();
       }
-      const { firstName, lastName, picture } = request.body;
+      const { firstName, lastName, image } = request.body;
       const updates = {};
       if (firstName !== undefined && firstName !== data.firstName) updates.firstName = firstName;
       if (lastName !== undefined && lastName !== data.lastName) updates.lastName = lastName;
@@ -40,14 +40,14 @@ export default async function (fastify, opts) {
         const name = `${firstName ?? data.firstName} ${lastName ?? data.lastName}`;
         if (name !== data.name) updates.name = name;
       }
-      const previousPicture = data.picture;
-      if (picture !== undefined && picture !== previousPicture) updates.picture = picture;
+      const previousImage = data.image;
+      if (image !== undefined && image !== previousImage) updates.image = image;
 
       if (Object.keys(updates).length) {
         await fastify.prisma.$transaction(async (tx) => {
           data = await tx.user.update({ where: { id }, data: updates });
-          if ('picture' in updates) {
-            await replaceAsset({ table: 'users', id: data.id, attribute: 'picture', previousFile: previousPicture, newFile: picture, field: 'picture' });
+          if ('image' in updates) {
+            await replaceAsset({ table: 'users', id: data.id, attribute: 'image', previousFile: previousImage, newFile: image, field: 'image' });
           }
         });
       }

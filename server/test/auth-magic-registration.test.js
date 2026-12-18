@@ -27,7 +27,7 @@ test('passwordless registration', async (t) => {
   }
 
   await t.test('creates a verified profile only on confirmation, with no credential account, and can add a password later', async () => {
-    const sent = await requestLink(email, { ...profile, role: 'admin', emailVerified: false });
+    const sent = await requestLink(email, { ...profile, role: 'admin', emailVerified: false, image: 'forged.jpg' });
     assert.equal(sent.statusCode, 200, sent.body);
     assert.deepEqual(sent.json(), { status: true });
     assert.equal(await prisma.user.count({ where: { email } }), 0);
@@ -43,6 +43,7 @@ test('passwordless registration', async (t) => {
     const user = response.json().user;
     assert.equal(user.firstName, profile.firstName);
     assert.equal(user.lastName, profile.lastName);
+    assert.equal(user.image, null);
     assert.equal(user.name, 'Email Member');
     assert.equal(user.emailVerified, true);
     assert.equal(user.role, 'user');

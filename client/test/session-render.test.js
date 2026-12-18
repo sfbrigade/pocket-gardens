@@ -17,7 +17,7 @@ test('server-side rendering handles session serialization and redirects', async 
     firstName: 'Demo',
     lastName: 'Gardener',
     email: 'demo@example.test',
-    picture: null,
+    image: null,
     role: 'admin',
     emailVerified: true,
     banned: false,
@@ -41,7 +41,7 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.equal(anonymous.context.authContext.user, null);
     assert.ok(page.html);
     assert.equal(context.context.authContext.user.id, user.id);
-    assert.equal(context.context.authContext.user.pictureUrl, null);
+    assert.equal(context.context.authContext.user.imageUrl, null);
     assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-ban-reason|"accounts"|"banReason"/);
   });
 

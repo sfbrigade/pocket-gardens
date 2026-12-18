@@ -544,7 +544,7 @@ describe('leaving a session', () => {
 
   for (const switchAccount of [false, true]) {
     it(`ignores an old profile save after ${switchAccount ? 'logging in as another account' : 'logging out'}`, async () => {
-      const previous = { ...profile, id: 'previous', firstName: 'Previous', picture: null, emailVerified: true };
+      const previous = { ...profile, id: 'previous', firstName: 'Previous', image: null, emailVerified: true };
       const current = { ...profile, id: 'current', firstName: 'Current' };
       setSession(previous);
       Api.users.me.mockResolvedValue({ status: 200, data: previous });
@@ -586,7 +586,7 @@ describe('leaving a session', () => {
   }
 
   it('updates the current profile and session after an ordinary profile save', async () => {
-    const current = { ...profile, picture: null, emailVerified: true };
+    const current = { ...profile, image: null, emailVerified: true };
     const updated = { ...current, firstName: 'Updated' };
     setSession(current);
     Api.users.me.mockResolvedValue({ status: 200, data: current });

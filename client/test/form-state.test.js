@@ -20,7 +20,7 @@ test('forms initialize from their owner instead of copying defaults with effects
   const { default: UserForm } = await vite.ssrLoadModule('/src/Users/UserForm.jsx');
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
-  const user = { id: 'account-one', firstName: 'Avery', lastName: 'Gardener', email: 'avery@example.test', picture: 'avatar.png', pictureUrl: '/avatar.png', isAdmin: false };
+  const user = { id: 'account-one', firstName: 'Avery', lastName: 'Gardener', email: 'avery@example.test', image: 'avatar.png', imageUrl: '/avatar.png', isAdmin: false };
   function render (component, client) {
     return renderToString(h(QueryClientProvider, { client },
       h(MantineProvider, null,

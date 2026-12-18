@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { isSafeAssetFilename } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
 
 export default async function (fastify, opts) {
@@ -12,6 +13,16 @@ export default async function (fastify, opts) {
     async function (request, reply) {
       const { '*': assetPath } = request.params;
       const parts = assetPath.split('/');
+      if (parts[0] === 'users') {
+        reply.header('Cache-Control', 'private, no-store');
+        const [, id, attribute, file] = parts;
+        if (parts.length !== 4 || !z.regexes.guid.test(id) || attribute !== 'image' || !isSafeAssetFilename(file)) {
+          return reply.code(StatusCodes.NOT_FOUND).send();
+        }
+        const user = await fastify.prisma.user.findUnique({ where: { id, image: file }, select: { id: true } });
+        if (!user || user.id !== id) return reply.code(StatusCodes.NOT_FOUND).send();
+        return reply.redirect(await s3.getSignedAssetUrl(assetPath, 900));
+      }
       if (parts.includes('..') || assetPath.includes('\\')) return reply.code(StatusCodes.NOT_FOUND).send();
       const [table, id, attribute, file] = parts;
       if (table === '_uploads') return reply.header('Cache-Control', 'private, no-store').code(StatusCodes.NOT_FOUND).send();

@@ -45,12 +45,12 @@ test('Better Auth foundation, passwords and invitations', async (t) => {
   });
 
   await t.test('duplicate signup retains the same public shape with admin fields', async () => {
-    const payload = { firstName: 'Test', lastName: 'Person', email: 'person@example.com', password };
+    const payload = { firstName: 'Test', lastName: 'Person', email: 'person@example.com', password, image: 'https://example.com/avatar.png' };
     const post = () => app.inject().post('/api/auth/sign-up/email')
       .headers({ origin: process.env.BASE_URL }).payload(payload);
     const created = await post();
-    assert.equal(created.json().user.picture, null);
-    await prisma.user.update({ where: { id: created.json().user.id }, data: { picture: 'private-picture.jpg' } });
+    assert.equal(created.json().user.image, null);
+    await prisma.user.update({ where: { id: created.json().user.id }, data: { image: 'private-image.jpg' } });
     const duplicate = await post();
     assert.equal(created.statusCode, 200, created.body);
     assert.equal(duplicate.statusCode, 200, duplicate.body);

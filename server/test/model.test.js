@@ -59,7 +59,7 @@ test('request users expose permissions and serialize only validated public field
     firstName: 'Test',
     lastName: 'User',
     email: 'test@example.com',
-    picture: 'photo.jpg',
+    image: 'photo.jpg',
     emailVerified: true,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -68,7 +68,7 @@ test('request users expose permissions and serialize only validated public field
     banReason: 'private',
   };
   const { role, banReason, ...publicData } = row;
-  const expected = { ...publicData, pictureUrl: `/api/assets/users/${row.id}/picture/photo.jpg`, isAdmin: true };
+  const expected = { ...publicData, imageUrl: `/api/assets/users/${row.id}/image/photo.jpg`, isAdmin: true };
   const user = createRequestUser(row);
   assert.deepEqual(formatUser(row), expected);
   assert.deepEqual(user.toJSON(), expected);
@@ -82,12 +82,12 @@ test('request users expose permissions and serialize only validated public field
   assert.equal(createRequestUser({ ...row, emailVerified: false }).isActive, false);
   assert.equal(createRequestUser(null), null);
   assert.equal(formatUser(null), null);
-  const missingFields = createRequestUser({ ...row, role: undefined, emailVerified: undefined, picture: undefined });
+  const missingFields = createRequestUser({ ...row, role: undefined, emailVerified: undefined, image: undefined });
   assert.equal(missingFields.isActive, false);
   assert.equal(missingFields.isAdmin, false);
   assert.equal(missingFields.canContribute, false);
-  assert.equal(missingFields.picture, null);
-  assert.equal(missingFields.pictureUrl, null);
+  assert.equal(missingFields.image, null);
+  assert.equal(missingFields.imageUrl, null);
   const legacyUser = createRequestUser({ ...row, firstName: 'A' });
   assert.equal(legacyUser.isActive, true);
   assert.throws(() => legacyUser.toJSON());
@@ -102,10 +102,12 @@ test('only pending invitations are valid', () => {
 });
 
 test('asset keys and URLs use POSIX paths and handle absent files', () => {
-  assert.equal(assetKey('users', 42, 'picture', 'photo.jpg'), 'users/42/picture/photo.jpg');
-  assert.equal(assetUrl('users', 42, 'picture', 'photo.jpg'), '/api/assets/users/42/picture/photo.jpg');
-  assert.equal(assetKey('users', 42, 'picture', ''), null);
-  assert.equal(assetUrl('users', 42, 'picture', null), null);
+  assert.equal(assetKey('users', 42, 'image', 'photo.jpg'), 'users/42/image/photo.jpg');
+  assert.equal(assetUrl('users', 42, 'image', 'photo.jpg'), '/api/assets/users/42/image/photo.jpg');
+  for (const file of ['', '.', '..', '../file', 'folder/file', 'folder\\file', 'bad\0file']) {
+    assert.equal(assetKey('users', 42, 'image', file), null);
+  }
+  assert.equal(assetUrl('users', 42, 'image', null), null);
 });
 
 test('replaceAsset pins the copy to validated bytes and preserves the old asset on a copy conflict', async (t) => {
@@ -124,18 +126,18 @@ test('replaceAsset pins the copy to validated bytes and preserves the old asset 
   const options = {
     table: 'users',
     id: 42,
-    attribute: 'picture',
+    attribute: 'image',
     previousFile: 'old.jpg',
     newFile: 'new.jpg',
-    field: 'picture',
+    field: 'image',
     onCopyTarget: (key) => { calls.push(['target', key]); },
   };
   await replaceAsset(options);
   assert.deepEqual(calls, [
-    ['target', 'users/42/picture/new.jpg'],
-    ['copy', 'photos/_uploads/new.jpg', 'users/42/picture/new.jpg', 'etag'],
+    ['target', 'users/42/image/new.jpg'],
+    ['copy', 'photos/_uploads/new.jpg', 'users/42/image/new.jpg', 'etag'],
     ['delete', '_uploads/new.jpg'],
-    ['delete', 'users/42/picture/old.jpg'],
+    ['delete', 'users/42/image/old.jpg'],
   ]);
 
   calls.length = 0;
@@ -143,7 +145,7 @@ test('replaceAsset pins the copy to validated bytes and preserves the old asset 
   assert.deepEqual(calls, []);
 
   await replaceAsset({ ...options, previousFile: 'old.jpg', newFile: null });
-  assert.deepEqual(calls, [['delete', 'users/42/picture/old.jpg']]);
+  assert.deepEqual(calls, [['delete', 'users/42/image/old.jpg']]);
 
   calls.length = 0;
   s3.copyObject.mock.mockImplementation(async () => {
@@ -151,8 +153,8 @@ test('replaceAsset pins the copy to validated bytes and preserves the old asset 
   });
   await assert.rejects(replaceAsset(options), {
     name: 'ValidationError',
-    path: 'picture',
+    path: 'image',
     message: 'The photo changed while saving. Reattach it and try again.',
   });
-  assert.deepEqual(calls, [['target', 'users/42/picture/new.jpg']]);
+  assert.deepEqual(calls, [['target', 'users/42/image/new.jpg']]);
 });

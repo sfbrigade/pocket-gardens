@@ -41,7 +41,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
                 ))}
             <Group gap='xs' wrap='nowrap'>
               <Text component='span' display='block' truncate maw='12rem'>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></Text>
-              {user.pictureUrl && <Avatar src={user.pictureUrl} />}
+              {user.imageUrl && <Avatar src={user.imageUrl} />}
             </Group>
             <Anchor component='button' type='button' disabled={signOut.isPending} onClick={() => signOut.mutate(undefined, { onSuccess: close })}>
               {signOut.isPending ? 'Logging out…' : 'Log out'}

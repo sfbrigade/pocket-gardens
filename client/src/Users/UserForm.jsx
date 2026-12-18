@@ -37,7 +37,7 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
 
   const form = useForm({
     mode: 'uncontrolled',
-    initialValues: { firstName: user.firstName, lastName: user.lastName, picture: user.picture },
+    initialValues: { firstName: user.firstName, lastName: user.lastName, image: user.image },
     validate: {
       firstName: hasLength({ min: 2, max: 30 }, 'First name must be between 2 and 30 characters long.'),
       lastName: hasLength({ min: 2, max: 30 }, 'Last name must be between 2 and 30 characters long.'),
@@ -53,7 +53,7 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
       if (editingSelf) {
         queryClient.setQueryData(profileKey(userId), data);
       }
-      form.setValues({ firstName: data.firstName, lastName: data.lastName, picture: data.picture });
+      form.setValues({ firstName: data.firstName, lastName: data.lastName, image: data.image });
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
     onError: error => form.setErrors(formErrors(error)),
@@ -70,10 +70,10 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
             {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
             {onSubmitMutation.isSuccess && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
             <PhotoInput
-              {...form.getInputProps('picture')}
-              key={form.key('picture')}
+              {...form.getInputProps('image')}
+              key={form.key('image')}
               label='Picture'
-              valueUrl={user.pictureUrl}
+              valueUrl={user.imageUrl}
             />
             <TextInput
               {...form.getInputProps('firstName')}
