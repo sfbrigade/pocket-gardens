@@ -1,20 +1,11 @@
--- DropForeignKey
-ALTER TABLE "Invite" DROP CONSTRAINT "Invite_acceptedById_fkey";
+BEGIN;
 
--- DropForeignKey
-ALTER TABLE "Invite" DROP CONSTRAINT "Invite_createdById_fkey";
-
--- DropForeignKey
-ALTER TABLE "Invite" DROP CONSTRAINT "Invite_personId_fkey";
-
--- DropForeignKey
-ALTER TABLE "Invite" DROP CONSTRAINT "Invite_revokedById_fkey";
-
--- AlterTable
+-- Old registration links also contain a stock magic-link name. Without the
+-- admission data they would be redeemable even after an invite was revoked.
+DELETE FROM "Verification" WHERE "registration" IS NOT NULL;
 ALTER TABLE "Verification" DROP COLUMN "registration";
-
--- DropTable
 DROP TABLE "Invite";
 
--- Purge legacy password credential rows while retaining Account for Better Auth internals.
 DELETE FROM "Account" WHERE "providerId" = 'credential';
+
+COMMIT;

@@ -87,19 +87,11 @@ for (const [mode, enabled] of [['test', true], ['development', true], ['producti
       const { paths } = schema.json();
       assert.ok(paths['/get-session'].get);
       assert.ok(paths['/sign-in/magic-link'].post);
-      for (const path of [
-        '/update-user',
-        '/admin/update-user',
-        '/admin/set-user-password',
-        '/sign-up/email',
-        '/sign-in/email',
-        '/request-password-reset',
-        '/reset-password',
-        '/change-password',
-        '/set-password',
-        '/send-verification-email',
-        '/verify-email',
-      ]) assert.equal(paths[path], undefined);
+      assert.ok(paths['/magic-link/verify'].get);
+      assert.deepEqual(Object.keys(paths).filter(path => path.includes('password')), []);
+      for (const path of ['/update-user', '/admin/update-user', '/sign-up/email', '/sign-in/email', '/send-verification-email', '/verify-email']) {
+        assert.equal(paths[path], undefined);
+      }
     }
   });
 }

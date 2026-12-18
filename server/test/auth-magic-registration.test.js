@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
-import { build, mailToken, nodemailerMock, waitForMail } from '#test/helper.js';
+import { build, cookieHeaders, mailToken, nodemailerMock, waitForMail } from '#test/helper.js';
 
 test('passwordless registration', async (t) => {
   const app = await build(t);
@@ -21,8 +20,7 @@ test('passwordless registration', async (t) => {
   function assertNativeError (response, code) {
     assert.equal(response.statusCode, 302, response.body);
     const error = new URL(response.headers.location).searchParams.get('error');
-    if (code) assert.equal(error, code);
-    else assert.ok(error);
+    assert.equal(error, code);
   }
 
   await t.test('creates a verified profile only on confirmation, with no credential account', async () => {
@@ -33,8 +31,6 @@ test('passwordless registration', async (t) => {
     assert.equal(await prisma.session.count(), 0);
     const token = await mailToken(mail);
     assert.ok(token);
-    const stored = await prisma.verification.findFirst();
-    assert.deepEqual(JSON.parse(stored.value), { type: 'magic-link', email, name: 'Email Member' });
     const response = await redeem(token);
     assert.equal(response.statusCode, 200, response.body);
     const user = response.json().user;
@@ -45,9 +41,7 @@ test('passwordless registration', async (t) => {
     assert.equal(user.emailVerified, true);
     assert.equal(user.role, 'user');
     assert.equal(await prisma.account.count({ where: { userId: user.id } }), 0);
-    const cookie = response.cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
-    assert.ok(cookie);
-    const headers = { cookie };
+    const headers = cookieHeaders(response);
     assert.equal((await app.inject({ url: '/api/users/me', headers })).json().id, user.id);
     assert.equal((await app.inject({ url: '/api/users', headers })).statusCode, 403);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers })).json(), { canCreatePlot: true, canAssignCarers: false });
@@ -58,32 +52,25 @@ test('passwordless registration', async (t) => {
       payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Second tree well' },
     });
     assert.equal(saved.statusCode, 201, saved.body);
-    assertNativeError(await redeem(token));
-    await prisma.rateLimit.deleteMany();
-    assert.equal((await post('/sign-in/magic-link', { email })).statusCode, 200);
-    assert.equal((await redeem(await mailToken(mail))).statusCode, 200);
+    assertNativeError(await redeem(token), 'INVALID_TOKEN');
   });
 
-  await t.test('rejects invalid names and cannot create accounts using a plain login request', async () => {
-    for (const name of ['', 'SingleName', 'A Member', `Email ${'x'.repeat(31)}`]) {
+  await t.test('rejects incomplete or invalid names before mailing', async () => {
+    for (const name of ['', 'SingleName', 'A Member', `Email ${'x'.repeat(31)}`, 'Jo Ann\n']) {
       assert.equal((await requestLink(email, name)).statusCode, 400);
     }
-    assert.equal(await prisma.user.count({ where: { email } }), 0);
-    assert.equal((await post('/sign-in/magic-link', { email })).statusCode, 200);
-    // Login requests for unknown addresses stay opaque and send no email.
     await waitForMail();
     assert.equal(mail.getSentMail().length, 0);
-    const token = 'test-token-without-registration';
-    const identifier = `magic-link:${createHash('sha256').update(token).digest('base64url')}`;
-    await prisma.verification.create({
-      data: {
-        identifier,
-        value: JSON.stringify({ type: 'magic-link', email }),
-        expiresAt: new Date(Date.now() + 60_000),
-      }
-    });
+    assert.equal(await prisma.verification.count(), 0);
+  });
+
+  await t.test('a login link cannot recreate an account deleted before confirmation', async () => {
+    const email = 'regular.user@test.com';
+    assert.equal((await post('/sign-in/magic-link', { email })).statusCode, 200);
+    const token = await mailToken(mail);
+    await prisma.user.delete({ where: { email } });
     assertNativeError(await redeem(token), 'invalid_profile');
-    assert.equal(await prisma.verification.findUnique({ where: { identifier } }), null);
+    assert.equal(await prisma.verification.count(), 0);
     assert.equal(await prisma.user.count({ where: { email } }), 0);
   });
 

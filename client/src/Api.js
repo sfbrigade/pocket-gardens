@@ -63,7 +63,7 @@ const Api = {
     register ({ email, firstName, lastName, callbackURL }) {
       return authResult(authClient.signIn.magicLink({
         email,
-        name: `${firstName.trim()} ${lastName.trim()}`,
+        name: `${firstName.trim()}\n${lastName.trim()}`,
         callbackURL,
       }));
     },

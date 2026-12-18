@@ -3,31 +3,20 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { admin, customSession, magicLink, openAPI } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
+import { parseAirtablePersonName } from '#lib/airtable-schema.js';
 import { authDocsEnabled } from '#lib/auth-docs.js';
 import { formatUser, UserRegisterSchema } from '#models/user.js';
 import mailer from '#lib/mailer.js';
 import { resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 
-function parseRegistrationName (name) {
-  if (typeof name !== 'string') return null;
-  const trimmed = name.trim().replace(/\s+/g, ' ');
-  const space = trimmed.indexOf(' ');
-  if (space === -1) return null;
-  return { firstName: trimmed.slice(0, space), lastName: trimmed.slice(space + 1) };
+function registrationProfile ({ name, email }) {
+  // Better Auth retains only one name. A line break separates the form's two
+  // single-line fields without losing spaces inside either name.
+  const [firstName, lastName] = typeof name === 'string' ? name.split('\n') : [];
+  const fields = lastName === undefined ? { name } : { firstName, lastName };
+  return { email, ...parseAirtablePersonName(fields) };
 }
 
-async function sendAuthEmail (email, template, locals) {
-  if (process.env.SMTP_ENABLED !== 'true') {
-    throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email delivery is unavailable.' });
-  }
-  try {
-    await mailer.send({ message: { to: email }, template, locals });
-  } catch {
-    throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email delivery failed. Please try again.' });
-  }
-}
-
-// Construct after configuration is loaded; tests supply their own database.
 export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = process.env.BETTER_AUTH_SECRET } = {}) {
   if (!secret || secret.length < 32 || secret.startsWith('replace-with-')) {
     throw new Error('Set BETTER_AUTH_SECRET to a private random value of at least 32 characters.');
@@ -54,14 +43,6 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     return url.toString();
   };
 
-  async function sendEmail (user, template, url, request) {
-    const { logger } = await auth.$context;
-    const delivery = sendAuthEmail(user.email, template, { firstName: user.firstName, url });
-    if (!request) return delivery;
-    // Better Auth recommends not awaiting public mail delivery to avoid timing leaks.
-    delivery.catch(() => logger.warn('Authentication email delivery failed.'));
-  }
-
   async function linkVerifiedUser (user, logger) {
     try {
       await prisma.$transaction((tx) => resolvePersonForVerifiedUser(tx, user, { logger }));
@@ -71,7 +52,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     }
   }
 
-  const auth = betterAuth({
+  return betterAuth({
     baseURL,
     secret,
     trustedOrigins: [origin],
@@ -83,6 +64,8 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       '/sign-in/email',
       '/request-password-reset',
       '/reset-password',
+      '/reset-password/:token',
+      '/verify-password',
       '/change-password',
       '/set-password',
       '/send-verification-email',
@@ -106,10 +89,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     },
     user: {
       validateUserInfo ({ user, source }) {
-        const profile = source.method === 'magic-link'
-          ? { email: user.email, ...(parseRegistrationName(user.name) ?? { firstName: '', lastName: '' }) }
-          : user;
-        const result = UserRegisterSchema.safeParse(profile);
+        const result = UserRegisterSchema.safeParse(source.method === 'magic-link' ? registrationProfile(user) : user);
         if (!result.success) return { error: 'invalid_profile', errorDescription: result.error.issues[0].message };
       },
       additionalFields: {
@@ -119,26 +99,14 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
+        // disabledPaths filters the schema template but matches literal URLs at runtime.
+        if (ctx.path === '/reset-password/:token') throw new APIError('NOT_FOUND');
         if (ctx.path !== '/sign-in/magic-link' || ctx.body?.name === undefined) return;
         if (process.env.SMTP_ENABLED !== 'true') {
           throw new APIError('SERVICE_UNAVAILABLE', { message: 'Email delivery is unavailable.' });
         }
-        const parsed = parseRegistrationName(ctx.body.name);
-        const result = UserRegisterSchema.safeParse({
-          email: ctx.body.email,
-          firstName: parsed?.firstName ?? '',
-          lastName: parsed?.lastName ?? '',
-        });
+        const result = UserRegisterSchema.safeParse(registrationProfile(ctx.body));
         if (!result.success) throw new APIError('BAD_REQUEST', { message: result.error.issues[0].message });
-        return {
-          context: {
-            body: {
-              ...ctx.body,
-              email: result.data.email.toLowerCase(),
-              name: `${result.data.firstName} ${result.data.lastName}`,
-            },
-          },
-        };
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/magic-link/verify') return;
@@ -150,7 +118,8 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           const url = new URL(callback, baseURL);
           if (url.origin !== origin) return;
           url.searchParams.set('error', 'BANNED_USER');
-          return new Response(null, { status: 302, headers: { location: url.toString() } });
+          // Throwing ctx.redirect here would retain the failed session's 403 status.
+          return Response.redirect(url, 302);
         } catch {
           // Ignore malformed callback URLs; let the original error response through.
         }
@@ -161,11 +130,9 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
         create: {
           // Only the transactional profile route can attach a validated upload.
           async before (user, ctx) {
-            if (ctx?.path !== '/magic-link/verify') return { data: { ...user, image: null } };
-            const parsed = parseRegistrationName(user.name);
-            const firstName = parsed?.firstName ?? '';
-            const lastName = parsed?.lastName ?? '';
-            return { data: { ...user, firstName, lastName, name: `${firstName} ${lastName}`, image: null } };
+            if (ctx?.path !== '/magic-link/verify') return { data: { image: null } };
+            const { firstName, lastName } = registrationProfile(user);
+            return { data: { firstName, lastName, name: `${firstName} ${lastName}`, image: null } };
           },
           async after (user, ctx) {
             if (ctx?.path !== '/magic-link/verify' || !user?.emailVerified) return;
@@ -208,15 +175,18 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     plugins: [magicLink({
       storeToken: 'hashed',
       async sendMagicLink ({ email, token }, ctx) {
-        const user = await prisma.user.findUnique({ where: { email } });
-        const registration = ctx.body?.name !== undefined ? parseRegistrationName(ctx.body.name) : null;
-        if (!user && !registration) return;
-        const recipient = user ?? { email, firstName: registration.firstName };
-        try {
-          await sendEmail(recipient, 'magic-link', appLink(token, ctx.body.callbackURL), ctx.request);
-        } catch {
-          ctx.context.logger.warn('Magic-link email delivery failed.');
-        }
+        const user = await prisma.user.findUnique({ where: { email }, select: { email: true, firstName: true } });
+        if (!user && !ctx.body.name) return;
+        const { firstName } = user ?? registrationProfile(ctx.body);
+        const warn = () => ctx.context.logger.warn('Authentication email delivery failed.');
+        if (process.env.SMTP_ENABLED !== 'true') return warn();
+        const delivery = mailer.send({
+          message: { to: user?.email ?? email },
+          template: 'magic-link',
+          locals: { firstName, url: appLink(token, ctx.body.callbackURL) },
+        }).catch(warn);
+        // Waiting on SMTP in public requests would reveal which addresses have accounts.
+        if (!ctx.request) await delivery;
       },
     }), admin({
       roles: {
@@ -233,5 +203,4 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     })), ...(authDocsEnabled() ? [openAPI({ disableDefaultReference: true })] : [])],
     rateLimit: { enabled: true, storage: 'database' },
   });
-  return auth;
 }

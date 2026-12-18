@@ -63,6 +63,12 @@ contact fields.
 Signups cannot assign images. The asset route signs only the file currently
 attached to that user under `users/<id>/image/<filename>`.
 
+The migration preserves legacy `picture` filenames when `image` is empty
+and drops `picture`. It does not move objects. Before deploying to a database
+with avatars, reconcile conflicting or external image values and copy any old
+`users/<id>/picture/<filename>` objects to the new prefix. Deploy the API and
+client together because the profile field names change.
+
 ## Connecting accounts to existing people
 
 Person records (including Airtable-imported volunteers with existing plot
@@ -92,7 +98,9 @@ submission access.
 ## Registration safeguards
 
 Magic-link registration calls stock `/api/auth/sign-in/magic-link` with `email`
-and `name` (`"First Last"`). Plain `/login` requests omit `name`: the server
+and `name`. The form separates the two single-line name fields with a newline
+so compound names survive confirmation. The saved display name uses a space.
+Plain `/login` requests omit `name`. The server
 never sends mail for unknown login addresses, and `user.validateUserInfo` rejects
 account creation for any token lacking a valid registration name.
 
@@ -109,9 +117,10 @@ characters, SMTP, and `TRUSTED_PROXIES` before deploying. Deploy the server and
 client together; startup runs `prisma migrate deploy` automatically.
 
 Existing users who previously signed in with passwords can immediately sign in
-via magic link using the same email address. Outstanding invitations, password
-reset links, and pre-deploy verification links stop working once the migration
-and updated server are deployed. Back up the database before schema changes and
+via magic link using the same email address. The migration deletes password
+credentials, invitations, and pending magic-link registrations. Existing login
+links remain valid until expiry. The updated server disables password reset
+and standalone email verification. Back up the database before schema changes and
 see [Dokku deployment](dokku.md) for hosting commands.
 
 ## Validation

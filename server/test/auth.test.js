@@ -33,6 +33,8 @@ test('Better Auth passwordless foundation', async (t) => {
       ['POST', '/sign-up/email', { firstName: 'Test', lastName: 'Person', email: 'person@example.com', password: 'a sufficiently long passphrase' }],
       ['POST', '/sign-in/email', { email: 'regular.user@test.com', password: 'test' }],
       ['POST', '/request-password-reset', { email: 'regular.user@test.com' }],
+      ['GET', '/reset-password/old-link?callbackURL=/account'],
+      ['POST', '/verify-password', { password: 'unused' }],
       ['POST', '/reset-password', { token: 'invalid', newPassword: 'a sufficiently long passphrase' }],
       ['POST', '/change-password', { currentPassword: 'old', newPassword: 'a sufficiently long passphrase' }],
       ['POST', '/set-password', { newPassword: 'a sufficiently long passphrase' }],

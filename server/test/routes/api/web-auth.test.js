@@ -78,7 +78,7 @@ test('web client authentication through the application routes', async (t) => {
   await t.test('the registration form requests an email link and creates an application profile on confirmation', async () => {
     const email = 'passwordless.web@example.com';
     const response = await Api.auth.register({
-      firstName: 'Email', lastName: 'Member', email, callbackURL: '/account?tab=profile',
+      firstName: 'Jo Ann', lastName: 'de la Cruz', email, callbackURL: '/account?tab=profile',
     });
     assert.equal(response.data.status, true);
     assert.equal(await app.prisma.user.count({ where: { email } }), 0);
@@ -87,8 +87,11 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(link.searchParams.get('from'), '/account?tab=profile');
     const signedIn = await confirmMagicLink(token);
     assert.equal(signedIn.email, email);
-    assert.equal(signedIn.firstName, 'Email');
-    assert.equal(signedIn.lastName, 'Member');
+    assert.equal(signedIn.firstName, 'Jo Ann');
+    assert.equal(signedIn.lastName, 'de la Cruz');
+    const person = await app.prisma.person.findUniqueOrThrow({ where: { userId: signedIn.id } });
+    assert.equal(person.firstName, signedIn.firstName);
+    assert.equal(person.lastName, signedIn.lastName);
     assert.equal(signedIn.emailVerified, true);
     assert.equal(signedIn.isAdmin, false);
     assert.equal(await app.prisma.account.count({ where: { userId: signedIn.id } }), 0);
