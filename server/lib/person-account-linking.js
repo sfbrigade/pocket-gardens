@@ -1,64 +1,34 @@
-function normalizeEmail (email) {
-  const trimmed = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  return trimmed || null;
-}
+export async function resolvePersonForVerifiedUser (tx, userId, logger) {
+  // Claim the work once across concurrent sign-ins. Rolling back a failed
+  // transaction restores the flag, but an intentional conflict stays resolved.
+  const [user] = await tx.user.updateManyAndReturn({
+    where: { id: userId, emailVerified: true, banned: false, personLinkPending: true },
+    data: { personLinkPending: false },
+    select: { email: true, firstName: true, lastName: true },
+  });
+  if (!user || await tx.person.findUnique({ where: { userId } })) return;
 
-function buildLinkPatch (person, user) {
-  const patch = { userId: user.id };
-  if (!person.firstName?.trim() && user.firstName?.trim()) patch.firstName = user.firstName.trim();
-  if (!person.lastName?.trim() && user.lastName?.trim()) patch.lastName = user.lastName.trim();
-  return patch;
-}
-
-async function claimCandidate (tx, candidate, user, { logger } = {}) {
-  if (candidate.userId !== null) {
-    logger?.warn?.('Skipped automatic person linking because matching person is already linked.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
-    return { outcome: 'conflict', personId: null };
+  const email = user.email.trim().toLowerCase();
+  const firstName = user.firstName.trim() || null;
+  const lastName = user.lastName.trim() || null;
+  const matches = await tx.person.findMany({ where: { email }, take: 2 });
+  if (matches.length > 1) {
+    logger.warn('Skipped automatic person linking due to multiple matching person records.', { userId });
+    return;
   }
+  const [person] = matches;
+  if (!person) {
+    await tx.person.create({ data: { userId, firstName, lastName, email } });
+    return;
+  }
+
   const { count } = await tx.person.updateMany({
-    where: { id: candidate.id, userId: null },
-    data: buildLinkPatch(candidate, user),
-  });
-  if (count === 1) return { outcome: 'linked_via_email', personId: candidate.id };
-
-  logger?.warn?.('Skipped automatic person linking after concurrent update.', { userId: user.id, personId: candidate.id, outcome: 'conflict' });
-  return { outcome: 'conflict', personId: null };
-}
-
-export async function resolvePersonForVerifiedUser (tx, user, { logger } = {}) {
-  if (!user?.id || !user.emailVerified) {
-    return { outcome: 'unverified', personId: null };
-  }
-
-  const existing = await tx.person.findUnique({
-    where: { userId: user.id },
-  });
-  if (existing) {
-    return { outcome: 'already_linked', personId: existing.id };
-  }
-
-  const email = normalizeEmail(user.email);
-  if (email) {
-    const matches = await tx.person.findMany({
-      where: { email },
-      take: 2,
-    });
-    if (matches.length > 1) {
-      logger?.warn?.('Skipped automatic person linking due to multiple matching person records.', { userId: user.id, matchCount: matches.length, outcome: 'ambiguous' });
-      return { outcome: 'ambiguous', personId: null };
-    }
-    if (matches.length === 1) {
-      return claimCandidate(tx, matches[0], user, { logger });
-    }
-  }
-
-  const created = await tx.person.create({
+    where: { id: person.id, email, userId: null },
     data: {
-      userId: user.id,
-      firstName: user.firstName?.trim() || null,
-      lastName: user.lastName?.trim() || null,
-      email,
+      userId,
+      ...(!person.firstName?.trim() && { firstName }),
+      ...(!person.lastName?.trim() && { lastName }),
     },
   });
-  return { outcome: 'created', personId: created.id };
+  if (!count) logger.warn('Skipped automatic person linking because the matching person changed or is already linked.', { userId, personId: person.id });
 }

@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { request } from 'node:http';
 import Fastify from 'fastify';
 import { cookieHeaders, authenticate, build, mailToken, nodemailerMock } from '#test/helper.js';
 import authRoutes from '#routes/api/auth/index.js';
@@ -65,15 +64,10 @@ test('application Better Auth cutover', async (t) => {
     t.after(() => loggedApp.close());
     loggedApp.decorate('auth', app.auth);
     await loggedApp.register(authRoutes, { prefix: '/api/auth' });
-    await loggedApp.listen({ host: '127.0.0.1', port: 0 });
-    const response = await new Promise((resolve, reject) => {
-      request({ host: '127.0.0.1', port: loggedApp.server.address().port, path: `/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&callbackURL=/account` }, res => {
-        res.resume();
-        res.on('end', () => resolve(res));
-        res.on('error', reject);
-      }).on('error', reject).end();
-    });
+    const response = await loggedApp.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}&callbackURL=/account`);
     assert.equal(response.statusCode, 302);
+    assert.equal(response.headers.location, `${process.env.BASE_URL}/account`);
+    assert.ok(response.headers['set-cookie']);
     assert.equal(logs.map(line => JSON.parse(line)).filter(line => line.req).length, 1);
     assert.equal(logs.some(line => line.includes(token)), false, 'Magic-link token leaked into access logs');
   });

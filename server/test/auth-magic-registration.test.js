@@ -99,7 +99,8 @@ test('passwordless registration', async (t) => {
     assert.equal((await requestLink()).statusCode, 200);
     const token = await mailToken(mail);
     const responses = await Promise.all([redeem(token), redeem(token)]);
-    assert.equal(responses.filter(r => r.statusCode === 200).length, 1, responses.map(r => r.body).join('\n'));
+    assert.deepEqual(responses.map(r => r.statusCode).sort(), [200, 302]);
+    assertNativeError(responses.find(r => r.statusCode === 302), 'INVALID_TOKEN');
     assert.equal(await prisma.user.count({ where: { email } }), 1);
     assert.equal(await prisma.session.count(), 1);
   });

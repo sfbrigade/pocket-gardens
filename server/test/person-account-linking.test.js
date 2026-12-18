@@ -55,7 +55,6 @@ test('verified accounts connect to existing people without creating duplicates',
     }));
     assert.equal((await prisma.maintenanceRecord.findUnique({ where: { id: visit.id } })).volunteerId, imported.id);
 
-    // Assigning the newly linked user as carer on a new plot reuses their imported Person record.
     const adminHeaders = await authenticate(app, 'admin.user@test.com');
     const createdPlot = await app.inject({
       method: 'POST',
@@ -72,7 +71,6 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal(await prisma.person.count(), personCountBefore);
     assert.deepEqual(createdPlot.json().assignedVolunteers, [{ id: imported.id, displayName: 'Megan Patel' }]);
 
-    // Admin People API surfaces the linked account status and account details.
     const detail = await app.inject({ url: `/api/people/${imported.id}`, headers: adminHeaders });
     assert.equal(detail.statusCode, 200, detail.body);
     assert.equal(detail.json().hasAccount, true);
@@ -101,6 +99,36 @@ test('verified accounts connect to existing people without creating duplicates',
 
     assert.equal(await prisma.person.count(), personCountBefore);
     assert.equal((await prisma.person.findUnique({ where: { id: existing.id } })).userId, user.id);
+  });
+
+  await t.test('a failed Person write retries on the next login without duplicating the account', async () => {
+    const email = 'retry@example.com';
+    await prisma.$executeRaw`ALTER TABLE "Person" ADD CONSTRAINT fail_link CHECK (email <> 'retry@example.com')`;
+    assert.equal((await postAuth('/sign-in/magic-link', { email, name: 'Retry Me' })).statusCode, 200);
+    const first = await redeemMagicLink(await mailToken(mail));
+    assert.equal(first.statusCode, 200, first.body);
+    const { user } = first.json();
+    assert.equal(Object.hasOwn(user, 'personLinkPending'), false);
+    assert.equal(await prisma.person.count({ where: { userId: user.id } }), 0);
+
+    await prisma.$executeRaw`ALTER TABLE "Person" DROP CONSTRAINT fail_link`;
+    assert.equal((await postAuth('/sign-in/magic-link', { email })).statusCode, 200);
+    const retry = await redeemMagicLink(await mailToken(mail));
+    assert.equal(retry.statusCode, 200, retry.body);
+    assert.equal(retry.json().user.id, user.id);
+    assert.equal(await prisma.person.count({ where: { userId: user.id, email } }), 1);
+  });
+
+  await t.test('a banned pending account can only claim a Person after a successful sign-in', async () => {
+    const email = 'bob@example.com';
+    const user = await prisma.user.create({ data: { email, firstName: 'Bob', lastName: 'Jones', banned: true } });
+    assert.equal((await postAuth('/sign-in/magic-link', { email })).statusCode, 200);
+    assert.equal((await redeemMagicLink(await mailToken(mail))).statusCode, 403);
+    assert.equal(await prisma.person.findUnique({ where: { userId: user.id } }), null);
+    await prisma.user.update({ where: { id: user.id }, data: { banned: false } });
+    assert.equal((await postAuth('/sign-in/magic-link', { email })).statusCode, 200);
+    assert.equal((await redeemMagicLink(await mailToken(mail))).statusCode, 200);
+    assert.equal((await prisma.person.findUniqueOrThrow({ where: { userId: user.id } })).airtableId, 'recPersonB');
   });
 
   await t.test('completely new self-signup creates a single app-owned Person with null airtableId', async () => {
@@ -142,6 +170,11 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal((await prisma.person.findUnique({ where: { id: first.id } })).userId, null);
     assert.equal((await prisma.person.findUnique({ where: { id: second.id } })).userId, null);
     assert.equal(await prisma.person.findUnique({ where: { userId } }), null);
+
+    await prisma.person.delete({ where: { id: second.id } });
+    assert.equal((await postAuth('/sign-in/magic-link', { email: first.email })).statusCode, 200);
+    assert.equal((await redeemMagicLink(await mailToken(mail))).statusCode, 200);
+    assert.equal(await prisma.person.findUnique({ where: { userId } }), null, 'Ambiguous matches stay reserved for manual review');
   });
 
   await t.test('already-linked person is never overwritten or duplicated on self-signup', async () => {

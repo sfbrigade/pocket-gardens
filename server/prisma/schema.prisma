@@ -26,6 +26,7 @@ model User {
   email                   String    @unique @db.Citext
   name                    String    @default("")
   emailVerified           Boolean   @default(false)
+  personLinkPending       Boolean   @default(false)
   image                   String?
   role                    String    @default("user")
   banned                  Boolean   @default(false)

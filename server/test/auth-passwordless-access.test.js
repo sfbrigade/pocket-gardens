@@ -11,10 +11,8 @@ test('passwordless accounts sign in with email links and submit plots', async (t
   for (const [email, isAdmin] of [['admin.user@test.com', true], ['regular.user@test.com', false]]) {
     await t.test(`a passwordless ${isAdmin ? 'administrator' : 'regular user'} can submit a plot after browser-style magic-link login`, async () => {
       const original = await prisma.user.findUnique({ where: { email } });
-      await prisma.account.deleteMany({ where: { userId: original.id } });
       const userCount = await prisma.user.count();
       const plotCount = await prisma.plot.count();
-      // Build the same payload as the browser's Create garden form.
       const payload = plotPayload({
         ...createPlotDraft(),
         position: { latitude: 37.77, longitude: -122.43 },

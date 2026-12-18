@@ -87,6 +87,12 @@ email ownership is verified (`emailVerified: true`):
   system does not silently link and does not create a duplicate Person; the
   account remains usable and unlinked for safe manual resolution.
 
+Better Auth saves the verified user before creating a session. New and newly
+verified accounts carry an internal `personLinkPending` flag until a successful
+sign-in completes the linking transaction. If the database write fails, the
+next login retries it. Ambiguous and conflicting matches require manual review
+and are never retried automatically.
+
 Create the first administrator with the [bootstrap script](../README.md#one-time-setup).
 For subsequent administrators, have the user register and verify via email link,
 then promote them in **Admin → Users → Edit Profile → Administrator access**.

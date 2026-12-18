@@ -6,6 +6,8 @@ DELETE FROM "Verification" WHERE "registration" IS NOT NULL;
 ALTER TABLE "Verification" DROP COLUMN "registration";
 DROP TABLE "Invite";
 
+ALTER TABLE "User" ADD COLUMN "personLinkPending" BOOLEAN NOT NULL DEFAULT false;
+
 DELETE FROM "Account" WHERE "providerId" = 'credential';
 
 COMMIT;

@@ -1,7 +1,7 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
-import { admin, customSession, magicLink, openAPI } from 'better-auth/plugins';
+import { admin, customSession, magicLink, openAPI, testUtils } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { parseAirtablePersonName } from '#lib/airtable-schema.js';
 import { authDocsEnabled } from '#lib/auth-docs.js';
@@ -25,7 +25,6 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     throw new Error('Authentication origins must use HTTPS in production.');
   }
   const origin = new URL(baseURL).origin;
-  const magicEmailVerifications = new WeakSet();
 
   const appLink = (token, callbackURL) => {
     const url = new URL('/auth/magic-link', baseURL);
@@ -42,15 +41,6 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
     }
     return url.toString();
   };
-
-  async function linkVerifiedUser (user, logger) {
-    try {
-      await prisma.$transaction((tx) => resolvePersonForVerifiedUser(tx, user, { logger }));
-    } catch (error) {
-      // Concurrent verification requests can race on creating/linking the same user's Person.
-      if (error?.code !== 'P2002' && error?.cause?.code !== 'P2002') throw error;
-    }
-  }
 
   return betterAuth({
     baseURL,
@@ -95,6 +85,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       additionalFields: {
         firstName: { type: 'string', required: true },
         lastName: { type: 'string', required: true },
+        personLinkPending: { type: 'boolean', required: false, input: false, returned: false },
       },
     },
     hooks: {
@@ -110,7 +101,17 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/magic-link/verify') return;
-        const returned = ctx.context.returned;
+        const { newSession, returned, logger } = ctx.context;
+        const user = newSession?.user;
+        if (user?.personLinkPending) {
+          // A failed session (including a ban) must never claim a volunteer record.
+          try {
+            await prisma.$transaction(tx => resolvePersonForVerifiedUser(tx, user.id, logger));
+          } catch (error) {
+            logger.error('Person linking failed. Will retry on next login.', { userId: user.id, code: error.code });
+          }
+          return;
+        }
         if (!isAPIError(returned) || returned.body?.code !== 'BANNED_USER') return;
         const callback = ctx.query?.errorCallbackURL || ctx.query?.callbackURL;
         if (!callback) return;
@@ -132,18 +133,13 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           async before (user, ctx) {
             if (ctx?.path !== '/magic-link/verify') return { data: { image: null } };
             const { firstName, lastName } = registrationProfile(user);
-            return { data: { firstName, lastName, name: `${firstName} ${lastName}`, image: null } };
-          },
-          async after (user, ctx) {
-            if (ctx?.path !== '/magic-link/verify' || !user?.emailVerified) return;
-            await linkVerifiedUser(user, ctx.context.logger);
+            return { data: { firstName, lastName, name: `${firstName} ${lastName}`, image: null, personLinkPending: true } };
           },
         },
         update: {
           async before (data, ctx) {
             if (ctx?.path === '/magic-link/verify' && data.emailVerified === true) {
-              magicEmailVerifications.add(ctx);
-              return;
+              return { data: { personLinkPending: true } };
             }
             if (ctx?.path !== '/admin/set-role') return;
             // The native endpoint authorizes the caller before this update hook runs.
@@ -163,11 +159,6 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
                 message: 'This user must verify their email before becoming an administrator.',
               });
             }
-          },
-          async after (user, ctx) {
-            if (!ctx || !magicEmailVerifications.has(ctx) || !user?.emailVerified) return;
-            magicEmailVerifications.delete(ctx);
-            await linkVerifiedUser(user, ctx.context.logger);
           },
         },
       },
@@ -200,7 +191,9 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       // Fastify derives request permissions from the canonical role on this same endpoint.
       user: { ...formatUser(user), role: user.role },
       session: { id: session.id, userId: session.userId, expiresAt: session.expiresAt },
-    })), ...(authDocsEnabled() ? [openAPI({ disableDefaultReference: true })] : [])],
+    })),
+    ...(authDocsEnabled() ? [openAPI({ disableDefaultReference: true })] : []),
+    ...(process.env.NODE_ENV === 'test' ? [testUtils()] : [])],
     rateLimit: { enabled: true, storage: 'database' },
   });
 }

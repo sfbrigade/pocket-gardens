@@ -49,6 +49,9 @@ test('browser magic-link error callbacks', async t => {
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.headers.location, undefined);
     assert.deepEqual(await prisma.verification.findMany(), before);
-    assert.equal((await confirm(token)).statusCode, 302);
+    const success = await confirm(token);
+    assert.equal(success.statusCode, 302);
+    assert.equal(success.headers.location, `${process.env.BASE_URL}${from}`);
+    assert.ok(success.headers['set-cookie']);
   });
 });

@@ -7,7 +7,6 @@ import fs from 'node:fs/promises';
 import helper from 'fastify-cli/helper.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { StatusCodes } from 'http-status-codes';
 import * as nodemailerMock from 'nodemailer-mock';
 
 import { GenericContainer, Wait } from 'testcontainers';
@@ -69,17 +68,13 @@ async function build (t) {
     }
     if (errors.length) throw new AggregateError(errors, 'Test resource cleanup failed');
   });
-  const authEnv = {
-    SMTP_ENABLED: process.env.SMTP_ENABLED,
-  };
+  const smtpEnabled = process.env.SMTP_ENABLED;
   t.beforeEach(() => {
     process.env.SMTP_ENABLED = 'true';
   });
   t.after(() => {
-    for (const [key, value] of Object.entries(authEnv)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
+    if (smtpEnabled === undefined) delete process.env.SMTP_ENABLED;
+    else process.env.SMTP_ENABLED = smtpEnabled;
   });
   // disable the ryuk cleanup container, cannot connect from the compose network
   process.env.TESTCONTAINERS_RYUK_DISABLED = 'true';
@@ -165,25 +160,15 @@ function cookieHeaders (response) {
   return { cookie: response.cookies.map(({ name, value }) => `${name}=${value}`).join('; ') };
 }
 
+async function fixtureSession (app, user) {
+  const { test } = await app.auth.$context;
+  const headers = await test.getAuthHeaders({ userId: user.id });
+  return { user, headers: Object.fromEntries(headers) };
+}
+
 async function authenticate (app, email) {
-  const sentBefore = nodemailerMock.mock.getSentMail().length;
-  const sent = await app.inject().post('/api/auth/sign-in/magic-link')
-    .headers({ origin: process.env.BASE_URL }).payload({ email });
-  if (sent.statusCode !== StatusCodes.OK) {
-    throw new Error(`Fixture sign-in request failed: ${sent.statusCode}`);
-  }
-  const token = await mailToken(nodemailerMock.mock);
-  nodemailerMock.mock.getSentMail().splice(sentBefore);
-  const response = await app.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`);
-  if (response.statusCode !== StatusCodes.OK) {
-    throw new Error(`Fixture sign-in failed: ${response.statusCode}`);
-  }
-  // Authentication is fixture setup; rate limits have their own integration test.
-  await app.prisma.rateLimit.deleteMany();
-  // send back headers needed to authenticate
-  return {
-    ...cookieHeaders(response),
-  };
+  const user = await app.prisma.user.findUniqueOrThrow({ where: { email } });
+  return (await fixtureSession(app, user)).headers;
 }
 
 async function mailToken (mail) {
@@ -193,26 +178,16 @@ async function mailToken (mail) {
   return url.searchParams.get('token');
 }
 
-async function verifiedUser (app, email = 'person@example.com') {
-  const sentBefore = nodemailerMock.mock.getSentMail().length;
-  const signup = await app.inject().post('/api/auth/sign-in/magic-link')
-    .headers({ origin: process.env.BASE_URL })
-    .payload({ email, name: 'Test Person' });
-  if (signup.statusCode !== StatusCodes.OK) throw new Error(`Signup failed: ${signup.body}`);
-  const token = await mailToken(nodemailerMock.mock);
-  nodemailerMock.mock.getSentMail().splice(sentBefore);
-  const verification = await app.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`);
-  if (verification.statusCode !== StatusCodes.OK) throw new Error(`Verification failed: ${verification.statusCode}`);
-  await app.prisma.rateLimit.deleteMany();
-  return { user: verification.json().user, headers: cookieHeaders(verification) };
+async function verifiedUser (app) {
+  const { user } = await app.auth.api.createUser({
+    body: { email: 'person@example.com', name: 'Test Person', data: { firstName: 'Test', lastName: 'Person', emailVerified: true } },
+  });
+  return fixtureSession(app, user);
 }
 
 async function verifiedAdmin (app) {
-  const email = 'admin.user@test.com';
-  return {
-    user: await app.prisma.user.findUnique({ where: { email } }),
-    headers: await authenticate(app, email),
-  };
+  const user = await app.prisma.user.findUniqueOrThrow({ where: { email: 'admin.user@test.com' } });
+  return fixtureSession(app, user);
 }
 
 function sleep (ms) {

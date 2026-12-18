@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { magicLinkConfirmationURL } from '../../../../client/src/auth-session.js';
 import { build, mailToken, nodemailerMock, waitForMail } from '#test/helper.js';
 
 test('web client authentication through the application routes', async (t) => {
@@ -37,9 +38,8 @@ test('web client authentication through the application routes', async (t) => {
   }
 
   async function confirmMagicLink (token, from = '/account?tab=profile#info') {
-    const errorCallback = `/auth/magic-link?from=${encodeURIComponent(from)}`;
     const result = await app.inject({
-      url: `/api/auth/magic-link/verify?${new URLSearchParams({ token, callbackURL: from, errorCallbackURL: errorCallback })}`,
+      url: magicLinkConfirmationURL(token, from),
       headers: { cookie, accept: 'text/html' },
     });
     assert.equal(result.statusCode, 302, result.body);
@@ -57,7 +57,6 @@ test('web client authentication through the application routes', async (t) => {
   async function loginProfile (email) {
     await Api.auth.sendMagicLink(email);
     const token = await mailToken(nodemailerMock.mock);
-    await app.prisma.rateLimit.deleteMany();
     return confirmMagicLink(token);
   }
 
@@ -85,7 +84,7 @@ test('web client authentication through the application routes', async (t) => {
     const token = await mailToken(nodemailerMock.mock);
     const link = new URL(nodemailerMock.mock.getSentMail().at(-1).text.match(/http[^\s]+/)[0]);
     assert.equal(link.searchParams.get('from'), '/account?tab=profile');
-    const signedIn = await confirmMagicLink(token);
+    const signedIn = await confirmMagicLink(token, link.searchParams.get('from'));
     assert.equal(signedIn.email, email);
     assert.equal(signedIn.firstName, 'Jo Ann');
     assert.equal(signedIn.lastName, 'de la Cruz');
@@ -111,7 +110,6 @@ test('web client authentication through the application routes', async (t) => {
     await Api.auth.register({ firstName: 'New', lastName: 'Member', email });
     const member = await confirmMagicLink(await mailToken(nodemailerMock.mock));
     const memberCookie = cookie;
-    await app.prisma.rateLimit.deleteMany();
     await loginProfile('admin.user@test.com');
     const adminCookie = cookie;
     assert.equal((await Api.users.setRole(member.id, 'admin')).data.user.role, 'admin');
@@ -224,6 +222,7 @@ test('web client authentication through the application routes', async (t) => {
     await mailToken(nodemailerMock.mock);
     const sentCount = nodemailerMock.mock.getSentMail().length;
     const unknown = await Api.auth.sendMagicLink('unknown@example.com');
+    await waitForMail();
     assert.equal(unknown.error, known.error);
     assert.deepEqual(unknown.data, known.data);
     assert.equal(nodemailerMock.mock.getSentMail().length, sentCount);
