@@ -92,9 +92,6 @@ const Api = {
     get (id, signal) {
       return request(`/api/invites/${encodeURIComponent(id)}`, { signal });
     },
-    accept (id, data, signal) {
-      return request(`/api/invites/${encodeURIComponent(id)}/accept`, { method: 'POST', data, signal });
-    },
     resend (id, signal) {
       return request(`/api/invites/${encodeURIComponent(id)}/resend`, { method: 'PATCH', signal });
     },

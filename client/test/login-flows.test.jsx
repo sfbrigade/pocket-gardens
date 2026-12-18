@@ -148,7 +148,7 @@ describe('login choices', () => {
 
   it('clears anonymous cached data and pending requests after explicit password login', async () => {
     const user = open(loginEntry);
-    user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: false });
+    user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: false });
     let complete;
     const pending = user.queryClient.fetchQuery({
       queryKey: ['people', 'private-person'],
@@ -159,7 +159,7 @@ describe('login choices', () => {
     await user.type(screen.getByLabelText('Password', { exact: true }), 'test{Enter}');
     await screen.findByText('My Account');
     await act(async () => { complete({ email: 'private@example.com' }); await pending; });
-    expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toBeUndefined();
+    expect(user.queryClient.getQueryData(['plot-capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
   });
 
@@ -201,7 +201,7 @@ describe('login choices', () => {
     const user = open('/auth/magic-link?token=test-token');
     await waitFor(() => expect(Api.users.me).toHaveBeenCalled());
     user.queryClient.setQueryData(['users', previous.id], previous);
-    user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
+    user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
     user.queryClient.setQueryData(['plot-editor', previous.id, 'garden', true], { staffPermissionNotes: 'Staff only' });
     const publicGarden = { id: 'garden', stage: 'potential' };
     let completeGarden;
@@ -225,7 +225,7 @@ describe('login choices', () => {
     });
     expect(user.queryClient.getQueryData(['users', 'me', profile.id])).toEqual(profile);
     expect(user.queryClient.getQueryData(['users', previous.id])).toBeUndefined();
-    expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toBeUndefined();
+    expect(user.queryClient.getQueryData(['plot-capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot-editor', previous.id, 'garden', true])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot', 'garden'])).toEqual(publicGarden);
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
@@ -489,7 +489,7 @@ describe('session refresh across tabs', () => {
       const user = open('/');
       await screen.findByRole('link', { name: 'Previous!' });
       user.queryClient.setQueryData(['users', previous.id], previous);
-      user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
+      user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
       const privatePerson = { email: 'private@example.com' };
       user.queryClient.setQueryData(['people', 'private-person'], privatePerson);
       let complete;
@@ -502,7 +502,7 @@ describe('session refresh across tabs', () => {
       await screen.findByRole('link', { name: nextUser ? `${nextUser.firstName}!` : 'Log in', exact: true });
       expect(user.queryClient.getQueryData(['users', 'me', nextUser?.id]) ?? null).toEqual(nextUser);
       expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : previous);
-      expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
+      expect(user.queryClient.getQueryData(['plot-capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
       expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
       await act(async () => { complete(privatePerson); await pending; });
       expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);

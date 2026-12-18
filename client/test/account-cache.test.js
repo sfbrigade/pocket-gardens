@@ -14,7 +14,7 @@ test('identity changes preserve public garden reads while aborting private work'
   const account = accountSignal(client);
   const publicKeys = [['plot', 'garden'], viewport, explore];
   const privateKeys = [
-    ['plots', null], ['plots', 'capabilities'], ['plot-editor', 'old', 'garden', true],
+    ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
     ['maintenance-record', 'record'], ['people', 'person'], ['unknown'],
   ];
@@ -50,10 +50,10 @@ test('garden updates only seed public fields and invalidate public lists', async
   const plot = { id: 'garden', stage: 'preparing' };
   client.setQueryData(viewport, [{ ...plot, stage: 'potential' }]);
   client.setQueryData(explore, { plots: [], hasNext: false });
-  client.setQueryData(['plots', 'capabilities'], { canCreatePlot: true });
+  client.setQueryData(['plot-capabilities'], { canCreatePlot: true });
   await cacheUpdatedPlot(client, { ...plot, staffPermissionNotes: 'secret', editableFields: ['stage'] }, ['stage', 'staffPermissionNotes'], 'alias');
   for (const id of ['alias', 'garden']) assert.deepEqual(client.getQueryData(['plot', id]), plot);
   assert.deepEqual(client.getQueryData(viewport), [plot]);
   assert.ok(client.getQueryState(explore).isInvalidated);
-  assert.equal(client.getQueryState(['plots', 'capabilities']).isInvalidated, false);
+  assert.equal(client.getQueryState(['plot-capabilities']).isInvalidated, false);
 });

@@ -14,8 +14,8 @@ test('garden saves respect navigation and newer drafts', async (t) => {
       const saving = Promise.withResolvers();
       const create = t.mock.method(Api.plots, 'create', () => saving.promise);
       const view = await mount(t);
-      const coverageKey = ['plots', { north: 37.8, south: 37.7, east: -122.4, west: -122.5 }];
-      const nearbyKey = ['plots', { north: 37.771, south: 37.769, east: -122.429, west: -122.431 }];
+      const coverageKey = ['plots', 'viewport', { north: 37.8, south: 37.7, east: -122.4, west: -122.5 }];
+      const nearbyKey = ['plots', 'viewport', { north: 37.771, south: 37.769, east: -122.429, west: -122.431 }];
       view.client.setQueryData(coverageKey, []);
       view.client.setQueryData(nearbyKey, []);
       await waitFor(() => assert.equal(view.field('Where exactly is it?').value, original.locator));

@@ -232,7 +232,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     });
     const alias = '22222222-2222-4222-8222-222222222222';
     const detailKeys = [['plot', garden.id], ['plot', alias], ['plot', 'other-alias']];
-    const viewportKey = ['plots', { north: 10, south: 0, east: 10, west: 0 }];
+    const viewportKey = ['plots', 'viewport', { north: 10, south: 0, east: 10, west: 0 }];
     const view = await mount(t, {
       initialEntry: `/plots/${alias}`,
       user: admin,
@@ -261,7 +261,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       });
       assert.deepEqual(view.client.getQueryData(viewportKey), [{ ...garden, stage: 'preparing', 'Pocket Garden Name': 'Revised title' }]);
       assert.equal(view.client.getQueryState(viewportKey).isInvalidated, true);
-      assert.equal(view.client.getQueryState(['plots', 'capabilities']).isInvalidated, false);
+      assert.equal(view.client.getQueryState(['plot-capabilities']).isInvalidated, false);
       assert.match(view.container.textContent, /Garden moved to Preparing/);
     } finally {
       await interact(() => { editResponse.resolve(); finalRead.resolve(); });

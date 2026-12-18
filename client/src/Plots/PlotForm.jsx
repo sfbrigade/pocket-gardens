@@ -9,10 +9,9 @@ import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
 import { errorMessage } from '../api-error';
-import { isPublicPlotList, plotKey } from '../plot-keys';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
-import { canAdministerPlots, plotCapabilitiesOptions, publicPlotPath } from '../plots';
+import { canAdministerPlots, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from '../plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from '../explore';
 import uploadPhoto from '../upload-photo';
 import { isMapPosition } from '../map-location';
@@ -122,8 +121,8 @@ export default function PlotForm () {
     },
     onSettled: () => { submitting.current = false; },
     onSuccess: ({ data }) => {
-      queryClient.setQueryData(plotKey(data.id), data);
-      queryClient.invalidateQueries({ predicate: ({ queryKey }) => isPublicPlotList(queryKey) });
+      queryClient.setQueryData(plotQueryOptions(data.id).queryKey, data);
+      queryClient.invalidateQueries({ queryKey: ['plots'] });
     },
   });
   const previousAttempt = matchingPlotSubmission(form.values);

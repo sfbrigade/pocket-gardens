@@ -135,6 +135,6 @@ test('viewport plot queries', async (t) => {
     await setImmediate();
     assert.equal(requests.length, 2);
     assert.equal(observer.getCurrentResult().data[0].id, 'new-area');
-    assert.equal(client.getQueryData(['plots', bounds]), undefined);
+    assert.equal(client.getQueryData(['plots', 'viewport', bounds]), undefined);
   });
 });

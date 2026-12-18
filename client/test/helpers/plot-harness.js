@@ -101,7 +101,7 @@ export async function setupPlotTests (t) {
 
   async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
     const client = createQueryClient({ queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } });
-    client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
+    client.setQueryData(['plot-capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');
     dom.window.document.body.appendChild(container);

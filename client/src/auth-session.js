@@ -1,5 +1,4 @@
 import { authPath, loginDestination } from './LoginDestination.js';
-import { isPlotDetailKey, isPublicPlotList } from './plot-keys.js';
 
 // Mutation callbacks can outlive their screen, even through logout and a new
 // login by the same person. Capture this signal when a private write starts.
@@ -20,9 +19,7 @@ export function clearAccountQueries (queryClient) {
   accounts.get(queryClient)?.abort();
   clearStageRecovery(queryClient.getMutationCache());
   accounts.delete(queryClient);
-  queryClient.removeQueries({
-    predicate: ({ queryKey }) => !isPlotDetailKey(queryKey) && !isPublicPlotList(queryKey),
-  });
+  queryClient.removeQueries({ predicate: query => !query.meta?.public });
 }
 
 function clearStageRecovery (cache) {

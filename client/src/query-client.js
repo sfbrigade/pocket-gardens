@@ -1,11 +1,14 @@
 import { QueryClient } from '@tanstack/react-query';
 
 export function createQueryClient ({ queries, mutations } = {}) {
-  return new QueryClient({
+  const client = new QueryClient({
     defaultOptions: {
       queries: { networkMode: 'online', ...queries },
       // Queued writes could replay with a different account's cookie on reconnect.
       mutations: { networkMode: 'always', ...mutations },
     },
   });
+  client.setQueryDefaults(['plot'], { meta: { public: true } });
+  client.setQueryDefaults(['plots'], { meta: { public: true } });
+  return client;
 }

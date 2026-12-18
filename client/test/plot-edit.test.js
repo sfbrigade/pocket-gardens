@@ -19,7 +19,7 @@ const draftKey = `pocket-gardens:plot-edit:v1:${admin.id}:${garden.id}`;
 test('garden editing uses an authorized Info action and separate draft', async (t) => {
   const { Api, dom, mount } = await setupPlotTests(t);
   const bounds = { north: 10, south: 0, east: 10, west: 0 };
-  const queryData = [[['plot', garden.id], garden], [['plots', bounds], [garden]]];
+  const queryData = [[['plot', garden.id], garden], [['plots', 'viewport', bounds], [garden]]];
   t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
 
   await t.test('direct access requires a verified, unbanned account', async (t) => {
@@ -111,8 +111,8 @@ test('garden editing uses an authorized Info action and separate draft', async (
     assert.deepEqual(patch.mock.calls[1].arguments[1], { 'Pocket Garden Name': 'Revised name', environmentalNotes: '' });
     assert.equal(dom.window.sessionStorage.getItem(draftKey), null);
     assert.equal(view.client.getQueryData(['plot', garden.id])['Pocket Garden Name'], 'Revised name');
-    assert.equal(view.client.getQueryData(['plots', bounds])[0]['Pocket Garden Name'], 'Revised name');
-    assert.equal(view.client.getQueryState(['plots', bounds]).isInvalidated, true);
+    assert.equal(view.client.getQueryData(['plots', 'viewport', bounds])[0]['Pocket Garden Name'], 'Revised name');
+    assert.equal(view.client.getQueryState(['plots', 'viewport', bounds]).isInvalidated, true);
     assert.match(view.container.textContent, /Garden details saved/);
   });
 
