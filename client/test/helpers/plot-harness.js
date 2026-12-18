@@ -128,10 +128,11 @@ export async function setupPlotTests (t) {
       path = location.pathname;
       return null;
     }
-    await interact(() => root.render(h(QueryClientProvider, { client },
+    const head = createHead();
+    const render = (currentUser) => interact(() => root.render(h(QueryClientProvider, { client },
       h(MantineProvider, { theme },
-        h(AuthContext, { value: { user, isPending: false, profileError, refetchProfile } },
-          h(ModalsProvider, null, h(UnheadProvider, { value: createHead() },
+        h(AuthContext, { value: { user: currentUser, isPending: false, profileError, refetchProfile } },
+          h(ModalsProvider, null, h(UnheadProvider, { value: head },
             h(MemoryRouter, { initialEntries: [initialEntry] },
               h(Location),
               h(Routes, null,
@@ -143,6 +144,7 @@ export async function setupPlotTests (t) {
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),
                 showHome && h(Route, { path: '/plots/:plotId', element: h(Home) }),
                 h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') }))))))))));
+    await render(user);
     const { getByLabelText } = within(dom.window.document.body);
     const field = (label) => getByLabelText((text) => text.replace(/\s*\*$/, '').trim() === label, { selector: 'input, textarea, select' });
     const button = (text) => {
@@ -157,6 +159,7 @@ export async function setupPlotTests (t) {
       button,
       getByRole: within(container).getByRole,
       unmount,
+      switchAccount: id => render({ id }),
       get path () { return path; },
       get location () { return location; },
       navigate: (path, options) => interact(() => navigate(path, options)),

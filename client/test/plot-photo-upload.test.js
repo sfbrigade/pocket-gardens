@@ -457,22 +457,27 @@ test('garden photos upload on selection', async (t) => {
   await t.test('unsubmitted uploaded photos stay isolated per account in the same tab', async (t) => {
     dom.window.sessionStorage.setItem(plotDraftKey('first-account'), JSON.stringify(draft()));
     const create = t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_isolated' } }));
-    const first = await mount(t, { account: 'first-account' });
-    await first.upload();
+    const view = await mount(t, { account: 'first-account' });
+    await view.upload();
     await waitFor(() => assert.equal(readDraft('first-account').photo, filename));
-    await first.unmount();
-
-    const second = await mount(t, { account: 'second-account' });
-    await waitFor(() => assert.equal(second.field('Where exactly is it?').value, ''));
-    assert.doesNotMatch(second.container.textContent, /Photo uploaded and attached|Reattach your photo/);
+    await view.switchAccount('second-account');
+    assert.equal(view.field('Where exactly is it?').value, '');
+    assert.doesNotMatch(view.container.textContent, /Photo uploaded and attached|Reattach your photo/);
     assert.equal(readDraft('second-account'), null);
-    await second.unmount();
 
-    const resumed = await mount(t, { account: 'first-account' });
-    await waitFor(() => assert.match(resumed.container.textContent, /Photo uploaded and attached/));
-    assert.equal(resumed.field('Where exactly is it?').value, 'Gate');
-    await resumed.submit();
-    await waitFor(() => assert.equal(resumed.path, '/plots/pg_isolated'));
+    const pending = Promise.withResolvers();
+    t.mock.method(Api.assets, 'create', async () => response(replacement));
+    const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
+    await view.upload();
+    await waitFor(() => assert.equal(upload.mock.calls.length, 1));
+    await view.switchAccount('first-account');
+    assert.equal(upload.mock.calls[0].arguments[3].aborted, true);
+    await interact(() => pending.resolve());
+    assert.equal(readDraft('second-account').photo, '');
+    assert.match(view.container.textContent, /Photo uploaded and attached/);
+    assert.equal(view.field('Where exactly is it?').value, 'Gate');
+    await view.submit();
+    await waitFor(() => assert.equal(view.path, '/plots/pg_isolated'));
     assert.deepEqual(create.mock.calls[0].arguments[0].Photos, [filename]);
   });
 });

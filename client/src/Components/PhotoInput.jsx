@@ -5,7 +5,7 @@ import { errorMessage } from 'src/api-error';
 import DropzoneUploader from './DropzoneUploader';
 import classes from './PhotoInput.module.css';
 
-function PhotoInput ({ children, description, disabled, error, id, label, name, onChange, defaultValue, value, valueUrl, onQueued, onStatusChange }) {
+function PhotoInput ({ children, description, disabled, error, id, label, onChange, defaultValue, value, valueUrl, onQueued, onStatusChange }) {
   const [_value, handleChange] = useUncontrolled({
     value,
     defaultValue,
@@ -15,10 +15,6 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
 
   function onRemoved () {
     handleChange('');
-  }
-
-  function onUploaded (status) {
-    handleChange(status.filename);
   }
 
   return (
@@ -32,37 +28,39 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
             onStatusChange={([entry]) => onStatusChange?.(entry?.status ?? null)}
             disabled={disabled || !!_value}
             onRemoved={onRemoved}
-            onUploaded={onUploaded}
+            onUploaded={({ filename }) => handleChange(filename)}
           >
-            {({ statuses, onRemove, onRetry }) => {
-              if (statuses.length > 0) {
-                return statuses.map((s) => (
-                  <Box
-                    key={s.id}
-                    className={classes.preview}
-                    mod={{ uploading: s.status === 'uploading' }}
-                  >
-                    <Image src={s.file.preview} alt='' />
-                    <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />
-                    {s.status === 'uploading' && (
-                      <>
-                        <Loader className={classes.spinner} />
-                        <Text role='status' size='sm'>Uploading photo…</Text>
-                      </>
-                    )}
-                    {s.status === 'error' && <Box p='xs'><Text c='red' role='alert'>{errorMessage(s.error, 'Photo upload failed.')}</Text><Button disabled={disabled} type='button' size='xs' onClick={(event) => { event.stopPropagation(); onRetry(s); }}>Retry upload</Button></Box>}
-                  </Box>
-                ));
-              } else if (statuses.length === 0 && _value) {
-                return (
-                  <Box className={classes.preview}>
-                    {valueUrl ? <Image src={valueUrl} alt='Uploaded photo' /> : <Text p='md'>Photo uploaded and attached.</Text>}
-                    <CloseButton disabled={disabled} aria-label='Remove photo' className={classes.remove} onClick={(event) => { event.stopPropagation(); onRemoved(); }} />
-                  </Box>
-                );
-              } else if (statuses.length === 0 && !_value) {
+            {({ statuses: [entry], onRemove, onRetry }) => {
+              if (!entry && !_value) {
                 return children || <Text className='clickable' inherit={false} fz='sm' my='sm'>Drag-and-drop a photo file here, or click here to browse and select a file. JPEG, PNG, WebP or GIF, up to 10 MiB.</Text>;
               }
+              const preview = entry?.file.preview ?? valueUrl;
+              const uploading = entry?.status === 'uploading';
+              return (
+                <Box className={classes.preview} mod={{ uploading }}>
+                  {preview ? <Image src={preview} alt={entry ? '' : 'Uploaded photo'} /> : <Text p='md'>Photo uploaded and attached.</Text>}
+                  <CloseButton
+                    disabled={disabled} aria-label='Remove photo' className={classes.remove}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (entry) onRemove(entry);
+                      else onRemoved();
+                    }}
+                  />
+                  {uploading && (
+                    <>
+                      <Loader className={classes.spinner} />
+                      <Text role='status' size='sm'>Uploading photo…</Text>
+                    </>
+                  )}
+                  {entry?.status === 'error' && (
+                    <Box p='xs'>
+                      <Text c='red' role='alert'>{errorMessage(entry.error, 'Photo upload failed.')}</Text>
+                      <Button disabled={disabled} type='button' size='xs' onClick={(event) => { event.stopPropagation(); onRetry(entry); }}>Retry upload</Button>
+                    </Box>
+                  )}
+                </Box>
+              );
             }}
           </DropzoneUploader>
         </Box>

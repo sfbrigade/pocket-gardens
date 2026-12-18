@@ -23,14 +23,7 @@ function uploadRules (versioned, days) {
 
 // Providers may return the same rules in a different order.
 function sameRules (actual, expected) {
-  if (actual.length !== expected.length) return false;
-  const remaining = [...actual];
-  return expected.every((rule) => {
-    const index = remaining.findIndex((item) => isDeepStrictEqual(item, rule));
-    if (index === -1) return false;
-    remaining.splice(index, 1);
-    return true;
-  });
+  return actual.length === expected.length && isDeepStrictEqual(new Set(actual), new Set(expected));
 }
 
 async function readConfiguration (client, Bucket) {
@@ -38,7 +31,9 @@ async function readConfiguration (client, Bucket) {
     const response = await client.send(new GetBucketLifecycleConfigurationCommand({ Bucket }));
     return { ...response, Rules: response.Rules ?? [] };
   } catch (error) {
-    if (error.name !== 'NoSuchLifecycleConfiguration' && error.Code !== 'NoSuchLifecycleConfiguration') throw error;
+    const status = error.$metadata?.httpStatusCode;
+    if (status != null && status !== StatusCodes.NOT_FOUND) throw error;
+    if ((error.Code ?? error.name) !== 'NoSuchLifecycleConfiguration') throw error;
     return { Rules: [] };
   }
 }

@@ -9,7 +9,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { checkMissingUploadRecovery, configureUploadLifecycle } from '#lib/upload-lifecycle.js';
 
-function bucket ({ status, configuration, readError, ignoreWrite = false, reverseRead = false, missingError } = {}) {
+function bucket ({ status, configuration, readError, afterWrite = config => config } = {}) {
   const writes = [];
   return {
     writes,
@@ -18,15 +18,13 @@ function bucket ({ status, configuration, readError, ignoreWrite = false, revers
       if (command instanceof GetBucketVersioningCommand) return { Status: status };
       if (command instanceof GetBucketLifecycleConfigurationCommand) {
         if (readError) throw readError;
-        if (!configuration) throw missingError ?? Object.assign(new Error(), { name: 'NoSuchLifecycleConfiguration' });
-        const result = structuredClone(configuration);
-        if (reverseRead && Array.isArray(result.Rules)) result.Rules.reverse();
-        return result;
+        if (!configuration) throw Object.assign(new Error(), { name: 'NoSuchLifecycleConfiguration' });
+        return structuredClone(configuration);
       }
       assert.ok(command instanceof PutBucketLifecycleConfigurationCommand);
       writes.push(command.input);
       const { LifecycleConfiguration, TransitionDefaultMinimumObjectSize } = command.input;
-      if (!ignoreWrite) configuration = { ...LifecycleConfiguration, TransitionDefaultMinimumObjectSize };
+      configuration = afterWrite({ ...LifecycleConfiguration, TransitionDefaultMinimumObjectSize });
     },
   };
 }
@@ -66,7 +64,7 @@ test('updates only managed rules and preserves default transition settings', asy
   const unrelated = { ID: 'archive', Filter: { Prefix: 'old/' }, Status: 'Enabled', Transitions: [{ Days: 30, StorageClass: 'GLACIER' }] };
   const outdated = { ID: 'expire-temporary-photo-uploads', Status: 'Disabled', Filter: { Prefix: '_uploads/' }, Expiration: { Days: 9 } };
   const configuration = { Rules: [outdated, unrelated], TransitionDefaultMinimumObjectSize: 'varies_by_storage_class' };
-  const client = bucket({ configuration, reverseRead: true });
+  const client = bucket({ configuration, afterWrite: config => ({ ...config, Rules: config.Rules.toReversed() }) });
   await configureUploadLifecycle(client, 'photos', { apply: true });
   const [write] = client.writes;
   assert.equal(write.TransitionDefaultMinimumObjectSize, configuration.TransitionDefaultMinimumObjectSize);
@@ -76,7 +74,7 @@ test('updates only managed rules and preserves default transition settings', asy
 test('handles empty lifecycle responses and Code-based missing-configuration errors', async () => {
   const emptyRules = bucket({ configuration: {} });
   assert.equal((await configureUploadLifecycle(emptyRules, 'photos')).changed, true);
-  const codeOnly = bucket({ missingError: Object.assign(new Error(), { name: 'S3ServiceException', Code: 'NoSuchLifecycleConfiguration' }) });
+  const codeOnly = bucket({ readError: Object.assign(new Error(), { name: 'S3ServiceException', Code: 'NoSuchLifecycleConfiguration' }) });
   assert.equal((await configureUploadLifecycle(codeOnly, 'photos')).changed, true);
 });
 
@@ -91,13 +89,14 @@ test('invalid retention, unknown versioning, conflicting rule scopes and failed 
   const unknown = bucket({ status: 'Unexpected' });
   await assert.rejects(configureUploadLifecycle(unknown, 'photos', { apply: true }), /Unknown bucket versioning status/);
   assert.equal(unknown.writes.length, 0);
-  const denied = bucket({ readError: new Error('Access denied') });
+  const readError = Object.assign(new Error('Access denied'), { Code: 'NoSuchLifecycleConfiguration', $metadata: { httpStatusCode: 403 } });
+  const denied = bucket({ readError });
   await assert.rejects(configureUploadLifecycle(denied, 'photos', { apply: true }), /Access denied/);
   assert.equal(denied.writes.length, 0);
 });
 
 test('a successful write response must be confirmed by reading back the rules', async () => {
-  const client = bucket({ ignoreWrite: true });
+  const client = bucket({ status: 'Enabled', afterWrite: ({ Rules }) => ({ Rules: [Rules[0], structuredClone(Rules[0])] }) });
   await assert.rejects(configureUploadLifecycle(client, 'photos', { apply: true }), /did not match/);
 });
 
