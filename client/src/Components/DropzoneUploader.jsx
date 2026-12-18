@@ -31,7 +31,9 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     if (uploads.current.has(status.id)) return;
     const controller = new AbortController();
     uploads.current.set(status.id, controller);
-    statusList.applyWhere(({ id }) => id === status.id, (entry) => ({ ...entry, status: 'uploading', error: null }));
+    if (status.status === 'error') {
+      statusList.applyWhere(({ id }) => id === status.id, (entry) => ({ ...entry, status: 'uploading', error: null }));
+    }
     try {
       const filename = await uploadPhoto({ file: status.file, signal: controller.signal });
       if (controller.signal.aborted || !uploads.current.has(status.id)) return;
@@ -58,7 +60,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
       const id = uuid();
       const preview = URL.createObjectURL(file);
       previews.current.set(id, preview);
-      return { id, file: Object.assign(file, { preview }), status: 'pending', filename: null };
+      return { id, file: Object.assign(file, { preview }), status: 'uploading', filename: null };
     });
     onQueued?.(next);
     if (multiple) statusList.append(...next);

@@ -4,9 +4,10 @@ import { StatusCodes } from 'http-status-codes';
 import {
   GetBucketLifecycleConfigurationCommand,
   GetBucketVersioningCommand,
-  HeadObjectCommand,
+  HeadBucketCommand,
   PutBucketLifecycleConfigurationCommand,
 } from '@aws-sdk/client-s3';
+import { readObjectMetadata } from '#lib/s3.js';
 
 const prefix = '_uploads/';
 const expirationId = 'expire-temporary-photo-uploads';
@@ -78,18 +79,15 @@ export async function configureUploadLifecycle (client, Bucket, { days = 2, appl
 export async function checkMissingUploadRecovery (client, Bucket) {
   const Key = `${prefix}${crypto.randomUUID()}.jpg`;
   try {
-    await client.send(new HeadObjectCommand({ Bucket, Key }));
-    throw new Error(`Unexpected object found at ${Key}`);
+    const object = await readObjectMetadata(client, Bucket, Key);
+    if (object) throw new Error(`Unexpected object found at ${Key}`);
+    // A HEAD request can also return a bare 404 for a nonexistent bucket.
+    await client.send(new HeadBucketCommand({ Bucket }));
+    return { bucket: Bucket, missingStatus: StatusCodes.NOT_FOUND, ok: true };
   } catch (error) {
-    const status = error.$metadata?.httpStatusCode;
-    if (status === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(error.name) || ['NotFound', 'NoSuchKey'].includes(error.Code)) {
-      return { bucket: Bucket, missingStatus: StatusCodes.NOT_FOUND, ok: true };
-    }
-    if (status === StatusCodes.FORBIDDEN || ['Forbidden', 'AccessDenied'].includes(error.name) || ['Forbidden', 'AccessDenied'].includes(error.Code)) {
-      throw new Error(
-        'Storage returned 403 Forbidden instead of 404 Not Found for a missing temporary upload. ' +
-        'Grant s3:ListBucket to the web process credentials so expired photos trigger 422 recovery instead of 500.'
-      );
+    if (error.$metadata?.httpStatusCode === StatusCodes.FORBIDDEN ||
+        [error.name, error.Code].some(code => ['Forbidden', 'AccessDenied'].includes(code))) {
+      throw new Error('Storage denied the upload recovery check. Verify the web credentials, s3:GetObject on _uploads/ and s3:ListBucket on the bucket.', { cause: error });
     }
     throw error;
   }

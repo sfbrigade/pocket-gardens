@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import {
   GetBucketLifecycleConfigurationCommand,
   GetBucketVersioningCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutBucketLifecycleConfigurationCommand,
 } from '@aws-sdk/client-s3';
@@ -101,12 +102,17 @@ test('a successful write response must be confirmed by reading back the rules', 
 });
 
 test('missing-upload recovery check passes on 404/NotFound and flags 403/AccessDenied', async () => {
-  const headClient = (error) => ({
+  const headClient = (error, bucketError) => ({
     async send (command) {
-      assert.ok(command instanceof HeadObjectCommand);
       assert.equal(command.input.Bucket, 'photos');
+      if (command instanceof HeadBucketCommand) {
+        if (bucketError) throw bucketError;
+        return {};
+      }
+      assert.ok(command instanceof HeadObjectCommand);
       assert.match(command.input.Key, /^_uploads\/[0-9a-f-]+\.jpg$/);
-      throw error;
+      if (error) throw error;
+      return {};
     },
   });
 
@@ -121,10 +127,16 @@ test('missing-upload recovery check passes on 404/NotFound and flags 403/AccessD
   for (const error of [
     Object.assign(new Error(), { $metadata: { httpStatusCode: 403 } }),
     Object.assign(new Error(), { name: 'Forbidden' }),
+    Object.assign(new Error(), { Code: 'NoSuchKey', $metadata: { httpStatusCode: 403 } }),
+    Object.assign(new Error(), { Code: 'AccessDenied', $metadata: { httpStatusCode: 404 } }),
     Object.assign(new Error(), { name: 'S3ServiceException', Code: 'AccessDenied' }),
   ]) {
     await assert.rejects(checkMissingUploadRecovery(headClient(error), 'photos'), /s3:ListBucket/);
   }
 
+  const noBucket = Object.assign(new Error('Missing bucket'), { Code: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } });
+  await assert.rejects(checkMissingUploadRecovery(headClient(noBucket), 'photos'), /Missing bucket/);
+  await assert.rejects(checkMissingUploadRecovery(headClient({ $metadata: { httpStatusCode: 404 } }, noBucket), 'photos'), /Missing bucket/);
+  await assert.rejects(checkMissingUploadRecovery(headClient(), 'photos'), /Unexpected object/);
   await assert.rejects(checkMissingUploadRecovery(headClient(new Error('Service unavailable')), 'photos'), /Service unavailable/);
 });

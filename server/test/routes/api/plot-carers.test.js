@@ -128,7 +128,7 @@ test('registered carer selection and plot assignments', async (t) => {
     try {
       process.env.NODE_ENV = 'development';
       process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION = 'true';
-      assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: true, canAssignCarers: false });
+      assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: true, canAssignCarers: false, allowAnonymous: true });
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: { ...validPlot, carerUserIds: [regularId] } })).statusCode, 401);
       const headers = await authenticate(app, 'regular.user@test.com', 'test');
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, carerUserIds: [regularId] } })).statusCode, 403);

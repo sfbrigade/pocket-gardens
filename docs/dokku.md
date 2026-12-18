@@ -31,13 +31,15 @@ environment's storage settings and operator credentials. The web release
 does not install lifecycle rules. If the provider lacks prefix expiration,
 arrange equivalent scheduled cleanup scoped to `_uploads/` before rollout.
 
-1. Check that the two-day default works for shared drafts and imports.
+1. Check that the two-day default works for drafts and imports. Ask users to
+   finish open drafts before upgrading. The old shared drafts have no account
+   identifier, so the new form cannot safely restore them after a refresh.
    Review the dry run, apply the rules and require a successful `--check`
    for each bucket before deploying the client.
-2. Verify expired-photo recovery permissions with the web process credentials
-   (`dokku run <app> npm run photos:lifecycle -w server -- --check-missing`)
-   to confirm missing `_uploads/` keys return `404` rather than `403`
-   (AWS S3 requires `s3:ListBucket` on the web process IAM policy).
+2. From the release checkout, run `npm run photos:lifecycle -w server -- --check-missing`
+   with the web process credentials. This checks bucket access and the response
+   for a missing upload. The previous Dokku image may lack the command. After
+   deployment, repeat it with `dokku run <app> npm run photos:lifecycle -w server -- --check-missing`.
 3. In staging, select one photo and discard the draft after upload. Save a
    second garden with a different photo. Confirm that saving removes its
    temporary copy and that the permanent garden photo loads.

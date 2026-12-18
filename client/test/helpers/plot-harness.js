@@ -9,7 +9,6 @@ import { plotDraftKey } from '../../src/Plots/plot-form.js';
 
 export const testAccount = 'maintenance-test-account';
 export const draftStorageKey = plotDraftKey(testAccount);
-export { plotDraftKey };
 
 export async function interact (action) {
   await act(async () => { await action(); });
@@ -102,7 +101,7 @@ export async function setupPlotTests (t) {
     test.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === desktop }));
   }
 
-  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
+  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, profileError, refetchProfile, staleTime = Infinity } = {}) {
     const client = createQueryClient({ queries: { retry: false, staleTime, gcTime: Infinity }, mutations: { gcTime: Infinity } });
     client.setQueryData(['plot-capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
@@ -131,7 +130,7 @@ export async function setupPlotTests (t) {
     }
     await interact(() => root.render(h(QueryClientProvider, { client },
       h(MantineProvider, { theme },
-        h(AuthContext, { value: { user, isPending: false } },
+        h(AuthContext, { value: { user, isPending: false, profileError, refetchProfile } },
           h(ModalsProvider, null, h(UnheadProvider, { value: createHead() },
             h(MemoryRouter, { initialEntries: [initialEntry] },
               h(Location),

@@ -30,13 +30,14 @@ export default function PlotForm () {
   const origin = exploreOrigin(location.state);
   const backLabel = origin ? 'Back to results' : 'Back to map';
   const goBack = () => returnToExplore(navigate, origin);
-  const { user, isPending: authPending } = useAuthContext();
-  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
+  const { user, isPending: authPending, profileError, refetchProfile } = useAuthContext();
+  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted && !authPending });
+  if (!user && profileError && !authPending) return <Container py='xl'><Alert color='red' title='Unable to load your account'><Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
   if (authPending || capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
-  if (capability.isError) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
-  if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
-  const storageKey = plotDraftKey(user?.id ?? 'anonymous');
-  return <PlotComposer key={storageKey} storageKey={storageKey} user={user} capability={capability.data} origin={origin} backLabel={backLabel} goBack={goBack} />;
+  if (!capability.data) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
+  if (!capability.data.canCreatePlot || (!user && !capability.data.allowAnonymous)) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
+  const storageKey = plotDraftKey(user?.id);
+  return <PlotComposer key={storageKey} storageKey={storageKey} user={user} capability={capability} origin={origin} backLabel={backLabel} goBack={goBack} />;
 }
 
 function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack }) {
@@ -46,10 +47,10 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
   const location = useLocation();
   const savedGardenOptions = exploreLinkOptions(origin, { replace: true });
   const queryClient = useQueryClient();
-  const staffAccountId = canAdministerPlots(user) ? user.id : null;
-  // Keep private staff permission notes out of browser sessionStorage.
-  const [staffNote, setStaffNote] = useState(null);
-  const staffPermissionNotes = staffAccountId && staffNote?.accountId === staffAccountId ? staffNote.value : '';
+  const isStaff = canAdministerPlots(user);
+  // Staff notes must never enter the persisted form or its retry payload.
+  const [staffNote, setStaffNote] = useState('');
+  const staffNoteText = isStaff ? staffNote.trim() : '';
   const [saved, setSaved, removeSaved] = useSessionStorage({ key: storageKey, defaultValue: null, getInitialValueInEffect: false });
   const [initial] = useState(() => {
     const base = createPlotDraft();
@@ -107,7 +108,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
     },
   });
   const previousAttempt = matchingPlotSubmission(form.values);
-  const missingStaffNote = !staffPermissionNotes.trim() && !!form.values.submissionAttempt?.hadStaffNote;
+  const missingStaffNote = !staffNoteText && !!form.values.submissionAttempt?.hadStaffNote;
   const checkSavedGarden = missingStaffNote && !!previousAttempt;
   const suggestions = usePlotSuggestions(form.values, mutation.isPending || !!previousAttempt);
   const attemptedPayload = mutation.isPending ? mutation.variables?.attempt.payload : previousAttempt?.payload;
@@ -117,12 +118,12 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
       ? { address: attemptedPayload['Street Address'] ?? '', name: attemptedPayload['Pocket Garden Name'] ?? '' }
       : suggestions.identification),
   };
-  const uploadingPhoto = photoStatus === 'pending' || photoStatus === 'uploading';
+  const uploadingPhoto = photoStatus === 'uploading';
   const photoFailed = photoStatus === 'error';
   const needsPhoto = values.photoWasSelected && !values.photo && !photoStatus;
-  const carersNeedStaff = values.carers.length > 0 && !capability.canAssignCarers;
-  const submissionBlocked = !!pendingPosition || uploadingPhoto || photoFailed || (!checkSavedGarden && (missingStaffNote || needsPhoto || carersNeedStaff));
-  const dirty = !mutation.isSuccess && (hasDraftContent(values) || !!staffPermissionNotes.trim());
+  const carersNeedStaff = values.carers.length > 0 && !capability.data.canAssignCarers;
+  const submissionBlocked = capability.isRefetchError || !!pendingPosition || uploadingPhoto || photoFailed || (!checkSavedGarden && (missingStaffNote || needsPhoto || carersNeedStaff));
+  const dirty = !mutation.isSuccess && (hasDraftContent(values) || !!staffNoteText);
 
   function discard () {
     const finish = () => { persist.current = false; removeSaved(); goBack(); };
@@ -143,7 +144,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
 
   function photoQueued () {
     if (form.getValues().submissionId !== values.submissionId) return;
-    setPhotoStatus('pending');
+    setPhotoStatus('uploading');
     form.setFieldValue('photoWasSelected', true);
     form.clearFieldError('photo');
   }
@@ -162,6 +163,12 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
     <Container size='xl' py='md' className='garden-form'>
       {dirty && <DraftRefreshGuard />}
       <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group>
+      {capability.isRefetchError && (
+        <Alert color='yellow' mb='lg'>
+          Check your access again before saving. Your edits are still here.
+          <Button variant='subtle' loading={capability.isFetching} onClick={() => capability.refetch()}>Retry access check</Button>
+        </Alert>
+      )}
       {pendingPosition && (
         <Alert color='yellow' title='You have an unfinished garden' role='alert' mb='lg'>
           <Text>The map location ({pendingPosition.latitude.toFixed(5)}, {pendingPosition.longitude.toFixed(5)}) is for a different garden. Keep your existing draft, or discard it and start a new garden at this pin.</Text>
@@ -173,7 +180,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                 form.setValues({ ...createPlotDraft(), position: pendingPosition });
                 form.clearErrors();
                 setPhotoStatus(null);
-                setStaffNote(null);
+                setStaffNote('');
                 setRestored(false);
                 clearIncomingPosition();
               }}
@@ -186,7 +193,6 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
         <form onSubmit={form.onSubmit((draft) => {
           if (submitting.current || mutation.isPending || submissionBlocked) return;
           submitting.current = true;
-          const staffNoteText = staffPermissionNotes.trim();
           const attempt = checkSavedGarden ? previousAttempt : { ...preparePlotSubmission(draft, suggestions.result), hadStaffNote: !!staffNoteText };
           if (!checkSavedGarden) form.setFieldValue('submissionAttempt', attempt);
           // Per-call callbacks belong to this mounted form. A save that outlives
@@ -245,7 +251,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                     disabled={mutation.isPending || !!pendingPosition}
                     {...form.getInputProps('photo')}
                     onQueued={photoQueued}
-                    onStatusChange={([entry]) => setPhotoStatus(entry?.status ?? null)}
+                    onStatusChange={setPhotoStatus}
                     onChange={changePhoto}
                   />
                   {needsPhoto && <Alert color='yellow' title='Reattach your photo'>Your other fields are restored. Choose the photo again or continue without it.<Button variant='subtle' onClick={() => { form.setFieldValue('photoWasSelected', false); form.clearFieldError('photo'); }}>Continue without photo</Button></Alert>}
@@ -255,10 +261,10 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                 <Stack><Select label='Permission' data={permissions} allowDeselect={false} {...form.getInputProps('permissionStatus')} />
                   {values.stage !== 'potential' && !['confirmed', 'not_required'].includes(values.permissionStatus) && <Alert color='yellow'>Permission has not been confirmed. You can still record this garden’s current stage.</Alert>}
                   <Textarea label='Additional permission note' description='Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('permissionAdditionalNote')} />
-                  {staffAccountId && <Textarea label='Staff-only permission notes' description='Visible to verified administrators. Unsaved text stays in this form.' autosize minRows={2} value={staffPermissionNotes} onChange={(event) => setStaffNote({ accountId: staffAccountId, value: event.currentTarget.value })} error={form.errors.staffPermissionNotes} />}
+                  {isStaff && <Textarea label='Staff-only permission notes' description='Visible to verified administrators. Unsaved text stays in this form.' autosize minRows={2} value={staffNote} onChange={(event) => setStaffNote(event.currentTarget.value)} error={form.errors.staffPermissionNotes} />}
                   <Textarea label='Garden care note' description='Care guidance for the whole garden. Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('gardenCareNote')} />
-                  {capability.canAssignCarers || values.carers.length > 0
-                    ? <CarerPicker value={values.carers} onChange={(carers) => form.setFieldValue('carers', carers)} error={form.errors.carers} disabled={mutation.isPending || !!pendingPosition} canAssign={capability.canAssignCarers} />
+                  {capability.data.canAssignCarers || values.carers.length > 0
+                    ? <CarerPicker value={values.carers} onChange={(carers) => form.setFieldValue('carers', carers)} error={form.errors.carers} disabled={mutation.isPending || !!pendingPosition} canAssign={capability.data.canAssignCarers} />
                     : <Text c='dimmed' size='sm'>Sign in with a staff account to assign registered carers.</Text>}
                   {values.stage === 'active' && <TextInput type='date' label='First planted' description='Optional. An approximate date is fine.' {...form.getInputProps('firstPlanted')} />}
                 </Stack>
@@ -301,7 +307,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
               {missingStaffNote && (
                 <Alert color='yellow' title='Staff note from a previous save attempt'>
                   {checkSavedGarden ? 'Check whether the garden was saved with its staff note.' : 'This draft has changed since the previous save attempt.'}
-                  {staffAccountId && ' You can re-enter the note to include it when saving.'}
+                  {isStaff && ' You can re-enter the note to include it when saving.'}
                   <Button type='button' variant='subtle' onClick={continueWithoutStaffNote}>Continue without the staff note</Button>
                 </Alert>
               )}

@@ -121,20 +121,21 @@ function getSignedUploadUrl (ContentType, Key, ContentLength) {
   );
 }
 
-async function headObject (Key) {
-  init();
+export async function readObjectMetadata (storage, Bucket, Key) {
   try {
-    const response = await client.send(
-      new HeadObjectCommand({
-        Bucket: process.env.AWS_S3_BUCKET,
-        Key,
-      })
-    );
-    return response;
-  } catch (err) {
-    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name) || ['NotFound', 'NoSuchKey'].includes(err.Code)) return null;
-    throw err;
+    return await storage.send(new HeadObjectCommand({ Bucket, Key }));
+  } catch (error) {
+    const status = error.$metadata?.httpStatusCode;
+    const codes = [error.name, error.Code];
+    if (codes.some(code => ['NoSuchBucket', 'AccessDenied', 'Forbidden'].includes(code))) throw error;
+    if (status === StatusCodes.NOT_FOUND || (status == null && codes.some(code => ['NotFound', 'NoSuchKey'].includes(code)))) return null;
+    throw error;
   }
+}
+
+function headObject (Key) {
+  init();
+  return readObjectMetadata(client, process.env.AWS_S3_BUCKET, Key);
 }
 
 async function readObjectHeader (Key, IfMatch) {

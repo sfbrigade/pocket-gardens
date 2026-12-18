@@ -123,7 +123,7 @@ Deleting an entire maintenance update is different from removing an individual p
 Selecting a reference photo starts a signed upload to `_uploads/` while the
 garden form stays editable. A successful garden save copies the photo to
 `plot_photos/` and deletes the temporary object after commit. A same-tab
-refresh restores the staged filename. If the upload was interrupted or its
+refresh restores the staged filename for the same account. If the upload was interrupted or its
 object has expired, the user can reattach the photo or continue without it.
 Retrying a saved submission recovers the original garden even after cleanup.
 
@@ -148,7 +148,6 @@ to override the two-day default. Use the same value for all three commands.
 npm run photos:lifecycle -w server -- --dry-run
 npm run photos:lifecycle -w server -- --apply
 npm run photos:lifecycle -w server -- --check
-npm run photos:lifecycle -w server -- --check-missing
 ```
 
 1. Review the bucket, versioning status and proposed rules from `--dry-run`.
@@ -160,11 +159,19 @@ npm run photos:lifecycle -w server -- --check-missing
    default, and skips the write if the managed rules already match.
 3. Run `--check` after setup and whenever bucket versioning changes. It exits
    nonzero on configuration drift or a storage error and never writes.
-4. Run `--check-missing` with the **web process** credentials to verify that
-   missing `_uploads/` objects return `404` instead of `403`. On AWS S3, the
-   web process IAM policy must include `s3:ListBucket` so `HeadObject` on an
-   expired upload returns `404` (triggering `422` photo recovery) instead of
-   `403` (failing with `500`).
+
+Switch to the **web process credentials** for the read-only recovery check.
+
+```sh
+npm run photos:lifecycle -w server -- --check-missing
+```
+
+This checks a random missing key under `_uploads/` and confirms that the
+bucket itself is accessible. On AWS S3, the web process needs `s3:GetObject`
+for uploads and `s3:ListBucket` for [bucket access](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadBucket.html).
+Without the latter, [a missing object can return 403](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html).
+The server only offers photo reattachment on a missing object. Permission
+failures preserve the draft for retry.
 
 Expiration is asynchronous. The two-day setting determines eligibility for
 cleanup, so objects can remain available longer. The 15-minute signed URL

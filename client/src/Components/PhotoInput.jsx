@@ -29,8 +29,8 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
             id={id}
             multiple={false}
             onQueued={onQueued}
-            onStatusChange={onStatusChange}
-            disabled={disabled || (!!_value && _value !== '')}
+            onStatusChange={([entry]) => onStatusChange?.(entry?.status ?? null)}
+            disabled={disabled || !!_value}
             onRemoved={onRemoved}
             onUploaded={onUploaded}
           >
@@ -40,11 +40,11 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
                   <Box
                     key={s.id}
                     className={classes.preview}
-                    mod={{ uploading: s.status === 'pending' || s.status === 'uploading' }}
+                    mod={{ uploading: s.status === 'uploading' }}
                   >
                     <Image src={s.file.preview} alt='' />
                     <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />
-                    {(s.status === 'pending' || s.status === 'uploading') && (
+                    {s.status === 'uploading' && (
                       <>
                         <Loader className={classes.spinner} />
                         <Text role='status' size='sm'>Uploading photo…</Text>

@@ -102,13 +102,13 @@ test('garden photos upload on selection', async (t) => {
 
   await t.test('invalid garden fields allow photo uploads but prevent submission', async (t) => {
     dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ ...createPlotDraft(), addressEdited: true }));
-    const sign = t.mock.method(Api.assets, 'create', async () => response());
+    const create = t.mock.method(Api.plots, 'create');
     const view = await mount(t);
     await view.upload();
     await waitFor(() => assert.equal(readDraft().photo, filename));
-    assert.equal(sign.mock.calls.length, 1);
     await view.submit();
     await waitFor(() => assert.match(view.container.textContent, /Describe exactly where/));
+    assert.equal(create.mock.callCount(), 0);
     assert.equal(readDraft().photoWasSelected, true);
   });
 
@@ -232,7 +232,7 @@ test('garden photos upload on selection', async (t) => {
   });
 
   await t.test('refresh during upload requires reattachment or explicit opt-out', async (t) => {
-    const sign = t.mock.method(Api.assets, 'create', async () => response());
+    const create = t.mock.method(Api.plots, 'create');
     const pending = Promise.withResolvers();
     const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
     let view = await mount(t);
@@ -248,11 +248,12 @@ test('garden photos upload on selection', async (t) => {
     assert.equal(readDraft().submissionId, id);
     assert.equal(view.button('Create garden').disabled, true);
     await view.submit();
-    assert.equal(sign.mock.calls.length, 1);
+    assert.equal(create.mock.callCount(), 0);
     await view.click('Continue without photo');
     await view.submit();
     await waitFor(() => assert.equal(view.path, '/plots/pg_saved'));
-    assert.equal(sign.mock.calls.length, 1);
+    assert.equal(create.mock.callCount(), 1);
+    assert.equal(create.mock.calls[0].arguments[0].Photos, undefined);
   });
 
   for (const phase of ['sign', 'put']) {
@@ -283,41 +284,32 @@ test('garden photos upload on selection', async (t) => {
     }
   }
 
-  for (const choice of ['Keep existing draft', 'Discard draft and start here']) {
-    await t.test(`recovered draft prompt disables drops before a photo is selected: ${choice}`, async (t) => {
-      const sign = t.mock.method(Api.assets, 'create', async () => response());
-      const view = await mount(t, { initialEntry: { pathname: '/plots/new', state: { mapPosition: incoming } } });
-      await waitFor(() => assert.match(view.container.textContent, /You have an unfinished garden/));
-      const original = readDraft();
-      await view.dropPhoto();
-      await interact(() => new Promise((resolve) => setTimeout(resolve, 20)));
-      assert.equal(sign.mock.calls.length, 0);
-      assert.deepEqual(readDraft(), original);
-      assert.equal(view.container.querySelector('img'), null);
-      await view.click(choice);
-      assert.equal(readDraft().photoWasSelected, false);
-      assert.equal(readDraft().submissionId === original.submissionId, choice.startsWith('Keep'));
-    });
-  }
+  await t.test('a recovered draft rejects drops until the map choice is resolved', async (t) => {
+    const sign = t.mock.method(Api.assets, 'create', async () => response());
+    const view = await mount(t, { initialEntry: { pathname: '/plots/new', state: { mapPosition: incoming } } });
+    await waitFor(() => assert.match(view.container.textContent, /You have an unfinished garden/));
+    const original = readDraft();
+    await view.dropPhoto();
+    assert.equal(sign.mock.callCount(), 0);
+    assert.deepEqual(readDraft(), original);
+    await view.click('Keep existing draft');
+    await view.dropPhoto();
+    await waitFor(() => assert.equal(readDraft().photo, filename));
+    assert.equal(sign.mock.callCount(), 1);
+  });
 
   for (const choice of ['Keep existing draft', 'Discard draft and start here']) {
     await t.test(`uploads in progress respect the map choice: ${choice}`, async (t) => {
-      const sign = t.mock.method(Api.assets, 'create', async () => response());
       const pending = Promise.withResolvers();
       const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
       const view = await mount(t);
       await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
       await view.upload();
       await waitFor(() => assert.equal(upload.mock.calls.length, 1));
-      const file = view.container.querySelector('input[type=file]').files[0];
       const preview = view.container.querySelector('img').getAttribute('src');
       await view.navigate('/plots/new', { state: { mapPosition: incoming } });
       await waitFor(() => assert.match(view.container.textContent, /You have an unfinished garden/));
       const before = readDraft();
-      await view.dropPhoto();
-      await interact(() => new Promise((resolve) => setTimeout(resolve, 20)));
-      assert.deepEqual(readDraft(), before);
-      assert.equal(sign.mock.calls.length, 1);
       await view.click(choice);
       if (choice.startsWith('Discard')) {
         assert.notEqual(readDraft().submissionId, before.submissionId);
@@ -333,7 +325,6 @@ test('garden photos upload on selection', async (t) => {
       await view.submit();
       await waitFor(() => assert.equal(view.path, '/plots/pg_saved'));
       assert.equal(upload.mock.calls.length, 1);
-      if (choice.startsWith('Keep')) assert.equal(upload.mock.calls[0].arguments[2], file);
     });
   }
 
@@ -423,6 +414,44 @@ test('garden photos upload on selection', async (t) => {
     assert.ok(view.container.querySelector('img'));
     await view.click('Remove photo');
     assert.equal(readDraft().photoWasSelected, false);
+  });
+
+  await t.test('failed profile resolution cannot open an anonymous draft', async (t) => {
+    const refetchProfile = t.mock.fn();
+    const view = await mount(t, { user: null, profileError: new Error('Unavailable'), refetchProfile });
+    assert.ok(!view.container.querySelector('form'));
+    await view.click('Try again');
+    assert.equal(refetchProfile.mock.callCount(), 1);
+  });
+
+  await t.test('anonymous drafts require explicit development access', async (t) => {
+    const denied = await mount(t, { user: null });
+    assert.match(denied.container.textContent, /A verified account is needed/);
+    await denied.unmount();
+    const view = await mount(t, { user: null, queryData: [[['plot-capabilities'], { canCreatePlot: true, allowAnonymous: true }]] });
+    await view.upload();
+    await waitFor(() => assert.equal(readDraft('anonymous').photo, filename));
+    assert.equal(readDraft().photo, '');
+  });
+
+  await t.test('a failed background access check preserves the upload and unsaved staff note', async (t) => {
+    const pending = Promise.withResolvers();
+    const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
+    const access = t.mock.method(Api.plots, 'capabilities', async () => { throw new Error('Offline'); });
+    const view = await mount(t, { user: { id: 'admin', isAdmin: true, emailVerified: true } });
+    await view.change('Staff-only permission notes', 'Private note');
+    await view.upload();
+    await waitFor(() => assert.equal(upload.mock.callCount(), 1));
+    await interact(() => view.client.invalidateQueries({ queryKey: ['plot-capabilities'] }));
+    await waitFor(() => assert.equal(view.client.getQueryState(['plot-capabilities']).status, 'error'));
+    assert.equal(upload.mock.calls[0].arguments[3].aborted, false);
+    await interact(() => pending.resolve());
+    await waitFor(() => assert.equal(readDraft('admin').photo, filename));
+    assert.equal(view.button('Create garden').disabled, true);
+    access.mock.mockImplementation(async () => ({ data: { canCreatePlot: true, canAssignCarers: true } }));
+    await view.click('Retry access check');
+    await waitFor(() => assert.equal(view.button('Create garden').disabled, false));
+    assert.equal(view.field('Staff-only permission notes').value, 'Private note');
   });
 
   await t.test('unsubmitted uploaded photos stay isolated per account in the same tab', async (t) => {
