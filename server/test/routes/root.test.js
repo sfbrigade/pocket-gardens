@@ -68,6 +68,37 @@ test('authenticated SSR HTML sets Cache-Control: private, no-store and embeds au
   assert.match(response.body, /window\.STATIC_CONTEXT=.*"session-123"/);
 });
 
+test('SSR escapes script-breaking characters and replacement patterns in serialized context', async (t) => {
+  const payload = '</script><script>alert("$&")</script>';
+  const app = await buildRootApp(t, {
+    async render (_request, _reply, staticContext) {
+      staticContext.context.authContext = {
+        session: {
+          user: { id: 'user-1', firstName: payload },
+          session: { id: 'session-1', userId: 'user-1', expiresAt: '2026-12-31T00:00:00.000Z' },
+        },
+      };
+      return {
+        head: { headTags: '<title>Price $&</title>' },
+        html: '<main>Cost $&</main>',
+      };
+    },
+  });
+
+  const response = await app.inject({
+    url: '/',
+    headers: { accept: 'text/html' },
+  });
+
+  assert.equal(response.statusCode, StatusCodes.OK);
+  assert.doesNotMatch(response.body, /<script>alert/);
+  const scriptBody = response.body.match(/<script>window\.STATIC_CONTEXT=(.*?)<\/script>/)?.[1];
+  assert.ok(scriptBody);
+  assert.equal(JSON.parse(scriptBody).authContext.session.user.firstName, payload);
+  assert.match(response.body, /<title>Price \$&<\/title>/);
+  assert.match(response.body, /<div id="root"><main>Cost \$&<\/main><\/div>/);
+});
+
 test('anonymous SSR HTML also sets Cache-Control: private, no-store', async (t) => {
   const app = await buildRootApp(t, {
     async render (_request, _reply, staticContext) {

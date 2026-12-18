@@ -52,11 +52,13 @@ export default async function (fastify, opts = {}) {
         if (!rendered?.head || !rendered?.html) {
           return reply.code(StatusCodes.INTERNAL_SERVER_ERROR).send();
         }
+        const serializedContext = JSON.stringify(staticContext.context)
+          .replace(/[<>\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
         reply.header('Content-Type', 'text/html');
         return reply.send(
-          htmlTemplate.replace(/<title\b[^>]*>(.*?)<\/title>/i, rendered.head.headTags)
-            .replace('window.STATIC_CONTEXT = {}', `window.STATIC_CONTEXT=${JSON.stringify(staticContext.context)}`)
-            .replace('<div id="root"></div>', `<div id="root">${rendered.html}</div>`)
+          htmlTemplate.replace(/<title\b[^>]*>(.*?)<\/title>/i, () => rendered.head.headTags)
+            .replace('window.STATIC_CONTEXT = {}', () => `window.STATIC_CONTEXT=${serializedContext}`)
+            .replace('<div id="root"></div>', () => `<div id="root">${rendered.html}</div>`)
         );
       } catch (error) {
         request.log.error(error);
