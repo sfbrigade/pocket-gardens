@@ -37,6 +37,7 @@ it.each([
   ['/admin/', null, '/login', 'Log in'],
   ['/admin/users?page=2#selected', null, '/login', 'Log in'],
   ['/admin', member, '/', 'Home'],
+  ['/register', member, '/', 'Home'],
   ['/admin/', admin, '/admin/users', 'Manage Users'],
 ])('replaces %s with the expected destination', async (path, user, target, heading) => {
   setSession(user);

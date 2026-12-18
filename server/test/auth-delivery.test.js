@@ -51,7 +51,7 @@ test('Better Auth email delivery policy', async (t) => {
   for (const smtpEnabled of [false, true]) {
     await t.test(`/sign-in/magic-link hides ${smtpEnabled ? 'delivery failures' : 'disabled SMTP'}`, async (t) => {
       const warnings = t.mock.method(logger, 'warn', () => {});
-      t.mock.method(mailer, 'send', async () => {
+      const send = t.mock.method(mailer, 'send', async () => {
         throw new Error(`Transport failed for ${email} with secret-token`);
       });
       process.env.SMTP_ENABLED = String(smtpEnabled);
@@ -61,10 +61,8 @@ test('Better Auth email delivery policy', async (t) => {
         const unknown = await post('/sign-in/magic-link', { email: 'unknown@example.com' });
         assert.equal(unknown.statusCode, eligible.statusCode);
         assert.deepEqual(unknown.json(), eligible.json());
-        await t.waitFor(() => assert.ok(warnings.mock.calls.some(call => call.arguments[0] === 'Authentication email delivery failed.')));
-        const messages = warnings.mock.calls.map(call => call.arguments);
-        assert.equal(messages.filter(args => args[0] === 'Authentication email delivery failed.').length, 1);
-        assert.doesNotMatch(JSON.stringify(messages), /regular\.user|secret-token|Transport failed/);
+        assert.equal(send.mock.callCount(), smtpEnabled ? 1 : 0);
+        assert.deepEqual(warnings.mock.calls.map(call => call.arguments), [['Authentication email delivery failed.']]);
       } finally {
         process.env.SMTP_ENABLED = 'true';
       }

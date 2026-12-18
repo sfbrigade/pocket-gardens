@@ -87,6 +87,7 @@ it.each([
   ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
+  ['/register', false, 'Email me a registration link'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   const requests = vi.spyOn(globalThis, 'fetch');
   try {

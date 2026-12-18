@@ -32,11 +32,8 @@ function AdminPersonForm () {
 
   const savePerson = useMutation({
     onMutate: () => accountSignal(queryClient),
-    mutationFn: async (details) => {
-      const { data: person } = await Api.people.create(details);
-      return person;
-    },
-    onSuccess: (person, _variables, account) => {
+    mutationFn: details => Api.people.create(details),
+    onSuccess: ({ data: person }, _variables, account) => {
       if (account.aborted) return;
       queryClient.invalidateQueries({ queryKey: ['people'] });
       navigate(`/admin/people/${person.id}`, {

@@ -29,12 +29,6 @@ function calculateLastPage (response, page) {
   return newLastPage;
 }
 
-const authMessages = {
-  BANNED_USER: 'Your account has been deactivated.',
-  INVALID_TOKEN: 'This link is invalid or has expired. Please request a new one.',
-  TOKEN_EXPIRED: 'This link is invalid or has expired. Please request a new one.',
-};
-
 async function authResult (request) {
   try {
     const result = await request;
@@ -43,7 +37,7 @@ async function authResult (request) {
   } catch (error) {
     if (error?.name === 'AbortError') throw error;
     const { code, status } = error ?? {};
-    const message = authMessages[code] || (status === 429 ? 'Too many attempts. Please try again in a few minutes.' : error?.message);
+    const message = status === 429 ? 'Too many attempts. Please try again in a few minutes.' : error?.message;
     throw new ApiError(message, { code, status, cause: error });
   }
 }

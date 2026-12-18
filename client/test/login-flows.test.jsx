@@ -84,6 +84,7 @@ describe('passwordless login', () => {
   it('does not submit an invalid email', async () => {
     const user = open();
     await user.click(screen.getByRole('button', { name: 'Email me a login link' }));
+    expect(screen.getByText('Please enter a valid email address.')).toBeTruthy();
     expect(Api.auth.sendMagicLink).not.toHaveBeenCalled();
   });
 
@@ -207,6 +208,23 @@ describe('registration and magic-link callback branches', () => {
       callbackURL: from,
     });
     expect(screen.getByTestId('location').textContent).toBe(`/login?from=${encodeURIComponent(from)}`);
+    await user.clear(screen.getByLabelText('Email'));
+    expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
+  });
+
+  it('preserves a typed email and ignores late registration responses after returning to login', async () => {
+    const pending = Promise.withResolvers();
+    Api.auth.register.mockReturnValueOnce(pending.promise);
+    const user = open('/register');
+    await user.type(screen.getByLabelText('First name'), 'Jo Ann');
+    await user.type(screen.getByLabelText('Last name'), 'Smith');
+    await user.type(screen.getByLabelText('Email'), email);
+    await user.click(screen.getByRole('button', { name: 'Email me a registration link' }));
+    expect(Api.auth.register).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('link', { name: 'Already have an account?' }));
+    expect(screen.getByLabelText('Email').value).toBe(email);
+    await act(async () => pending.resolve({ data: { status: true } }));
+    expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
   });
 
   for (const [code, message] of [
@@ -229,13 +247,6 @@ describe('registration and magic-link callback branches', () => {
     expect(screen.queryByText('Profile service unavailable')).toBeNull();
     await user.click(screen.getByRole('link', { name: 'Back to login' }));
     await screen.findByRole('button', { name: 'Email me a login link' });
-  });
-
-  it('retains the destination when requesting another expired login link', async () => {
-    const user = open(`/auth/magic-link?error=INVALID_TOKEN&from=${encodeURIComponent(from)}`);
-    await screen.findByText(/This link is invalid or has expired/);
-    await user.click(screen.getByRole('link', { name: /Back to login|Request a new login link/ }));
-    expect(screen.getByTestId('location').textContent).toBe(`/login?from=${encodeURIComponent(from)}`);
   });
 });
 

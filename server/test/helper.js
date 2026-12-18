@@ -99,6 +99,7 @@ async function build (t) {
   for (const fixture of fixturesIterator(fixtures)) {
     await builder.build(fixture);
   }
+  process.env.NODE_ENV ??= 'test';
   process.env.BASE_URL = 'http://localhost:3333';
   process.env.BETTER_AUTH_SECRET = authSecret;
   // configure test database url

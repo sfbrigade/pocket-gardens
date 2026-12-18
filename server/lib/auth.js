@@ -12,8 +12,8 @@ import { resolvePersonForVerifiedUser } from '#lib/person-account-linking.js';
 function registrationProfile ({ name, email }) {
   // Better Auth retains only one name. A line break separates the form's two
   // single-line fields without losing spaces inside either name.
-  const [firstName, lastName] = typeof name === 'string' ? name.split('\n') : [];
-  const fields = lastName === undefined ? { name } : { firstName, lastName };
+  const split = typeof name === 'string' ? name.indexOf('\n') : -1;
+  const fields = split < 0 ? { name } : { firstName: name.slice(0, split), lastName: name.slice(split + 1) };
   return { email, ...parseAirtablePersonName(fields) };
 }
 

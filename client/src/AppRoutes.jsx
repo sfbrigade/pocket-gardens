@@ -40,8 +40,8 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>
       <Route path='/login' element={<Login />} />
+      <Route path='/register' element={<Register />} />
     </Route>
-    <Route path='/register' element={<Register />} />
     <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
@@ -55,10 +55,6 @@ export const appRoutes = createRoutesFromElements(
     </Route>
   </>
 );
-
-export function getAppRoutes () {
-  return appRoutes;
-}
 
 export default function AppRoutes () {
   return useRoutes(appRoutes);

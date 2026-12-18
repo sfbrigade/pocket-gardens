@@ -1,10 +1,9 @@
 import { expect, it, vi } from 'vitest';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createAuthClient } from 'better-auth/react';
 
-it('the installed React SDK cancels stale session reads after explicit login and logout', async () => {
-  let finishOld;
-  const old = new Promise(resolve => { finishOld = resolve; });
+it('the installed React SDK cancels stale session reads when a new session is detected after magic-link login', async () => {
+  const old = Promise.withResolvers();
   let identity = null;
   let reads = 0;
   const client = createAuthClient({
@@ -14,11 +13,7 @@ it('the installed React SDK cancels stale session reads after explicit login and
         const url = String(input);
         if (url.endsWith('/get-session')) {
           reads++;
-          if (reads === 1) return old;
-          return Response.json(identity);
-        }
-        if (url.endsWith('/sign-in/email')) {
-          identity = { user: { id: 'current' }, session: { id: 'new-session' } };
+          if (reads === 1) return old.promise;
           return Response.json(identity);
         }
         if (url.endsWith('/sign-out')) {
@@ -29,16 +24,14 @@ it('the installed React SDK cancels stale session reads after explicit login and
       }),
     },
   });
-  function Session () {
-    const { data, isPending } = client.useSession();
-    return <output>{isPending ? 'Pending' : data?.user.id || 'Signed out'}</output>;
-  }
-  render(<Session />);
+  const { result } = renderHook(() => client.useSession());
   await waitFor(() => expect(reads).toBe(1));
-  await act(async () => { await client.signIn.email({ email: 'current@example.com', password: 'test' }); });
-  await screen.findByText('current');
-  await act(async () => { finishOld(Response.json(null)); await old; });
-  expect(screen.getByText('current')).toBeTruthy();
+  // A link opened in another tab changes the cookie before this tab refreshes.
+  identity = { user: { id: 'current' }, session: { id: 'new-session' } };
+  await act(async () => { await result.current.refetch(); });
+  expect(result.current.data.user.id).toBe('current');
+  await act(async () => { old.resolve(Response.json(null)); await old.promise; });
+  expect(result.current.data.user.id).toBe('current');
   await act(async () => { await client.signOut(); });
-  await screen.findByText('Signed out');
+  await waitFor(() => expect(result.current.data).toBeNull());
 });

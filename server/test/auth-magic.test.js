@@ -74,8 +74,8 @@ test('Better Auth magic links and native sessions', async (t) => {
       body: { name: 'Test Person', email: 'pending@example.com', data: { firstName: 'Test', lastName: 'Person' } },
     });
     // Simulate standing access created before the mailbox owner proved ownership.
-    const { internalAdapter } = await app.auth.$context;
-    const oldSession = await internalAdapter.createSession(user.id);
+    const { test } = await app.auth.$context;
+    const { session: oldSession } = await test.login({ userId: user.id });
     await prisma.account.create({ data: { userId: user.id, accountId: user.id, providerId: 'credential', password: 'stale-password' } });
     const token = await requestLink(user.email);
     assert.equal(mail.getSentMail().length, 1);
