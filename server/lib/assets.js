@@ -6,7 +6,7 @@ import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
 
 export function isSafeAssetFilename (file) {
-  return typeof file === 'string' && file.length > 0 && file !== '.' && file !== '..' && !/[/\\\0]/.test(file);
+  return typeof file === 'string' && file.length > 0 && file !== '.' && file !== '..' && !/[/\\\0?#%]/.test(file);
 }
 
 export function assetKey (table, id, attribute, file) {

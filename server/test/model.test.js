@@ -88,6 +88,11 @@ test('request users expose permissions and serialize only validated public field
   assert.equal(missingFields.canContribute, false);
   assert.equal(missingFields.image, null);
   assert.equal(missingFields.imageUrl, null);
+  for (const image of ['https://example.test/avatar.png', 'avatar.jpg?key=private', '%2e%2e', 'photo#1']) {
+    const profile = formatUser({ ...row, image });
+    assert.equal(profile.image, null);
+    assert.equal(profile.imageUrl, null);
+  }
   const legacyUser = createRequestUser({ ...row, firstName: 'A' });
   assert.equal(legacyUser.isActive, true);
   assert.throws(() => legacyUser.toJSON());

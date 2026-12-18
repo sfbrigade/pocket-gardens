@@ -48,8 +48,8 @@ snapshot without the raw role, tokens or connection details. The React client
 reads the current profile from `useSession` and refreshes it after self-edits.
 Only active accounts (verified and unbanned) appear signed in. The compatibility
 endpoint `GET /api/users/me` still returns the public profile or 204.
-Account changes and logout clear account-specific queries. Same-account refreshes
-keep them.
+Logout, account switches and administrator access changes clear private queries.
+Ordinary profile refreshes keep them.
 Late profile saves and stale snapshots of a successfully logged-out session cannot
 restore the previous account. Public authentication screens remain available if
 profile loading fails.

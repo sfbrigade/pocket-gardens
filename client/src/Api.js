@@ -202,7 +202,7 @@ const Api = {
       return request(`/api/users/${encodeURIComponent(id)}`, { signal });
     },
     update (id, { firstName, lastName, image }, signal) {
-      const data = { firstName, lastName, ...(image === undefined ? {} : { image: image || null }) };
+      const data = { firstName, lastName, image: image === '' ? null : image };
       return request(`/api/users/${encodeURIComponent(id)}`, { method: 'PATCH', data, signal });
     },
     setRole (id, role) {

@@ -25,7 +25,8 @@ function AuthContextProvider ({ children }) {
   // A failed refresh can leave the revoked session in the SDK's store.
   const signedOut = signedOutSessionId !== null && signedOutSessionId === sessionId;
   const activeUser = !signedOut && isActiveUser(snapshot?.user) ? snapshot.user : null;
-  const identity = activeUser?.id ?? null;
+  // A role change can revoke access to cached staff data without changing the session ID.
+  const identity = activeUser ? `${activeUser.id}:${activeUser.isAdmin}` : null;
   const [observedIdentity, setObservedIdentity] = useState(identity);
   const changingIdentity = observedIdentity !== identity;
 

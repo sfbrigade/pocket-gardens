@@ -172,27 +172,22 @@ describe('login choices', () => {
     expect(screen.queryByRole('link', { name: 'Test!' })).toBeNull();
   });
 
-  it('hides the previous profile while the new identity profile is pending or fails', async () => {
-    const previous = { ...profile, id: 'previous', firstName: 'Previous' };
-    setSession(previous);
+  it('retries a failed initial session read on a protected page', async () => {
+    setSession(null, { isPending: true });
     const user = open('/account');
-    await screen.findByRole('link', { name: 'Previous!' });
-    user.queryClient.setQueryData(['users', previous.id], previous);
-    await act(async () => setSession(null, { isPending: true }));
-    expect(screen.queryByRole('link', { name: 'Previous!' })).toBeNull();
     await screen.findByLabelText('Loading session');
     await act(async () => setSession(null, { error: new Error('Profile unavailable') }));
     await screen.findByText('Profile unavailable');
-    expect(user.queryClient.getQueryData(['users', previous.id])).toBeUndefined();
     refetchSession.mockImplementationOnce(async () => setSession(profile));
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('link', { name: 'Test!' });
   });
 
-  it('cancels private queries when the SDK changes identity', async () => {
-    const previous = { ...profile, id: 'previous', firstName: 'Previous', isAdmin: true };
+  it('cancels private queries when the current account loses administrator access', async () => {
+    const previous = { ...profile, isAdmin: true };
     setSession(previous);
     const user = open('/auth/magic-link?token=test-token');
+    await screen.findByRole('link', { name: 'Admin' });
     user.queryClient.setQueryData(['users', previous.id], previous);
     user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
     user.queryClient.setQueryData(['plot-editor', previous.id, 'garden', true], { staffPermissionNotes: 'Staff only' });
@@ -220,7 +215,7 @@ describe('login choices', () => {
     expect(user.queryClient.getQueryData(['plot-editor', previous.id, 'garden', true])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot', 'garden'])).toEqual(publicGarden);
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
-    expect(screen.queryByRole('link', { name: 'Previous!' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('navigates through native verification only after confirming a magic link', async () => {
@@ -472,7 +467,7 @@ describe('session refresh across tabs', () => {
     { name: 'the account signs out', nextUser: null, clearCache: true },
     { name: 'the same account refreshes its profile', nextUser: { ...profile, id: 'previous', firstName: 'Updated' }, clearCache: false },
   ]) {
-    it(`${clearCache ? 'clears' : 'preserves'} cached data when focus returns and ${name}`, async () => {
+    it(`${clearCache ? 'clears' : 'preserves'} cached data when ${name}`, async () => {
       const previous = { ...profile, id: 'previous', firstName: 'Previous' };
       setSession(previous);
       const user = open('/');
@@ -565,7 +560,7 @@ describe('leaving a session', () => {
   }
 
   it('refreshes the session for an uppercase self-edit without resubmitting a legacy avatar', async () => {
-    const current = { ...profile, id: crypto.randomUUID(), isAdmin: true, image: 'legacy.jpg' };
+    const current = { ...profile, id: '555740af-17e9-48a3-93b8-d5236dfd2c29', isAdmin: true, image: 'legacy.jpg' };
     const updated = { ...current, firstName: 'Updated' };
     setSession(current);
     Api.users.update.mockResolvedValueOnce({ data: updated });

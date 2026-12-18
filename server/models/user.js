@@ -42,13 +42,14 @@ function userRoles (data) {
 
 function publicUserFields (data, roles) {
   const { id, firstName, lastName, email, image, emailVerified, createdAt, updatedAt, banned } = data;
+  const imageUrl = assetUrl('users', id, 'image', image);
   return {
     id,
     firstName,
     lastName,
     email,
-    image: image ?? null,
-    imageUrl: assetUrl('users', id, 'image', image),
+    image: imageUrl ? image : null,
+    imageUrl,
     isAdmin: roles.includes('admin'),
     emailVerified: Boolean(emailVerified),
     createdAt,

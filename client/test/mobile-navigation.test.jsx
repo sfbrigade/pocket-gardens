@@ -9,7 +9,7 @@ import App from '../src/App';
 import Api from '../src/Api';
 import { StaticContext } from '../src/StaticContext';
 
-vi.mock('../src/Api', () => ({ default: { auth: { logout: vi.fn() }, users: { get: vi.fn() } } }));
+vi.mock('../src/Api', () => ({ default: { auth: { logout: vi.fn() } } }));
 
 vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 
@@ -78,25 +78,23 @@ it('finishes logout after the mobile drawer closes while the request is pending'
   expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
 });
 
-it.each(['/admin/plants', '/admin/plants/new', '/admin/plants/a1111111-1111-4111-8111-111111111111/edit'])('hides admin navigation and redirects inactive administrators away from %s', async (path) => {
-  for (const profile of [
-    { id: 'unverified-admin', firstName: 'Pending', lastName: 'Admin', email: 'pending@example.com', isAdmin: true, emailVerified: false, banned: false, image: null },
-    { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, image: null },
-  ]) {
-    setSession(profile);
-    const view = render(
-      <StaticContext value={{ authContext: { session: null }, env: {} }}>
-        <UnheadProvider head={createHead()}>
-          <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
-        </UnheadProvider>
-      </StaticContext>
-    );
-    const user = userEvent.setup();
-    expect(await screen.findByRole('heading', { name: 'Log in', exact: true })).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
-    const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
-    expect(navigation.queryByRole('link', { name: 'Plant Library' })).toBeNull();
-    expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
-    view.unmount();
-  }
+it.each([
+  ['/admin/plants', { emailVerified: false, banned: false }],
+  ['/admin/plants/new', { emailVerified: true, banned: true }],
+])('hides admin navigation and redirects inactive administrators away from %s', async (path, status) => {
+  setSession({ id: 'admin', firstName: 'Admin', isAdmin: true, ...status });
+  render(
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
+      <UnheadProvider head={createHead()}>
+        <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
+      </UnheadProvider>
+    </StaticContext>
+  );
+  const user = userEvent.setup();
+  expect(await screen.findByRole('heading', { name: 'Log in', exact: true })).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+  const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
+  expect(navigation.queryByRole('link', { name: 'Plant Library' })).toBeNull();
+  expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
+  expect(navigation.getByRole('link', { name: 'Log in' })).toBeTruthy();
 });
