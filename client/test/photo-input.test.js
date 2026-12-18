@@ -17,8 +17,10 @@ test('shared photo inputs upload immediately', async (t) => {
     const view = await mount(t, { initialEntry: '/photo-input' });
     await view.upload();
     await waitFor(() => assert.equal(upload.mock.calls.length, 1));
+    assert.match(view.getByRole('status').textContent, /Uploading photo/);
     await interact(() => first.reject(new Error('Unavailable')));
     await waitFor(() => assert.match(view.container.textContent, /Photo upload failed/));
+    assert.doesNotMatch(view.container.textContent, /Uploading photo/);
     await view.click('Retry upload');
     await waitFor(() => assert.equal(upload.mock.calls.length, 2));
     await interact(() => retry.resolve());

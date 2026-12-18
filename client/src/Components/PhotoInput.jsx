@@ -4,7 +4,7 @@ import { useUncontrolled } from '@mantine/hooks';
 import DropzoneUploader from './DropzoneUploader';
 import classes from './PhotoInput.module.css';
 
-function PhotoInput ({ children, description, disabled, error, id, label, name, onChange, defaultValue, value, valueUrl, deferred = false, onFileChange }) {
+function PhotoInput ({ children, description, disabled, error, id, label, name, onChange, defaultValue, value, valueUrl, networkMode, onQueued, onStatusChange, deferred = false, onFileChange }) {
   const [_value, handleChange] = useUncontrolled({
     value,
     defaultValue,
@@ -28,6 +28,9 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
           <DropzoneUploader
             id={id}
             multiple={false}
+            networkMode={networkMode}
+            onQueued={onQueued}
+            onStatusChange={onStatusChange}
             deferred={deferred}
             onSelected={onFileChange}
             disabled={disabled || (!!_value && _value !== '')}
@@ -44,7 +47,12 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
                   >
                     <Image src={s.file.preview} alt='' />
                     <CloseButton disabled={disabled} aria-label='Remove photo' onClick={(event) => { event.stopPropagation(); onRemove(s); }} className={classes.remove} />
-                    <Loader className={classes.spinner} />
+                    {(s.status === 'pending' || s.status === 'uploading') && (
+                      <>
+                        <Loader className={classes.spinner} />
+                        <Text role='status' size='sm'>Uploading photo…</Text>
+                      </>
+                    )}
                     {s.status === 'error' && <Box p='xs'><Text c='red' role='alert'>{s.error?.response?.data?.errors?.map(({ message }) => message).join(' ') || s.error?.response?.data?.message || 'Photo upload failed.'}</Text><Button disabled={disabled} type='button' size='xs' onClick={(event) => { event.stopPropagation(); onRetry(s); }}>Retry upload</Button></Box>}
                   </Box>
                 ));

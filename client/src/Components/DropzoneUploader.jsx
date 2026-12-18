@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useListState } from '@mantine/hooks';
 import { useMutation } from '@tanstack/react-query';
 import { useDropzone } from 'react-dropzone-esm';
@@ -8,7 +8,8 @@ import uploadPhoto from '../upload-photo';
 
 function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
   const [statuses, statusList] = useListState([]);
-  useEffect(() => { onStatusChange?.(statuses); }, [onStatusChange, statuses]);
+  const reportStatus = useEffectEvent(() => onStatusChange?.(statuses));
+  useEffect(() => { reportStatus(); }, [statuses]);
   const [rejectedFiles, setRejectedFiles] = useState([]);
   const disabledRef = useRef(disabled);
   useEffect(() => { disabledRef.current = disabled; }, [disabled]);
