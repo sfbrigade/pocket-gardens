@@ -6,7 +6,7 @@ import { v4 as uuid } from 'uuid';
 
 import uploadPhoto from '../upload-photo';
 
-function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
+function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, onStatusChange }) {
   const [statuses, statusList] = useListState([]);
   const reportStatus = useEffectEvent(() => onStatusChange?.(statuses));
   useEffect(() => { reportStatus(); }, [statuses]);
@@ -54,7 +54,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
   }
 
   function onDropAccepted (files) {
-    if (!active.current || disabledRef.current) return;
+    if (!active.current || disabledRef.current || (!multiple && previews.current.size)) return;
     if (multiple && maxFiles > 0 && previews.current.size + files.length > maxFiles) {
       setRejectedFiles(files.map((file) => ({ file, errors: [{ message: 'Too many photos selected.' }] })));
       return;
@@ -64,13 +64,12 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
       const id = uuid();
       const preview = URL.createObjectURL(file);
       previews.current.set(id, preview);
-      return { id, file: Object.assign(file, { preview }), status: deferred ? 'selected' : 'pending', filename: null };
+      return { id, file: Object.assign(file, { preview }), status: 'pending', filename: null };
     });
     onQueued?.(next);
     if (multiple) statusList.append(...next);
     else statusList.setState(next);
-    if (deferred) onSelected?.(files[0]);
-    else for (const status of next) upload(status);
+    for (const status of next) upload(status);
   }
 
   function onRemove (status) {

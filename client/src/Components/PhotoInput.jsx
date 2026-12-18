@@ -4,7 +4,7 @@ import { useUncontrolled } from '@mantine/hooks';
 import DropzoneUploader from './DropzoneUploader';
 import classes from './PhotoInput.module.css';
 
-function PhotoInput ({ children, description, disabled, error, id, label, name, onChange, defaultValue, value, valueUrl, networkMode, onQueued, onStatusChange, deferred = false, onFileChange }) {
+function PhotoInput ({ children, description, disabled, error, id, label, name, onChange, defaultValue, value, valueUrl, networkMode, onQueued, onStatusChange }) {
   const [_value, handleChange] = useUncontrolled({
     value,
     defaultValue,
@@ -14,7 +14,6 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
 
   function onRemoved () {
     handleChange('');
-    onFileChange?.(null);
   }
 
   function onUploaded (status) {
@@ -31,8 +30,6 @@ function PhotoInput ({ children, description, disabled, error, id, label, name, 
             networkMode={networkMode}
             onQueued={onQueued}
             onStatusChange={onStatusChange}
-            deferred={deferred}
-            onSelected={onFileChange}
             disabled={disabled || (!!_value && _value !== '')}
             onRemoved={onRemoved}
             onUploaded={onUploaded}

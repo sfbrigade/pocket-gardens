@@ -36,7 +36,7 @@ export function createPlotDraft () {
 }
 
 export function hasDraftContent (values) {
-  return !!(values.position || values.address || values.locator || values.name || values.photoWasSelected ||
+  return !!(values.position || values.address || values.locator || values.name || values.photo || values.photoWasSelected ||
     values.stage !== 'potential' || values.permissionStatus !== 'unknown' || values.permissionAdditionalNote || values.gardenCareNote || values.carers?.length || values.firstPlanted ||
     values.bedType || values.area !== '' || values.sunExposure || values.soilType || values.environmentalNotes || values.plants.length);
 }

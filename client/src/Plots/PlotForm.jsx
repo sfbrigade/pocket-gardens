@@ -12,7 +12,6 @@ import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import { canAdministerPlots, publicPlotPath } from '../plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from '../explore';
-import uploadPhoto from '../upload-photo';
 import { isMapPosition } from '../map-location';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
 import GardenMap from '../Components/GardenMap';
@@ -46,10 +45,8 @@ export default function PlotForm () {
   const [restored, setRestored] = useState(false);
   const [pendingPosition, setPendingPosition] = useState(null);
   const handledLocation = useRef(null);
-  const [photoFile, setPhotoFile] = useState(null);
-  const uploadController = useRef(null);
+  const [photoStatus, setPhotoStatus] = useState(null);
   const submitting = useRef(false);
-  useEffect(() => () => uploadController.current?.abort(), []);
   const [photoReset, setPhotoReset] = useState(0);
   const [mapOpened, { open: openMap, close: closeMap }] = useDisclosure();
   const capability = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
@@ -93,31 +90,9 @@ export default function PlotForm () {
   const mutation = useMutation({
     // A queued write could use another account's cookie after reconnecting.
     networkMode: 'always',
-    mutationFn: async ({ draft, attempt, file, staffPermissionNotes, checkSavedGarden }) => {
+    mutationFn: ({ draft, attempt, staffPermissionNotes, checkSavedGarden }) => {
       if (checkSavedGarden) return Api.plots.getSubmission(draft.submissionId);
-      let payload = attempt.payload;
-      if (file && !draft.photo) {
-        const controller = new AbortController();
-        uploadController.current = controller;
-        try {
-          const filename = await uploadPhoto({ file, signal: controller.signal });
-          controller.signal.throwIfAborted();
-          if (form.getValues().submissionId !== draft.submissionId) throw new DOMException('Draft replaced', 'AbortError');
-          // Preserve the identification frozen at submit while updating the
-          // draft fingerprint and filename for retries, including after refresh.
-          const completed = preparePlotSubmission({ ...draft, photo: filename, submissionAttempt: null });
-          completed.payload = { ...payload, Photos: [filename] };
-          completed.hadStaffNote = attempt.hadStaffNote;
-          form.setValues({ photo: filename, submissionAttempt: completed });
-          payload = completed.payload;
-        } catch (error) {
-          if (controller.signal.aborted || error.name === 'AbortError') throw error;
-          const message = error.response?.data?.errors?.map(({ message }) => message).join(' ') || error.response?.data?.message || 'Photo upload failed. Try Create garden again, or remove the photo.';
-          throw Object.assign(new Error(message), { photoUpload: message });
-        } finally {
-          if (uploadController.current === controller) uploadController.current = null;
-        }
-      }
+      const { payload } = attempt;
       return Api.plots.create(staffPermissionNotes ? { ...payload, staffPermissionNotes } : payload);
     },
     onSettled: () => { submitting.current = false; },
@@ -137,10 +112,11 @@ export default function PlotForm () {
       ? { address: attemptedPayload['Street Address'] ?? '', name: attemptedPayload['Pocket Garden Name'] ?? '' }
       : suggestions.identification),
   };
-  const needsPhoto = values.photoWasSelected && !values.photo && !photoFile;
+  const uploadingPhoto = photoStatus === 'pending' || photoStatus === 'uploading';
+  const photoFailed = photoStatus === 'error';
+  const needsPhoto = values.photoWasSelected && !values.photo && !photoStatus;
   const carersNeedStaff = values.carers.length > 0 && !capability.data?.canAssignCarers;
-  const submissionBlocked = !!pendingPosition || (!checkSavedGarden && (missingStaffNote || needsPhoto || carersNeedStaff));
-  const uploadingPhoto = mutation.isPending && !!mutation.variables?.file && !form.values.photo;
+  const submissionBlocked = !!pendingPosition || uploadingPhoto || photoFailed || (!checkSavedGarden && (missingStaffNote || needsPhoto || carersNeedStaff));
   const dirty = !mutation.isSuccess && (hasDraftContent(values) || !!staffPermissionNotes.trim());
 
   function discard () {
@@ -160,11 +136,18 @@ export default function PlotForm () {
     form.insertListItem('plants', { ...plant, key: uuid(), quantity: '', notes: '' });
   }
 
-  const photoSubmissionId = values.submissionId;
-  function photoSelected (file) {
-    if (form.getValues().submissionId !== photoSubmissionId || mutation.isPending || pendingPosition) return;
-    setPhotoFile(file);
-    form.setValues({ ...changePlotPhoto(form.getValues(), ''), photoWasSelected: !!file });
+  function photoQueued () {
+    if (form.getValues().submissionId !== values.submissionId) return;
+    setPhotoStatus('pending');
+    form.setFieldValue('photoWasSelected', true);
+    form.clearFieldError('photo');
+  }
+
+  function changePhoto (filename) {
+    const draft = form.getValues();
+    if (draft.submissionId !== values.submissionId) return;
+    // The user can keep editing while the upload runs.
+    form.setValues({ ...changePlotPhoto(draft, filename), photoWasSelected: !!filename });
     form.clearFieldError('photo');
   }
 
@@ -188,7 +171,7 @@ export default function PlotForm () {
                 if (submitting.current) return;
                 form.setValues({ ...createPlotDraft(), position: pendingPosition });
                 form.clearErrors();
-                setPhotoFile(null);
+                setPhotoStatus(null);
                 setStaffNote(null);
                 setRestored(false);
                 clearIncomingPosition();
@@ -207,7 +190,7 @@ export default function PlotForm () {
           if (!checkSavedGarden) form.setFieldValue('submissionAttempt', attempt);
           // Per-call callbacks belong to this mounted form. A save that outlives
           // navigation still updates the cache without clearing a newer draft.
-          mutation.mutate({ draft, attempt, file: photoFile, staffPermissionNotes: staffNoteText, checkSavedGarden }, {
+          mutation.mutate({ draft, attempt, staffPermissionNotes: staffNoteText, checkSavedGarden }, {
             onSuccess: ({ data }) => {
               if (form.getValues().submissionId !== draft.submissionId) return;
               hydrated.current = false;
@@ -217,14 +200,13 @@ export default function PlotForm () {
             },
             onError: (errors) => {
               if (form.getValues().submissionId !== draft.submissionId || errors.name === 'AbortError') return;
-              if (errors.photoUpload) { form.setFieldError('photo', errors.photoUpload); return; }
               const fields = plotFormErrors(errors);
               if (fields.photo) {
                 // A structured photo error means this attempt did not save.
                 // Keep draft identity and all other fields, but release the
                 // stale uploader and require reattachment or explicit opt-out.
                 form.setValues({ ...changePlotPhoto(form.getValues(), ''), photoWasSelected: true });
-                setPhotoFile(null);
+                setPhotoStatus(null);
                 setPhotoReset((current) => current + 1);
               }
               form.setErrors(fields);
@@ -255,7 +237,17 @@ export default function PlotForm () {
                     description='Potential sites are being considered. Preparing gardens have planned plants. Active gardens are already established.'
                     data={stages} allowDeselect={false} {...form.getInputProps('stage')}
                   />
-                  <PhotoInput key={`${values.submissionId}:${photoReset}`} label='Reference photo' deferred description='Optional. The photo uploads when you create the garden. Reattach it after refresh if you have not submitted yet.' disabled={mutation.isPending || !!pendingPosition} {...form.getInputProps('photo')} onChange={(filename) => { if (form.getValues().submissionId === photoSubmissionId) form.setValues(changePlotPhoto(form.getValues(), filename)); }} onFileChange={photoSelected} />
+                  <PhotoInput
+                    key={`${values.submissionId}:${photoReset}`}
+                    label='Reference photo'
+                    description='Optional. Your photo uploads as soon as you select it. You can keep editing while it uploads.'
+                    disabled={mutation.isPending || !!pendingPosition}
+                    networkMode='always'
+                    {...form.getInputProps('photo')}
+                    onQueued={photoQueued}
+                    onStatusChange={([entry]) => setPhotoStatus(entry?.status ?? null)}
+                    onChange={changePhoto}
+                  />
                   {needsPhoto && <Alert color='yellow' title='Reattach your photo'>Your other fields are restored. Choose the photo again or continue without it.<Button variant='subtle' onClick={() => { form.setFieldValue('photoWasSelected', false); form.clearFieldError('photo'); }}>Continue without photo</Button></Alert>}
                 </Stack>
               </Fieldset>
@@ -313,7 +305,8 @@ export default function PlotForm () {
                   <Button type='button' variant='subtle' onClick={continueWithoutStaffNote}>Continue without the staff note</Button>
                 </Alert>
               )}
-              {uploadingPhoto && <Text role='status'>Uploading photo before saving your garden.</Text>}
+              {uploadingPhoto && <Text size='sm'>Wait for the photo to finish uploading before saving.</Text>}
+              {photoFailed && <Text size='sm' c='red'>Retry or remove the reference photo before saving.</Text>}
               <Group className='garden-form-actions' gap='xs'>
                 <Button type='submit' loading={mutation.isPending} disabled={submissionBlocked}>{checkSavedGarden ? 'Check for saved garden' : 'Create garden'}</Button>
                 <Button variant='subtle' onClick={discard}>Cancel and discard draft</Button>
