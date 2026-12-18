@@ -22,3 +22,25 @@ Deploy the server and client together for each release; see
 ### Maintenance photo cleanup
 
 The image includes `app.json`, which schedules maintenance photo cleanup every five minutes in a one-off container. After deploying the edit feature, use `dokku cron:list <app>` to confirm the task was registered. On staging, verify that pending erasures survive an app restart and that `dokku cron:run <app> <cron-id>` drains them once storage is available. The command exits nonzero when any erasures remain pending.
+
+### Temporary photo cleanup before rollout
+
+Before deploying upload-on-selection, run the [bucket setup commands](../server/README.md#configure-a-bucket)
+from the release checkout against staging, then production. Use each
+environment's storage settings and operator credentials. The web release
+does not install lifecycle rules. If the provider lacks prefix expiration,
+arrange equivalent scheduled cleanup scoped to `_uploads/` before rollout.
+
+1. Check that the two-day default works for shared drafts and imports.
+   Review the dry run, apply the rules and require a successful `--check`
+   for each bucket before deploying the client.
+2. In staging, select one photo and discard the draft after upload. Save a
+   second garden with a different photo. Confirm that saving removes its
+   temporary copy and that the permanent garden photo loads.
+3. After the storage provider processes expiration, confirm the abandoned
+   upload disappears and the saved photo remains available. For versioned
+   storage, inspect noncurrent versions after their additional retention
+   period. A successful configuration check alone cannot verify deletion.
+
+The existing maintenance cron handles explicit removals from saved updates.
+It does not sweep abandoned uploads.
