@@ -42,7 +42,12 @@ function AdminPersonDetail () {
   return (
     <Container>
       <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
-      <Title mb='md'>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
+      <Group justify='space-between' mb='md'>
+        <Title>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
+        <Button component={Link} to='edit' state={peopleListState}>
+          Edit Person
+        </Button>
+      </Group>
       {locationState?.inviteError
         ? (
           <Alert color='red' role='alert' mb='md'>Person saved. {locationState.inviteError}</Alert>
