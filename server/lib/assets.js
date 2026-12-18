@@ -5,12 +5,11 @@ import { validatePhotoUpload } from '#lib/photo-upload.js';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
 
-export function isSafeAssetFilename (file) {
-  return typeof file === 'string' && file.length > 0 && file !== '.' && file !== '..' && !/[/\\\0?#%]/.test(file);
-}
-
 export function assetKey (table, id, attribute, file) {
-  return isSafeAssetFilename(file) ? path.posix.join(table, String(id), attribute, file) : null;
+  if (typeof file !== 'string' || !file || file === '.' || file === '..' || /[/\\\0]/.test(file)) return null;
+  // Legacy Better Auth images could be URL strings. Other tables need their literal keys for cleanup.
+  if (table === 'users' && /[?#%]/.test(file)) return null;
+  return path.posix.join(table, String(id), attribute, file);
 }
 
 export function assetUrl (table, id, attribute, file) {

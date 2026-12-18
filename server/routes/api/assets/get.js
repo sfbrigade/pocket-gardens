@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { isSafeAssetFilename } from '#lib/assets.js';
+import { assetKey } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
 
 export default async function (fastify, opts) {
@@ -13,7 +13,7 @@ export default async function (fastify, opts) {
     async function (request, reply) {
       const { '*': assetPath } = request.params;
       const parts = assetPath.split('/');
-      const [table, id, attribute, file] = parts;
+      const [table, id, , file] = parts;
       if (table === '_uploads') return reply.header('Cache-Control', 'private, no-store').code(StatusCodes.NOT_FOUND).send();
 
       // Storage cleanup can fail after a save. Only sign photos still attached to a live record.
@@ -22,7 +22,7 @@ export default async function (fastify, opts) {
       if (parts.includes('..') || parts.includes('.') || assetPath.includes('\\')) return reply.code(StatusCodes.NOT_FOUND).send();
       if (checkPhoto) {
         const field = table === 'users' ? 'image' : 'file';
-        if (parts.length !== 4 || !z.regexes.guid.test(id) || attribute !== field || !isSafeAssetFilename(file)) {
+        if (!z.regexes.guid.test(id) || assetKey(table, id, field, file) !== assetPath) {
           return reply.code(StatusCodes.NOT_FOUND).send();
         }
         let owner;

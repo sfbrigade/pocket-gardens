@@ -46,7 +46,7 @@ test('server-side rendering handles session serialization and redirects', async 
 
   await t.test('omits inactive sessions on public pages', async () => {
     const context = { context: {} };
-    const inactive = createRequestUser({ ...user, role: 'admin', firstName: 'X', banned: true });
+    const inactive = createRequestUser({ ...user, role: 'admin', lastName: 'X', banned: true });
     const page = await render({ url: '/', urlData: () => '/', user: inactive, authSession: { session: { id: 'inactive' } } }, {}, context);
     assert.equal(context.context.authContext.session, null);
     assert.doesNotMatch(page.html, /Demo/);

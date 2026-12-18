@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { StatusCodes } from 'http-status-codes';
-import path from 'node:path';
 import s3 from '#lib/s3.js';
 
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
@@ -113,33 +112,7 @@ test('/api/users', async (t) => {
       assert.equal(head.mock.callCount(), 0);
     });
 
-    await t.test('attaches an uploaded image', async (t) => {
-      const image = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
-      await upload([['640x480.jpg', image]]);
-      const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({
-        image
-      }).headers(userHeaders);
-      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
-
-      let data = JSON.parse(response.body);
-      assert.deepStrictEqual(data.image, image);
-      assert.deepStrictEqual(data.imageUrl, `/api/assets/users/${data.id}/image/${image}`);
-
-      data = await prisma.user.findUnique({ where: { id: 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5' } });
-      assert.deepStrictEqual(data.image, image);
-
-      assert.ok(await assetExists(path.join('users', `${data.id}`, 'image', image)));
-      const session = await app.inject({ url: '/api/auth/get-session', headers: userHeaders });
-      const snapshot = session.json();
-      assert.deepEqual(Object.keys(snapshot.session).sort(), ['expiresAt', 'id', 'userId']);
-      assert.equal(snapshot.session.userId, data.id);
-      assert.deepEqual(snapshot.user, { ...response.json(), role: 'user' });
-      const profile = await app.inject({ url: '/api/users/me', headers: userHeaders });
-      assert.strictEqual(profile.statusCode, 200, profile.body);
-      assert.strictEqual(profile.json().imageUrl, `/api/assets/users/${data.id}/image/${image}`);
-    });
-
-    await t.test('replaces the image under the canonical user ID when the URL uses uppercase', async () => {
+    await t.test('returns the attached image in both profiles and replaces it under the canonical ID', async () => {
       const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
       const previous = `${crypto.randomUUID()}.jpg`;
       const image = `${crypto.randomUUID()}.jpg`;
@@ -151,9 +124,21 @@ test('/api/users', async (t) => {
       const response = await app.inject().patch(`/api/users/${id.toUpperCase()}`).payload({ image }).headers(userHeaders);
       assert.strictEqual(response.statusCode, StatusCodes.OK, response.body);
       const key = `users/${id}/image/${image}`;
-      assert.strictEqual(response.json().imageUrl, `/api/assets/${key}`);
+      const saved = response.json();
+      assert.strictEqual(saved.image, image);
+      assert.strictEqual(saved.imageUrl, `/api/assets/${key}`);
       assert.ok(await assetExists(key));
       assert.strictEqual(await assetExists(`users/${id}/image/${previous}`), false);
+
+      const session = await app.inject({ url: '/api/auth/get-session', headers: userHeaders });
+      assert.strictEqual(session.statusCode, 200, session.body);
+      const snapshot = session.json();
+      assert.deepStrictEqual(Object.keys(snapshot.session).sort(), ['expiresAt', 'id', 'userId']);
+      assert.strictEqual(snapshot.session.userId, id);
+      assert.deepStrictEqual(snapshot.user, { ...saved, role: 'user' });
+      const profile = await app.inject({ url: '/api/users/me', headers: userHeaders });
+      assert.strictEqual(profile.statusCode, 200, profile.body);
+      assert.deepStrictEqual(profile.json(), saved);
     });
 
     await t.test('disallows admin attribute changes for user', async (t) => {

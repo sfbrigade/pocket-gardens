@@ -113,6 +113,7 @@ test('asset keys and URLs use POSIX paths and handle absent files', () => {
     assert.equal(assetKey('users', 42, 'image', file), null);
   }
   assert.equal(assetUrl('users', 42, 'image', null), null);
+  assert.equal(assetKey('maintenance_record_photos', 42, 'file', 'visit#1.jpg'), 'maintenance_record_photos/42/file/visit#1.jpg');
 });
 
 test('replaceAsset pins the copy to validated bytes and preserves the old asset on a copy conflict', async (t) => {
