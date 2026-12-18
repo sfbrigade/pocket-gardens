@@ -7,7 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { configureUploadLifecycle } from '#lib/upload-lifecycle.js';
 
-function bucket ({ status, configuration, readError, ignoreWrite = false } = {}) {
+function bucket ({ status, configuration, readError, ignoreWrite = false, reverseRead = false, missingError } = {}) {
   const writes = [];
   return {
     writes,
@@ -16,8 +16,10 @@ function bucket ({ status, configuration, readError, ignoreWrite = false } = {})
       if (command instanceof GetBucketVersioningCommand) return { Status: status };
       if (command instanceof GetBucketLifecycleConfigurationCommand) {
         if (readError) throw readError;
-        if (!configuration) throw Object.assign(new Error(), { name: 'NoSuchLifecycleConfiguration' });
-        return structuredClone(configuration);
+        if (!configuration) throw missingError ?? Object.assign(new Error(), { name: 'NoSuchLifecycleConfiguration' });
+        const result = structuredClone(configuration);
+        if (reverseRead && Array.isArray(result.Rules)) result.Rules.reverse();
+        return result;
       }
       assert.ok(command instanceof PutBucketLifecycleConfigurationCommand);
       writes.push(command.input);
@@ -62,14 +64,21 @@ test('updates only managed rules and preserves default transition settings', asy
   const unrelated = { ID: 'archive', Filter: { Prefix: 'old/' }, Status: 'Enabled', Transitions: [{ Days: 30, StorageClass: 'GLACIER' }] };
   const outdated = { ID: 'expire-temporary-photo-uploads', Status: 'Disabled', Filter: { Prefix: '_uploads/' }, Expiration: { Days: 9 } };
   const configuration = { Rules: [outdated, unrelated], TransitionDefaultMinimumObjectSize: 'varies_by_storage_class' };
-  const client = bucket({ configuration });
+  const client = bucket({ configuration, reverseRead: true });
   await configureUploadLifecycle(client, 'photos', { apply: true });
   const [write] = client.writes;
   assert.equal(write.TransitionDefaultMinimumObjectSize, configuration.TransitionDefaultMinimumObjectSize);
   assert.deepEqual(write.LifecycleConfiguration.Rules, [unrelated, { ...outdated, Status: 'Enabled', Expiration: { Days: 2 } }]);
 });
 
-test('invalid retention, conflicting rule scopes and failed reads never cause writes', async () => {
+test('handles empty lifecycle responses and Code-based missing-configuration errors', async () => {
+  const emptyRules = bucket({ configuration: {} });
+  assert.equal((await configureUploadLifecycle(emptyRules, 'photos')).changed, true);
+  const codeOnly = bucket({ missingError: Object.assign(new Error(), { name: 'S3ServiceException', Code: 'NoSuchLifecycleConfiguration' }) });
+  assert.equal((await configureUploadLifecycle(codeOnly, 'photos')).changed, true);
+});
+
+test('invalid retention, unknown versioning, conflicting rule scopes and failed reads never cause writes', async () => {
   const conflict = { ID: 'expire-temporary-photo-uploads', Filter: { Prefix: 'plot_photos/' } };
   const client = bucket({ configuration: { Rules: [conflict] } });
   for (const days of [0, -1, 1.5, NaN]) {
@@ -77,6 +86,9 @@ test('invalid retention, conflicting rule scopes and failed reads never cause wr
   }
   await assert.rejects(configureUploadLifecycle(client, 'photos', { apply: true }), /Refusing/);
   assert.equal(client.writes.length, 0);
+  const unknown = bucket({ status: 'Unexpected' });
+  await assert.rejects(configureUploadLifecycle(unknown, 'photos', { apply: true }), /Unknown bucket versioning status/);
+  assert.equal(unknown.writes.length, 0);
   const denied = bucket({ readError: new Error('Access denied') });
   await assert.rejects(configureUploadLifecycle(denied, 'photos', { apply: true }), /Access denied/);
   assert.equal(denied.writes.length, 0);

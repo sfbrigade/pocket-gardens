@@ -146,7 +146,6 @@ export default function PlotForm () {
   function changePhoto (filename) {
     const draft = form.getValues();
     if (draft.submissionId !== values.submissionId) return;
-    // The user can keep editing while the upload runs.
     form.setValues({ ...changePlotPhoto(draft, filename), photoWasSelected: !!filename });
     form.clearFieldError('photo');
   }

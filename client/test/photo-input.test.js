@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
-// Profile and gallery photo inputs keep their immediate-upload behavior.
 test('shared photo inputs upload immediately', async (t) => {
   const { dom, Api, mount, revokePreview } = await setupPlotTests(t);
   const filename = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg';

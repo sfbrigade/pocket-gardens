@@ -161,7 +161,6 @@ test('garden photos upload on selection', async (t) => {
       await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
       await view.upload();
       const preview = view.container.querySelector('img').getAttribute('src');
-      await view.submit();
       await waitFor(() => assert.equal(upload.mock.calls.length, 1));
       await interact(() => pending.reject(new Error('Unavailable')));
       await waitFor(() => assert.match(view.container.textContent, /Photo upload failed/));
@@ -233,11 +232,12 @@ test('garden photos upload on selection', async (t) => {
   await t.test('refresh during upload requires reattachment or explicit opt-out', async (t) => {
     const sign = t.mock.method(Api.assets, 'create', async () => response());
     const pending = Promise.withResolvers();
-    t.mock.method(Api.assets, 'upload', () => pending.promise);
+    const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
     let view = await mount(t);
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     const id = readDraft().submissionId;
     await view.upload();
+    await waitFor(() => assert.equal(upload.mock.calls.length, 1));
     await view.unmount();
     await interact(() => pending.resolve());
     view = await mount(t);
@@ -264,7 +264,6 @@ test('garden photos upload on selection', async (t) => {
         await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
         await view.upload();
         const preview = view.container.querySelector('img').getAttribute('src');
-        await view.submit();
         await waitFor(() => assert.equal(phase === 'sign' ? sign.mock.calls.length : upload.mock.calls.length, 1));
         const signal = phase === 'sign' ? sign.mock.calls[0].arguments[1] : upload.mock.calls[0].arguments[3];
         const mutation = view.client.getMutationCache().getAll()[0];
@@ -309,6 +308,7 @@ test('garden photos upload on selection', async (t) => {
       const view = await mount(t);
       await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
       await view.upload();
+      await waitFor(() => assert.equal(upload.mock.calls.length, 1));
       const file = view.container.querySelector('input[type=file]').files[0];
       const preview = view.container.querySelector('img').getAttribute('src');
       await view.navigate('/plots/new', { state: { mapPosition: incoming } });
@@ -398,6 +398,7 @@ test('garden photos upload on selection', async (t) => {
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     const id = readDraft().submissionId;
     await view.upload();
+    await waitFor(() => assert.equal(readDraft().photo, filename));
     const preview = view.container.querySelector('img').getAttribute('src');
     await view.submit();
     await waitFor(() => assert.match(view.container.textContent, /Reattach your photo/));
@@ -410,13 +411,15 @@ test('garden photos upload on selection', async (t) => {
 
   await t.test('server upload errors keep selection retryable without losing fields', async (t) => {
     t.mock.method(Api.assets, 'create', async () => { throw Object.assign(new Error('Rejected'), { response: { data: { errors: [{ message: 'Choose a photo up to 10 MiB.' }] } } }); });
+    const create = t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_unexpected' } }));
     const view = await mount(t);
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
     await view.upload();
-    await view.submit();
     await waitFor(() => assert.match(view.container.textContent, /Choose a photo up to 10 MiB/));
     assert.equal(view.field('Where exactly is it?').value, 'Gate');
     assert.equal(view.button('Create garden').disabled, true);
+    await view.submit();
+    assert.equal(create.mock.calls.length, 0);
     assert.ok(view.container.querySelector('img'));
     await view.click('Remove photo');
     assert.equal(readDraft().photoWasSelected, false);
