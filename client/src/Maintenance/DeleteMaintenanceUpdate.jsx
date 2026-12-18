@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { errorMessage } from '../api-error';
+import { errorMessage } from 'src/api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
-import { accountSignal } from '../auth-session';
-import Api from '../Api';
-import { plotDetailQueries } from '../plots';
+import { accountSignal } from 'src/auth-session';
+import Api from 'src/Api';
+import { plotDetailQueries } from 'src/plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();

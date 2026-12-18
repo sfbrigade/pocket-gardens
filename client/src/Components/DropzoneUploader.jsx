@@ -3,7 +3,7 @@ import { useListState } from '@mantine/hooks';
 import { useDropzone } from 'react-dropzone-esm';
 import { v4 as uuid } from 'uuid';
 
-import uploadPhoto from '../upload-photo';
+import uploadPhoto from 'src/upload-photo';
 
 function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
   const [statuses, statusList] = useListState([]);

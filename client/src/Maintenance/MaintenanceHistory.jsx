@@ -4,8 +4,8 @@ import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
 import { maintenanceHistoryOptions } from './maintenance-queries';
-import { publicPlotPath } from '../plots';
-import { formatVisitDate } from '../visit-date';
+import { publicPlotPath } from 'src/plots';
+import { formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 

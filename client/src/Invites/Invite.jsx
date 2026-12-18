@@ -4,11 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import { inviteQueryOptions, unavailableInvite } from './invite-queries';
-import { useAuthContext } from '../AuthContext';
-import RegistrationForm from '../RegistrationForm';
-import { loginDestination } from '../LoginDestination';
-import LoginLink from '../LoginLink';
-import useRegistration from '../useRegistration';
+import { useAuthContext } from 'src/AuthContext';
+import RegistrationForm from 'src/RegistrationForm';
+import { loginDestination } from 'src/LoginDestination';
+import LoginLink from 'src/LoginLink';
+import useRegistration from 'src/useRegistration';
 
 function Invite () {
   useHead({ title: 'You\'re Invited' });

@@ -3,10 +3,10 @@ import { Anchor, Button, Container, Group, Loader, Table, Title } from '@mantine
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import AdminQueryStatus from '../AdminQueryStatus';
-import { usersQueryOptions } from '../../Users/user-queries';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import { usersQueryOptions } from 'src/Users/user-queries';
 import Pagination from 'components/Pagination';
-import { parsePageParam } from '../admin-pagination';
+import { parsePageParam } from 'src/Admin/admin-pagination';
 
 function AdminUsersList () {
   useHead({ title: 'Manage Users' });

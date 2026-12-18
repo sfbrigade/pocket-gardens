@@ -5,7 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import { accountSignal } from '../../auth-session';
+import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
 import { adminPlantOptions, plantSuggestionsOptions } from './plant-queries';

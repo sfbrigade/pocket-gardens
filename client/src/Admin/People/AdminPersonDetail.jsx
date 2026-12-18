@@ -3,10 +3,10 @@ import { Alert, Anchor, Button, Container, Group, Loader, Table, Text, Title } f
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import AdminQueryStatus from '../AdminQueryStatus';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { participationOptions, personQueryOptions } from './people-queries';
-import OffsetPagination from '../OffsetPagination';
-import { parsePageParam } from '../admin-pagination';
+import OffsetPagination from 'src/Admin/OffsetPagination';
+import { parsePageParam } from 'src/Admin/admin-pagination';
 
 function AdminPersonDetail () {
   useHead({ title: 'Person Detail' });

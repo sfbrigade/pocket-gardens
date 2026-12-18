@@ -6,12 +6,12 @@ import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
-import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import { authPath } from '../LoginDestination';
-import { gardenReturnOptions } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from '../plots';
+import Api from 'src/Api';
+import { useAuthContext } from 'src/AuthContext';
+import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { authPath } from 'src/LoginDestination';
+import { gardenReturnOptions } from 'src/explore';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
 
 const editorSections = [

@@ -4,9 +4,9 @@ import { hasLength, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from '../Api';
-import { formErrors } from '../api-error';
-import { authPath, loginDestination } from '../LoginDestination';
+import Api from 'src/Api';
+import { formErrors } from 'src/api-error';
+import { authPath, loginDestination } from 'src/LoginDestination';
 
 function ResetPassword () {
   useHead({ title: 'Set your password', meta: [{ name: 'referrer', content: 'no-referrer' }] });

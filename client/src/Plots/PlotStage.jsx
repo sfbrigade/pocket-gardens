@@ -4,9 +4,9 @@ import { modals } from '@mantine/modals';
 import { queryOptions, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { v4 as uuid } from 'uuid';
-import { accountSignal } from '../auth-session';
-import Api from '../Api';
-import { cacheUpdatedPlot } from '../plots';
+import { accountSignal } from 'src/auth-session';
+import Api from 'src/Api';
+import { cacheUpdatedPlot } from 'src/plots';
 
 function stageVerificationOptions (accountId, plotId) {
   return queryOptions({

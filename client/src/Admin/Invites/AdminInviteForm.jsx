@@ -4,9 +4,9 @@ import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import { formErrors } from '../../api-error';
+import { formErrors } from 'src/api-error';
 import Api from 'src/Api';
-import { personQueryOptions } from '../People/people-queries';
+import { personQueryOptions } from 'src/Admin/People/people-queries';
 import InviteAccessField from './InviteAccessField';
 
 function InviteFormFields ({ person, draft }) {

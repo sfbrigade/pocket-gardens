@@ -3,11 +3,11 @@ import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } fro
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import AdminQueryStatus from '../AdminQueryStatus';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { peopleQueryOptions } from './people-queries';
 import Pagination from 'components/Pagination';
-import { parsePageParam } from '../admin-pagination';
-import { useSearchDraft } from '../useSearchDraft';
+import { parsePageParam } from 'src/Admin/admin-pagination';
+import { useSearchDraft } from 'src/Admin/useSearchDraft';
 
 function AdminPeopleList () {
   useHead({ title: 'Manage People' });

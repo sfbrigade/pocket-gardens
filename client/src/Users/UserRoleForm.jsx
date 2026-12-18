@@ -3,9 +3,9 @@ import { Alert, Button, Checkbox, Fieldset, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { userQueryOptions } from './user-queries';
-import { accountSignal } from '../auth-session';
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
+import { accountSignal } from 'src/auth-session';
+import Api from 'src/Api';
+import { useAuthContext } from 'src/AuthContext';
 
 function UserRoleForm ({ user }) {
   const queryClient = useQueryClient();

@@ -5,10 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
-import AdminQueryStatus from '../AdminQueryStatus';
-import { invitesQueryOptions } from '../../Invites/invite-queries';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import { invitesQueryOptions } from 'src/Invites/invite-queries';
 import Pagination from 'components/Pagination';
-import { parsePageParam } from '../admin-pagination';
+import { parsePageParam } from 'src/Admin/admin-pagination';
 
 function confirmInviteAction (action, invite, onConfirm) {
   const name = [invite.firstName, invite.lastName].filter(Boolean).join(' ');

@@ -1,7 +1,7 @@
 import { Box, Button, CloseButton, Image, Input, Loader, Text } from '@mantine/core';
 import { useUncontrolled } from '@mantine/hooks';
 
-import { errorMessage } from '../api-error';
+import { errorMessage } from 'src/api-error';
 import DropzoneUploader from './DropzoneUploader';
 import classes from './PhotoInput.module.css';
 

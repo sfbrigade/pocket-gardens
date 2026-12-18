@@ -4,12 +4,12 @@ import { hasLength, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from '../Api';
-import { formErrors } from '../api-error';
-import { authPath } from '../LoginDestination';
-import { accountSignal, profileKey } from '../auth-session';
-import { useAuthContext } from '../AuthContext';
-import PhotoInput from '../Components/PhotoInput';
+import Api from 'src/Api';
+import { formErrors } from 'src/api-error';
+import { authPath } from 'src/LoginDestination';
+import { accountSignal, profileKey } from 'src/auth-session';
+import { useAuthContext } from 'src/AuthContext';
+import PhotoInput from 'components/PhotoInput';
 import { userQueryOptions } from './user-queries';
 import UserRoleForm from './UserRoleForm';
 

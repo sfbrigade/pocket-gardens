@@ -5,10 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Plus, Search } from 'lucide-react';
 
-import AdminQueryStatus from '../AdminQueryStatus';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { plantLibraryOptions } from './plant-queries';
-import OffsetPagination from '../OffsetPagination';
-import { useSearchDraft } from '../useSearchDraft';
+import OffsetPagination from 'src/Admin/OffsetPagination';
+import { useSearchDraft } from 'src/Admin/useSearchDraft';
 import {
   cleanPlantValue,
   MAX_PLANT_SEARCH_LENGTH,

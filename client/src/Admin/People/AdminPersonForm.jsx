@@ -4,10 +4,10 @@ import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import { formErrors } from '../../api-error';
-import { accountSignal } from '../../auth-session';
+import { formErrors } from 'src/api-error';
+import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
-import InviteAccessField from '../Invites/InviteAccessField';
+import InviteAccessField from 'src/Admin/Invites/InviteAccessField';
 
 function AdminPersonForm () {
   useHead({ title: 'Add Person' });
