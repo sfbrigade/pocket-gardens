@@ -83,7 +83,7 @@ function AdminPeopleList () {
                     )}
                   </Table.Td>
                   <Table.Td>{person.phone}</Table.Td>
-                  <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
+                  <Table.Td>{person.hasAccount ? 'Linked' : 'None'}</Table.Td>
                   <Table.Td>
                     <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
                   </Table.Td>

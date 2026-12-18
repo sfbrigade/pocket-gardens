@@ -221,9 +221,9 @@ it('preserves list context in the return link when the person fails to load', as
 it('renders joined names, single names, and fallback text for unnamed people', async () => {
   vi.spyOn(Api.people, 'index').mockResolvedValue({
     data: [
-      { id: 'p1', firstName: 'Community', lastName: 'Volunteer', email: null, phone: null, hasAccount: false, hasPendingInvite: false },
-      { id: 'p2', firstName: 'Madonna', lastName: null, email: null, phone: null, hasAccount: false, hasPendingInvite: false },
-      { id: 'p3', firstName: '   ', lastName: null, email: 'mystery@example.com', phone: null, hasAccount: false, hasPendingInvite: false },
+      { id: 'p1', firstName: 'Community', lastName: 'Volunteer', email: null, phone: null, hasAccount: false },
+      { id: 'p2', firstName: 'Madonna', lastName: null, email: null, phone: null, hasAccount: false },
+      { id: 'p3', firstName: '   ', lastName: null, email: 'mystery@example.com', phone: null, hasAccount: false },
     ],
   });
 

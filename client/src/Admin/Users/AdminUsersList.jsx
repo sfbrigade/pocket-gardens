@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
-import { Anchor, Button, Container, Group, Loader, Table, Title } from '@mantine/core';
+import { Anchor, Container, Group, Loader, Table, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
@@ -21,12 +21,6 @@ function AdminUsersList () {
   return (
     <Container>
       <Title mb='md'>Manage Users</Title>
-      <Group mb='lg'>
-        <Button component={Link} to='/admin/invites/new'>
-          Invite a new User
-        </Button>
-      </Group>
-      <Title order={2}>Users</Title>
       <AdminQueryStatus query={query} message='Unable to load users.' />
       {!query.isError && (
         <Table.ScrollContainer>
