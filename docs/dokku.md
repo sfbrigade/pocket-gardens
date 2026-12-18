@@ -22,22 +22,3 @@ Deploy the server and client together for each release; see
 ### Maintenance photo cleanup
 
 The image includes `app.json`, which schedules maintenance photo cleanup every five minutes in a one-off container. After deploying the edit feature, use `dokku cron:list <app>` to confirm the task was registered. On staging, verify that pending erasures survive an app restart and that `dokku cron:run <app> <cron-id>` drains them once storage is available. The command exits nonzero when any erasures remain pending.
-
-### Temporary photo cleanup
-
-Upload-on-selection stages photos under `_uploads/` and deletes each object
-after its garden save commits; see [temporary photo uploads](../server/README.md#temporary-photo-uploads).
-Before rollout, confirm with the bucket administrator that:
-
-1. An S3 lifecycle expiration rule is active for the `_uploads/` prefix (and
-   handles noncurrent versions and expired delete markers if the bucket is
-   versioned) without affecting `plot_photos/`, `plant_photos/`,
-   `maintenance_record_photos/`, or `users/`.
-2. The web process IAM credentials include `s3:ListBucket` so `HeadObject` on
-   an expired `_uploads/` key returns `404` (`422` photo recovery) rather than
-   `403` (`500`).
-3. Users finish any open garden drafts before upgrading, as older untagged
-   shared drafts cannot be safely restored under the per-account draft key.
-
-The existing maintenance cron handles explicit removals from saved updates.
-It does not sweep abandoned uploads.

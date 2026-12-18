@@ -117,25 +117,3 @@ npm run maintenance:cleanup-photos --workspace server
 The command processes pending photos in batches of 100 (including photos whose parent is later soft-deleted), exits nonzero while rows remain pending, and is safe to repeat. Run manually during local development. Dokku schedules the command every five minutes using the repository's `app.json`. For other production hosts, configure the same periodic command before enabling photo removal. No additional queue service is needed. Previously issued signed links can remain usable for up to 15 minutes; maintenance redirects use private/no-store caching. Keep Airtable imports disabled after app cutover so imports cannot overwrite corrections or restore erased evidence.
 
 Deleting an entire maintenance update is different from removing an individual photo: `DELETE /api/maintenance-records/:id` with `{ "version": <loaded version> }` soft-deletes the record and retains its still-attached evidence. Repeating deletion is harmless. Normal reads and new photo links return not-found for deleted records, and original create requests cannot revive them. No restore or permanent-record-erasure endpoint is provided.
-
-## Temporary photo uploads
-
-Selecting a reference photo starts a signed upload to `_uploads/` while the
-garden form stays editable. A successful garden save copies the photo to
-`plot_photos/` and deletes the temporary object after commit. A same-tab
-refresh restores the staged filename for the same account. If the upload was
-interrupted or its object has expired, the user can reattach the photo or
-continue without it. Retrying a saved submission recovers the original garden
-even after cleanup.
-
-Abandoned uploads and failed post-save cleanups under `_uploads/` (shared by
-plot, plant, maintenance, profile, and import staging files) rely on bucket
-lifecycle expiration managed on the S3 bucket itself. Permanent objects under
-`plot_photos/`, `plant_photos/`, `maintenance_record_photos/`, and `users/`
-must stay outside any expiration rule. If bucket versioning is enabled, also
-expire noncurrent versions and expired delete markers under `_uploads/`.
-
-On AWS S3, the web process IAM policy needs `s3:ListBucket` on the bucket in
-addition to object access so [HeadObject on a missing/expired upload](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)
-returns `404` (triggering `422` photo reattachment recovery) instead of `403`
-(which is treated as a storage error to preserve the draft for retry).
