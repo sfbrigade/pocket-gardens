@@ -25,12 +25,10 @@ test('/api/people', async (t) => {
       email: null,
       phone: '(415) 555-0100',
       hasAccount: false,
-      hasPendingInvite: false,
       homeZipCode: '02108',
       participationAreas: 'Mission and Bernal Heights',
       assignedPlots: [],
       account: null,
-      pendingInvite: null,
     });
 
     const detail = await app.inject().get(`/api/people/${person.id}`).headers(adminHeaders);

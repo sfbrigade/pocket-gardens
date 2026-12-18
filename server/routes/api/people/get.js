@@ -37,17 +37,6 @@ export default async function (fastify, opts) {
               email: true,
             },
           },
-          invites: {
-            where: { acceptedAt: null, revokedAt: null },
-            orderBy: { createdAt: 'desc' },
-            take: 1,
-            select: {
-              id: true,
-              email: true,
-              createdAt: true,
-              intendedRole: true,
-            },
-          },
           assignedPlots: {
             select: {
               plot: {
@@ -67,8 +56,6 @@ export default async function (fastify, opts) {
         return reply.code(StatusCodes.NOT_FOUND).send();
       }
 
-      const pendingInvite = data.user ? null : (data.invites[0] ?? null);
-
       return reply.send({
         id: data.id,
         firstName: data.firstName,
@@ -76,11 +63,9 @@ export default async function (fastify, opts) {
         email: data.email,
         phone: data.phone,
         hasAccount: Boolean(data.user),
-        hasPendingInvite: Boolean(pendingInvite),
         homeZipCode: data.homeZip?.code ?? null,
         participationAreas: data.participationAreas,
         account: data.user ?? null,
-        pendingInvite,
         assignedPlots: data.assignedPlots.map(({ plot }) => ({
           id: plot.id,
           name: plot.name,
