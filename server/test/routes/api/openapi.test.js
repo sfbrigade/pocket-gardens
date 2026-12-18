@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Fastify from 'fastify';
 import registerApp from '#app.js';
-import { authSecret } from '#test/helper.js';
+import { authSecret, build } from '#test/helper.js';
 
 test('OpenAPI distinguishes empty responses from JSON error responses', async (t) => {
   const overrides = { BASE_URL: 'http://localhost:3333', BETTER_AUTH_SECRET: authSecret };
@@ -54,4 +54,39 @@ test('OpenAPI distinguishes empty responses from JSON error responses', async (t
   assert.equal(remove.responses[404].content, undefined);
   for (const status of [409, 422]) assert.ok(remove.responses[status].content['application/json']);
   assert.ok(paths['/api/invites/'].post.responses[404].content['application/json']);
+});
+
+test('Scalar exposes the Better Auth schema only in development and test', async (t) => {
+  const fixture = await build(t);
+  const { NODE_ENV, BASE_URL } = process.env;
+  t.after(() => {
+    process.env.NODE_ENV = NODE_ENV;
+    process.env.BASE_URL = BASE_URL;
+  });
+  process.env.BASE_URL = 'https://example.test';
+  const schemaURL = '/api/auth/open-api/generate-schema';
+  for (const mode of ['test', 'development', 'production', undefined]) {
+    if (mode) process.env.NODE_ENV = mode;
+    else delete process.env.NODE_ENV;
+    const app = Fastify();
+    try {
+      await registerApp(app, { prisma: fixture.prisma });
+      const enabled = mode === 'test' || mode === 'development';
+      const reference = await app.inject('/api/reference/');
+      assert.equal(reference.statusCode, 200);
+      assert.equal(reference.body.includes(schemaURL), enabled, mode);
+      assert.equal((await app.inject('/api/reference/openapi.json')).statusCode, 200);
+      assert.equal((await app.inject('/api/auth/reference')).statusCode, 404);
+      const schema = await app.inject(schemaURL);
+      assert.equal(schema.statusCode, enabled ? 200 : 404, schema.body.slice(0, 200));
+      if (enabled) {
+        const { paths } = schema.json();
+        assert.ok(paths['/get-session'].get);
+        assert.ok(paths['/sign-in/magic-link'].post);
+        for (const path of app.auth.options.disabledPaths) assert.equal(paths[path], undefined);
+      }
+    } finally {
+      await app.close();
+    }
+  }
 });

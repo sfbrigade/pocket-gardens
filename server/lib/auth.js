@@ -2,7 +2,8 @@ import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { getCurrentAdapter, runWithTransaction } from '@better-auth/core/context';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
-import { admin, customSession } from 'better-auth/plugins';
+import { authDocsEnabled } from '#lib/auth-docs.js';
+import { admin, customSession, openAPI } from 'better-auth/plugins';
 import { defaultAc, userAc } from 'better-auth/plugins/admin/access';
 import { formatUser, UserRegisterSchema } from '#models/user.js';
 import mailer from '#lib/mailer.js';
@@ -239,7 +240,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
       // Fastify derives request permissions from the canonical role on this same endpoint.
       user: { ...formatUser(user), role: user.role },
       session: { id: session.id, userId: session.userId, expiresAt: session.expiresAt },
-    }))],
+    })), ...(authDocsEnabled() ? [openAPI({ disableDefaultReference: true })] : [])],
     rateLimit: { enabled: true, storage: 'database' },
   });
   return auth;

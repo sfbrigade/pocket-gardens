@@ -7,7 +7,7 @@
     "test": "test"
   },
   "scripts": {
-    "dev": "prisma migrate deploy && npm run prisma:generate && fastify start --options -w -l info -P app.js",
+    "dev": "prisma migrate deploy && npm run prisma:generate && NODE_ENV=${NODE_ENV:-development} fastify start --options -w -l info -P app.js",
     "lint": "eslint --fix",
     "lint:check": "eslint",
     "pretest": "eslint",

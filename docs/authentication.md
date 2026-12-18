@@ -4,6 +4,11 @@ Pocket Gardens uses [Better Auth](https://better-auth.com/) `1.7.25` under
 `/api/auth`, with Magic Link and Admin plugins. See the
 [README](../README.md#authentication-setup) for environment configuration.
 
+In development and test, open `/api/reference` and select **Better Auth** in
+Scalar to explore the generated authentication API. Its schema describes the
+library defaults. Session fields, feature availability, and permissions follow
+the application rules below. Production serves only the Pocket Gardens reference.
+
 ## Sign-in and registration
 
 - Email links are the default for signup and login; passwords are optional.
