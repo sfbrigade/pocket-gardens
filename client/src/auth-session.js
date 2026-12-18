@@ -17,14 +17,13 @@ export function isActiveAdmin (user) {
 
 export function clearAccountQueries (queryClient) {
   accounts.get(queryClient)?.abort();
-  clearStageRecovery(queryClient.getMutationCache());
+  clearMutations(queryClient.getMutationCache());
   accounts.delete(queryClient);
   queryClient.removeQueries({ predicate: query => !query.meta?.public });
 }
 
-function clearStageRecovery (cache) {
+function clearMutations (cache) {
   for (const mutation of cache.getAll()) {
-    if (!['plot-stage', 'plot-stage-verify'].includes(mutation.options.mutationKey?.[0])) continue;
     if (mutation.state.status !== 'pending') {
       cache.remove(mutation);
       continue;

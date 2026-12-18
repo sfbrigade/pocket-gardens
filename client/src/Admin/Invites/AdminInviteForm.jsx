@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import { formErrors } from '../../api-error';
-import { accountSignal } from '../../auth-session';
 import Api from 'src/Api';
 import { personQueryOptions } from '../People/people-queries';
 import InviteAccessField from './InviteAccessField';
@@ -30,7 +29,6 @@ function InviteFormFields ({ person, draft }) {
   });
 
   const onSubmitMutation = useMutation({
-    onMutate: () => accountSignal(queryClient),
     mutationFn: (values) => {
       const firstName = values.firstName.trim();
       const lastName = values.lastName.trim();
@@ -44,18 +42,19 @@ function InviteFormFields ({ person, draft }) {
         ...(person ? { personId: person.id, intendedRole: values.intendedRole } : {}),
       });
     },
-    onSuccess: (_result, _variables, account) => {
-      if (account.aborted) return;
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invites'] });
       if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
-      navigate('/admin/invites', { state: { flash: 'Invite sent!' } });
     },
     onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 
   return (
-    <form onSubmit={form.onSubmit((values) => onSubmitMutation.mutate(values))}>
+    <form onSubmit={form.onSubmit((values) => onSubmitMutation.mutate(values, {
+      onSuccess: () => navigate('/admin/invites', { state: { flash: 'Invite sent!' } }),
+    }))}
+    >
       <Fieldset variant='unstyled' disabled={onSubmitMutation.isPending}>
         <Stack w={{ base: '100%', xs: 320 }}>
           {person && (

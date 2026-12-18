@@ -6,7 +6,6 @@ import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { accountSignal } from '../auth-session';
 import Api from '../Api';
 import { useAuthContext } from '../AuthContext';
 import DraftRefreshGuard from '../Components/DraftRefreshGuard';
@@ -206,16 +205,15 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     onValuesChange: persistDraft,
   });
   const mutation = useMutation({
-    onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
-    onSuccess: async ({ data }, { changes, snapshot }, account) => {
+    onSuccess: async ({ data }, { changes, snapshot }) => {
       try {
         if (snapshot !== null && readDraft(storageKey) === snapshot) window.sessionStorage.removeItem(storageKey);
       } catch { /* Saving is independent of browser storage. */ }
       const changedPublicFields = Object.keys(publicFieldValues(changes));
       if (changedPublicFields.length) await cacheUpdatedPlot(client, data, changedPublicFields, routeId);
-      if (!account.aborted) client.invalidateQueries({ queryKey: ['plot-edit-access', plot.id] });
+      client.invalidateQueries({ queryKey: ['plot-edit-access', plot.id] });
     },
   });
   useEffect(() => () => modals.close(modalId), [modalId]);
