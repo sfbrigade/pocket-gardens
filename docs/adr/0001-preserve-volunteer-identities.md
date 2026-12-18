@@ -8,11 +8,10 @@ Staff can select multiple active registered users when submitting a plot using t
 
 Anonymous development submissions leave carer assignment unavailable. Administrators establish assignments; typed names and community care offers do not establish assignments. The future authentication migration must preserve these explicit links and volunteer identities.
 
-## Update: Verified email and invitation linking
+## Update: Verified email linking
 
-With Better Auth in place, verified email ownership now establishes `Person.userId` links without creating duplicate volunteer records:
+With passwordless Better Auth magic links in place, verified email ownership establishes `Person.userId` links without creating duplicate volunteer records:
 
-- Linking runs only after email verification (magic-link confirmation, `/api/auth/verify-email`, or magic-link promotion of a pending account) — never on unverified password signup or during carer assignment.
-- Staff invitations can bind directly to an unlinked `Person` via `Invite.personId` (supporting imported volunteers without an email on file).
-- When no `Invite.personId` is present, an exact case-insensitive match against a single unlinked `Person.email` links to that existing record; zero matches creates a new app-owned `Person` (`airtableId: null`); ambiguous (multiple matches) or conflicting (already linked) matches never silently link and never create a duplicate.
+- Linking runs only after email ownership is proven (magic-link registration confirmation or magic-link promotion of a legacy unverified account) — never during carer assignment.
+- An exact case-insensitive match against a single unlinked `Person.email` links to that existing record; zero matches creates a new app-owned `Person` (`airtableId: null`); ambiguous (multiple matches) or conflicting (already linked) matches never silently link and never create a duplicate.
 - Carer assignment (`createPlotCarers`) continues to look up solely by `Person.userId` and never infers identity from contact details. Phone-based authentication remains out of scope for now and can plug into the same verified-linking resolver later.

@@ -57,7 +57,7 @@ test('client configuration preserves env-file quoting and multiline values witho
     'second line"',
     'VITE_QUOTES=`Both "double" and \'single\' quotes`',
     'VITE_EMPTY=',
-    'VITE_FEATURE_REGISTRATION=true # public signup',
+    'VITE_PHOTON_BASE_URL=https://photon.komoot.io # geocoder',
   ].join('\n');
   await writeFile(path.join(root, 'server/.env'), contents);
   await setupDevEnv(root);
