@@ -148,6 +148,7 @@ to override the two-day default. Use the same value for all three commands.
 npm run photos:lifecycle -w server -- --dry-run
 npm run photos:lifecycle -w server -- --apply
 npm run photos:lifecycle -w server -- --check
+npm run photos:lifecycle -w server -- --check-missing
 ```
 
 1. Review the bucket, versioning status and proposed rules from `--dry-run`.
@@ -159,6 +160,11 @@ npm run photos:lifecycle -w server -- --check
    default, and skips the write if the managed rules already match.
 3. Run `--check` after setup and whenever bucket versioning changes. It exits
    nonzero on configuration drift or a storage error and never writes.
+4. Run `--check-missing` with the **web process** credentials to verify that
+   missing `_uploads/` objects return `404` instead of `403`. On AWS S3, the
+   web process IAM policy must include `s3:ListBucket` so `HeadObject` on an
+   expired upload returns `404` (triggering `422` photo recovery) instead of
+   `403` (failing with `500`).
 
 Expiration is asynchronous. The two-day setting determines eligibility for
 cleanup, so objects can remain available longer. The 15-minute signed URL

@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import {
   GetBucketLifecycleConfigurationCommand,
   GetBucketVersioningCommand,
+  HeadObjectCommand,
   PutBucketLifecycleConfigurationCommand,
 } from '@aws-sdk/client-s3';
-import { configureUploadLifecycle } from '#lib/upload-lifecycle.js';
+import { checkMissingUploadRecovery, configureUploadLifecycle } from '#lib/upload-lifecycle.js';
 
 function bucket ({ status, configuration, readError, ignoreWrite = false, reverseRead = false, missingError } = {}) {
   const writes = [];
@@ -97,4 +98,33 @@ test('invalid retention, unknown versioning, conflicting rule scopes and failed 
 test('a successful write response must be confirmed by reading back the rules', async () => {
   const client = bucket({ ignoreWrite: true });
   await assert.rejects(configureUploadLifecycle(client, 'photos', { apply: true }), /did not match/);
+});
+
+test('missing-upload recovery check passes on 404/NotFound and flags 403/AccessDenied', async () => {
+  const headClient = (error) => ({
+    async send (command) {
+      assert.ok(command instanceof HeadObjectCommand);
+      assert.equal(command.input.Bucket, 'photos');
+      assert.match(command.input.Key, /^_uploads\/[0-9a-f-]+\.jpg$/);
+      throw error;
+    },
+  });
+
+  for (const error of [
+    Object.assign(new Error(), { $metadata: { httpStatusCode: 404 } }),
+    Object.assign(new Error(), { name: 'NotFound' }),
+    Object.assign(new Error(), { name: 'S3ServiceException', Code: 'NoSuchKey' }),
+  ]) {
+    assert.deepEqual(await checkMissingUploadRecovery(headClient(error), 'photos'), { bucket: 'photos', missingStatus: 404, ok: true });
+  }
+
+  for (const error of [
+    Object.assign(new Error(), { $metadata: { httpStatusCode: 403 } }),
+    Object.assign(new Error(), { name: 'Forbidden' }),
+    Object.assign(new Error(), { name: 'S3ServiceException', Code: 'AccessDenied' }),
+  ]) {
+    await assert.rejects(checkMissingUploadRecovery(headClient(error), 'photos'), /s3:ListBucket/);
+  }
+
+  await assert.rejects(checkMissingUploadRecovery(headClient(new Error('Service unavailable')), 'photos'), /Service unavailable/);
 });

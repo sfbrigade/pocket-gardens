@@ -1,7 +1,10 @@
+import crypto from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { StatusCodes } from 'http-status-codes';
 import {
   GetBucketLifecycleConfigurationCommand,
   GetBucketVersioningCommand,
+  HeadObjectCommand,
   PutBucketLifecycleConfigurationCommand,
 } from '@aws-sdk/client-s3';
 
@@ -70,4 +73,24 @@ export async function configureUploadLifecycle (client, Bucket, { days = 2, appl
     throw new Error('Lifecycle rules did not match after applying. Inspect the bucket configuration.');
   }
   return result;
+}
+
+export async function checkMissingUploadRecovery (client, Bucket) {
+  const Key = `${prefix}${crypto.randomUUID()}.jpg`;
+  try {
+    await client.send(new HeadObjectCommand({ Bucket, Key }));
+    throw new Error(`Unexpected object found at ${Key}`);
+  } catch (error) {
+    const status = error.$metadata?.httpStatusCode;
+    if (status === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(error.name) || ['NotFound', 'NoSuchKey'].includes(error.Code)) {
+      return { bucket: Bucket, missingStatus: StatusCodes.NOT_FOUND, ok: true };
+    }
+    if (status === StatusCodes.FORBIDDEN || ['Forbidden', 'AccessDenied'].includes(error.name) || ['Forbidden', 'AccessDenied'].includes(error.Code)) {
+      throw new Error(
+        'Storage returned 403 Forbidden instead of 404 Not Found for a missing temporary upload. ' +
+        'Grant s3:ListBucket to the web process credentials so expired photos trigger 422 recovery instead of 500.'
+      );
+    }
+    throw error;
+  }
 }

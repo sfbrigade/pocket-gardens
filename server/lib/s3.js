@@ -132,7 +132,7 @@ async function headObject (Key) {
     );
     return response;
   } catch (err) {
-    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
+    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name) || ['NotFound', 'NoSuchKey'].includes(err.Code)) return null;
     throw err;
   }
 }

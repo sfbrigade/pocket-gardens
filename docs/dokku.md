@@ -34,10 +34,14 @@ arrange equivalent scheduled cleanup scoped to `_uploads/` before rollout.
 1. Check that the two-day default works for shared drafts and imports.
    Review the dry run, apply the rules and require a successful `--check`
    for each bucket before deploying the client.
-2. In staging, select one photo and discard the draft after upload. Save a
+2. Verify expired-photo recovery permissions with the web process credentials
+   (`dokku run <app> npm run photos:lifecycle -w server -- --check-missing`)
+   to confirm missing `_uploads/` keys return `404` rather than `403`
+   (AWS S3 requires `s3:ListBucket` on the web process IAM policy).
+3. In staging, select one photo and discard the draft after upload. Save a
    second garden with a different photo. Confirm that saving removes its
    temporary copy and that the permanent garden photo loads.
-3. After the storage provider processes expiration, confirm the abandoned
+4. After the storage provider processes expiration, confirm the abandoned
    upload disappears and the saved photo remains available. For versioned
    storage, inspect noncurrent versions after their additional retention
    period. A successful configuration check alone cannot verify deletion.
