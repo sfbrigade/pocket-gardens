@@ -58,7 +58,8 @@ export async function setupPlotTests (t) {
   const { within } = await import('@testing-library/react');
   const { DEFAULT_THEME, MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createQueryClient } = await import('../../src/query-client.js');
+  const { QueryClientProvider } = await import('@tanstack/react-query');
   const { MemoryRouter, Route, Routes, useLocation, useNavigate } = await import('react-router');
   const { createHead, UnheadProvider } = await import('@unhead/react/server');
   const vite = await createServer({
@@ -75,6 +76,7 @@ export async function setupPlotTests (t) {
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
   const { default: Api } = await vite.ssrLoadModule('/src/Api.js');
   const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
+  const { clearAccountQueries } = await vite.ssrLoadModule('/src/auth-session.js');
   t.mock.method(Api.plots, 'getForEdit', async (...args) => {
     const { data } = await Api.plots.get(...args);
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
@@ -98,8 +100,8 @@ export async function setupPlotTests (t) {
   }
 
   async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
-    client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
+    const client = createQueryClient({ queries: { retry: false, staleTime, gcTime: Infinity }, mutations: { gcTime: Infinity } });
+    client.setQueryData(['plot-capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');
     dom.window.document.body.appendChild(container);
@@ -184,5 +186,5 @@ export async function setupPlotTests (t) {
     };
   }
 
-  return { dom, Api, mount, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
+  return { dom, Api, mount, clearAccountQueries, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
 }

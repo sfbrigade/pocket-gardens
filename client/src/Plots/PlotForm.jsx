@@ -8,14 +8,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
-import { canAdministerPlots, publicPlotPath } from '../plots';
-import { exploreLinkOptions, exploreOrigin, returnToExplore } from '../explore';
-import { isMapPosition } from '../map-location';
-import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import GardenMap from '../Components/GardenMap';
-import PhotoInput from '../Components/PhotoInput';
+import Api from 'src/Api';
+import { useAuthContext } from 'src/AuthContext';
+import { canAdministerPlots, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { exploreLinkOptions, exploreOrigin, returnToExplore } from 'src/explore';
+import { isMapPosition } from 'src/map-location';
+import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import GardenMap from 'components/GardenMap';
+import PhotoInput from 'components/PhotoInput';
 import PlantPicker from './PlantPicker';
 import CarerPicker from './CarerPicker';
 import usePlotSuggestions from './usePlotSuggestions';
@@ -49,7 +49,7 @@ export default function PlotForm () {
   const submitting = useRef(false);
   const [photoReset, setPhotoReset] = useState(0);
   const [mapOpened, { open: openMap, close: closeMap }] = useDisclosure();
-  const capability = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
+  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const form = useForm({
     name: 'plot-submission',
     mode: 'controlled',
@@ -88,8 +88,6 @@ export default function PlotForm () {
   }, [mounted, capability.data?.canCreatePlot, location.key]);
 
   const mutation = useMutation({
-    // A queued write could use another account's cookie after reconnecting.
-    networkMode: 'always',
     mutationFn: ({ draft, attempt, staffPermissionNotes, checkSavedGarden }) => {
       if (checkSavedGarden) return Api.plots.getSubmission(draft.submissionId);
       const { payload } = attempt;
@@ -97,7 +95,7 @@ export default function PlotForm () {
     },
     onSettled: () => { submitting.current = false; },
     onSuccess: ({ data }) => {
-      queryClient.setQueryData(['plot', data.id], data);
+      queryClient.setQueryData(plotQueryOptions(data.id).queryKey, data);
       queryClient.invalidateQueries({ queryKey: ['plots'] });
     },
   });
@@ -241,7 +239,6 @@ export default function PlotForm () {
                     label='Reference photo'
                     description='Optional. Your photo uploads as soon as you select it. You can keep editing while it uploads.'
                     disabled={mutation.isPending || !!pendingPosition}
-                    networkMode='always'
                     {...form.getInputProps('photo')}
                     onQueued={photoQueued}
                     onStatusChange={([entry]) => setPhotoStatus(entry?.status ?? null)}

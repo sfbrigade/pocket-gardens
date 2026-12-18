@@ -1,3 +1,4 @@
+import { errorMessage } from '../api-error.js';
 const draftPrefix = (account, plotId) => `pocket-gardens:maintenance:v2:${account}:${plotId}:`;
 export const draftKey = (account, plotId, recordId = 'new') => draftPrefix(account, plotId) + recordId;
 
@@ -81,5 +82,5 @@ export function editMaintenancePayload (draft) {
 }
 
 export function maintenanceError (error) {
-  return error.response?.data?.errors?.map(({ message }) => message).join('. ') || error.response?.data?.message || 'Unable to save. Your draft is kept here; try again.';
+  return errorMessage(error, 'Unable to save. Your draft is kept here; try again.', '. ');
 }

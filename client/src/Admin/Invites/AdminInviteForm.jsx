@@ -4,7 +4,9 @@ import { isEmail, isNotEmpty, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { formErrors } from 'src/api-error';
 import Api from 'src/Api';
+import { personQueryOptions } from 'src/Admin/People/people-queries';
 import InviteAccessField from './InviteAccessField';
 
 function InviteFormFields ({ person, draft }) {
@@ -43,14 +45,16 @@ function InviteFormFields ({ person, draft }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invites'] });
       if (person) queryClient.invalidateQueries({ queryKey: ['people'] });
-      navigate('/admin/invites', { state: { flash: 'Invite sent!' } });
     },
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 
   return (
-    <form onSubmit={form.onSubmit((values) => onSubmitMutation.mutate(values))}>
+    <form onSubmit={form.onSubmit((values) => onSubmitMutation.mutate(values, {
+      onSuccess: () => navigate('/admin/invites', { state: { flash: 'Invite sent!' } }),
+    }))}
+    >
       <Fieldset variant='unstyled' disabled={onSubmitMutation.isPending}>
         <Stack w={{ base: '100%', xs: 320 }}>
           {person && (
@@ -95,13 +99,8 @@ function AdminInviteForm () {
   const personId = searchParams.get('personId');
 
   const { data: person, isLoading, isError } = useQuery({
-    queryKey: ['people', personId],
-    queryFn: async () => {
-      const response = await Api.people.get(personId);
-      return response.data;
-    },
+    ...personQueryOptions(personId),
     enabled: Boolean(personId),
-    retry: false,
   });
 
   return (

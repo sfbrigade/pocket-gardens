@@ -1,3 +1,4 @@
+import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
@@ -546,7 +547,7 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.ok(markerAt(buffered), 'panning into the fetch buffer should use cached data'));
     assert.equal(list.mock.calls.length, 1);
     assert.equal(positionUpdates.mock.calls.length, 0);
-    assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots'] }).find(({ queryKey }) => typeof queryKey[1] === 'object').state.data.length, 4);
+    assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots', 'viewport'] }).find(({ queryKey }) => queryKey[2] !== null).state.data.length, 4);
 
     const bufferedMarker = markerAt(buffered);
     await interact(() => maps.pinForPlot(buffered.id).click());
@@ -772,7 +773,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(list.mock.calls.length, 2, 'save invalidation must refresh unchanged coverage');
     assert.strictEqual(marker(), originalMarker);
 
-    const coverageKey = ['plots', { north: coverage.north, south: coverage.south, east: coverage.east, west: coverage.west }];
+    const coverageKey = ['plots', 'viewport', { north: coverage.north, south: coverage.south, east: coverage.east, west: coverage.west }];
     await interact(() => view.client.setQueryData(coverageKey, [garden], { updatedAt: Date.now() - 31_000 }));
     await waitFor(() => assert.equal(view.client.getQueryCache().find({ queryKey: coverageKey }).isStale(), true));
     await interact(() => map.fire('moveend'));
@@ -793,7 +794,7 @@ test('map viewport interactions', async (t) => {
     await interact(() => pending.resolve({ data: [{ ...garden, id: 'obsolete' }], headers: {} }));
     await interact(() => delay(30));
     assert.equal(marker(), undefined, 'neither cached offscreen plots nor obsolete results should render');
-    await waitFor(() => assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots'] }).filter(({ queryKey }) => typeof queryKey[1] === 'object' && queryKey[1] !== null).length, 1));
+    await waitFor(() => assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots', 'viewport'] }).filter(({ queryKey }) => queryKey[2] !== null).length, 1));
 
     list.mock.mockImplementation(async () => { throw new Error('Offline'); });
     visible = new LngLatBounds([[-122.47, 37.72], [-122.46, 37.73]]);
@@ -837,7 +838,7 @@ test('map viewport interactions', async (t) => {
 
   await t.test('creation shortcut respects permissions, bounds, markers and controls, then prefills the form', async (t) => {
     dom.window.sessionStorage.clear();
-    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+    mockPhoton(t);
     t.mock.method(Api.plots, 'index', async () => ({ data: [{ id: 'garden', Latitude: 37.775, Longitude: -122.42 }], headers: {} }));
     const create = t.mock.method(Api.plots, 'create', async () => { throw new Error('Unexpected save'); });
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
@@ -847,7 +848,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(view.path, '/');
     assert.doesNotMatch(view.container.textContent, /Start a Pocket Garden/);
 
-    await interact(() => view.client.setQueryData(['plots', 'capabilities'], { canCreatePlot: true }));
+    await interact(() => view.client.setQueryData(['plot-capabilities'], { canCreatePlot: true }));
     await waitFor(() => assert.equal(map.doubleClickZoom.isEnabled(), false));
     assert.ok(view.button('Start a Pocket Garden'));
     for (const [lng, lat] of [[-122.43, 37.70799], [-122.43, 37.83301], [-122.51501, 37.77], [-122.35499, 37.77]]) {

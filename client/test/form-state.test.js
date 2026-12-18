@@ -1,3 +1,4 @@
+import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -5,7 +6,7 @@ import { createElement as h } from 'react';
 import { renderToString } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/server';
 import { createServer } from 'vite';
 
@@ -29,9 +30,9 @@ test('forms initialize from their owner instead of copying defaults with effects
   }
 
   await t.test('cached account data and its photo are present in the initial render', () => {
-    const client = new QueryClient();
+    const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], { data: user });
+    client.setQueryData(['users', user.id], user);
     const html = render(h(UserForm), client);
     assert.match(html, /value="Avery"/);
     assert.match(html, /value="Gardener"/);
@@ -40,7 +41,7 @@ test('forms initialize from their owner instead of copying defaults with effects
   });
 
   await t.test('a pending account does not mount an empty editable form', () => {
-    const client = new QueryClient();
+    const client = createQueryClient();
     t.after(() => client.clear());
     const html = render(h(UserForm), client);
     assert.match(html, /Loading account/);
@@ -48,9 +49,9 @@ test('forms initialize from their owner instead of copying defaults with effects
   });
 
   await t.test('a failed background refresh keeps the loaded account editor', async () => {
-    const client = new QueryClient();
+    const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], { data: user });
+    client.setQueryData(['users', user.id], user);
     await assert.rejects(client.fetchQuery({
       queryKey: ['users', user.id], queryFn: async () => { throw new Error('Offline'); }, retry: false,
     }));
@@ -60,7 +61,7 @@ test('forms initialize from their owner instead of copying defaults with effects
   });
 
   await t.test('an explicitly cleared controlled photo wins over the initial default', () => {
-    const client = new QueryClient();
+    const client = createQueryClient();
     t.after(() => client.clear());
     const html = render(h(PhotoInput, { value: '', defaultValue: 'avatar.png', valueUrl: '/avatar.png', onChange: () => {} }), client);
     assert.doesNotMatch(html, /src="\/avatar.png"/);

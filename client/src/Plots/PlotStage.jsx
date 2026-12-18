@@ -1,57 +1,87 @@
 import { useEffect, useId } from 'react';
 import { Alert, Button, Group, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useMutationState, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import Api from '../Api';
-import { cacheUpdatedPlot } from '../plots';
+import { v4 as uuid } from 'uuid';
+import { accountSignal } from 'src/auth-session';
+import Api from 'src/Api';
+import { cacheUpdatedPlot } from 'src/plots';
+
+function stageVerificationOptions (accountId, plotId) {
+  return queryOptions({
+    queryKey: ['plot-stage-verification', accountId, plotId],
+    queryFn: ({ signal }) => Api.plots.get(plotId, signal).then(({ data }) => data),
+    retry: false,
+    networkMode: 'always',
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+function needsVerification (error) {
+  return !!error && error.name !== 'AbortError' && (!error.status || error.status === 409 || error.status >= 500);
+}
+
+// Only the latest move and its latest check need to survive a remount.
+function discardSettled (client, mutationKey) {
+  const cache = client.getMutationCache();
+  for (const mutation of cache.findAll({ mutationKey, exact: true })) {
+    if (mutation.state.status !== 'pending') cache.remove(mutation);
+  }
+}
 
 export default function PlotStage ({ plot, accountId }) {
-  const mutationKey = ['plot-stage', accountId, plot.id];
-  const attempts = useMutationState({
-    filters: { mutationKey, exact: true },
-    select: ({ mutationId, state }) => ({ id: mutationId, status: state.status, error: state.error }),
-  });
-  const attempt = attempts.at(-1);
-  const { plotId } = useParams();
+  const { plotId: routeId } = useParams();
   const client = useQueryClient();
   const modalId = useId();
-  const mutation = useMutation({
-    mutationKey,
-    networkMode: 'always',
-    // An uncertain write still needs checking when the administrator returns.
+  const moveKey = ['plot-stage', accountId, plot.id];
+  const checkKey = ['plot-stage-verify', accountId, plot.id];
+  const moves = useMutationState({ filters: { mutationKey: moveKey, exact: true } });
+  const checks = useMutationState({ filters: { mutationKey: checkKey, exact: true } });
+  const attempt = moves.at(-1);
+  const verification = attempt ? checks.findLast(check => check.variables?.attemptId === attempt.variables?.attemptId) : undefined;
+
+  const verify = useMutation({
+    mutationKey: checkKey,
+    gcTime: Infinity,
+    mutationFn: async ({ routeId, account }) => {
+      // The operation owns this read so leaving Info does not cancel recovery.
+      account.throwIfAborted();
+      const data = await client.fetchQuery(stageVerificationOptions(accountId, plot.id));
+      account.throwIfAborted();
+      await cacheUpdatedPlot(client, data, ['stage'], routeId);
+      return data.stage;
+    },
+  });
+
+  function checkStage (variables) {
+    if (variables.account.aborted || client.isMutating({ mutationKey: checkKey, exact: true })) return;
+    discardSettled(client, checkKey);
+    verify.mutate(variables);
+  }
+
+  const move = useMutation({
+    mutationKey: moveKey,
     gcTime: Infinity,
     mutationFn: () => Api.plots.update(plot.id, { stage: 'preparing', expectedStage: 'potential' }),
-    onSuccess: ({ data }) => cacheUpdatedPlot(client, data, ['stage'], plotId),
+    onSuccess: ({ data }, { routeId }) => cacheUpdatedPlot(client, data, ['stage'], routeId),
+    onError: (error, variables) => {
+      if (needsVerification(error)) checkStage(variables);
+    },
   });
   useEffect(() => () => modals.close(modalId), [modalId]);
 
-  const writeError = attempt?.error;
-  const writeStatus = writeError?.response?.status;
-  const verify = !!writeError && (!writeStatus || writeStatus === 409 || writeStatus >= 500);
-  const verification = useQuery({
-    queryKey: ['plot-stage-verification', accountId, plot.id, attempt?.id],
-    queryFn: async () => {
-      // Keep this read alive when the Info panel unmounts during verification.
-      const { data } = await Api.plots.get(plot.id);
-      await cacheUpdatedPlot(client, data, ['stage'], plotId);
-      return data.stage;
-    },
-    enabled: verify,
-    gcTime: Infinity,
-    staleTime: Infinity,
-    networkMode: 'always',
-    retry: false,
-    retryOnMount: false,
-  });
   if (plot.stage !== 'potential' && !attempt) return null;
 
-  const error = verify ? verification.error : writeError;
-  const status = error?.response?.status;
+  const uncertain = needsVerification(attempt?.error);
+  const error = uncertain ? verification?.error : attempt?.error;
+  const status = error?.status;
   const blocked = [401, 403, 404].includes(status);
   const saving = attempt?.status === 'pending';
-  const checking = verify && verification.isFetching;
-  const needsCheck = verify && !verification.isSuccess;
+  const checking = verification?.status === 'pending';
+  const verified = verification?.status === 'success';
+  const needsCheck = uncertain && !verified;
   const errorMessage = {
     401: 'Sign in again to change the garden stage.',
     403: 'You no longer have access to change the garden stage.',
@@ -64,7 +94,12 @@ export default function PlotStage ({ plot, accountId }) {
       title: 'Move this garden to Preparing?',
       children: <Text>The stage for {plot['Pocket Garden Name'] || 'this garden'} will change from Potential site to Preparing.</Text>,
       labels: { confirm: 'Move to Preparing', cancel: 'Cancel' },
-      onConfirm: () => { if (!client.isMutating({ mutationKey, exact: true })) mutation.mutate(); },
+      onConfirm: () => {
+        if (client.isMutating({ mutationKey: moveKey, exact: true }) || client.isMutating({ mutationKey: checkKey, exact: true })) return;
+        discardSettled(client, moveKey);
+        discardSettled(client, checkKey);
+        move.mutate({ attemptId: uuid(), routeId, account: accountSignal(client) });
+      },
     });
   }
 
@@ -74,12 +109,12 @@ export default function PlotStage ({ plot, accountId }) {
         <Button variant='light' loading={saving} onClick={confirmMove}>Move to Preparing</Button>
       )}
       {error && !checking && <Alert color='red' role='alert' w='100%'>{errorMessage}</Alert>}
-      {needsCheck && !checking && !blocked && <Button variant='subtle' onClick={() => verification.refetch()}>Check garden stage</Button>}
+      {needsCheck && !checking && !blocked && <Button variant='subtle' onClick={() => checkStage(attempt.variables)}>Check garden stage</Button>}
       {checking && <Text size='sm' role='status'>Checking garden stage…</Text>}
-      {(attempt?.status === 'success' || (verify && verification.isSuccess)) && (
+      {(attempt?.status === 'success' || verified) && (
         <Alert color={plot.stage === 'preparing' ? 'leaf' : 'blue'} role='status' w='100%'>
           {plot.stage === 'preparing'
-            ? (verify ? 'This garden is already Preparing.' : 'Garden moved to Preparing.')
+            ? (verified ? 'This garden is already Preparing.' : 'Garden moved to Preparing.')
             : (plot.stage === 'potential' ? 'This garden is still a Potential site. Try moving it again.' : 'The garden stage has changed. Review its current stage above.')}
         </Alert>
       )}

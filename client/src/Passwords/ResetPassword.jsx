@@ -4,8 +4,9 @@ import { hasLength, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from '../Api';
-import { authPath, loginDestination } from '../LoginDestination';
+import Api from 'src/Api';
+import { formErrors } from 'src/api-error';
+import { authPath, loginDestination } from 'src/LoginDestination';
 
 function ResetPassword () {
   useHead({ title: 'Set your password', meta: [{ name: 'referrer', content: 'no-referrer' }] });
@@ -27,7 +28,7 @@ function ResetPassword () {
     mutationFn: (values) => Api.passwords.update(token, values.password),
     // Reload the current session and discard cached profiles after session revocation.
     onSuccess: () => window.location.assign(authPath('/login?passwordReset=success', from)),
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 

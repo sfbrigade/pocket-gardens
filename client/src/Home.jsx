@@ -7,7 +7,6 @@ import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import './Explore.css';
 
-import Api from './Api';
 import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolbar } from './Components/ExploreResults';
 import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
@@ -16,7 +15,7 @@ import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from './Maintenance/maintenance-queries';
-import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
@@ -114,7 +113,7 @@ export default function Home ({ unavailableLink = false }) {
     else search.set('tab', tab);
     navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
   }
-  const { data: capabilities } = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
+  const { data: capabilities } = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const plotQuery = useQuery({
     ...plotQueryOptions(plotId),
     enabled: mounted && !!plotId && !invalidLink,

@@ -4,9 +4,10 @@ import { isEmail, useForm } from '@mantine/form';
 import { useMutation } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from '../Api';
-import { authPath, loginDestination } from '../LoginDestination';
-import LoginLink from '../LoginLink';
+import Api from 'src/Api';
+import { formErrors } from 'src/api-error';
+import { authPath, loginDestination } from 'src/LoginDestination';
+import LoginLink from 'src/LoginLink';
 
 function ForgotPassword () {
   useHead({ title: 'Set or reset your password' });
@@ -28,7 +29,7 @@ function ForgotPassword () {
 
   const onSubmitMutation = useMutation({
     mutationFn: (values) => Api.passwords.reset(values.email, authPath('/passwords/reset', from)),
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
     onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
   });
 

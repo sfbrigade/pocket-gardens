@@ -1,3 +1,4 @@
+import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
@@ -11,7 +12,7 @@ test('current location on the map', async (t) => {
   const getBounds = MapLibreMap.prototype.getBounds;
   t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
   t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+  mockPhoton(t);
 
   let watchId = 0;
   const watchPosition = t.mock.fn(() => ++watchId);

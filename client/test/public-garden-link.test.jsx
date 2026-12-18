@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -160,7 +161,7 @@ it('keeps an archived garden accessible from a direct link to its updates', asyn
 });
 
 it('offers a way back to the map when a garden link is unavailable', async () => {
-  Api.plots.get.mockRejectedValue({ response: { status: 404 } });
+  Api.plots.get.mockRejectedValue(new ApiError('Request failed', { status: 404 }));
   const user = openGarden('/plots/missing');
 
   expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');
@@ -189,7 +190,7 @@ it.each([
 
 it('allows a visitor to retry a temporary garden load failure', async () => {
   Api.plots.get.mockRejectedValueOnce(new Error('Network error'))
-    .mockRejectedValueOnce({ response: { status: 503 } });
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 503 }));
   const user = openGarden();
 
   const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 2500 });
@@ -284,7 +285,7 @@ it('keeps the QR pattern stable across title, address, and incoming URL changes'
 });
 
 it('shows an unavailable sign without a print action or a QR code', async () => {
-  Api.plots.get.mockRejectedValue({ response: { status: 404 } });
+  Api.plots.get.mockRejectedValue(new ApiError('Request failed', { status: 404 }));
   openGarden('/plots/missing/sign');
 
   expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');

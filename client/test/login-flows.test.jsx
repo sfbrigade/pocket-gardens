@@ -1,10 +1,12 @@
+import { createQueryClient } from '../src/query-client.js';
+import { ApiError } from '../src/api-error.js';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
@@ -43,7 +45,7 @@ function Location () {
 }
 
 function open (entry = '/login', { initialAuth = { user: null }, observer } = {}) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false }, mutations: { retry: false } });
   render(
     <StaticContext value={{ authContext: initialAuth, env: { VITE_FEATURE_REGISTRATION: 'true' } }}>
       <UnheadProvider head={createHead()}>
@@ -117,7 +119,7 @@ describe('login choices', () => {
   });
 
   it('clears an old verification error and resend action when the email changes', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -129,7 +131,7 @@ describe('login choices', () => {
   });
 
   it('keeps the email and clears old errors when switching methods', async () => {
-    Api.auth.sendMagicLink.mockRejectedValue({ _form: 'Too many attempts. Please try again in a few minutes.' });
+    Api.auth.sendMagicLink.mockRejectedValue(new ApiError('Too many attempts. Please try again in a few minutes.'));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), `${email}{Enter}`);
     await screen.findByText(/Too many attempts/);
@@ -146,7 +148,7 @@ describe('login choices', () => {
 
   it('clears anonymous cached data and pending requests after explicit password login', async () => {
     const user = open(loginEntry);
-    user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: false });
+    user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: false });
     let complete;
     const pending = user.queryClient.fetchQuery({
       queryKey: ['people', 'private-person'],
@@ -157,7 +159,7 @@ describe('login choices', () => {
     await user.type(screen.getByLabelText('Password', { exact: true }), 'test{Enter}');
     await screen.findByText('My Account');
     await act(async () => { complete({ email: 'private@example.com' }); await pending; });
-    expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toBeUndefined();
+    expect(user.queryClient.getQueryData(['plot-capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
   });
 
@@ -198,8 +200,8 @@ describe('login choices', () => {
     Api.users.me.mockReturnValueOnce(new Promise(resolve => { finishProfile = resolve; }));
     const user = open('/auth/magic-link?token=test-token');
     await waitFor(() => expect(Api.users.me).toHaveBeenCalled());
-    user.queryClient.setQueryData(['users', previous.id], { data: previous });
-    user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
+    user.queryClient.setQueryData(['users', previous.id], previous);
+    user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
     user.queryClient.setQueryData(['plot-editor', previous.id, 'garden', true], { staffPermissionNotes: 'Staff only' });
     const publicGarden = { id: 'garden', stage: 'potential' };
     let completeGarden;
@@ -223,7 +225,7 @@ describe('login choices', () => {
     });
     expect(user.queryClient.getQueryData(['users', 'me', profile.id])).toEqual(profile);
     expect(user.queryClient.getQueryData(['users', previous.id])).toBeUndefined();
-    expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toBeUndefined();
+    expect(user.queryClient.getQueryData(['plot-capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot-editor', previous.id, 'garden', true])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot', 'garden'])).toEqual(publicGarden);
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
@@ -303,8 +305,8 @@ describe('verification and recovery branches', () => {
   });
 
   it('keeps the resend action available after a temporary verification delivery failure', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
-    Api.auth.sendVerificationEmail.mockRejectedValueOnce({ _form: 'Email delivery failed. Please try again.' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
+    Api.auth.sendVerificationEmail.mockRejectedValueOnce(new ApiError('Email delivery failed. Please try again.'));
     const user = open();
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -316,7 +318,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('resends verification with the intended return page', async () => {
-    Api.auth.login.mockRejectedValue({ _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
+    Api.auth.login.mockRejectedValue(new ApiError('Please verify your email before logging in.', { code: 'EMAIL_NOT_VERIFIED' }));
     const user = open(loginEntry);
     await user.type(screen.getByLabelText('Email', { exact: true }), email);
     await user.click(screen.getByRole('radio', { name: 'Log in with password' }));
@@ -348,7 +350,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('clears a recovery error when the email is edited', async () => {
-    Api.passwords.reset.mockRejectedValueOnce({ _form: 'Temporary network failure.' });
+    Api.passwords.reset.mockRejectedValueOnce(new ApiError('Temporary network failure.'));
     const user = open('/passwords/forgot');
     await user.type(screen.getByLabelText('Email', { exact: true }), `${email}{Enter}`);
     await screen.findByText('Temporary network failure.');
@@ -416,7 +418,7 @@ describe('verification and recovery branches', () => {
   });
 
   it('offers another link to the same destination after a reset token is rejected', async () => {
-    Api.passwords.update.mockRejectedValueOnce({ _form: 'This link has expired.' });
+    Api.passwords.update.mockRejectedValueOnce(new ApiError('This link has expired.'));
     const user = open(`/passwords/reset?token=expired&from=${encodeURIComponent(from)}`);
     await user.type(screen.getByLabelText('New password'), 'new password{Enter}');
     await screen.findByText('This link has expired.');
@@ -486,8 +488,8 @@ describe('session refresh across tabs', () => {
       Api.users.me.mockResolvedValue({ status: 200, data: previous });
       const user = open('/');
       await screen.findByRole('link', { name: 'Previous!' });
-      user.queryClient.setQueryData(['users', previous.id], { data: previous });
-      user.queryClient.setQueryData(['plots', 'capabilities'], { canAssignCarers: true });
+      user.queryClient.setQueryData(['users', previous.id], previous);
+      user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
       const privatePerson = { email: 'private@example.com' };
       user.queryClient.setQueryData(['people', 'private-person'], privatePerson);
       let complete;
@@ -499,8 +501,8 @@ describe('session refresh across tabs', () => {
       await act(async () => { setSession(nextUser); await user.queryClient.invalidateQueries({ queryKey: ['users', 'me', nextUser?.id] }); });
       await screen.findByRole('link', { name: nextUser ? `${nextUser.firstName}!` : 'Log in', exact: true });
       expect(user.queryClient.getQueryData(['users', 'me', nextUser?.id]) ?? null).toEqual(nextUser);
-      expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : { data: previous });
-      expect(user.queryClient.getQueryData(['plots', 'capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
+      expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : previous);
+      expect(user.queryClient.getQueryData(['plot-capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
       expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
       await act(async () => { complete(privatePerson); await pending; });
       expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
@@ -629,7 +631,7 @@ describe('leaving a session', () => {
   it('keeps the current user signed in and limits a logout error to that session', async () => {
     setSession(profile);
     Api.users.me.mockResolvedValue({ status: 200, data: profile });
-    Api.auth.logout.mockRejectedValueOnce({ _form: 'Unable to log out. Please try again.' });
+    Api.auth.logout.mockRejectedValueOnce(new ApiError('Unable to log out. Please try again.'));
     const user = open('/account');
     await user.click(await screen.findByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('Unable to log out. Please try again.')).toBeTruthy();
@@ -650,7 +652,7 @@ describe('leaving a session', () => {
     });
     const user = open('/account');
     await screen.findByRole('button', { name: 'Log out' });
-    user.queryClient.setQueryData(['users', profile.id], { data: profile });
+    user.queryClient.setQueryData(['users', profile.id], profile);
     await user.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByText('Home destination');
     await waitFor(() => {

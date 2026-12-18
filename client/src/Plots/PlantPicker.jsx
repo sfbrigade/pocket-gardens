@@ -3,7 +3,7 @@ import { Alert, Button, Combobox, Group, Loader, Modal, Stack, Text, TextInput, 
 import { useDebouncedValue } from '@mantine/hooks';
 import { isNotEmpty, useForm } from '@mantine/form';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import Api from '../Api';
+import { plantDirectoryOptions } from './directory-queries';
 
 export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' }) {
   const [search, setSearch] = useState('');
@@ -12,13 +12,10 @@ export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' 
   const [adding, setAdding] = useState(false);
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
   const query = useInfiniteQuery({
-    queryKey: ['plant-directory', debounced],
-    queryFn: ({ signal, pageParam }) => Api.plants.index({ search: debounced, pageSize: 10, offset: pageParam }, signal),
-    initialPageParam: 0,
-    getNextPageParam: (response) => response.headers['x-next-offset'] ?? undefined,
+    ...plantDirectoryOptions(debounced),
     enabled: !!debounced && !disabled,
   });
-  const matches = query.data?.pages.flatMap(({ data }) => data) ?? [];
+  const matches = query.data?.pages.flatMap(page => page.items) ?? [];
   const newPlant = useForm({ initialValues: { plantName: '', commonName: '', latinName: '' }, validate: { plantName: isNotEmpty('Plant name is required') } });
   function select (value) {
     if (!currentSearch || disabled) return;

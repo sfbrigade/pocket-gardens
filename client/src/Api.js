@@ -1,22 +1,6 @@
-import axios from 'axios';
-import { authPath } from './LoginDestination.js';
 import { authClient } from './auth-client.js';
-
-const instance = axios.create({
-  headers: {
-    Accept: 'application/json',
-  },
-});
-
-instance.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401 && !error.config?.url?.startsWith('/api/auth/') && typeof window !== 'undefined') {
-      window.location = authPath('/login', window.location);
-    }
-    return Promise.reject(error);
-  }
-);
+import { ApiError } from './api-error.js';
+import { request, upload } from './http.js';
 
 function parseLinkHeader (response) {
   const link = response.headers?.link;
@@ -45,56 +29,34 @@ function calculateLastPage (response, page) {
   return newLastPage;
 }
 
-function capitalize (value) {
-  return value ? value[0].toUpperCase() + value.slice(1).toLowerCase() : '';
-}
-
-function formError (errors) {
-  const message = errors._form || Object.values(errors)[0] || 'Request failed';
-  return Object.assign(new Error(message), errors);
-}
-
-function handleError (error) {
-  const errors = {};
-  if (error.response?.status === 422 && Array.isArray(error.response.data?.errors)) {
-    for (const err of error.response.data.errors) {
-      errors[err.path] ||= new Set();
-      errors[err.path].add(err.message);
-    }
-    for (const key of Object.keys(errors)) {
-      errors[key] = capitalize([...errors[key]].join(', '));
-    }
-  } else {
-    errors._form = error.message;
-  }
-  throw formError(errors);
-}
-
-function handleAuthError (error) {
-  const code = error.code;
-  if (code === 'INVALID_EMAIL_OR_PASSWORD') throw formError({ _form: 'Invalid email and/or password.' });
-  if (code === 'EMAIL_NOT_VERIFIED') throw formError({ _form: 'Please verify your email before logging in.', _code: code });
-  if (code === 'BANNED_USER') throw formError({ _form: 'Your account has been deactivated.' });
-  if (code === 'INVALID_TOKEN' || code === 'TOKEN_EXPIRED') throw formError({ _form: 'This link is invalid or has expired. Please request a new one.' });
-  if (error.status === 429) throw formError({ _form: 'Too many attempts. Please try again in a few minutes.' });
-  throw formError({ _form: error.message });
-}
+const authMessages = {
+  INVALID_EMAIL_OR_PASSWORD: 'Invalid email and/or password.',
+  EMAIL_NOT_VERIFIED: 'Please verify your email before logging in.',
+  BANNED_USER: 'Your account has been deactivated.',
+  INVALID_TOKEN: 'This link is invalid or has expired. Please request a new one.',
+  TOKEN_EXPIRED: 'This link is invalid or has expired. Please request a new one.',
+};
 
 async function authResult (request) {
-  const result = await request.catch(handleAuthError);
-  if (result.error) handleAuthError(result.error);
-  return result;
+  try {
+    const result = await request;
+    if (result?.error) throw result.error;
+    return result;
+  } catch (error) {
+    if (error?.name === 'AbortError') throw error;
+    const { code, status } = error ?? {};
+    const message = authMessages[code] || (status === 429 ? 'Too many attempts. Please try again in a few minutes.' : error?.message);
+    throw new ApiError(message, { code, status, cause: error });
+  }
 }
 
 const Api = {
   calculateLastPage,
   assets: {
     create (data, signal) {
-      return instance.post('/api/assets', data, { signal });
+      return request('/api/assets', { method: 'POST', data, signal });
     },
-    upload (url, headers, file, signal) {
-      return instance.put(url, file, { headers, signal });
-    },
+    upload,
   },
   auth: {
     login (email, password) {
@@ -121,28 +83,20 @@ const Api = {
     },
   },
   invites: {
-    index (page = 1) {
-      return instance.get('/api/invites', { params: { page } });
+    index (page = 1, signal) {
+      return request('/api/invites', { params: { page }, signal });
     },
-    create (data) {
-      return instance.post('/api/invites', data).catch((error) => {
-        if (error.response?.data?.message && [404, 409, 503].includes(error.response.status)) {
-          throw formError({ _form: error.response.data.message });
-        }
-        return handleError(error);
-      });
+    create (data, signal) {
+      return request('/api/invites', { method: 'POST', data, signal });
     },
-    get (id) {
-      return instance.get(`/api/invites/${id}`);
+    get (id, signal) {
+      return request(`/api/invites/${encodeURIComponent(id)}`, { signal });
     },
-    accept (id, data) {
-      return instance.post(`/api/invites/${id}/accept`, data);
+    resend (id, signal) {
+      return request(`/api/invites/${encodeURIComponent(id)}/resend`, { method: 'PATCH', signal });
     },
-    resend (id) {
-      return instance.patch(`/api/invites/${id}/resend`);
-    },
-    revoke (id) {
-      return instance.delete(`/api/invites/${id}`);
+    revoke (id, signal) {
+      return request(`/api/invites/${encodeURIComponent(id)}`, { method: 'DELETE', signal });
     },
   },
   passwords: {
@@ -154,113 +108,105 @@ const Api = {
     },
   },
   maintenance: {
-    remove (id, version) {
-      return instance.delete(`/api/maintenance-records/${id}`, {
-        data: { version },
-        validateStatus: (status) => (status >= 200 && status < 300) || status === 404,
-      });
+    remove (id, version, signal) {
+      return request(`/api/maintenance-records/${encodeURIComponent(id)}`, { method: 'DELETE', data: { version }, signal, allowMissing: true });
     },
-    update (id, data) {
-      return instance.patch(`/api/maintenance-records/${id}`, data);
+    update (id, data, signal) {
+      return request(`/api/maintenance-records/${encodeURIComponent(id)}`, { method: 'PATCH', data, signal });
     },
-    create (data) {
-      return instance.post('/api/maintenance-records', data);
+    create (data, signal) {
+      return request('/api/maintenance-records', { method: 'POST', data, signal });
     },
     capabilities (signal) {
-      return instance.get('/api/maintenance-records/capabilities', { signal });
+      return request('/api/maintenance-records/capabilities', { signal });
     },
     index (params, signal) {
-      return instance.get('/api/maintenance-records', { params, signal });
+      return request('/api/maintenance-records', { params, signal });
     },
     get (id, signal) {
-      return instance.get(`/api/maintenance-records/${id}`, { signal });
+      return request(`/api/maintenance-records/${encodeURIComponent(id)}`, { signal });
     },
   },
   people: {
-    create (data) {
-      return instance.post('/api/people', data).catch(handleError);
+    create (data, signal) {
+      return request('/api/people', { method: 'POST', data, signal });
     },
-    index (page = 1, search) {
-      return instance.get('/api/people', { params: { page, search } });
+    index (page = 1, search, signal) {
+      return request('/api/people', { params: { page, search }, signal });
     },
-    get (id) {
-      return instance.get(`/api/people/${id}`);
+    get (id, signal) {
+      return request(`/api/people/${encodeURIComponent(id)}`, { signal });
     },
   },
   plots: {
     carers (params, signal) {
-      return instance.get('/api/plots/carers', { params, signal });
+      return request('/api/plots/carers', { params, signal });
     },
     capabilities (signal) {
-      return instance.get('/api/plots/capabilities', { signal });
+      return request('/api/plots/capabilities', { signal });
     },
     get (id, signal) {
-      return instance.get(`/api/plots/${encodeURIComponent(id)}`, { signal });
+      return request(`/api/plots/${encodeURIComponent(id)}`, { signal });
     },
     getForEdit (id, signal) {
-      return instance.get(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
+      return request(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
     },
     editAccess (id, signal) {
-      return instance.get(`/api/plots/${encodeURIComponent(id)}/edit-access`, { signal });
+      return request(`/api/plots/${encodeURIComponent(id)}/edit-access`, { signal });
     },
-    getSubmission (id) {
-      return instance.get(`/api/plots/submissions/${encodeURIComponent(id)}`).catch((error) => {
-        if (error.response?.status === 404) {
-          throw formError({ _form: 'No saved garden was found for this draft. Re-enter the staff note or continue without it.' });
+    getSubmission (id, signal) {
+      return request(`/api/plots/submissions/${encodeURIComponent(id)}`, { signal }).catch((error) => {
+        if (error.status === 404) {
+          throw new ApiError('No saved garden was found for this draft. Re-enter the staff note or continue without it.', { status: 404 });
         }
-        return handleError(error);
+        throw error;
       });
     },
-    update (id, data, expectedValues) {
-      return instance.patch(`/api/plots/${encodeURIComponent(id)}`, expectedValues ? { ...data, expectedValues } : data);
+    update (id, data, expectedValues, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}`, { method: 'PATCH', data: expectedValues ? { ...data, expectedValues } : data, signal });
     },
-    create (data) {
-      return instance.post('/api/plots', data).catch((error) => {
-        if (error.response?.status === 409) {
-          throw formError({ _form: error.response.data.message, plotId: error.response.data.plotId });
-        }
-        return handleError(error);
-      });
+    create (data, signal) {
+      return request('/api/plots', { method: 'POST', data, signal });
     },
     index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal) {
-      return instance.get('/api/plots', {
+      return request('/api/plots', {
         params: { north, south, east, west, offset, pageSize, search, sort },
         signal,
       });
     },
   },
   adminPlants: {
-    create (data) {
-      return instance.post('/api/admin/plants', data);
+    create (data, signal) {
+      return request('/api/admin/plants', { method: 'POST', data, signal });
     },
-    update (id, data) {
-      return instance.patch(`/api/admin/plants/${encodeURIComponent(id)}`, data);
+    update (id, data, signal) {
+      return request(`/api/admin/plants/${encodeURIComponent(id)}`, { method: 'PATCH', data, signal });
     },
     index (params, signal) {
-      return instance.get('/api/admin/plants', { params, signal });
+      return request('/api/admin/plants', { params, signal });
     },
     get (id, signal) {
-      return instance.get(`/api/admin/plants/${encodeURIComponent(id)}`, { signal });
+      return request(`/api/admin/plants/${encodeURIComponent(id)}`, { signal });
     },
   },
   plants: {
     index (params, signal) {
-      return instance.get('/api/plants', { params, signal });
+      return request('/api/plants', { params, signal });
     },
   },
   users: {
-    index (page = 1) {
-      return instance.get('/api/users', { params: { page } });
+    index (page = 1, signal) {
+      return request('/api/users', { params: { page }, signal });
     },
     me (signal) {
-      return instance.get('/api/users/me', { signal });
+      return request('/api/users/me', { signal });
     },
-    get (id) {
-      return instance.get(`/api/users/${id}`);
+    get (id, signal) {
+      return request(`/api/users/${encodeURIComponent(id)}`, { signal });
     },
-    update (id, { firstName, lastName, picture }) {
+    update (id, { firstName, lastName, picture }, signal) {
       const data = { firstName, lastName, ...(picture === undefined ? {} : { picture: picture || null }) };
-      return instance.patch(`/api/users/${id}`, data).catch(handleError);
+      return request(`/api/users/${encodeURIComponent(id)}`, { method: 'PATCH', data, signal });
     },
     setRole (id, role) {
       return authResult(authClient.admin.setRole({ userId: id, role }));

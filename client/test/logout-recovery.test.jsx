@@ -1,9 +1,10 @@
+import { createQueryClient } from '../src/query-client.js';
 import { expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, Link } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), profile: vi.fn() }));
 vi.mock('../src/auth-client', async () => {
@@ -67,7 +68,7 @@ it('keeps logout final through failed refreshes and permits a new session for th
       </>
     );
   }
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false } });
   render(
     <StaticContext value={{ authContext: { user: profile, session: ssrSession } }}>
       <MemoryRouter initialEntries={['/account']}>

@@ -1,10 +1,11 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 
 test('garden history loads on the History tab and preserves the selected garden', async (t) => {
-  const { Api, dom, mount } = await setupPlotTests(t);
+  const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   await t.test('uses one capabilities request when switching garden tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active' };
     t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
@@ -98,6 +99,8 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
+    const [page] = view.client.getQueryData(['maintenance', plot.id]).pages;
+    assert.deepEqual(page, { records: [{ ...record, id: 'newer', notes: 'Newer visit' }], nextOffset: '20' });
     assert.equal(view.container.querySelector('.garden-history-entry time').dateTime, record.createdAt);
     await view.click('Load more updates');
     await waitFor(() => view.button('Try again'));
@@ -152,7 +155,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     let deleted = false;
     t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
     t.mock.method(Api.maintenance, 'get', async () => {
-      if (deleted) throw Object.assign(new Error('Deleted'), { response: { status: 404 } });
+      if (deleted) throw new ApiError('Deleted', { status: 404 });
       return { data: record };
     });
     t.mock.method(Api.maintenance, 'remove', async () => { deleted = true; });
@@ -210,7 +213,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     const remove = t.mock.method(Api.maintenance, 'remove', async (_id, version) => {
       if (version === 1) {
         conflicted = true;
-        throw Object.assign(new Error('Conflict'), { response: { status: 409 } });
+        throw new ApiError('Conflict', { status: 409 });
       }
       deleted = true;
     });
@@ -238,5 +241,29 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.deepEqual(remove.mock.calls.map(({ arguments: args }) => args), [['remove', 1], ['remove', 2]]);
     await interact(() => refresh.resolve());
     await waitFor(() => assert.equal(load.mock.calls.length, 6));
+  });
+
+  await t.test('confirmed deletion still refreshes public history and garden details after an account change', async (t) => {
+    const plot = { id: 'recPlotDeleteAccountChange', stage: 'active', plants: [] };
+    const record = { id: 'record-delete-auth', version: 1, date: '2026-09-02', credit: 'Contributor', activity: [], observations: [], notes: 'A visit to remove', plants: [], photos: [], createdAt: '2026-09-02T12:00:00Z' };
+    const deleting = Promise.withResolvers();
+    t.after(() => deleting.resolve());
+    let deleted = false;
+    const getPlot = t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
+    const remove = t.mock.method(Api.maintenance, 'remove', async () => { await deleting.promise; deleted = true; return {}; });
+    const view = await mount(t, { initialEntry: `/plots/${plot.id}?tab=updates`, showHome: true, queryData: [[['plot', plot.id], plot]] });
+    await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
+    await view.click('Delete update');
+    await view.click('Delete this update');
+    await waitFor(() => assert.equal(remove.mock.calls.length, 1));
+    await interact(() => clearAccountQueries(view.client));
+    await view.click('Info');
+    await view.click('History');
+    await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
+    assert.equal(getPlot.mock.calls.length, 0);
+    await interact(() => deleting.resolve());
+    await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
   });
 });

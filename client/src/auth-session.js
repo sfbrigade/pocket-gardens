@@ -1,5 +1,14 @@
 import { authPath, loginDestination } from './LoginDestination.js';
 
+// Mutation callbacks can outlive their screen, even through logout and a new
+// login by the same person. Capture this signal when a private write starts.
+const accounts = new WeakMap();
+
+export function accountSignal (client) {
+  if (!accounts.has(client)) accounts.set(client, new AbortController());
+  return accounts.get(client).signal;
+}
+
 export const profileKey = (id) => ['users', 'me', id];
 
 export function isActiveAdmin (user) {
@@ -7,9 +16,25 @@ export function isActiveAdmin (user) {
 }
 
 export function clearAccountQueries (queryClient) {
-  // Keep public garden reads mounted while identity resolves. Editor and access
-  // queries use account-specific keys and are removed with other private data.
-  queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'plot' || queryKey.length !== 2 });
+  accounts.get(queryClient)?.abort();
+  clearMutations(queryClient.getMutationCache());
+  accounts.delete(queryClient);
+  queryClient.removeQueries({ predicate: query => !query.meta?.public });
+}
+
+function clearMutations (cache) {
+  for (const mutation of cache.getAll()) {
+    if (mutation.state.status !== 'pending') {
+      cache.remove(mutation);
+      continue;
+    }
+    // Leave pending operations visible to isMutating until they finish.
+    const unsubscribe = cache.subscribe(event => {
+      if (event.mutation !== mutation || (event.type !== 'removed' && mutation.state.status === 'pending')) return;
+      unsubscribe();
+      if (event.type !== 'removed') cache.remove(mutation);
+    });
+  }
 }
 
 export function magicLinkConfirmationURL (token, destination) {

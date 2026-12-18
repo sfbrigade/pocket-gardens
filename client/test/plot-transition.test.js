@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
@@ -9,7 +10,7 @@ const admin = { id: 'admin', isAdmin: true, emailVerified: true, banned: false }
 const transition = { stage: 'preparing', expectedStage: 'potential' };
 
 test('garden stage changes are distinct from visits and recover from stale or lost responses', async (t) => {
-  const { Api, dom, mount } = await setupPlotTests(t);
+  const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   const doc = dom.window.document;
   const queryData = [[['plot', garden.id], garden]];
   const mountGarden = (t, user = admin, queries = queryData) => mount(t, { initialEntry: gardenPath, user, showHome: true, queryData: queries });
@@ -111,7 +112,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
   await t.test('stage conflict verification survives navigation, refreshes both IDs, and performs no second write', async (t) => {
     const alias = '22222222-2222-4222-8222-222222222222';
     const checking = Promise.withResolvers();
-    const patch = t.mock.method(Api.plots, 'update', async () => { throw Object.assign(new Error('Conflict'), { response: { status: 409 } }); });
+    const patch = t.mock.method(Api.plots, 'update', async () => { throw new ApiError('Conflict', { status: 409 }); });
     const get = t.mock.method(Api.plots, 'get', async () => ({ data: await checking.promise }));
     const view = await mount(t, { initialEntry: `/plots/${alias}`, user: admin, showHome: true, queryData: [...queryData, [['plot', alias], garden]] });
 
@@ -127,6 +128,66 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await waitFor(() => assert.match(view.container.textContent, /garden stage has changed/i));
     assert.doesNotMatch(view.container.textContent, /Move to Preparing/);
     assert.equal(patch.mock.calls.length, 1);
+  });
+
+  await t.test('a response lost after leaving Info starts a single check and releases its temporary read', async t => {
+    const write = Promise.withResolvers();
+    const checking = Promise.withResolvers();
+    const patch = t.mock.method(Api.plots, 'update', () => write.promise);
+    const get = t.mock.method(Api.plots, 'get', () => checking.promise);
+    const view = await mountGarden(t);
+    await confirmMove(view);
+    await view.navigate('/photo-input');
+    await interact(() => write.reject(new ApiError('Gateway error', { status: 502 })));
+    await waitFor(() => assert.equal(get.mock.calls.length, 1));
+    await view.navigate(gardenPath);
+    await waitFor(() => assert.match(view.container.textContent, /Checking garden stage/));
+    await interact(() => checking.resolve({ data: { ...garden, stage: 'preparing' } }));
+    await waitFor(() => assert.match(view.container.textContent, /already Preparing/));
+    assert.equal(patch.mock.calls.length, 1);
+    await waitFor(() => assert.equal(view.client.getQueryState(['plot-stage-verification', admin.id, garden.id]), undefined));
+    assert.equal(view.client.getMutationCache().getAll().length, 2);
+    await view.navigate('/photo-input');
+    clearAccountQueries(view.client);
+    assert.equal(view.client.getMutationCache().getAll().length, 0);
+  });
+
+  for (const phase of ['move', 'check']) {
+    await t.test(`account change during ${phase} drops recovery without starting another request`, async t => {
+      const pending = Promise.withResolvers();
+      const patch = t.mock.method(Api.plots, 'update', async () => {
+        if (phase === 'move') return pending.promise;
+        throw new ApiError('Conflict', { status: 409 });
+      });
+      const get = t.mock.method(Api.plots, 'get', () => pending.promise);
+      const view = await mountGarden(t);
+      await confirmMove(view);
+      await waitFor(() => assert.equal(phase === 'move' ? patch.mock.calls.length : get.mock.calls.length, 1));
+      await view.navigate('/photo-input');
+      assert.equal(view.client.isMutating(), 1);
+      clearAccountQueries(view.client);
+      if (phase === 'move') {
+        assert.equal(view.client.isMutating(), 1);
+        await interact(() => pending.reject(new Error('Lost')));
+      } else {
+        assert.equal(get.mock.calls[0].arguments[1].aborted, true);
+        await interact(() => pending.resolve({ data: { ...garden, stage: 'active' } }));
+      }
+      await waitFor(() => assert.equal(view.client.getMutationCache().getAll().length, 0));
+      assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'potential');
+      assert.equal(patch.mock.calls.length, 1);
+      assert.equal(get.mock.calls.length, phase === 'move' ? 0 : 1);
+    });
+  }
+
+  await t.test('a forbidden stage change never starts verification or offers a repeat write', async t => {
+    t.mock.method(Api.plots, 'update', async () => { throw new ApiError('Forbidden', { status: 403 }); });
+    const get = t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    const view = await mountGarden(t);
+    await confirmMove(view);
+    await waitFor(() => assert.match(view.container.textContent, /no longer have access/));
+    assert.doesNotMatch(view.container.textContent, /Move to Preparing|Check garden stage/);
+    assert.equal(get.mock.calls.length, 0);
   });
 
   await t.test('a stage response cannot initialize the editor before its garden read finishes', async (t) => {
@@ -171,7 +232,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     });
     const alias = '22222222-2222-4222-8222-222222222222';
     const detailKeys = [['plot', garden.id], ['plot', alias], ['plot', 'other-alias']];
-    const viewportKey = ['plots', { north: 10, south: 0, east: 10, west: 0 }];
+    const viewportKey = ['plots', 'viewport', { north: 10, south: 0, east: 10, west: 0 }];
     const view = await mount(t, {
       initialEntry: `/plots/${alias}`,
       user: admin,
@@ -200,7 +261,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       });
       assert.deepEqual(view.client.getQueryData(viewportKey), [{ ...garden, stage: 'preparing', 'Pocket Garden Name': 'Revised title' }]);
       assert.equal(view.client.getQueryState(viewportKey).isInvalidated, true);
-      assert.equal(view.client.getQueryState(['plots', 'capabilities']).isInvalidated, false);
+      assert.equal(view.client.getQueryState(['plot-capabilities']).isInvalidated, false);
       assert.match(view.container.textContent, /Garden moved to Preparing/);
     } finally {
       await interact(() => { editResponse.resolve(); finalRead.resolve(); });

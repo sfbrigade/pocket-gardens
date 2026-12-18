@@ -3,10 +3,11 @@ import { Anchor, Button, Container, Group, Loader, Table, TextInput, Title } fro
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from 'src/Api';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import { peopleQueryOptions } from './people-queries';
 import Pagination from 'components/Pagination';
-import { parsePageParam } from '../admin-pagination';
-import { useSearchDraft } from '../useSearchDraft';
+import { parsePageParam } from 'src/Admin/admin-pagination';
+import { useSearchDraft } from 'src/Admin/useSearchDraft';
 
 function AdminPeopleList () {
   useHead({ title: 'Manage People' });
@@ -18,13 +19,9 @@ function AdminPeopleList () {
   const peopleListState = { peopleListQueryString };
   const { value: searchInput, setValue: setSearchInput, clearDraft } = useSearchDraft(search);
 
-  const { data: results, isLoading } = useQuery({
-    queryKey: ['people', page, search],
-    queryFn: async () => {
-      const response = await Api.people.index(page, search);
-      return { people: response.data, lastPage: Api.calculateLastPage(response, page) };
-    },
-  });
+  const query = useQuery(peopleQueryOptions(page, search));
+  const { isLoading, isPlaceholderData } = query;
+  const results = query.isError ? undefined : query.data;
   const people = results?.people;
 
   return (
@@ -49,51 +46,54 @@ function AdminPeopleList () {
           <Button type='submit'>Search</Button>
         </Group>
       </form>
-      <Table.ScrollContainer>
-        <Table striped highlightOnHover>
-          <Table.Thead>
-            <Table.Tr>
-              <Table.Th>Name</Table.Th>
-              <Table.Th>Email</Table.Th>
-              <Table.Th>Phone</Table.Th>
-              <Table.Th>Account</Table.Th>
-              <Table.Th>Actions</Table.Th>
-            </Table.Tr>
-          </Table.Thead>
-          <Table.Tbody>
-            {isLoading &&
+      <AdminQueryStatus query={query} message='Unable to load people.' />
+      {!query.isError && (
+        <Table.ScrollContainer>
+          <Table striped highlightOnHover>
+            <Table.Thead>
               <Table.Tr>
-                <Table.Td colSpan={5}>
-                  <Group justify='center' py='lg'><Loader /></Group>
-                </Table.Td>
-              </Table.Tr>}
-            {!isLoading && people?.length === 0 &&
-              <Table.Tr>
-                <Table.Td colSpan={5}>
-                  No people found.
-                </Table.Td>
-              </Table.Tr>}
-            {!isLoading && people?.map((person) => (
-              <Table.Tr key={person.id}>
-                <Table.Td>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
-                <Table.Td>
-                  {person.email && (
-                    <Anchor href={`mailto:${person.email}`}>
-                      {person.email}
-                    </Anchor>
-                  )}
-                </Table.Td>
-                <Table.Td>{person.phone}</Table.Td>
-                <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
-                <Table.Td>
-                  <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
-                </Table.Td>
+                <Table.Th>Name</Table.Th>
+                <Table.Th>Email</Table.Th>
+                <Table.Th>Phone</Table.Th>
+                <Table.Th>Account</Table.Th>
+                <Table.Th>Actions</Table.Th>
               </Table.Tr>
-            ))}
-          </Table.Tbody>
-        </Table>
-      </Table.ScrollContainer>
-      {results && <Pagination page={page} lastPage={results.lastPage} otherParams={{ search }} />}
+            </Table.Thead>
+            <Table.Tbody>
+              {isLoading &&
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    <Group justify='center' py='lg'><Loader /></Group>
+                  </Table.Td>
+                </Table.Tr>}
+              {!isLoading && !isPlaceholderData && people?.length === 0 &&
+                <Table.Tr>
+                  <Table.Td colSpan={5}>
+                    No people found.
+                  </Table.Td>
+                </Table.Tr>}
+              {!isLoading && people?.map((person) => (
+                <Table.Tr key={person.id}>
+                  <Table.Td>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Table.Td>
+                  <Table.Td>
+                    {person.email && (
+                      <Anchor href={`mailto:${person.email}`}>
+                        {person.email}
+                      </Anchor>
+                    )}
+                  </Table.Td>
+                  <Table.Td>{person.phone}</Table.Td>
+                  <Table.Td>{person.hasAccount ? 'Linked' : person.hasPendingInvite ? 'Invited' : 'None'}</Table.Td>
+                  <Table.Td>
+                    <Anchor component={Link} to={`${person.id}`} state={peopleListState}>View Person</Anchor>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Table.ScrollContainer>
+      )}
+      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} otherParams={{ search }} />}
     </Container>
   );
 }

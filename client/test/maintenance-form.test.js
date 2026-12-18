@@ -1,3 +1,4 @@
+import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
@@ -23,7 +24,7 @@ test('plant patches identify retained rows and omit their unchanged quantities',
 });
 
 test('maintenance composer recovers interrupted saves', async (t) => {
-  const { Api, dom, mount } = await setupPlotTests(t);
+  const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   await t.test('observations remain exclusive and another update starts with a fresh draft', async (t) => {
     const plot = { id: 'recPlotObservations', stage: 'active' };
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { ...payload, id: 'saved-observations' } }));
@@ -456,7 +457,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('a version conflict keeps the draft until the user chooses to reload', async (t) => {
     const plot = { id: 'recPlotConflict', stage: 'active' };
     const record = { id: 'conflict', plotId: plot.id, version: 1, date: '2026-09-02', notes: 'Original', activity: [], observations: [], photos: [], plants: [] };
-    t.mock.method(Api.maintenance, 'update', async () => { throw Object.assign(new Error('Conflict'), { response: { status: 409, data: { message: 'Changed by another editor' } } }); });
+    t.mock.method(Api.maintenance, 'update', async () => { throw new ApiError('Changed by another editor', { status: 409 }); });
     t.mock.method(Api.maintenance, 'get', async () => ({ data: { ...record, version: 2, notes: 'Latest saved note' } }));
     const view = await mount(t, { initialEntry: '/plots/recPlotConflict/updates/conflict/edit', queryData: [[['plot', plot.id], plot], [['maintenance-record', record.id], record]] });
     await waitFor(() => assert.equal(view.field('Anything to add?').value, 'Original'));
@@ -564,7 +565,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('a conflicting create stays recoverable without resending the same submission ID', async (t) => {
     const plot = { id: 'recPlotCreateConflict', stage: 'active' };
     const create = t.mock.method(Api.maintenance, 'create', async () => {
-      throw Object.assign(new Error('Conflict'), { response: { status: 409, data: { message: 'This draft was saved with different values.' } } });
+      throw new ApiError('This draft was saved with different values.', { status: 409 });
     });
     const view = await mount(t, { initialEntry: `/plots/${plot.id}/updates/new`, queryData: [[['plot', plot.id], plot]] });
     await waitFor(() => assert.ok(view.field('Anything to add?')));
@@ -586,7 +587,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const latest = { ...record, version: 2, notes: 'Latest saved note' };
     t.mock.method(Api.maintenance, 'get', async () => ({ data: latest }));
     const update = t.mock.method(Api.maintenance, 'update', async (_id, payload) => {
-      if (payload.version === 1) throw Object.assign(new Error('Conflict'), { response: { status: 409, data: { message: 'Changed by another editor' } } });
+      if (payload.version === 1) throw new ApiError('Changed by another editor', { status: 409 });
       return { data: { ...latest, ...payload, version: 3 } };
     });
     const view = await mount(t, {
@@ -609,7 +610,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('a deleted edit remains recoverable and can be discarded after returning', async (t) => {
     const plot = { id: 'recPlotDeletedEdit', stage: 'active' };
     const record = { id: 'deleted-edit', plotId: plot.id, version: 1, date: null, notes: 'Saved note', activity: [], observations: [], photos: [], plants: [] };
-    const deleted = Object.assign(new Error('Deleted'), { response: { status: 404 } });
+    const deleted = new ApiError('Deleted', { status: 404 });
     t.mock.method(Api.maintenance, 'update', async () => { throw deleted; });
     t.mock.method(Api.maintenance, 'get', async () => { throw deleted; });
     const initialEntry = `/plots/${plot.id}/updates/${record.id}/edit`;
@@ -643,7 +644,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const draft = { ...draftFromRecord(record), notes: 'Unpublished correction' };
     dom.window.sessionStorage.setItem(key, JSON.stringify(draft));
     const lookup = t.mock.method(Api.maintenance, 'get', async () => {
-      throw Object.assign(new Error('Deleted'), { response: { status: 404 } });
+      throw new ApiError('Deleted', { status: 404 });
     });
     const options = {
       initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`,
@@ -683,7 +684,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('a deleted create attempt can be discarded and replaced with a new update', async (t) => {
     const plot = { id: 'recPlotDeletedAttempt', stage: 'active' };
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
-      if (payload.notes === 'Deleted visit') throw Object.assign(new Error('Deleted'), { response: { status: 410, data: { message: 'This update was deleted.' } } });
+      if (payload.notes === 'Deleted visit') throw new ApiError('This update was deleted.', { status: 410 });
       return { data: { ...payload, id: 'new-visit' } };
     });
     const view = await mount(t, {
@@ -703,5 +704,31 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await view.submit();
     await waitFor(() => assert.match(view.container.textContent, /Update saved/));
     assert.notEqual(create.mock.calls[0].arguments[0].submissionId, create.mock.calls[1].arguments[0].submissionId);
+  });
+
+  await t.test('confirmed save still invalidates public history and garden details after an account change without caching the private record', async (t) => {
+    const plot = { id: 'recPlotSaveAccountChange', stage: 'active' };
+    const saving = Promise.withResolvers();
+    t.after(() => saving.resolve());
+    const getPlot = t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
+      await saving.promise;
+      return { data: { ...payload, id: 'saved-after-auth-change' } };
+    });
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/new`,
+      queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => view.field('Anything to add?'));
+    await view.change('Anything to add?', 'Watered beds');
+    await view.submit();
+    await waitFor(() => assert.equal(create.mock.calls.length, 1));
+    await interact(() => clearAccountQueries(view.client));
+    view.client.setQueryData(['maintenance', plot.id], { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
+    assert.equal(getPlot.mock.calls.length, 0);
+    await interact(() => saving.resolve());
+    await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id]).isInvalidated, true));
+    await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
+    assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change']), undefined);
   });
 });

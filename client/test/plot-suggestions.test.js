@@ -1,3 +1,4 @@
+import { mockPhoton } from './helpers/photon.js';
 import { LngLat, LngLatBounds } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ test('garden suggestion requests', async (t) => {
     t.after(() => notifyManager.setScheduler(defaultScheduler));
     const position = { latitude: 37.77, longitude: -122.43 };
     dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ ...createPlotDraft(), position }));
-    const lookup = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Photon unavailable'); });
+    const lookup = mockPhoton(t, async () => { throw new Error('Photon unavailable'); });
     const view = await mount(t);
     await waitFor(() => assert.match(view.container.textContent, /No nearby address could be suggested/));
     assert.equal(lookup.mock.calls.length, 1);
@@ -34,7 +35,7 @@ test('garden suggestion requests', async (t) => {
   await t.test('rapid pin changes check nearby gardens only for the settled location', async (t) => {
     dom.window.sessionStorage.removeItem(draftStorageKey);
     // Keep address lookup independent of the application's nearby-garden requests.
-    t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+    mockPhoton(t);
     const positions = [37.77001, 37.77002, 37.77003].map((latitude) => new LngLat(-122.43, latitude));
     const finalPosition = positions.at(-1);
     const gardens = [150, 210].map((metres) => ({

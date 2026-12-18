@@ -1,24 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import axios from 'axios';
 
 test('expired-session redirects preserve the application destination', async (t) => {
-  const previousAdapter = axios.defaults.adapter;
   const previousWindow = globalThis.window;
   t.after(() => {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   });
-  axios.defaults.adapter = async config => {
-    const response = { status: 401, data: {}, headers: {}, config };
-    throw new axios.AxiosError('Unauthorized', undefined, config, undefined, response);
-  };
-  let Api;
-  try {
-    ({ default: Api } = await import('../src/Api.js'));
-  } finally {
-    axios.defaults.adapter = previousAdapter;
-  }
+  t.mock.method(globalThis, 'fetch', async url => String(url).includes('/sign-in/email')
+    ? Response.json({ code: 'EMAIL_NOT_VERIFIED' }, { status: 401 })
+    : new Response(null, { status: 401, statusText: 'Unauthorized' }));
+
+  const { default: Api } = await import('../src/Api.js');
 
   await t.test('a protected request retains the pathname, query, and fragment', async () => {
     globalThis.window = { location: { pathname: '/admin/users', search: '?page=2&search=Test', hash: '#selected' } };
@@ -31,7 +24,7 @@ test('expired-session redirects preserve the application destination', async (t)
   await t.test('authentication errors stay on the form', async () => {
     const location = { pathname: '/login', search: '?from=%2Faccount', hash: '' };
     globalThis.window = { location };
-    await assert.rejects(Api.auth.login('member@example.com', 'incorrect-password'));
+    await assert.rejects(Api.auth.login('member@example.com', 'incorrect-password'), { code: 'EMAIL_NOT_VERIFIED', message: 'Please verify your email before logging in.' });
     assert.equal(window.location, location);
   });
 

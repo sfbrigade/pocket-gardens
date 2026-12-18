@@ -6,12 +6,12 @@ import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
-import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import { authPath } from '../LoginDestination';
-import { gardenReturnOptions } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
+import Api from 'src/Api';
+import { useAuthContext } from 'src/AuthContext';
+import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { authPath } from 'src/LoginDestination';
+import { gardenReturnOptions } from 'src/explore';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
 
 const editorSections = [
@@ -96,13 +96,8 @@ export default function PlotEditForm () {
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
-    // Keep administrator-only data separate from public detail and map caches.
-    queryKey: ['plot-editor', canEdit ? user.id : undefined, plotId, isStaff],
-    queryFn: ({ signal }) => Api.plots.getForEdit(plotId, signal).then(({ data }) => data),
+    ...plotEditorOptions(plotId, canEdit ? user.id : undefined, isStaff),
     enabled: mounted && canEdit,
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
   });
 
   if (!mounted || isPending || (canEdit && garden.isPending && !garden.isPaused)) {
@@ -120,7 +115,7 @@ export default function PlotEditForm () {
     401: 'Sign in again to edit garden details.',
     403: 'You can edit gardens and notes you submitted. Staff can edit any garden.',
     404: 'Garden not found.',
-  }[garden.error?.response?.status];
+  }[garden.error?.status];
   return (
     <Container py='md'>
       <Stack>
@@ -211,7 +206,6 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   });
   const mutation = useMutation({
     mutationKey,
-    networkMode: 'always',
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
     onSuccess: async ({ data }, { changes, snapshot }) => {
       try {
@@ -227,7 +221,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const changed = Object.keys(changedFields(form.values, baseline));
   const dirty = changed.length > 0;
   const conflicts = changed.filter((field) => Object.hasOwn(draft.baseline, field) && draft.baseline[field] !== baseline[field].trim());
-  const status = mutation.error?.response?.status;
+  const status = mutation.error?.status;
   const unavailable = status === 401 || status === 403 || status === 404;
   const stale = status === 409;
 
@@ -238,8 +232,8 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     mutation.mutate({ changes, snapshot: readDraft(storageKey) }, {
       onSuccess: () => navigate(backPath, { ...backOptions, state: { ...backOptions.state, edited: true } }),
       onError: (error) => {
-        if (error.response?.status === 422) {
-          const errors = error.response.data?.errors;
+        if (error.status === 422) {
+          const errors = error.issues;
           if (Array.isArray(errors)) {
             const fieldErrors = Object.fromEntries(errors.filter((issue) => Object.hasOwn(fieldLabels, issue?.path)).map(({ path, message }) => [path, message]));
             form.setErrors(fieldErrors);

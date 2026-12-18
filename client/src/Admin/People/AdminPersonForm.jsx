@@ -4,8 +4,10 @@ import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { formErrors } from 'src/api-error';
+import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
-import InviteAccessField from '../Invites/InviteAccessField';
+import InviteAccessField from 'src/Admin/Invites/InviteAccessField';
 
 function AdminPersonForm () {
   useHead({ title: 'Add Person' });
@@ -33,9 +35,11 @@ function AdminPersonForm () {
   });
 
   const savePerson = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: async ({ inviteNow, intendedRole, message, ...details }) => {
+      const account = accountSignal(queryClient);
       const { data: person } = await Api.people.create(details);
-      if (!inviteNow) return { person };
+      if (account.aborted || !inviteNow) return { person };
 
       const trimmedMessage = message.trim();
       const inviteDraft = {
@@ -55,7 +59,8 @@ function AdminPersonForm () {
         return { person, inviteDraft, inviteError: error.message };
       }
     },
-    onSuccess: ({ person, ...inviteState }) => {
+    onSuccess: ({ person, ...inviteState }, _variables, account) => {
+      if (account.aborted) return;
       queryClient.invalidateQueries({ queryKey: ['people'] });
       if (inviteState.inviteSent || inviteState.inviteError) {
         queryClient.invalidateQueries({ queryKey: ['invites'] });
@@ -65,7 +70,7 @@ function AdminPersonForm () {
         state: { peopleListQueryString, personSaved: true, ...inviteState },
       });
     },
-    onError: (errors) => form.setErrors(errors),
+    onError: error => form.setErrors(formErrors(error)),
   });
 
   function updateEmail (event) {

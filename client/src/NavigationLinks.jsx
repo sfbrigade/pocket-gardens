@@ -56,7 +56,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
           withCloseButton
           onClose={() => signOut.reset()}
         >
-          {signOut.error._form || 'Unable to log out. Please try again.'}
+          {signOut.error.message || 'Unable to log out. Please try again.'}
         </Alert>
       )}
     </Layout>

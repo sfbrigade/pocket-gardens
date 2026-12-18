@@ -5,8 +5,10 @@ import { useDebouncedValue } from '@mantine/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
+import { adminPlantOptions, plantSuggestionsOptions } from './plant-queries';
 import AdminPlantPhotos from './AdminPlantPhotos';
 
 function SimilarPlants ({ plant, name }) {
@@ -14,12 +16,7 @@ function SimilarPlants ({ plant, name }) {
   const [search] = useDebouncedValue(normalized, 300);
   const pageSize = plant ? 4 : 3;
   const enabled = search.length >= 2 && search === normalized && search !== cleanPlantValue(plant?.plantName);
-  const query = useQuery({
-    queryKey: ['admin-plants', 'suggestions', search, pageSize],
-    enabled,
-    retry: false,
-    queryFn: ({ signal }) => Api.adminPlants.index({ search, pageSize }, signal).then(({ data }) => data),
-  });
+  const query = useQuery({ ...plantSuggestionsOptions(search, pageSize), enabled });
   if (!enabled || !query.data) return null;
   const matches = query.data.filter(match => match.id !== plant?.id).slice(0, 3);
   if (!matches.length) return null;
@@ -49,17 +46,19 @@ export default function AdminPlantForm ({ plant }) {
     validate: { plantName: value => value.trim() ? null : 'Enter a plant name.' },
   });
   const save = useMutation({
-    networkMode: 'always',
+    onMutate: () => accountSignal(client),
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
-    onSuccess: async ({ data }) => {
+    onSuccess: async ({ data }, _variables, account) => {
+      if (account.aborted) return;
       const queries = [
         { queryKey: ['admin-plants', 'list'] },
-        { queryKey: ['admin-plants', 'detail', data.id] },
+        { queryKey: adminPlantOptions(data.id).queryKey },
         { queryKey: ['plant-directory'] },
       ];
       // Invalidation alone can reuse an in-flight first read from before the save.
       await Promise.all(queries.map(query => client.cancelQueries(query)));
+      if (account.aborted) return;
       for (const query of queries) client.invalidateQueries(query);
       client.invalidateQueries({ queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
     },
@@ -74,8 +73,9 @@ export default function AdminPlantForm ({ plant }) {
     // after sign-out or navigation cannot write private garden data back into cache.
     save.mutate(payload, {
       onError: error => form.setErrors(plantSaveErrors(error)),
-      onSuccess: ({ data }) => {
-        client.setQueryData(['admin-plants', 'detail', data.id], data);
+      onSuccess: ({ data }, _variables, account) => {
+        if (account.aborted) return;
+        client.setQueryData(adminPlantOptions(data.id).queryKey, data);
         navigate('/admin/plants/' + data.id, {
           replace: true,
           state: { plantListQueryString, plantSaved: plant ? 'updated' : 'added' },

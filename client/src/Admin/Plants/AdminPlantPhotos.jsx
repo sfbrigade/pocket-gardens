@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Group, Paper, Stack, Text, Title } from '@mantine/core';
 import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react';
 
-import DropzoneUploader from 'src/Components/DropzoneUploader';
+import DropzoneUploader from 'components/DropzoneUploader';
 import { PlantThumbnail } from './PlantPhoto';
 
 export default function AdminPlantPhotos ({ form, disabled }) {
@@ -23,7 +23,6 @@ export default function AdminPlantPhotos ({ form, disabled }) {
         <Text size='sm' c='dimmed'>The first photo appears in the library. Choose JPEG, PNG, WebP or GIF files up to 10 MiB each.</Text>
         <DropzoneUploader
           multiple
-          networkMode='always'
           disabled={disabled}
           onQueued={queue}
           onUploaded={uploaded}

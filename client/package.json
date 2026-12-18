@@ -25,7 +25,6 @@
     "@mantine/modals": "^8.3.18",
     "@tanstack/react-query": "^5.95.2",
     "@unhead/react": "^2.1.12",
-    "axios": "^1.14.0",
     "better-auth": "1.7.25",
     "lucide-react": "^1.87.0",
     "maplibre-gl": "^6.22.0",

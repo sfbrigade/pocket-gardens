@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { formErrors } from '../api-error.js';
 import { plotPermissionLabels } from '../plots.js';
 
 export const stages = [{ value: 'potential', label: 'Potential' }, { value: 'preparing', label: 'Preparing' }, { value: 'active', label: 'Active' }];
@@ -88,7 +89,7 @@ export function plotPayload (values) {
   };
 }
 
-export function plotFormErrors (errors) {
+export function plotFormErrors (error) {
   const names = {
     carerUserIds: 'carers',
     Latitude: 'position',
@@ -102,5 +103,5 @@ export function plotFormErrors (errors) {
     'Est. Area (Sq. Ft)': 'area',
     'Soil Type': 'soilType',
   };
-  return Object.fromEntries(Object.entries(errors).filter(([key]) => key !== 'plotId').map(([key, value]) => [names[key] || key, value]));
+  return formErrors(error, key => names[key] || key);
 }

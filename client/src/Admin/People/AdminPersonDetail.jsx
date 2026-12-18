@@ -3,9 +3,10 @@ import { Alert, Anchor, Button, Container, Group, Loader, Table, Text, Title } f
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import Api from 'src/Api';
-import OffsetPagination from '../OffsetPagination';
-import { parsePageParam } from '../admin-pagination';
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import { participationOptions, personQueryOptions } from './people-queries';
+import OffsetPagination from 'src/Admin/OffsetPagination';
+import { parsePageParam } from 'src/Admin/admin-pagination';
 
 function AdminPersonDetail () {
   useHead({ title: 'Person Detail' });
@@ -20,45 +21,19 @@ function AdminPersonDetail () {
     search: locationState?.peopleListQueryString ?? '',
   };
   const historyPage = parsePageParam(searchParams);
-  const historyPageSize = 25;
-  const historyOffset = (historyPage - 1) * historyPageSize;
+  const personQuery = useQuery(personQueryOptions(id));
+  const history = useQuery(participationOptions(id, historyPage));
+  const maintenanceRecords = history.isError ? undefined : history.data;
+  const person = personQuery.data;
 
-  const { data: person, isLoading, isError } = useQuery({
-    queryKey: ['people', id],
-    queryFn: async () => {
-      const response = await Api.people.get(id);
-      return response.data;
-    },
-  });
-
-  const {
-    data: maintenanceRecords,
-    isLoading: isHistoryLoading,
-    isError: isHistoryError,
-    refetch: refetchHistory,
-  } = useQuery({
-    queryKey: ['maintenanceRecords', id, historyPage],
-    queryFn: async ({ signal }) => {
-      const response = await Api.maintenance.index({ volunteerId: id, offset: historyOffset, pageSize: historyPageSize }, signal);
-      return {
-        records: response.data,
-        hasMore: response.headers['x-next-offset'] != null,
-      };
-    },
-  });
-
-  if (isLoading) {
-    return (
-      <Container>
-        <Loader />
-      </Container>
-    );
+  if (personQuery.isLoading) {
+    return <Container><Loader /></Container>;
   }
 
-  if (isError) {
+  if (!person || personQuery.isError) {
     return (
       <Container>
-        <Text>Unable to load person.</Text>
+        <AdminQueryStatus query={personQuery} message='Unable to load person.' />
         <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
       </Container>
     );
@@ -141,16 +116,8 @@ function AdminPersonDetail () {
 
       <Title order={2} mt='lg' mb='sm'>Participation History</Title>
 
-      {isHistoryLoading && <Loader />}
-
-      {isHistoryError && (
-        <Group>
-          <Text>Unable to load participation history.</Text>
-          <Button variant='default' onClick={() => refetchHistory()}>
-            Retry
-          </Button>
-        </Group>
-      )}
+      {history.isLoading && <Loader />}
+      <AdminQueryStatus query={history} message='Unable to load participation history.' />
 
       {maintenanceRecords && (
         <Table.ScrollContainer>
@@ -164,7 +131,7 @@ function AdminPersonDetail () {
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {maintenanceRecords.records.length === 0 && (
+              {!history.isPlaceholderData && maintenanceRecords.records.length === 0 && (
                 <Table.Tr>
                   <Table.Td colSpan={4}>
                     No participation history.
@@ -186,7 +153,7 @@ function AdminPersonDetail () {
 
       <OffsetPagination
         page={historyPage}
-        hasMore={!isHistoryError && Boolean(maintenanceRecords?.hasMore)}
+        hasMore={!history.isPlaceholderData && Boolean(maintenanceRecords?.hasMore)}
         getHref={(targetPage) => `?page=${targetPage}`}
         linkState={peopleListState}
       />

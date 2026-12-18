@@ -1,9 +1,8 @@
-import { keepPreviousData } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import Api from './Api.js';
 import { isActiveAdmin } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
-const explorePlotsKey = ['plots', 'explore'];
 
 export const plotStageLabels = {
   potential: 'Potential site', preparing: 'Preparing', active: 'Active', paused: 'Paused', archived: 'Archived',
@@ -52,15 +51,41 @@ export function canAdministerPlots (user) {
   return isActiveAdmin(user);
 }
 
+export function plotCapabilitiesOptions () {
+  return queryOptions({
+    queryKey: ['plot-capabilities'],
+    queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data),
+  });
+}
+
+export function plotEditorOptions (id, accountId, isStaff) {
+  return queryOptions({
+    queryKey: ['plot-editor', accountId, id, isStaff],
+    queryFn: ({ signal }) => Api.plots.getForEdit(id, signal).then(({ data }) => data),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
+export function plotEditAccessOptions (id, accountId) {
+  return queryOptions({
+    queryKey: ['plot-edit-access', id, accountId],
+    queryFn: ({ signal }) => Api.plots.editAccess(id, signal).then(({ data }) => data),
+    retry: false,
+  });
+}
+
 export function plotQueryOptions (id) {
-  return {
+  return queryOptions({
     queryKey: ['plot', id],
+    meta: { public: true },
     queryFn: ({ signal }) => Api.plots.get(id, signal).then(({ data }) => data),
-  };
+  });
 }
 
 export function isUnavailableGarden (error) {
-  return [403, 404, 410].includes(error?.response?.status);
+  return [403, 404, 410].includes(error?.status);
 }
 
 export function isReservedPlotId (id) {
@@ -78,17 +103,19 @@ export function plotDetailQueries (id, routeId = id) {
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
   const detail = plotDetailQueries(plot.id, routeId);
-  const changes = Object.fromEntries(fields.map((field) => [field, plot[field]]));
+  const { staffPermissionNotes, editableFields, ...publicPlot } = plot;
+  const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
-  const viewports = { queryKey: ['plots'], predicate: ({ queryKey }) => queryKey.length === 2 && typeof queryKey[1] === 'object' };
-  const queries = affectsMap ? [detail, viewports, { queryKey: explorePlotsKey }] : [detail];
+  const viewports = { queryKey: ['plots', 'viewport'] };
+  const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];
   // Cancel reads that may have started before the save, including empty caches.
   await Promise.all(queries.map((query) => client.cancelQueries(query)));
-  const current = client.getQueryData(['plot', plot.id]) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? plot;
+  const current = client.getQueryData(plotQueryOptions(plot.id).queryKey) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? publicPlot;
   client.setQueriesData(detail, (cached) => cached && { ...cached, ...changes });
   for (const id of ids) {
-    if (client.getQueryData(['plot', id]) === undefined) client.setQueryData(['plot', id], { ...current, ...changes });
+    const key = plotQueryOptions(id).queryKey;
+    if (client.getQueryData(key) === undefined) client.setQueryData(key, { ...current, ...changes });
   }
   if (affectsMap) {
     client.setQueriesData(viewports, (rows) => rows?.map((row) => row.id === plot.id ? { ...row, ...mapChanges } : row));
@@ -118,8 +145,9 @@ export function bufferedBounds (visible, padding = 0.25) {
 }
 
 export function plotsQueryOptions (bounds) {
-  return {
-    queryKey: ['plots', bounds],
+  return queryOptions({
+    queryKey: ['plots', 'viewport', bounds],
+    meta: { public: true },
     enabled: bounds !== null,
     // Reopening a picker can reuse recent results; saves still invalidate them.
     staleTime: 30_000,
@@ -131,16 +159,17 @@ export function plotsQueryOptions (bounds) {
       do {
         const response = await Api.plots.index({ ...bounds, offset, pageSize: 100 }, signal);
         plots.push(...response.data);
-        offset = response.headers['x-next-offset'];
+        offset = response.headers?.['x-next-offset'];
       } while (offset);
       return plots.filter(hasCoordinates);
     },
-  };
+  });
 }
 
 export function exploreQueryOptions ({ query, area, page }) {
-  return {
-    queryKey: [...explorePlotsKey, query, page, ...(area ? [area] : [])],
+  return queryOptions({
+    queryKey: ['plots', 'explore', query, page, ...(area ? [area] : [])],
+    meta: { public: true },
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
@@ -151,7 +180,7 @@ export function exploreQueryOptions ({ query, area, page }) {
         offset: (page - 1) * EXPLORE_PAGE_SIZE,
         pageSize: EXPLORE_PAGE_SIZE,
       }, signal);
-      return { plots: response.data, hasNext: Boolean(response.headers['x-next-offset']) };
+      return { plots: response.data, hasNext: Boolean(response.headers?.['x-next-offset']) };
     },
-  };
+  });
 }

@@ -39,7 +39,7 @@ export default function EmailLink ({ action }) {
       <Stack w={{ base: '100%', xs: 320 }}>
         <Title>{title}</Title>
         {(!token || callbackError) && <Alert color='red'>{callbackMessage}</Alert>}
-        {mutation.error && <Alert color='red'>{mutation.error._form}</Alert>}
+        {mutation.error && <Alert color='red'>{mutation.error.message}</Alert>}
         {token && !callbackError && <Button loading={mutation.isPending} onClick={() => verifyingEmail ? mutation.mutate() : window.location.assign(magicLinkConfirmationURL(token, from))}>{verifyingEmail ? 'Verify email' : 'Log in'}</Button>}
         <LoginLink from={from} />
       </Stack>

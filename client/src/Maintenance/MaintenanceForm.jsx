@@ -5,22 +5,15 @@ import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
-import Api from '../Api';
-import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import { gardenReturnOptions } from '../explore';
-import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from '../plots';
+import { accountSignal } from 'src/auth-session';
+import Api from 'src/Api';
+import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { gardenReturnOptions } from 'src/explore';
+import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { useMaintenanceCapabilities } from './maintenance-queries';
-
-function maintenanceRecordQuery (recordId) {
-  return {
-    queryKey: ['maintenance-record', recordId],
-    queryFn: ({ signal }) => Api.maintenance.get(recordId, signal).then(({ data }) => data),
-    retry: false,
-  };
-}
+import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
 
 function ChoiceCard ({ value, disabled }) {
   return (
@@ -40,7 +33,7 @@ export default function MaintenanceForm () {
   const { account, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
-    ...maintenanceRecordQuery(recordId),
+    ...maintenanceRecordOptions(recordId),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
@@ -55,7 +48,7 @@ export default function MaintenanceForm () {
 
   const storageKey = draftKey(account, gardenId, recordId);
   const previousKey = plotId !== gardenId ? draftKey(account, plotId, recordId) : null;
-  const recordUnavailable = !!(recordId && record.isError && record.error.response?.status === 404);
+  const recordUnavailable = !!(recordId && record.isError && record.error.status === 404);
   if (recordId && !record.data) {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;
     return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
@@ -153,13 +146,14 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   const mutationKey = ['maintenance-save', storageKey];
   const saveFilter = { mutationKey, exact: true };
   const mutation = useMutation({
+    onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
-    onSuccess: ({ data }, { submissionId }) => {
+    onSuccess: ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
-      client.setQueryData(['maintenance-record', data.id], data);
-      client.invalidateQueries({ queryKey: ['maintenance', plotId], exact: true });
+      if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
+      client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });
@@ -168,7 +162,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   const saved = latestSave?.data?.data;
   const saving = latestSave?.status === 'pending';
   const failure = latestSave?.error;
-  const status = failure?.response?.status;
+  const status = failure?.status;
   const conflicted = status === 409;
   const deleted = status === 404 || status === 410;
   const reloading = editing && conflicted && record.isFetching;

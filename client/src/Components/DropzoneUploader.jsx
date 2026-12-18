@@ -1,12 +1,11 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useListState } from '@mantine/hooks';
-import { useMutation } from '@tanstack/react-query';
 import { useDropzone } from 'react-dropzone-esm';
 import { v4 as uuid } from 'uuid';
 
-import uploadPhoto from '../upload-photo';
+import uploadPhoto from 'src/upload-photo';
 
-function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, onStatusChange }) {
+function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, onQueued, onRemoved, onUploaded, onStatusChange }) {
   const [statuses, statusList] = useListState([]);
   const reportStatus = useEffectEvent(() => onStatusChange?.(statuses));
   useEffect(() => { reportStatus(); }, [statuses]);
@@ -16,11 +15,6 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
   const active = useRef(false);
   const uploads = useRef(new Map());
   const previews = useRef(new Map());
-  const mutation = useMutation({
-    mutationFn: uploadPhoto,
-    networkMode,
-    retry: false,
-  });
 
   useEffect(() => {
     active.current = true;
@@ -39,7 +33,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     uploads.current.set(status.id, controller);
     statusList.applyWhere(({ id }) => id === status.id, (entry) => ({ ...entry, status: 'uploading', error: null }));
     try {
-      const filename = await mutation.mutateAsync({ file: status.file, signal: controller.signal });
+      const filename = await uploadPhoto({ file: status.file, signal: controller.signal });
       if (controller.signal.aborted || !uploads.current.has(status.id)) return;
       const completed = { ...status, filename, status: 'uploaded', error: null };
       onUploaded?.(completed);

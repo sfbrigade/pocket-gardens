@@ -3,9 +3,9 @@ import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, Simple
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
-import Api from '../Api';
-import { publicPlotPath } from '../plots';
-import { formatVisitDate } from '../visit-date';
+import { maintenanceHistoryOptions } from './maintenance-queries';
+import { publicPlotPath } from 'src/plots';
+import { formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 
@@ -48,13 +48,8 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
 
 export default function MaintenanceHistory ({ plot, account, capabilities, formLink }) {
   const mounted = useMounted();
-  const query = useInfiniteQuery({
-    queryKey: ['maintenance', plot.id],
-    queryFn: ({ signal, pageParam }) => Api.maintenance.index({ plotId: plot.id, offset: pageParam, pageSize: 20 }, signal),
-    initialPageParam: 0,
-    getNextPageParam: (response) => response.headers['x-next-offset'] ?? undefined,
-  });
-  const records = query.data?.pages.flatMap(({ data }) => data) ?? [];
+  const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id));
+  const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
   return (

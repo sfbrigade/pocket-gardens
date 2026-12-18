@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import axios from 'axios';
+import Api from '../src/Api.js';
 
 test('maintenance deletion accepts already-removed records and surfaces conflicts', async (t) => {
   let status = 404;
-  const adapter = axios.defaults.adapter;
-  t.after(() => { axios.defaults.adapter = adapter; });
-  axios.defaults.adapter = async (config) => {
-    assert.equal(config.method, 'delete');
-    assert.equal(config.url, '/api/maintenance-records/visit');
-    assert.deepEqual(JSON.parse(config.data), { version: 1 });
-    const response = { status };
-    if (!config.validateStatus(status)) throw new axios.AxiosError('Delete failed', undefined, config, undefined, response);
-    return response;
-  };
-  const { default: Api } = await import('../src/Api.js');
+  const { signal } = new AbortController();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.method, 'DELETE');
+    assert.equal(url, '/api/maintenance-records/visit');
+    assert.equal(options.headers['Content-Type'], 'application/json');
+    assert.equal(options.signal, signal);
+    assert.deepEqual(JSON.parse(options.body), { version: 1 });
+    return new Response(null, { status });
+  });
 
-  assert.equal((await Api.maintenance.remove('visit', 1)).status, 404);
+  assert.equal((await Api.maintenance.remove('visit', 1, signal)).status, 404);
   status = 204;
-  assert.equal((await Api.maintenance.remove('visit', 1)).status, 204);
+  assert.deepEqual(await Api.maintenance.remove('visit', 1, signal), { data: null, status, headers: {} });
   status = 409;
-  await assert.rejects(Api.maintenance.remove('visit', 1), error => axios.isAxiosError(error) && error.response?.status === 409);
+  await assert.rejects(Api.maintenance.remove('visit', 1, signal), { name: 'ApiError', status });
 });

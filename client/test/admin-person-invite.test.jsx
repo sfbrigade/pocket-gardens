@@ -1,9 +1,10 @@
+import { createQueryClient } from '../src/query-client.js';
 import { expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
@@ -11,7 +12,7 @@ import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
 import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
 
 function renderAdmin (initialEntry) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false } });
   const user = userEvent.setup();
   window.scrollTo = vi.fn();
 

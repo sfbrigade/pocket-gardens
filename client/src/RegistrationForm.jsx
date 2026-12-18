@@ -1,6 +1,8 @@
 import { Alert, Button, Fieldset, Radio, Stack, TextInput } from '@mantine/core';
 import { isEmail, hasLength, useForm } from '@mantine/form';
 
+import { formErrors } from './api-error';
+
 function RegistrationForm ({ onSubmitMutation, initialEmail = '' }) {
   const form = useForm({
     initialValues: {
@@ -22,7 +24,7 @@ function RegistrationForm ({ onSubmitMutation, initialEmail = '' }) {
 
   function onSubmit (values) {
     onSubmitMutation.mutate(values, {
-      onError: (errors) => form.setErrors(errors),
+      onError: error => form.setErrors(formErrors(error)),
       onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
     });
   }
