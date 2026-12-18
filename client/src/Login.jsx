@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Stack, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
@@ -11,20 +12,30 @@ function Login () {
   useHead({ title: 'Log in' });
   const location = useLocation();
   const { from, navigationState } = useOutletContext();
+  const [dismissedFlash, setDismissedFlash] = useState(null);
   const magicLinkMutation = useMutation({
     mutationFn: (email) => Api.auth.sendMagicLink(email, from),
   });
   const form = useForm({
     initialValues: { email: location.state?.email || '' },
     validate: { email: isEmail('Please enter a valid email address.') },
-    onValuesChange: () => magicLinkMutation.reset(),
+    onValuesChange: () => {
+      if (navigationState?.flash) setDismissedFlash(navigationState.flash);
+      magicLinkMutation.reset();
+    },
   });
-  const flash = !form.isDirty() && magicLinkMutation.isIdle && navigationState?.flash;
+  const flash = magicLinkMutation.isIdle && navigationState?.flash && navigationState.flash !== dismissedFlash
+    ? navigationState.flash
+    : null;
 
   return (
     <Container>
       <Title mb='md'>Log in</Title>
-      <form onSubmit={form.onSubmit(({ email }) => magicLinkMutation.mutate(email))}>
+      <form onSubmit={form.onSubmit(({ email }) => {
+        if (navigationState?.flash) setDismissedFlash(navigationState.flash);
+        magicLinkMutation.mutate(email);
+      })}
+      >
         <Fieldset disabled={magicLinkMutation.isPending} variant='unstyled'>
           <Stack w={{ base: '100%', xs: 320 }}>
             {flash && <Alert>{flash}</Alert>}

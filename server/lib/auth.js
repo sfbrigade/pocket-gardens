@@ -108,7 +108,7 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           try {
             await prisma.$transaction(tx => resolvePersonForVerifiedUser(tx, user.id, logger));
           } catch (error) {
-            logger.error('Person linking failed. Will retry on next login.', { userId: user.id, code: error.code });
+            logger.error('Person linking failed. Will retry on next login.', { userId: user.id, code: error?.code });
           }
           return;
         }
@@ -119,8 +119,9 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
           const url = new URL(callback, baseURL);
           if (url.origin !== origin) return;
           url.searchParams.set('error', 'BANNED_USER');
-          // Throwing ctx.redirect here would retain the failed session's 403 status.
-          return Response.redirect(url, 302);
+          // Throwing ctx.redirect would keep the failed session's 403 status,
+          // and Response.redirect returns immutable headers that toResponse cannot merge.
+          return new Response(null, { status: 302, headers: { location: url.toString() } });
         } catch {
           // Ignore malformed callback URLs; let the original error response through.
         }

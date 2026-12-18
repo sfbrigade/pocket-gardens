@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import mailer from '#lib/mailer.js';
-import { build, nodemailerMock } from '#test/helper.js';
+import { build, nodemailerMock, waitForMail } from '#test/helper.js';
 
 test('Better Auth email delivery policy', async (t) => {
   const app = await build(t);
@@ -61,6 +61,7 @@ test('Better Auth email delivery policy', async (t) => {
         const unknown = await post('/sign-in/magic-link', { email: 'unknown@example.com' });
         assert.equal(unknown.statusCode, eligible.statusCode);
         assert.deepEqual(unknown.json(), eligible.json());
+        await waitForMail();
         assert.equal(send.mock.callCount(), smtpEnabled ? 1 : 0);
         assert.deepEqual(warnings.mock.calls.map(call => call.arguments), [['Authentication email delivery failed.']]);
       } finally {

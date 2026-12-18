@@ -210,6 +210,8 @@ describe('registration and magic-link callback branches', () => {
     expect(screen.getByTestId('location').textContent).toBe(`/login?from=${encodeURIComponent(from)}`);
     await user.clear(screen.getByLabelText('Email'));
     expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
+    await user.type(screen.getByLabelText('Email'), email);
+    expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
   });
 
   it('preserves a typed email and ignores late registration responses after returning to login', async () => {
