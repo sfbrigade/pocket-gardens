@@ -1,0 +1,66 @@
+import { isDeepStrictEqual } from 'node:util';
+import {
+  GetBucketLifecycleConfigurationCommand,
+  GetBucketVersioningCommand,
+  PutBucketLifecycleConfigurationCommand,
+} from '@aws-sdk/client-s3';
+
+const prefix = '_uploads/';
+const expirationId = 'expire-temporary-photo-uploads';
+const markerId = 'cleanup-expired-temporary-photo-upload-markers';
+
+function uploadRules (versioned, days) {
+  const scope = { Status: 'Enabled', Filter: { Prefix: prefix } };
+  const expiration = { ...scope, ID: expirationId, Expiration: { Days: days } };
+  if (!versioned) return [expiration];
+  expiration.NoncurrentVersionExpiration = { NoncurrentDays: days };
+  return [expiration, { ...scope, ID: markerId, Expiration: { ExpiredObjectDeleteMarker: true } }];
+}
+
+// Providers may return the same rules in a different order.
+function sameRules (actual, expected) {
+  return actual.length === expected.length &&
+    expected.every(rule => actual.some(item => isDeepStrictEqual(item, rule)));
+}
+
+async function readConfiguration (client, Bucket) {
+  try {
+    return await client.send(new GetBucketLifecycleConfigurationCommand({ Bucket }));
+  } catch (error) {
+    if (error.name !== 'NoSuchLifecycleConfiguration') throw error;
+    return { Rules: [] };
+  }
+}
+
+export async function configureUploadLifecycle (client, Bucket, { days = 2, apply = false } = {}) {
+  if (!Number.isSafeInteger(days) || days < 1) throw new Error('Retention must be a positive whole number of days.');
+  const { Status } = await client.send(new GetBucketVersioningCommand({ Bucket }));
+  if (Status !== undefined && !['Enabled', 'Suspended'].includes(Status)) {
+    throw new Error(`Unknown bucket versioning status: ${Status}`);
+  }
+  const desired = uploadRules(Status !== undefined, days);
+  const { Rules, TransitionDefaultMinimumObjectSize } = await readConfiguration(client, Bucket);
+  const managed = Rules.filter(rule => [expirationId, markerId].includes(rule.ID));
+  for (const rule of managed) {
+    if (!isDeepStrictEqual(rule.Filter, { Prefix: prefix })) {
+      throw new Error(`Refusing to replace ${rule.ID} outside the temporary upload scope.`);
+    }
+  }
+  const changed = !sameRules(managed, desired);
+  const result = { bucket: Bucket, versioning: Status ?? 'Unversioned', changed, rules: desired };
+  if (!apply || !changed) return result;
+
+  // S3 replaces the entire configuration, including the default for transitions.
+  const rules = [...Rules.filter(rule => !managed.includes(rule)), ...desired];
+  await client.send(new PutBucketLifecycleConfigurationCommand({
+    Bucket,
+    LifecycleConfiguration: { Rules: rules },
+    TransitionDefaultMinimumObjectSize,
+  }));
+  const saved = await readConfiguration(client, Bucket);
+  if (!sameRules(saved.Rules, rules) ||
+      (TransitionDefaultMinimumObjectSize && saved.TransitionDefaultMinimumObjectSize !== TransitionDefaultMinimumObjectSize)) {
+    throw new Error('Lifecycle rules did not match after applying. Inspect the bucket configuration.');
+  }
+  return result;
+}

@@ -17,24 +17,22 @@ import { uploadUrlSeconds } from './upload-policy.js';
 let client;
 let signerClient;
 
+export function createS3Client (endpoint = process.env.AWS_S3_ENDPOINT) {
+  return new S3Client({
+    credentials: {
+      accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
+      secretAccessKey: process.env.AWS_S3_SECRET_ACCESS_KEY,
+    },
+    endpoint: endpoint || undefined,
+    region: process.env.AWS_S3_REGION,
+    forcePathStyle: true,
+  });
+}
+
 function init () {
   if (!client) {
-    const options = {
-      credentials: {
-        accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_S3_SECRET_ACCESS_KEY,
-      },
-      endpoint: process.env.AWS_S3_ENDPOINT,
-      region: process.env.AWS_S3_REGION,
-      forcePathStyle: true,
-    };
-    client = new S3Client(options);
-    if (process.env.AWS_S3_SIGNER_ENDPOINT) {
-      signerClient = new S3Client({
-        ...options,
-        endpoint: process.env.AWS_S3_SIGNER_ENDPOINT,
-      });
-    }
+    client = createS3Client();
+    if (process.env.AWS_S3_SIGNER_ENDPOINT) signerClient = createS3Client(process.env.AWS_S3_SIGNER_ENDPOINT);
   }
 }
 
