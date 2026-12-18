@@ -582,27 +582,32 @@ describe('leaving a session', () => {
     const saved = { ...profile, image: `${crypto.randomUUID()}.jpg`, imageUrl: '/saved.jpg' };
     const upload = Promise.withResolvers();
     uploadPhoto.mockReturnValueOnce(upload.promise).mockResolvedValueOnce(saved.image);
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
-    Api.users.update.mockResolvedValueOnce({ data: saved });
-    refetchSession.mockImplementationOnce(async () => setSession(profile, { error: new Error('Offline') }));
-    const user = open('/account');
-    const submit = await screen.findByRole('button', { name: 'Submit' });
-    await user.upload(document.querySelector('input[type=file]'), new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }));
-    await screen.findByText('Uploading photo…');
-    expect(submit.disabled).toBe(true);
-    await act(async () => upload.reject(new Error('Offline')));
-    const retry = await screen.findByRole('button', { name: 'Retry upload' });
-    expect(submit.disabled).toBe(true);
-    await user.click(retry);
-    await user.click(submit);
-    await screen.findByText(/Your changes are saved/);
-    expect(Api.users.update).toHaveBeenCalledWith(profile.id, { image: saved.image });
-    expect(screen.getByAltText('Uploaded photo').getAttribute('src')).toBe('/saved.jpg');
-    refetchSession.mockImplementationOnce(async () => setSession(saved));
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(screen.queryByText(/Your changes are saved/)).toBeNull();
-    expect(Api.users.update).toHaveBeenCalledTimes(1);
+    const createObjectURL = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    const revokeObjectURL = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      Api.users.update.mockResolvedValueOnce({ data: saved });
+      refetchSession.mockImplementationOnce(async () => setSession(profile, { error: new Error('Offline') }));
+      const user = open('/account');
+      const submit = await screen.findByRole('button', { name: 'Submit' });
+      await user.upload(document.querySelector('input[type=file]'), new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }));
+      await screen.findByText('Uploading photo…');
+      expect(submit.disabled).toBe(true);
+      await act(async () => upload.reject(new Error('Offline')));
+      const retry = await screen.findByRole('button', { name: 'Retry upload' });
+      expect(submit.disabled).toBe(true);
+      await user.click(retry);
+      await user.click(submit);
+      await screen.findByText(/Your changes are saved/);
+      expect(Api.users.update).toHaveBeenCalledWith(profile.id, { image: saved.image });
+      expect(screen.getByAltText('Uploaded photo').getAttribute('src')).toBe('/saved.jpg');
+      refetchSession.mockImplementationOnce(async () => setSession(saved));
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(screen.queryByText(/Your changes are saved/)).toBeNull();
+      expect(Api.users.update).toHaveBeenCalledTimes(1);
+    } finally {
+      createObjectURL.mockRestore();
+      revokeObjectURL.mockRestore();
+    }
   });
 
   it('uses the shared logout action to switch accounts without leaving an invitation', async () => {

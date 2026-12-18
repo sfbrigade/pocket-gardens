@@ -5,11 +5,18 @@ import registerApp from '#app.js';
 import { authSecret } from '#test/helper.js';
 
 async function docsApp (t, mode) {
-  const previous = process.env;
-  process.env = { ...previous, BASE_URL: 'https://example.test', BETTER_AUTH_SECRET: authSecret };
-  if (mode) process.env.NODE_ENV = mode;
-  else delete process.env.NODE_ENV;
-  t.after(() => { process.env = previous; });
+  const overrides = { BASE_URL: 'https://example.test', BETTER_AUTH_SECRET: authSecret, NODE_ENV: mode };
+  const previous = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
+  t.after(() => {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 
   const app = Fastify();
   t.after(() => app.close());
@@ -73,6 +80,7 @@ for (const [mode, enabled] of [['test', true], ['development', true], ['producti
     const reference = await app.inject('/api/reference/');
     assert.equal(reference.statusCode, 200);
     assert.equal(reference.body.includes(schemaURL), enabled, mode);
+    assert.equal(app.swagger().paths['/api/auth/{*}'].get.description.includes('Select Better Auth'), enabled, mode);
     assert.equal((await app.inject('/api/reference/openapi.json')).statusCode, 200);
     assert.equal((await app.inject('/api/auth/reference')).statusCode, 404);
     const schema = await app.inject(schemaURL);

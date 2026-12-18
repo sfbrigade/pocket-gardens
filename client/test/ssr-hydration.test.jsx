@@ -91,9 +91,13 @@ it.each([
   ['/account', true, 'My Account'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   const requests = vi.spyOn(globalThis, 'fetch');
-  await loadPage(url, { signedIn });
-  expect(await screen.findByText(content)).toBeTruthy();
-  expect(requests.mock.calls.filter(([url]) => String(url).startsWith('/api/users/'))).toEqual([]);
+  try {
+    await loadPage(url, { signedIn });
+    expect(await screen.findByText(content)).toBeTruthy();
+    expect(requests.mock.calls.filter(([url]) => String(url).startsWith('/api/users/'))).toEqual([]);
+  } finally {
+    requests.mockRestore();
+  }
 });
 
 it('sets the admin title when the lazy routes mount after hydration', async () => {
