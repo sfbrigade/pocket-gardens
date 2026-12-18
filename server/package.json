@@ -16,7 +16,6 @@
     "db:seed": "node bin/seed.js",
     "airtable:import": "node bin/airtable-import.js",
     "airtable:import:dry": "node bin/airtable-import.js --dry-run",
-    "photos:lifecycle": "node bin/configure-upload-lifecycle.js",
     "photos:migrate": "node bin/migrate-plot-photos.js",
     "photos:migrate:dry": "node bin/migrate-plot-photos.js --dry-run",
     "plots:migrate-photos": "node bin/migrate-plot-photos.js",

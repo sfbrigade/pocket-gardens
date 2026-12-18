@@ -23,30 +23,21 @@ Deploy the server and client together for each release; see
 
 The image includes `app.json`, which schedules maintenance photo cleanup every five minutes in a one-off container. After deploying the edit feature, use `dokku cron:list <app>` to confirm the task was registered. On staging, verify that pending erasures survive an app restart and that `dokku cron:run <app> <cron-id>` drains them once storage is available. The command exits nonzero when any erasures remain pending.
 
-### Temporary photo cleanup before rollout
+### Temporary photo cleanup
 
-Before deploying upload-on-selection, run the [bucket setup commands](../server/README.md#configure-a-bucket)
-from the release checkout against staging, then production. Use each
-environment's storage settings and operator credentials. The web release
-does not install lifecycle rules. If the provider lacks prefix expiration,
-arrange equivalent scheduled cleanup scoped to `_uploads/` before rollout.
+Upload-on-selection stages photos under `_uploads/` and deletes each object
+after its garden save commits; see [temporary photo uploads](../server/README.md#temporary-photo-uploads).
+Before rollout, confirm with the bucket administrator that:
 
-1. Check that the two-day default works for drafts and imports. Ask users to
-   finish open drafts before upgrading. The old shared drafts have no account
-   identifier, so the new form cannot safely restore them after a refresh.
-   Review the dry run, apply the rules and require a successful `--check`
-   for each bucket before deploying the client.
-2. From the release checkout, run `npm run photos:lifecycle -w server -- --check-missing`
-   with the web process credentials. This checks bucket access and the response
-   for a missing upload. The previous Dokku image may lack the command. After
-   deployment, repeat it with `dokku run <app> npm run photos:lifecycle -w server -- --check-missing`.
-3. In staging, select one photo and discard the draft after upload. Save a
-   second garden with a different photo. Confirm that saving removes its
-   temporary copy and that the permanent garden photo loads.
-4. After the storage provider processes expiration, confirm the abandoned
-   upload disappears and the saved photo remains available. For versioned
-   storage, inspect noncurrent versions after their additional retention
-   period. A successful configuration check alone cannot verify deletion.
+1. An S3 lifecycle expiration rule is active for the `_uploads/` prefix (and
+   handles noncurrent versions and expired delete markers if the bucket is
+   versioned) without affecting `plot_photos/`, `plant_photos/`,
+   `maintenance_record_photos/`, or `users/`.
+2. The web process IAM credentials include `s3:ListBucket` so `HeadObject` on
+   an expired `_uploads/` key returns `404` (`422` photo recovery) rather than
+   `403` (`500`).
+3. Users finish any open garden drafts before upgrading, as older untagged
+   shared drafts cannot be safely restored under the per-account draft key.
 
 The existing maintenance cron handles explicit removals from saved updates.
 It does not sweep abandoned uploads.

@@ -17,7 +17,7 @@ import { uploadUrlSeconds } from './upload-policy.js';
 let client;
 let signerClient;
 
-export function createS3Client (endpoint = process.env.AWS_S3_ENDPOINT) {
+function createS3Client (endpoint = process.env.AWS_S3_ENDPOINT) {
   return new S3Client({
     credentials: {
       accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
@@ -121,9 +121,15 @@ function getSignedUploadUrl (ContentType, Key, ContentLength) {
   );
 }
 
-export async function readObjectMetadata (storage, Bucket, Key) {
+async function headObject (Key) {
+  init();
   try {
-    return await storage.send(new HeadObjectCommand({ Bucket, Key }));
+    return await client.send(
+      new HeadObjectCommand({
+        Bucket: process.env.AWS_S3_BUCKET,
+        Key,
+      })
+    );
   } catch (error) {
     const status = error.$metadata?.httpStatusCode;
     const codes = [error.name, error.Code];
@@ -131,11 +137,6 @@ export async function readObjectMetadata (storage, Bucket, Key) {
     if (status === StatusCodes.NOT_FOUND || (status == null && codes.some(code => ['NotFound', 'NoSuchKey'].includes(code)))) return null;
     throw error;
   }
-}
-
-function headObject (Key) {
-  init();
-  return readObjectMetadata(client, process.env.AWS_S3_BUCKET, Key);
 }
 
 async function readObjectHeader (Key, IfMatch) {

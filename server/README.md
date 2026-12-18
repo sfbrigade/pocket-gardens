@@ -123,67 +123,19 @@ Deleting an entire maintenance update is different from removing an individual p
 Selecting a reference photo starts a signed upload to `_uploads/` while the
 garden form stays editable. A successful garden save copies the photo to
 `plot_photos/` and deletes the temporary object after commit. A same-tab
-refresh restores the staged filename for the same account. If the upload was interrupted or its
-object has expired, the user can reattach the photo or continue without it.
-Retrying a saved submission recovers the original garden even after cleanup.
+refresh restores the staged filename for the same account. If the upload was
+interrupted or its object has expired, the user can reattach the photo or
+continue without it. Retrying a saved submission recovers the original garden
+even after cleanup.
 
-Set up bucket lifecycle expiration to remove abandoned uploads and failed
-post-save cleanups. This also covers existing objects under `_uploads/`,
-including plant, maintenance, profile and import staging files. Confirm that
-the retention window covers ongoing imports and draft recovery. Permanent
-objects under `plot_photos/`, `plant_photos/`, `maintenance_record_photos/`
-and `users/` are outside the rules.
+Abandoned uploads and failed post-save cleanups under `_uploads/` (shared by
+plot, plant, maintenance, profile, and import staging files) rely on bucket
+lifecycle expiration managed on the S3 bucket itself. Permanent objects under
+`plot_photos/`, `plant_photos/`, `maintenance_record_photos/`, and `users/`
+must stay outside any expiration rule. If bucket versioning is enabled, also
+expire noncurrent versions and expired delete markers under `_uploads/`.
 
-### Configure a bucket
-
-Run from the repository root with `AWS_S3_BUCKET`, `AWS_S3_REGION`,
-`AWS_S3_ACCESS_KEY_ID`, `AWS_S3_SECRET_ACCESS_KEY` and, for compatible stores,
-`AWS_S3_ENDPOINT` set for the target bucket. Use operator credentials that can
-read bucket versioning and lifecycle configuration. Only `--apply` needs
-permission to change the lifecycle configuration. Keep that permission out
-of the web process. Set `PHOTO_UPLOAD_RETENTION_DAYS` to a positive integer
-to override the two-day default. Use the same value for all three commands.
-
-```sh
-npm run photos:lifecycle -w server -- --dry-run
-npm run photos:lifecycle -w server -- --apply
-npm run photos:lifecycle -w server -- --check
-```
-
-1. Review the bucket, versioning status and proposed rules from `--dry-run`.
-   Inspect any overlapping rules in the storage console. Coordinate with
-   other bucket administrators to avoid concurrent configuration changes.
-2. Use `--apply` to merge the managed rules and read them back. S3 replaces
-   the [whole lifecycle configuration](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycleConfiguration.html)
-   on write. The command preserves unrelated rules and the transition size
-   default, and skips the write if the managed rules already match.
-3. Run `--check` after setup and whenever bucket versioning changes. It exits
-   nonzero on configuration drift or a storage error and never writes.
-
-Switch to the **web process credentials** for the read-only recovery check.
-
-```sh
-npm run photos:lifecycle -w server -- --check-missing
-```
-
-This checks a random missing key under `_uploads/` and confirms that the
-bucket itself is accessible. On AWS S3, the web process needs `s3:GetObject`
-for uploads and `s3:ListBucket` for [bucket access](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadBucket.html).
-Without the latter, [a missing object can return 403](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html).
-The server only offers photo reattachment on a missing object. Permission
-failures preserve the draft for retry.
-
-Expiration is asynchronous. The two-day setting determines eligibility for
-cleanup, so objects can remain available longer. The 15-minute signed URL
-lifetime limits the upload request only. With versioning enabled or suspended,
-the command also [expires noncurrent versions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html)
-after the configured number of days from when they became noncurrent and
-removes expired delete markers separately.
-
-### Test with local RustFS
-
-With the Compose server running and the local `app` bucket created, run
-`docker compose exec server npm run photos:lifecycle -w server -- --dry-run`.
-Use `--apply` and then `--check` on that local bucket to verify the rules.
-Compose leaves expiration opt-in so starting development does not delete
-existing test uploads.
+On AWS S3, the web process IAM policy needs `s3:ListBucket` on the bucket in
+addition to object access so [HeadObject on a missing/expired upload](https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html)
+returns `404` (triggering `422` photo reattachment recovery) instead of `403`
+(which is treated as a storage error to preserve the draft for retry).
