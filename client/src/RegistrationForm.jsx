@@ -1,4 +1,4 @@
-import { Alert, Button, Fieldset, Radio, Stack, TextInput } from '@mantine/core';
+import { Alert, Button, Fieldset, Stack, TextInput } from '@mantine/core';
 import { isEmail, hasLength, useForm } from '@mantine/form';
 
 import { formErrors } from './api-error';
@@ -9,16 +9,11 @@ function RegistrationForm ({ onSubmitMutation, initialEmail = '' }) {
       firstName: '',
       lastName: '',
       email: initialEmail,
-      password: '',
-      registrationMethod: 'magic-link',
     },
     validate: {
       firstName: hasLength({ min: 2, max: 30 }, 'First name must be between 2 and 30 characters long.'),
       lastName: hasLength({ min: 2, max: 30 }, 'Last name must be between 2 and 30 characters long.'),
       email: isEmail('Please enter a valid email address.'),
-      password: (value, values) => values.registrationMethod === 'password'
-        ? hasLength({ min: 8, max: 128 }, 'Passwords must be between 8 and 128 characters.')(value)
-        : null,
     },
   });
 
@@ -53,31 +48,8 @@ function RegistrationForm ({ onSubmitMutation, initialEmail = '' }) {
             label='Email'
             autoComplete='email'
           />
-          <Radio.Group
-            label='Registration method'
-            value={form.values.registrationMethod}
-            onChange={(value) => {
-              form.setFieldValue('registrationMethod', value);
-              form.clearErrors();
-              onSubmitMutation.reset();
-            }}
-          >
-            <Stack mt='xs'>
-              <Radio value='magic-link' label='Register with email link' />
-              <Radio value='password' label='Register with password' />
-              {form.values.registrationMethod === 'password' && (
-                <TextInput
-                  {...form.getInputProps('password')}
-                  key={form.key('password')}
-                  type='password'
-                  label='Password'
-                  autoComplete='new-password'
-                />
-              )}
-            </Stack>
-          </Radio.Group>
           <Button type='submit' loading={onSubmitMutation.isPending}>
-            {form.values.registrationMethod === 'password' ? 'Register with password' : 'Email me a registration link'}
+            Email me a registration link
           </Button>
         </Stack>
       </Fieldset>

@@ -3,7 +3,7 @@ import { matchRoutes, StaticRouter } from 'react-router';
 import { createHead, UnheadProvider, renderSSRHead } from '@unhead/react/server';
 
 import { buildStaticContext, StaticContext } from './StaticContext';
-import { getAppRoutes } from './AppRoutes';
+import { appRoutes } from './AppRoutes';
 import { isActiveAdmin, isActiveUser } from './auth-session';
 import { authPath } from './LoginDestination';
 import App from './App';
@@ -20,7 +20,7 @@ function serverRedirect (request, routes) {
 
 export async function render (request, reply, staticContext) {
   const context = buildStaticContext(staticContext.context);
-  const redirect = serverRedirect(request, getAppRoutes(context.env));
+  const redirect = serverRedirect(request, appRoutes);
   if (redirect) {
     reply.redirect(redirect);
     return;

@@ -30,8 +30,6 @@ function calculateLastPage (response, page) {
 }
 
 const authMessages = {
-  INVALID_EMAIL_OR_PASSWORD: 'Invalid email and/or password.',
-  EMAIL_NOT_VERIFIED: 'Please verify your email before logging in.',
   BANNED_USER: 'Your account has been deactivated.',
   INVALID_TOKEN: 'This link is invalid or has expired. Please request a new one.',
   TOKEN_EXPIRED: 'This link is invalid or has expired. Please request a new one.',
@@ -59,52 +57,18 @@ const Api = {
     upload,
   },
   auth: {
-    login (email, password) {
-      return authResult(authClient.signIn.email({ email, password }));
-    },
     logout () {
       return authResult(authClient.signOut());
     },
-    register ({ registrationMethod = 'password', password, ...data }) {
-      if (registrationMethod === 'magic-link') {
-        const { email, firstName, lastName, inviteId, callbackURL } = data;
-        return authResult(authClient.signIn.magicLink({ email, callbackURL, metadata: { registration: { firstName, lastName, inviteId } } }));
-      }
-      return authResult(authClient.signUp.email({ ...data, name: `${data.firstName} ${data.lastName}`, password }));
-    },
-    sendVerificationEmail (email, callbackURL) {
-      return authResult(authClient.sendVerificationEmail({ email, callbackURL }));
-    },
-    verifyEmail (token) {
-      return authResult(authClient.verifyEmail({ query: { token } }));
+    register ({ email, firstName, lastName, callbackURL }) {
+      return authResult(authClient.signIn.magicLink({
+        email,
+        name: `${firstName.trim()} ${lastName.trim()}`,
+        callbackURL,
+      }));
     },
     sendMagicLink (email, callbackURL) {
       return authResult(authClient.signIn.magicLink({ email, callbackURL }));
-    },
-  },
-  invites: {
-    index (page = 1, signal) {
-      return request('/api/invites', { params: { page }, signal });
-    },
-    create (data, signal) {
-      return request('/api/invites', { method: 'POST', data, signal });
-    },
-    get (id, signal) {
-      return request(`/api/invites/${encodeURIComponent(id)}`, { signal });
-    },
-    resend (id, signal) {
-      return request(`/api/invites/${encodeURIComponent(id)}/resend`, { method: 'PATCH', signal });
-    },
-    revoke (id, signal) {
-      return request(`/api/invites/${encodeURIComponent(id)}`, { method: 'DELETE', signal });
-    },
-  },
-  passwords: {
-    reset (email, redirectTo) {
-      return authResult(authClient.requestPasswordReset({ email, redirectTo }));
-    },
-    update (token, password) {
-      return authResult(authClient.resetPassword({ token, newPassword: password }));
     },
   },
   maintenance: {

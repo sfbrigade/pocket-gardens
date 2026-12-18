@@ -63,9 +63,7 @@ test('server-side rendering handles session serialization and redirects', async 
     ['/account', 'My Account'],
     ['/plots/garden/updates/new?quick=photo', 'Add an update'],
     ['/plots/garden/updates/record/edit', 'Edit update'],
-    ['/auth/verify-email?token=test', 'Verify your email', true],
     ['/auth/magic-link?token=test', 'Log in with your email link', true],
-    ['/passwords/reset/test', 'Set your password', true],
   ]) {
     await t.test(`renders page metadata before loading ${url}`, async () => {
       const { head } = await render({ url, urlData: () => url.split('?')[0], user, authSession: { session: { id: 'session-id' } } }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
@@ -84,8 +82,6 @@ test('server-side rendering handles session serialization and redirects', async 
     ['/admin/plants/new', { ...user, banned: true }, '/login?from=%2Fadmin%2Fplants%2Fnew'],
     ['/admin/', user, '/admin/users'],
     ['/admin', user, '/admin/users'],
-    ['/passwords/', user, '/passwords/forgot'],
-    ['/passwords', null, '/passwords/forgot'],
   ]) {
     await t.test(`redirects ${url} to ${target} before serialization`, async () => {
       const redirect = t.mock.fn();
