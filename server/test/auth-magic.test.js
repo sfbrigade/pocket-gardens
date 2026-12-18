@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import authRoutes from '#routes/api/auth/index.js';
 import mailer from '#lib/mailer.js';
-import { cookieHeaders, build, mailToken, nodemailerMock, password, verifiedAdmin, verifiedUser, waitForMail } from '#test/helper.js';
+import { cookieHeaders, build, mailToken, nodemailerMock, verifiedAdmin, verifiedUser } from '#test/helper.js';
 
 test('Better Auth magic links and native sessions', async (t) => {
   const app = await build(t);
@@ -12,8 +12,8 @@ test('Better Auth magic links and native sessions', async (t) => {
   const post = (path, payload, headers = {}) => app.inject().post(`/api/auth${path}`)
     .headers({ origin: process.env.BASE_URL, ...headers }).payload(payload);
 
-  async function requestLink (email, registration) {
-    const response = await post('/sign-in/magic-link', { email, ...(registration ? { metadata: { registration } } : {}) });
+  async function requestLink (email, name) {
+    const response = await post('/sign-in/magic-link', { email, ...(name ? { name } : {}) });
     assert.equal(response.statusCode, 200, response.body);
     return mailToken(mail);
   }
@@ -55,7 +55,6 @@ test('Better Auth magic links and native sessions', async (t) => {
     assert.equal((await app.inject({ url: `/api/users/${user.id}`, headers: { authorization: `Bearer ${bearer}` } })).statusCode, 401);
     assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json().user.id, user.id);
     assert.notEqual((await app.inject(`/api/auth/magic-link/verify?token=${token}`)).statusCode, 200);
-    assert.equal((await post('/sign-in/email', { email: user.email, password })).statusCode, 200);
     assert.equal((await post('/sign-out', {}, headers)).statusCode, 200);
     assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json(), null);
   });
@@ -68,15 +67,14 @@ test('Better Auth magic links and native sessions', async (t) => {
     assert.equal(await prisma.user.count({ where: { email: 'unknown@example.com' } }), 0);
   });
 
-  await t.test('pending accounts prove ownership through magic links and reset their password', async () => {
-    const signup = await post('/sign-up/email', { firstName: 'Test', lastName: 'Person', email: 'pending@example.com', password });
-    assert.equal(signup.statusCode, 200, signup.body);
-    const user = signup.json().user;
+  await t.test('pending unverified accounts prove ownership through magic links and revoke standing access', async () => {
+    const { user } = await app.auth.api.createUser({
+      body: { name: 'Test Person', email: 'pending@example.com', data: { firstName: 'Test', lastName: 'Person' } },
+    });
     // Simulate standing access created before the mailbox owner proved ownership.
     const { internalAdapter } = await app.auth.$context;
     const oldSession = await internalAdapter.createSession(user.id);
-    await waitForMail();
-    mail.reset();
+    await prisma.account.create({ data: { userId: user.id, accountId: user.id, providerId: 'credential', password: 'stale-password' } });
     const token = await requestLink(user.email);
     assert.equal(mail.getSentMail().length, 1);
     const response = await app.inject(`/api/auth/magic-link/verify?token=${token}`);
@@ -87,19 +85,15 @@ test('Better Auth magic links and native sessions', async (t) => {
     assert.equal(await prisma.session.findUnique({ where: { id: oldSession.id } }), null);
     const headers = cookieHeaders(response);
     assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json().user.id, user.id);
-    assert.equal((await post('/sign-in/email', { email: user.email, password })).statusCode, 401);
-    assert.equal((await post('/request-password-reset', { email: user.email })).statusCode, 200);
-    assert.equal((await post('/reset-password', { token: await mailToken(mail), newPassword: `${password}New` })).statusCode, 200);
-    assert.equal((await post('/sign-in/email', { email: user.email, password: `${password}New` })).statusCode, 200);
   });
 
-  for (const registration of [undefined, { firstName: 'Test', lastName: 'Person' }]) {
-    await t.test(`failed ${registration ? 'registration' : 'login'} links stay consumed after an account is unbanned`, async () => {
+  for (const name of [undefined, 'Test Person']) {
+    await t.test(`failed ${name ? 'registration' : 'login'} links stay consumed after an account is unbanned`, async () => {
       const admin = await verifiedAdmin(app);
       const { user } = await verifiedUser(app);
-      const outstanding = await requestLink(user.email, registration);
+      const outstanding = await requestLink(user.email, name);
       assert.equal((await post('/admin/ban-user', { userId: user.id }, admin.headers)).statusCode, 200);
-      const fresh = await requestLink(user.email, registration);
+      const fresh = await requestLink(user.email, name);
       for (const token of [outstanding, fresh]) {
         const response = await app.inject(`/api/auth/magic-link/verify?token=${token}`);
         assert.equal(response.statusCode, 403, response.body);
@@ -117,7 +111,7 @@ test('Better Auth magic links and native sessions', async (t) => {
     });
   }
 
-  await t.test('magic sign-in clears expired temporary bans without a password sign-in', async () => {
+  await t.test('magic sign-in clears expired temporary bans', async () => {
     const admin = await verifiedAdmin(app);
     const { user } = await verifiedUser(app);
     assert.equal((await post('/admin/ban-user', { userId: user.id, banExpiresIn: 60 }, admin.headers)).statusCode, 200);

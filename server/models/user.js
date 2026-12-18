@@ -15,9 +15,7 @@ const UserAttributesSchema = z.object({
   email: z.email('Please enter a valid email address.'),
 });
 
-export const UserRegisterSchema = UserAttributesSchema.extend({
-  inviteId: z.uuid().optional(),
-});
+export const UserRegisterSchema = UserAttributesSchema;
 
 export const UserResponseSchema = UserAttributesSchema.extend({
   id: z.uuid(),

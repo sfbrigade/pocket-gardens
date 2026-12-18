@@ -14,7 +14,7 @@ const draft = (extra = {}) => ({ submissionId: crypto.randomUUID(), plotId: 'rec
 test('maintenance update workflows', async (t) => {
   const app = await build(t);
   let headers;
-  t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com', 'test'); });
+  t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com'); });
   const create = (payload) => app.inject({ method: 'POST', url: '/api/maintenance-records', headers, payload });
   const edit = (id, payload) => app.inject({ method: 'PATCH', url: `/api/maintenance-records/${id}`, headers, payload });
   const remove = (id, version) => app.inject({ method: 'DELETE', url: `/api/maintenance-records/${id}`, headers, payload: { version } });
@@ -315,7 +315,7 @@ test('maintenance update workflows', async (t) => {
   });
 
   await t.test('a verified contributor can add a photo update and only an administrator can delete it', async () => {
-    const contributor = await authenticate(app, 'regular.user@test.com', 'test');
+    const contributor = await authenticate(app, 'regular.user@test.com');
     const filename = `${crypto.randomUUID()}.jpg`;
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({

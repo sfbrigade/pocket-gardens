@@ -8,9 +8,9 @@ import { assetExists, authenticate, build, upload } from '#test/helper.js';
 test('/api/users', async (t) => {
   const app = await build(t);
   let adminHeaders;
-  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com', 'test'); });
+  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com'); });
   let userHeaders;
-  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com', 'test'); });
+  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const { prisma } = app;
 
   await t.test('GET /', async (t) => {

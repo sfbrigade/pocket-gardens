@@ -17,7 +17,7 @@ test('/api/admin/plants', async (t) => {
   const { prisma } = app;
   let adminHeaders;
   t.beforeEach(async () => {
-    adminHeaders = await authenticate(app, 'admin.user@test.com', 'test');
+    adminHeaders = await authenticate(app, 'admin.user@test.com');
   });
 
   const create = (payload, headers = adminHeaders) => app.inject({
@@ -34,7 +34,7 @@ test('/api/admin/plants', async (t) => {
   });
 
   await t.test('access control requires an active administrator across reads and writes', async () => {
-    const userHeaders = await authenticate(app, 'regular.user@test.com', 'test');
+    const userHeaders = await authenticate(app, 'regular.user@test.com');
     const requests = [
       { method: 'GET', url: '/api/admin/plants' },
       { method: 'GET', url: `/api/admin/plants/${PLANT_ALPHA_ID}` },

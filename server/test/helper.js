@@ -19,7 +19,6 @@ import {
   Parser,
   Resolver,
 } from '@sfcivictech/prisma-fixtures';
-import { hashPassword } from 'better-auth/crypto';
 import { createClient } from '#prisma/client.js';
 import { postgresImage, storageImage } from '#test/container-images.js';
 
@@ -29,7 +28,6 @@ import mailer, { configureMailer } from '#lib/mailer.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const AppPath = path.join(__dirname, '..', 'app.js');
-const password = 'a sufficiently long passphrase';
 const authSecret = 'test-only-secret-with-at-least-32-characters';
 
 // Dependency mocks for testing
@@ -73,11 +71,9 @@ async function build (t) {
   });
   const authEnv = {
     SMTP_ENABLED: process.env.SMTP_ENABLED,
-    VITE_FEATURE_REGISTRATION: process.env.VITE_FEATURE_REGISTRATION,
   };
   t.beforeEach(() => {
     process.env.SMTP_ENABLED = 'true';
-    process.env.VITE_FEATURE_REGISTRATION = 'true';
   });
   t.after(() => {
     for (const [key, value] of Object.entries(authEnv)) {
@@ -107,11 +103,6 @@ async function build (t) {
   const fixtures = resolver.resolve(loader.fixtureConfigs);
   for (const fixture of fixturesIterator(fixtures)) {
     await builder.build(fixture);
-  }
-  // Test-only credentials use Better Auth's password format.
-  const password = await hashPassword('test');
-  for (const user of await prisma.user.findMany()) {
-    await prisma.account.create({ data: { userId: user.id, accountId: user.id, providerId: 'credential', password } });
   }
   process.env.BASE_URL = 'http://localhost:3333';
   process.env.BETTER_AUTH_SECRET = authSecret;
@@ -174,11 +165,16 @@ function cookieHeaders (response) {
   return { cookie: response.cookies.map(({ name, value }) => `${name}=${value}`).join('; ') };
 }
 
-async function authenticate (app, email, password) {
-  const response = await app.inject().post('/api/auth/sign-in/email').headers({ origin: process.env.BASE_URL }).payload({
-    email,
-    password,
-  });
+async function authenticate (app, email) {
+  const sentBefore = nodemailerMock.mock.getSentMail().length;
+  const sent = await app.inject().post('/api/auth/sign-in/magic-link')
+    .headers({ origin: process.env.BASE_URL }).payload({ email });
+  if (sent.statusCode !== StatusCodes.OK) {
+    throw new Error(`Fixture sign-in request failed: ${sent.statusCode}`);
+  }
+  const token = await mailToken(nodemailerMock.mock);
+  nodemailerMock.mock.getSentMail().splice(sentBefore);
+  const response = await app.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`);
   if (response.statusCode !== StatusCodes.OK) {
     throw new Error(`Fixture sign-in failed: ${response.statusCode}`);
   }
@@ -198,21 +194,24 @@ async function mailToken (mail) {
 }
 
 async function verifiedUser (app, email = 'person@example.com') {
-  const signup = await app.inject().post('/api/auth/sign-up/email')
+  const sentBefore = nodemailerMock.mock.getSentMail().length;
+  const signup = await app.inject().post('/api/auth/sign-in/magic-link')
     .headers({ origin: process.env.BASE_URL })
-    .payload({ firstName: 'Test', lastName: 'Person', email, password });
-  if (signup.statusCode !== 200) throw new Error(`Signup failed: ${signup.body}`);
+    .payload({ email, name: 'Test Person' });
+  if (signup.statusCode !== StatusCodes.OK) throw new Error(`Signup failed: ${signup.body}`);
   const token = await mailToken(nodemailerMock.mock);
-  const verification = await app.inject(`/api/auth/verify-email?token=${token}`);
-  if (verification.statusCode !== 200) throw new Error(`Verification failed: ${verification.statusCode}`);
-  return { user: signup.json().user, headers: await authenticate(app, email, password) };
+  nodemailerMock.mock.getSentMail().splice(sentBefore);
+  const verification = await app.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`);
+  if (verification.statusCode !== StatusCodes.OK) throw new Error(`Verification failed: ${verification.statusCode}`);
+  await app.prisma.rateLimit.deleteMany();
+  return { user: verification.json().user, headers: cookieHeaders(verification) };
 }
 
 async function verifiedAdmin (app) {
   const email = 'admin.user@test.com';
   return {
     user: await app.prisma.user.findUnique({ where: { email } }),
-    headers: await authenticate(app, email, 'test'),
+    headers: await authenticate(app, email),
   };
 }
 
@@ -244,7 +243,6 @@ export {
   cookieHeaders,
   mailToken,
   nodemailerMock,
-  password,
   upload,
   waitForMail,
   verifiedAdmin,

@@ -24,8 +24,8 @@ test('autoloaded auth routes apply the API prefix once and preserve separate coo
   });
 
   for (const [method, url, payload] of [
-    ['GET', '/api/auth/verify-email?token=test-token'],
-    ['POST', '/api/auth/sign-in/email', { email: 'person@example.com', password: 'test-password' }],
+    ['GET', '/api/auth/magic-link/verify?token=test-token'],
+    ['POST', '/api/auth/sign-in/magic-link', { email: 'person@example.com' }],
   ]) {
     const response = await app.inject({
       method,
