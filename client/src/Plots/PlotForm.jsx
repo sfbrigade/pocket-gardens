@@ -31,8 +31,9 @@ export default function PlotForm () {
   const backLabel = origin ? 'Back to results' : 'Back to map';
   const goBack = () => returnToExplore(navigate, origin);
   const { user, isPending: authPending, profileError, refetchProfile } = useAuthContext();
-  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted && !authPending });
-  if (!user && profileError && !authPending) return <Container py='xl'><Alert color='red' title='Unable to load your account'><Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
+  const profileUnavailable = !user && !!profileError && !authPending;
+  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted && !authPending && !profileUnavailable });
+  if (profileUnavailable) return <Container py='xl'><Alert color='red' title='Unable to load your account'><Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
   if (authPending || capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
   if (!capability.data) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
   if (!capability.data.canCreatePlot || (!user && !capability.data.allowAnonymous)) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;

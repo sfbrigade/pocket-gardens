@@ -409,9 +409,17 @@ test('garden photos upload on selection', async (t) => {
   });
 
   await t.test('failed profile resolution cannot open an anonymous draft', async (t) => {
+    const capabilities = t.mock.method(Api.plots, 'capabilities', async () => ({ data: { canCreatePlot: true, canAssignCarers: false, allowAnonymous: true } }));
     const refetchProfile = t.mock.fn();
-    const view = await mount(t, { user: null, profileError: new Error('Unavailable'), refetchProfile });
+    const view = await mount(t, {
+      user: null,
+      profileError: new Error('Unavailable'),
+      refetchProfile,
+      staleTime: 0,
+      queryData: [[['plot-capabilities'], { canCreatePlot: true, canAssignCarers: false, allowAnonymous: true }]],
+    });
     assert.ok(!view.container.querySelector('form'));
+    assert.equal(capabilities.mock.callCount(), 0);
     await view.click('Try again');
     assert.equal(refetchProfile.mock.callCount(), 1);
   });
