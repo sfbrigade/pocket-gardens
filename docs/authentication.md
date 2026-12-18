@@ -41,10 +41,15 @@ boolean from whether those roles include `admin`. Better Auth manages bans
 through `User.banned`, `banReason` and `banExpires`, optional credentials through
 `Account.password`, and magic links and password recovery through `Verification`.
 
-The official React client owns session observation through `useSession`. Sessions
-use cookies; `/api/users/me` supplies the application profile. SSR hydrates public
-session/profile fields without exposing session tokens. Account changes and logout
-clear account-specific queries. Same-account refreshes keep them.
+Better Auth's `customSession` returns the formatted profile and canonical role
+from `GET /api/auth/get-session` with only the session ID, user ID and expiry.
+Fastify uses the role to calculate request permissions. SSR hydrates one public
+snapshot without the raw role, tokens or connection details. The React client
+reads the current profile from `useSession` and refreshes it after self-edits.
+Only active accounts (verified and unbanned) appear signed in. The compatibility
+endpoint `GET /api/users/me` still returns the public profile or 204.
+Account changes and logout clear account-specific queries. Same-account refreshes
+keep them.
 Late profile saves and stale snapshots of a successfully logged-out session cannot
 restore the previous account. Public authentication screens remain available if
 profile loading fails.
@@ -57,6 +62,19 @@ Carer assignment requires an administrator and a verified, unbanned assignee.
 Accounts and Person records remain separate. Carer assignment itself only reuses
 an account's existing `Person.userId` link and never guesses from names or
 contact fields.
+
+## Profile images
+
+`PATCH /api/users/:id` accepts a validated upload filename in `image` or
+`null` to remove the avatar. The profile includes its computed `imageUrl`.
+Signups cannot assign images. The asset route signs only the file currently
+attached to that user under `users/<id>/image/<filename>`.
+
+The migration preserves legacy `picture` filenames when `image` is empty
+and drops `picture`. It does not move objects. Before deploying to a database
+with avatars, reconcile conflicting or external image values and copy any old
+`users/<id>/picture/<filename>` objects to the new prefix. Deploy the API and
+client together because the profile field names change.
 
 ## Connecting accounts to existing people
 

@@ -38,11 +38,19 @@ test('server-side rendering handles session serialization and redirects', async 
     const anonymous = { context: {} };
     const signedOut = await render({ url: '/', urlData: () => '/', user: null }, {}, anonymous);
     assert.doesNotMatch(signedOut.html, /Demo(?:<!-- -->)?!/);
-    assert.equal(anonymous.context.authContext.user, null);
+    assert.equal(anonymous.context.authContext.session, null);
     assert.ok(page.html);
-    assert.equal(context.context.authContext.user.id, user.id);
-    assert.equal(context.context.authContext.user.imageUrl, null);
+    assert.deepEqual(Object.keys(context.context.authContext), ['session']);
+    assert.equal(context.context.authContext.session.user.imageUrl, null);
     assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-ban-reason|"accounts"|"banReason"/);
+  });
+
+  await t.test('omits inactive sessions on public pages', async () => {
+    const context = { context: {} };
+    const inactive = createRequestUser({ ...user, role: 'admin', banned: true });
+    const page = await render({ url: '/', urlData: () => '/', user: inactive, authSession: { session: { id: 'inactive' } } }, {}, context);
+    assert.equal(context.context.authContext.session, null);
+    assert.doesNotMatch(page.html, /Demo/);
   });
 
   await t.test('rejects an unformatted user before embedding it in the page', async () => {
@@ -61,7 +69,7 @@ test('server-side rendering handles session serialization and redirects', async 
     ['/passwords/reset/test', 'Set your password', true],
   ]) {
     await t.test(`renders page metadata before loading ${url}`, async () => {
-      const { head } = await render({ url, urlData: () => url.split('?')[0], user }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
+      const { head } = await render({ url, urlData: () => url.split('?')[0], user, authSession: { session: { id: 'session-id' } } }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
       assert.ok(head.headTags.includes(`<title>${title} - Test site</title>`), head.headTags);
       assert.equal(head.headTags.includes('name="referrer" content="no-referrer"'), privateLink);
     });
@@ -73,8 +81,8 @@ test('server-side rendering handles session serialization and redirects', async 
     ['/account/profile', null, '/login?from=%2Faccount%2Fprofile'],
     ['/account/', null, '/login?from=%2Faccount%2F'],
     ['/admin/users', createRequestUser({ ...user, role: 'user' }), '/'],
-    ['/admin', { ...user, emailVerified: false }, '/'],
-    ['/admin/plants/new', { ...user, banned: true }, '/'],
+    ['/admin', { ...user, emailVerified: false }, '/login?from=%2Fadmin'],
+    ['/admin/plants/new', { ...user, banned: true }, '/login?from=%2Fadmin%2Fplants%2Fnew'],
     ['/admin/', user, '/admin/users'],
     ['/admin', user, '/admin/users'],
     ['/passwords/', user, '/passwords/forgot'],

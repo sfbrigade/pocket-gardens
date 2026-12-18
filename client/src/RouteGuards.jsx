@@ -14,7 +14,7 @@ export function RequireAuth () {
     return (
       <Container>
         <Alert color='red'>
-          {profileError.message}
+          {profileError.message || 'Unable to load your account. Please try again.'}
           <Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button>
         </Alert>
       </Container>

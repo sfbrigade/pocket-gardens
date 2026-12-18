@@ -4,7 +4,7 @@ export const StaticContext = createContext();
 
 export function buildStaticContext (context) {
   return {
-    authContext: { user: null },
+    authContext: { session: null },
     ...context,
     env: {
       VITE_SITE_TITLE: import.meta.env.VITE_SITE_TITLE,

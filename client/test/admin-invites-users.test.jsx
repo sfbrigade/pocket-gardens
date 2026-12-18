@@ -11,7 +11,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
 import { AuthContext } from '../src/AuthContext';
-import { clearAccountQueries, profileKey } from '../src/auth-session';
+import { clearAccountQueries } from '../src/auth-session';
 import AdminInvitesRoutes from '../src/Admin/Invites/AdminInvitesRoutes';
 import AdminUsersRoutes from '../src/Admin/Users/AdminUsersRoutes';
 
@@ -20,7 +20,7 @@ const member = { id: 'member-2', firstName: 'Ben', lastName: 'Gardener', email: 
 
 function renderAdmin (initialEntry) {
   const queryClient = createQueryClient({ queries: { retry: false } });
-  queryClient.setQueryData(profileKey(admin.id), admin);
+  const refetchProfile = vi.fn();
   const user = userEvent.setup();
   let location;
   let navigate;
@@ -38,7 +38,7 @@ function renderAdmin (initialEntry) {
           <MantineProvider>
             <ModalsProvider>
               <TrackNavigation />
-              <AuthContext value={{ user: admin }}>
+              <AuthContext value={{ user: admin, refetchProfile }}>
                 <Routes>
                   <Route path='/admin/invites/*' element={<AdminInvitesRoutes />} />
                   <Route path='/admin/users/*' element={<AdminUsersRoutes />} />
@@ -53,6 +53,7 @@ function renderAdmin (initialEntry) {
 
   return {
     queryClient,
+    refetchProfile,
     user,
     get path () { return location.pathname + location.search; },
     navigate: (to) => act(async () => { navigate(to); }),
@@ -201,7 +202,7 @@ it.each([
   const updated = { ...account, firstName: 'Updated' };
   vi.spyOn(Api.users, 'get').mockResolvedValueOnce({ data: account }).mockResolvedValue({ data: updated });
   vi.spyOn(Api.users, 'update').mockResolvedValue({ data: updated });
-  const { user, queryClient } = renderAdmin(`/admin/users/${account.id}`);
+  const { user, refetchProfile } = renderAdmin(`/admin/users/${account.id}`);
 
   expect(await screen.findByRole('heading', { name: title })).toBeTruthy();
   await waitFor(() => expect(document.title).toBe(title));
@@ -215,7 +216,8 @@ it.each([
   await user.click(screen.getByRole('button', { name: 'Submit' }));
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(Api.users.update).toHaveBeenCalledWith(account.id, expect.objectContaining({ firstName: updated.firstName }));
-  expect(queryClient.getQueryData(profileKey(admin.id))).toEqual(editingSelf ? updated : admin);
+  expect(refetchProfile).toHaveBeenCalledTimes(editingSelf ? 1 : 0);
+  if (editingSelf) expect(Api.users.get).not.toHaveBeenCalled();
 });
 
 it('caches plain users and keeps a confirmed role when the background refresh fails', async () => {

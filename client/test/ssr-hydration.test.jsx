@@ -8,7 +8,7 @@ vi.mock('../src/Components/MapLibreContainer', () => ({ default: () => <div>Map 
 
 const profile = { id: 'admin', firstName: 'Demo', lastName: 'Gardener', email: 'demo@example.test', isAdmin: true, emailVerified: true };
 const admin = { ...profile, toJSON: () => profile };
-const session = { user: { id: profile.id }, session: { id: 'ssr-session', userId: profile.id } };
+const session = { user: profile, session: { id: 'ssr-session', userId: profile.id } };
 const loginState = { flash: 'Email verified.', loginMethod: 'password', from: '/account', email: profile.email };
 
 beforeEach(() => {
@@ -36,8 +36,7 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   const hydrateSession = vi.fn(client.hydrateSession);
   vi.doMock('../src/auth-client', () => ({ authClient: { hydrateSession, useSession: client.useSession } }));
   const { default: Api } = await import('../src/Api');
-  vi.spyOn(Api.users, 'me').mockResolvedValue({ status: 200, data: profile });
-  vi.spyOn(Api.users, 'get').mockResolvedValue({ data: profile });
+  const getUser = vi.spyOn(Api.users, 'get');
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
@@ -72,6 +71,7 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   expect(hydrateSession).toHaveBeenCalledTimes(signedIn ? 1 : 0);
   if (signedIn) expect(hydrateSession).toHaveBeenCalledWith(session);
   expect(screen.queryByText('Demo!') !== null).toBe(signedIn);
+  expect(getUser).not.toHaveBeenCalled();
   expect(errors).not.toHaveBeenCalled();
 }
 

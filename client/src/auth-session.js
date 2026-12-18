@@ -9,10 +9,12 @@ export function accountSignal (client) {
   return accounts.get(client).signal;
 }
 
-export const profileKey = (id) => ['users', 'me', id];
+export function isActiveUser (user) {
+  return Boolean(user?.emailVerified && !user.banned);
+}
 
 export function isActiveAdmin (user) {
-  return Boolean(user?.isAdmin && user.emailVerified && !user.banned);
+  return Boolean(isActiveUser(user) && user.isAdmin);
 }
 
 export function clearAccountQueries (queryClient) {

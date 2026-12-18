@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import Api from './Api.js';
-import { isActiveAdmin } from './auth-session.js';
+import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
 
@@ -44,7 +44,7 @@ export const plotPermissionLabels = {
 };
 
 export function canContributeToPlots (user) {
-  return Boolean(user?.emailVerified && !user.banned);
+  return isActiveUser(user);
 }
 
 export function canAdministerPlots (user) {

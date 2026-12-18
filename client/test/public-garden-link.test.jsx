@@ -33,7 +33,7 @@ const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
 function openGarden (path = '/plots/recGarden') {
   render(
-    <StaticContext value={{ authContext: { user: null }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
       </UnheadProvider>
@@ -61,7 +61,7 @@ it.each([
   const originalUrl = window.location.href;
   const originalState = window.history.state;
   const app = (router) => (
-    <StaticContext value={{ authContext: { user: null }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
       <UnheadProvider head={createHead()}>{router}</UnheadProvider>
     </StaticContext>
   );

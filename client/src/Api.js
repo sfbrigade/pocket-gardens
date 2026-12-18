@@ -198,9 +198,6 @@ const Api = {
     index (page = 1, signal) {
       return request('/api/users', { params: { page }, signal });
     },
-    me (signal) {
-      return request('/api/users/me', { signal });
-    },
     get (id, signal) {
       return request(`/api/users/${encodeURIComponent(id)}`, { signal });
     },

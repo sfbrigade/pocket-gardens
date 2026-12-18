@@ -9,7 +9,7 @@ import App from '../src/App';
 import Api from '../src/Api';
 import { StaticContext } from '../src/StaticContext';
 
-vi.mock('../src/Api', () => ({ default: { auth: { logout: vi.fn() }, users: { me: vi.fn(), get: vi.fn() } } }));
+vi.mock('../src/Api', () => ({ default: { auth: { logout: vi.fn() }, users: { get: vi.fn() } } }));
 
 vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 
@@ -18,15 +18,12 @@ beforeEach(() => vi.clearAllMocks());
 it('provides account, admin and logout actions in the mobile navigation', async () => {
   const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, image: null };
   setSession(profile);
-  Api.users.me.mockResolvedValue({ status: 200, data: profile });
-  Api.users.get.mockResolvedValue({ status: 200, data: profile });
   Api.auth.logout.mockImplementation(async () => {
     setSession(null);
-    Api.users.me.mockResolvedValue({ status: 204, data: null });
     return { data: { status: true } };
   });
   render(
-    <StaticContext value={{ authContext: { user: profile }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={['/account']}><App /></MemoryRouter>
       </UnheadProvider>
@@ -50,13 +47,11 @@ it('provides account, admin and logout actions in the mobile navigation', async 
 it('finishes logout after the mobile drawer closes while the request is pending', async () => {
   const profile = { id: 'admin', firstName: 'Admin', lastName: 'Check', email: 'admin@example.com', isAdmin: true, emailVerified: true, image: null };
   setSession(profile);
-  Api.users.me.mockResolvedValue({ status: 200, data: profile });
-  Api.users.get.mockResolvedValue({ status: 200, data: profile });
   let finishLogout;
   const logoutResponse = new Promise(resolve => { finishLogout = resolve; });
   Api.auth.logout.mockReturnValue(logoutResponse);
   render(
-    <StaticContext value={{ authContext: { user: profile }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={['/account']}><App /></MemoryRouter>
       </UnheadProvider>
@@ -72,7 +67,6 @@ it('finishes logout after the mobile drawer closes while the request is pending'
 
   await act(async () => {
     setSession(null);
-    Api.users.me.mockResolvedValue({ status: 204, data: null });
     finishLogout({ data: { status: true } });
     await logoutResponse;
   });
@@ -90,16 +84,15 @@ it.each(['/admin/plants', '/admin/plants/new', '/admin/plants/a1111111-1111-4111
     { id: 'banned-admin', firstName: 'Banned', lastName: 'Admin', email: 'banned@example.com', isAdmin: true, emailVerified: true, banned: true, image: null },
   ]) {
     setSession(profile);
-    Api.users.me.mockResolvedValue({ status: 200, data: profile });
     const view = render(
-      <StaticContext value={{ authContext: { user: profile }, env: {} }}>
+      <StaticContext value={{ authContext: { session: null }, env: {} }}>
         <UnheadProvider head={createHead()}>
           <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
         </UnheadProvider>
       </StaticContext>
     );
     const user = userEvent.setup();
-    expect(await screen.findByRole('heading', { name: 'Home', exact: true })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Log in', exact: true })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
     const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
     expect(navigation.queryByRole('link', { name: 'Plant Library' })).toBeNull();

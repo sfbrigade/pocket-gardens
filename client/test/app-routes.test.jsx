@@ -5,14 +5,13 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import { setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
-import Api from '../src/Api';
 import App from '../src/App';
 import { getAppRoutes } from '../src/AppRoutes';
 
 vi.mock('../src/Home', () => ({ default: () => <h1>Home</h1> }));
 vi.mock('../src/Api', () => ({
   default: {
-    users: { me: vi.fn(), index: async () => ({ data: [] }) },
+    users: { index: async () => ({ data: [] }) },
     calculateLastPage: () => 1,
   },
 }));
@@ -40,9 +39,8 @@ it.each([
   ['/passwords/', member, '/passwords/forgot', 'Set or reset your password'],
 ])('replaces %s with the expected destination', async (path, user, target, heading) => {
   setSession(user);
-  Api.users.me.mockResolvedValue({ status: 200, data: user });
   render(
-    <StaticContext value={{ authContext: { user }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}>
           <Location />

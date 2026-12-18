@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { Alert, Button, Container, Fieldset, Group, Loader, Stack, Text, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
@@ -7,7 +8,7 @@ import { useHead } from '@unhead/react';
 import Api from 'src/Api';
 import { formErrors } from 'src/api-error';
 import { authPath } from 'src/LoginDestination';
-import { accountSignal, profileKey } from 'src/auth-session';
+import { accountSignal } from 'src/auth-session';
 import { useAuthContext } from 'src/AuthContext';
 import PhotoInput from 'components/PhotoInput';
 import { userQueryOptions } from './user-queries';
@@ -20,20 +21,23 @@ function UserForm () {
   const editingSelf = userId === authContext.user.id;
   const pageTitle = editingSelf ? 'My Account' : 'Edit Profile';
   useHead({ title: pageTitle });
-  const query = useQuery({
-    ...userQueryOptions(userId),
-    enabled: !!userId,
-  });
+  if (editingSelf) return <UserEditor key={userId} userId={userId} user={authContext.user} editingSelf pageTitle={pageTitle} />;
+  return <OtherUserForm key={userId} userId={userId} pageTitle={pageTitle} />;
+}
+
+function OtherUserForm ({ userId, pageTitle }) {
+  const query = useQuery(userQueryOptions(userId));
 
   if (query.isPending) return <Container><Loader aria-label='Loading account' /></Container>;
   if (query.isError && !query.data) return <Container><Alert color='red' title='Unable to load account'><Button variant='subtle' onClick={() => query.refetch()}>Try again</Button></Alert></Container>;
-  return <UserEditor key={userId} userId={userId} user={query.data} editingSelf={editingSelf} pageTitle={pageTitle} />;
+  return <UserEditor userId={userId} user={query.data} pageTitle={pageTitle} />;
 }
 
 function UserEditor ({ userId, user, editingSelf, pageTitle }) {
   const authContext = useAuthContext();
   const queryClient = useQueryClient();
   const location = useLocation();
+  const [imageUrl, setImageUrl] = useState(user.imageUrl);
 
   const form = useForm({
     mode: 'uncontrolled',
@@ -49,10 +53,12 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
     mutationFn: (values) => Api.users.update(userId, values),
     onSuccess: ({ data }, _variables, account) => {
       if (account.aborted) return;
-      queryClient.setQueryData(userQueryOptions(userId).queryKey, data);
       if (editingSelf) {
-        queryClient.setQueryData(profileKey(userId), data);
+        authContext.refetchProfile();
+      } else {
+        queryClient.setQueryData(userQueryOptions(userId).queryKey, data);
       }
+      setImageUrl(data.imageUrl);
       form.setValues({ firstName: data.firstName, lastName: data.lastName, image: data.image });
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
@@ -69,11 +75,17 @@ function UserEditor ({ userId, user, editingSelf, pageTitle }) {
             {location.state?.flash && <Alert>{location.state?.flash}</Alert>}
             {form.errors?._form && <Alert color='red'>{form.errors._form}</Alert>}
             {onSubmitMutation.isSuccess && <Alert>{editingSelf ? 'Your account has been updated!' : 'Profile updated!'}</Alert>}
+            {editingSelf && onSubmitMutation.isSuccess && authContext.profileError && (
+              <Alert color='yellow'>
+                Your changes are saved, but your session could not refresh.
+                <Button type='button' variant='subtle' onClick={() => authContext.refetchProfile()}>Try again</Button>
+              </Alert>
+            )}
             <PhotoInput
               {...form.getInputProps('image')}
               key={form.key('image')}
               label='Picture'
-              valueUrl={user.imageUrl}
+              valueUrl={imageUrl}
             />
             <TextInput
               {...form.getInputProps('firstName')}

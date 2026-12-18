@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useNavigate } from 'react-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import Api from './Api';
 import { authClient } from './auth-client';
 import { AuthContext } from './AuthContext';
 import { useStaticContext } from './StaticContext';
-import { profileQueryOptions } from './Users/user-queries';
-import { clearAccountQueries } from './auth-session';
+import { clearAccountQueries, isActiveUser } from './auth-session';
 
 function AuthContextProvider ({ children }) {
-  const { user: initialUser, session: initialSession } = useStaticContext().authContext ?? {};
+  const initialSession = useStaticContext().authContext?.session;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [isNavigatingHome, startLogoutNavigation] = useTransition();
@@ -21,10 +20,12 @@ function AuthContextProvider ({ children }) {
   // The SDK's server snapshot is pending. Until it settles, logout and the
   // displayed profile must refer to the same session from the request.
   const initial = !sessionObserved && session.isPending && !session.error;
-  const sessionId = (initial ? initialSession : session.data)?.session?.id ?? null;
+  const snapshot = initial ? initialSession : session.data;
+  const sessionId = snapshot?.session?.id ?? null;
   // A failed refresh can leave the revoked session in the SDK's store.
   const signedOut = signedOutSessionId !== null && signedOutSessionId === sessionId;
-  const identity = signedOut ? null : (initial ? initialUser : session.data?.user)?.id ?? null;
+  const activeUser = !signedOut && isActiveUser(snapshot?.user) ? snapshot.user : null;
+  const identity = activeUser?.id ?? null;
   const [observedIdentity, setObservedIdentity] = useState(identity);
   const changingIdentity = observedIdentity !== identity;
 
@@ -35,12 +36,6 @@ function AuthContextProvider ({ children }) {
       setObservedIdentity(identity);
     }
   }, [session.isPending, identity, changingIdentity, queryClient]);
-
-  const profile = useQuery({
-    ...profileQueryOptions(identity, session.refetch),
-    enabled: !!identity && !changingIdentity,
-    initialData: !sessionObserved && identity === initialUser?.id ? initialUser : undefined,
-  });
 
   const { mutate, reset, error: logoutError, context: logoutSessionId, isPending: logoutPending } = useMutation({
     onMutate: () => sessionId,
@@ -58,9 +53,10 @@ function AuthContextProvider ({ children }) {
     mutate, reset, error, isPending: loggingOut || isNavigatingHome,
   }), [mutate, reset, error, loggingOut, isNavigatingHome]);
 
-  const user = !changingIdentity && identity ? profile.data ?? null : null;
-  const isPending = signOut.isPending || changingIdentity || (session.isPending && !signedOut && !user) || (!!identity && profile.isPending);
-  const { error: profileError, refetch: refetchProfile } = profile;
+  const user = changingIdentity ? null : activeUser;
+  const isPending = signOut.isPending || changingIdentity || (session.isPending && !signedOut && !user);
+  const profileError = signedOut ? null : session.error;
+  const refetchProfile = session.refetch;
   const value = useMemo(() => ({
     user, isPending, profileError, refetchProfile, signOut,
   }), [user, isPending, profileError, refetchProfile, signOut]);

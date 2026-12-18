@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createElement as h } from 'react';
 import { renderToString } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Routes, Route } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/server';
@@ -21,18 +21,18 @@ test('forms initialize from their owner instead of copying defaults with effects
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
   const user = { id: 'account-one', firstName: 'Avery', lastName: 'Gardener', email: 'avery@example.test', image: 'avatar.png', imageUrl: '/avatar.png', isAdmin: false };
-  function render (component, client) {
+  function render (component, client, path = '/account') {
     return renderToString(h(QueryClientProvider, { client },
       h(MantineProvider, null,
         h(UnheadProvider, { value: createHead() },
-          h(MemoryRouter, null,
-            h(AuthContext, { value: { user, setUser: () => {} } }, component))))));
+          h(MemoryRouter, { initialEntries: [path] },
+            h(AuthContext, { value: { user } },
+              h(Routes, null, h(Route, { path: '/account/:userId?', element: component }))))))));
   }
 
-  await t.test('cached account data and its photo are present in the initial render', () => {
+  await t.test('session account data and its photo are present in the initial render', () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], user);
     const html = render(h(UserForm), client);
     assert.match(html, /value="Avery"/);
     assert.match(html, /value="Gardener"/);
@@ -40,10 +40,10 @@ test('forms initialize from their owner instead of copying defaults with effects
     assert.doesNotMatch(html, /Loading account/);
   });
 
-  await t.test('a pending account does not mount an empty editable form', () => {
+  await t.test('a pending other account does not mount an empty editable form', () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    const html = render(h(UserForm), client);
+    const html = render(h(UserForm), client, '/account/other');
     assert.match(html, /Loading account/);
     assert.doesNotMatch(html, /<form/);
   });
@@ -51,11 +51,11 @@ test('forms initialize from their owner instead of copying defaults with effects
   await t.test('a failed background refresh keeps the loaded account editor', async () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', user.id], user);
+    client.setQueryData(['users', 'other'], { ...user, id: 'other' });
     await assert.rejects(client.fetchQuery({
-      queryKey: ['users', user.id], queryFn: async () => { throw new Error('Offline'); }, retry: false,
+      queryKey: ['users', 'other'], queryFn: async () => { throw new Error('Offline'); }, retry: false,
     }));
-    const html = render(h(UserForm), client);
+    const html = render(h(UserForm), client, '/account/other');
     assert.match(html, /value="Avery"/);
     assert.doesNotMatch(html, /Unable to load account/);
   });

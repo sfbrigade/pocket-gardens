@@ -33,7 +33,7 @@ test('authenticated SSR HTML sets Cache-Control: private, no-store and embeds au
   const user = {
     id: '555740af-17e9-48a3-93b8-d5236dfd2c29',
     toJSON () {
-      return { id: this.id, firstName: 'Demo', email: 'demo@example.test', role: 'admin' };
+      return { id: this.id, firstName: 'Demo', email: 'demo@example.test', isAdmin: true };
     },
   };
   const authSession = {
@@ -44,9 +44,8 @@ test('authenticated SSR HTML sets Cache-Control: private, no-store and embeds au
     authSession,
     async render (request, _reply, staticContext) {
       staticContext.context.authContext = {
-        user: request.user?.toJSON() ?? null,
         session: request.authSession
-          ? { user: { id: request.user.id }, session: request.authSession.session }
+          ? { user: request.user.toJSON(), session: request.authSession.session }
           : null,
       };
       return {
@@ -72,7 +71,7 @@ test('authenticated SSR HTML sets Cache-Control: private, no-store and embeds au
 test('anonymous SSR HTML also sets Cache-Control: private, no-store', async (t) => {
   const app = await buildRootApp(t, {
     async render (_request, _reply, staticContext) {
-      staticContext.context.authContext = { user: null, session: null };
+      staticContext.context.authContext = { session: null };
       return {
         head: { headTags: '<title>Pocket Gardens</title>' },
         html: '<main>Public home</main>',
