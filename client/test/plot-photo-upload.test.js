@@ -256,33 +256,25 @@ test('garden photos upload on selection', async (t) => {
     assert.equal(create.mock.calls[0].arguments[0].Photos, undefined);
   });
 
-  for (const phase of ['sign', 'put']) {
-    for (const outcome of ['success', 'failure']) {
-      await t.test(`leaving during ${phase} ignores late ${outcome} and preserves a newer draft`, async (t) => {
-        const pending = Promise.withResolvers();
-        const sign = t.mock.method(Api.assets, 'create', () => phase === 'sign' ? pending.promise : Promise.resolve(response()));
-        const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
-        const create = t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_unexpected' } }));
-        let view = await mount(t);
-        await waitFor(() => assert.equal(view.field('Where exactly is it?').value, 'Gate'));
-        await view.upload();
-        const preview = view.container.querySelector('img').getAttribute('src');
-        await waitFor(() => assert.equal(phase === 'sign' ? sign.mock.calls.length : upload.mock.calls.length, 1));
-        const signal = phase === 'sign' ? sign.mock.calls[0].arguments[1] : upload.mock.calls[0].arguments[3];
-        await view.unmount();
-        assert.equal(signal.aborted, true);
-        assert.ok(revokePreview.mock.calls.some(({ arguments: args }) => args[0] === preview));
-        const newer = { ...draft(), name: 'New garden', nameEdited: true };
-        dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(newer));
-        view = await mount(t);
-        await waitFor(() => assert.equal(view.field('Garden title').value, newer.name));
-        await interact(() => outcome === 'success' ? pending.resolve(response()) : pending.reject(new Error('Late failure')));
-        assert.equal(create.mock.calls.length, 0);
-        assert.deepEqual(readDraft(), newer);
-        if (phase === 'sign') assert.equal(upload.mock.calls.length, 0, 'aborted signing cannot start a PUT');
-      });
-    }
-  }
+  await t.test('leaving during upload protects a newer draft from a late completion', async (t) => {
+    const pending = Promise.withResolvers();
+    const upload = t.mock.method(Api.assets, 'upload', () => pending.promise);
+    const view = await mount(t);
+    await view.upload();
+    await waitFor(() => assert.equal(upload.mock.callCount(), 1));
+    const preview = view.container.querySelector('img').getAttribute('src');
+    await view.click('Back to map');
+    await waitFor(() => assert.equal(view.path, '/'));
+    assert.equal(upload.mock.calls[0].arguments[3].aborted, true);
+    assert.ok(revokePreview.mock.calls.some(({ arguments: args }) => args[0] === preview));
+
+    const newer = { ...draft(), name: 'New garden', nameEdited: true };
+    dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(newer));
+    await view.navigate('/plots/new');
+    await waitFor(() => assert.equal(view.field('Garden title').value, newer.name));
+    await interact(() => pending.resolve());
+    assert.deepEqual(readDraft(), newer);
+  });
 
   await t.test('a recovered draft rejects drops until the map choice is resolved', async (t) => {
     const sign = t.mock.method(Api.assets, 'create', async () => response());

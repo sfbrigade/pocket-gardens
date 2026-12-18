@@ -71,6 +71,9 @@ test('shared photo inputs upload immediately', async (t) => {
     await view.upload(new dom.window.File(['<svg/>'], 'unsafe.svg', { type: 'image/svg+xml' }));
     await waitFor(() => assert.match(view.container.textContent, /File type must be/));
     assert.equal(sign.mock.calls.length, 0);
+    await view.upload(new dom.window.File([], 'empty.jpg', { type: 'image/jpeg' }));
+    assert.equal(sign.mock.callCount(), 0);
+    assert.match(view.container.textContent, /File is smaller/);
     await view.upload(new dom.window.File([new Uint8Array(10 * 1024 * 1024 + 1)], 'large.jpg', { type: 'image/jpeg' }));
     await waitFor(() => assert.match(view.container.textContent, /File is larger/));
     assert.equal(sign.mock.calls.length, 0);

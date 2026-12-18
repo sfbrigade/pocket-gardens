@@ -81,6 +81,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     id,
     multiple,
     maxFiles: multiple && maxFiles ? Math.max(1, maxFiles - statuses.length) : maxFiles ?? 0,
+    minSize: 1,
     maxSize: 10 * 1024 * 1024,
     accept: { 'image/jpeg': [], 'image/png': [], 'image/webp': [], 'image/gif': [] },
     onDropAccepted,
