@@ -51,12 +51,12 @@ test('forms initialize from their owner instead of copying defaults with effects
   await t.test('a failed background refresh keeps the loaded account editor', async () => {
     const client = createQueryClient();
     t.after(() => client.clear());
-    client.setQueryData(['users', 'other'], { ...user, id: 'other' });
+    client.setQueryData(['users', 'other'], { ...user, id: 'other', firstName: 'Taylor' });
     await assert.rejects(client.fetchQuery({
       queryKey: ['users', 'other'], queryFn: async () => { throw new Error('Offline'); }, retry: false,
     }));
     const html = render(h(UserForm), client, '/account/other');
-    assert.match(html, /value="Avery"/);
+    assert.match(html, /value="Taylor"/);
     assert.doesNotMatch(html, /Unable to load account/);
   });
 

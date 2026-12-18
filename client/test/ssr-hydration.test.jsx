@@ -36,7 +36,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   const hydrateSession = vi.fn(client.hydrateSession);
   vi.doMock('../src/auth-client', () => ({ authClient: { hydrateSession, useSession: client.useSession } }));
   const { default: Api } = await import('../src/Api');
-  const getUser = vi.spyOn(Api.users, 'get');
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
@@ -71,7 +70,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   expect(hydrateSession).toHaveBeenCalledTimes(signedIn ? 1 : 0);
   if (signedIn) expect(hydrateSession).toHaveBeenCalledWith(session);
   expect(screen.queryByText('Demo!') !== null).toBe(signedIn);
-  expect(getUser).not.toHaveBeenCalled();
   expect(errors).not.toHaveBeenCalled();
 }
 
@@ -92,8 +90,10 @@ it.each([
   ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
+  const requests = vi.spyOn(globalThis, 'fetch');
   await loadPage(url, { signedIn });
   expect(await screen.findByText(content)).toBeTruthy();
+  expect(requests.mock.calls.filter(([url]) => String(url).startsWith('/api/users/'))).toEqual([]);
 });
 
 it('sets the admin title when the lazy routes mount after hydration', async () => {

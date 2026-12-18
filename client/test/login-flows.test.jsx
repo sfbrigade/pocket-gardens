@@ -10,6 +10,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
+import uploadPhoto from '../src/upload-photo';
 import { refetchSession, setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
 import { useAuthContext } from '../src/AuthContext';
@@ -17,6 +18,7 @@ import AuthContextProvider from '../src/AuthContextProvider';
 import Header from '../src/Header';
 import AppRoutes from '../src/AppRoutes';
 
+vi.mock('../src/upload-photo', () => ({ default: vi.fn() }));
 vi.mock('../src/Home', () => ({ default: () => <div>Home destination</div> }));
 vi.mock('../src/Api', () => ({
   default: {
@@ -372,9 +374,11 @@ describe('verification and recovery branches', () => {
 
   it('keeps email confirmation available when a signed-in profile read fails', async () => {
     setSession(profile, { error: new Error('Profile service unavailable') });
-    open(`/auth/magic-link?error=INVALID_TOKEN&from=${encodeURIComponent(from)}`);
+    const user = open(`/auth/magic-link?error=INVALID_TOKEN&from=${encodeURIComponent(from)}`);
     await screen.findByText('This link is invalid or has expired. Please request a new one.');
     expect(screen.queryByText('Profile service unavailable')).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Back to login' }));
+    await screen.findByRole('button', { name: 'Email me a login link' });
   });
 
   it('retains the destination when requesting another expired login link', async () => {
@@ -560,13 +564,13 @@ describe('leaving a session', () => {
     });
   }
 
-  it('updates the current profile and session after an ordinary profile save', async () => {
-    const current = { ...profile, image: null, emailVerified: true };
+  it('refreshes the session for an uppercase self-edit without resubmitting a legacy avatar', async () => {
+    const current = { ...profile, id: crypto.randomUUID(), isAdmin: true, image: 'legacy.jpg' };
     const updated = { ...current, firstName: 'Updated' };
     setSession(current);
     Api.users.update.mockResolvedValueOnce({ data: updated });
     refetchSession.mockImplementationOnce(async () => setSession(updated));
-    const user = open('/account');
+    const user = open(`/admin/users/${current.id.toUpperCase()}`);
     const firstName = await screen.findByLabelText('First name');
     await user.clear(firstName);
     await user.type(firstName, updated.firstName);
@@ -575,16 +579,30 @@ describe('leaving a session', () => {
     expect(await screen.findByRole('link', { name: 'Updated!' })).toBeTruthy();
     expect(refetchSession).toHaveBeenCalledTimes(1);
     expect(Api.users.get).not.toHaveBeenCalled();
+    expect(Api.users.update).toHaveBeenCalledWith(current.id, { firstName: updated.firstName });
   });
 
   it('keeps the confirmed avatar and retries a failed session refresh without resaving', async () => {
     setSession(profile);
-    const saved = { ...profile, image: 'saved.jpg', imageUrl: '/saved.jpg' };
+    const saved = { ...profile, image: `${crypto.randomUUID()}.jpg`, imageUrl: '/saved.jpg' };
+    const upload = Promise.withResolvers();
+    uploadPhoto.mockReturnValueOnce(upload.promise).mockResolvedValueOnce(saved.image);
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:preview');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     Api.users.update.mockResolvedValueOnce({ data: saved });
     refetchSession.mockImplementationOnce(async () => setSession(profile, { error: new Error('Offline') }));
     const user = open('/account');
-    await user.click(await screen.findByRole('button', { name: 'Submit' }));
+    const submit = await screen.findByRole('button', { name: 'Submit' });
+    await user.upload(document.querySelector('input[type=file]'), new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }));
+    await screen.findByText('Uploading photo…');
+    expect(submit.disabled).toBe(true);
+    await act(async () => upload.reject(new Error('Offline')));
+    const retry = await screen.findByRole('button', { name: 'Retry upload' });
+    expect(submit.disabled).toBe(true);
+    await user.click(retry);
+    await user.click(submit);
     await screen.findByText(/Your changes are saved/);
+    expect(Api.users.update).toHaveBeenCalledWith(profile.id, { image: saved.image });
     expect(screen.getByAltText('Uploaded photo').getAttribute('src')).toBe('/saved.jpg');
     refetchSession.mockImplementationOnce(async () => setSession(saved));
     await user.click(screen.getByRole('button', { name: 'Try again' }));

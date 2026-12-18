@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { StatusCodes } from 'http-status-codes';
 import path from 'node:path';
+import s3 from '#lib/s3.js';
 
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 
@@ -102,12 +103,14 @@ test('/api/users', async (t) => {
       assert.strictEqual(data.name, 'John Doe');
     });
 
-    await t.test('rejects paths and external images before touching storage', async () => {
-      for (const image of ['', '.', '..', '../a.jpg', 'folder\\file.jpg', 'https://example.org/a.png']) {
+    await t.test('rejects paths and external images before touching storage', async (t) => {
+      const head = t.mock.method(s3, 'headObject');
+      for (const image of ['unissued.jpg', '', '.', '..', '../a.jpg', 'folder\\file.jpg', 'https://example.org/a.png']) {
         const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({ image }).headers(userHeaders);
         assert.equal(response.statusCode, 422);
         assert.equal(response.json().errors[0].path, 'image');
       }
+      assert.equal(head.mock.callCount(), 0);
     });
 
     await t.test('attaches an uploaded image', async (t) => {

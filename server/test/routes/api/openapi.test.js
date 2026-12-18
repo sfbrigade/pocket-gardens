@@ -2,22 +2,32 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import Fastify from 'fastify';
 import registerApp from '#app.js';
-import { authSecret, build } from '#test/helper.js';
+import { authSecret } from '#test/helper.js';
 
-test('OpenAPI distinguishes empty responses from JSON error responses', async (t) => {
-  const overrides = { BASE_URL: 'http://localhost:3333', BETTER_AUTH_SECRET: authSecret };
-  const previous = Object.fromEntries(Object.keys(overrides).map(key => [key, process.env[key]]));
-  t.after(() => {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
-  Object.assign(process.env, overrides);
+async function docsApp (t, mode) {
+  const previous = process.env;
+  process.env = { ...previous, BASE_URL: 'https://example.test', BETTER_AUTH_SECRET: authSecret };
+  if (mode) process.env.NODE_ENV = mode;
+  else delete process.env.NODE_ENV;
+  t.after(() => { process.env = previous; });
+
   const app = Fastify();
   t.after(() => app.close());
-  await registerApp(app, { prisma: { async $connect () {}, async $disconnect () {} } });
+  const prisma = {
+    async $connect () {},
+    async $disconnect () {},
+    rateLimit: {
+      async findMany () { return []; },
+      async create ({ data }) { return data; },
+    },
+  };
+  await registerApp(app, { prisma });
   await app.ready();
+  return app;
+}
+
+test('OpenAPI distinguishes empty responses from JSON error responses', async (t) => {
+  const app = await docsApp(t, 'test');
   const { info, paths } = app.swagger();
   assert.equal(info.title, 'Pocket Gardens API');
   assert.equal(paths['/api/users/{id}'].get.description, 'Returns a User object by id.');
@@ -56,37 +66,22 @@ test('OpenAPI distinguishes empty responses from JSON error responses', async (t
   assert.ok(paths['/api/invites/'].post.responses[404].content['application/json']);
 });
 
-test('Scalar exposes the Better Auth schema only in development and test', async (t) => {
-  const fixture = await build(t);
-  const { NODE_ENV, BASE_URL } = process.env;
-  t.after(() => {
-    process.env.NODE_ENV = NODE_ENV;
-    process.env.BASE_URL = BASE_URL;
-  });
-  process.env.BASE_URL = 'https://example.test';
-  const schemaURL = '/api/auth/open-api/generate-schema';
-  for (const mode of ['test', 'development', 'production', undefined]) {
-    if (mode) process.env.NODE_ENV = mode;
-    else delete process.env.NODE_ENV;
-    const app = Fastify();
-    try {
-      await registerApp(app, { prisma: fixture.prisma });
-      const enabled = mode === 'test' || mode === 'development';
-      const reference = await app.inject('/api/reference/');
-      assert.equal(reference.statusCode, 200);
-      assert.equal(reference.body.includes(schemaURL), enabled, mode);
-      assert.equal((await app.inject('/api/reference/openapi.json')).statusCode, 200);
-      assert.equal((await app.inject('/api/auth/reference')).statusCode, 404);
-      const schema = await app.inject(schemaURL);
-      assert.equal(schema.statusCode, enabled ? 200 : 404, schema.body.slice(0, 200));
-      if (enabled) {
-        const { paths } = schema.json();
-        assert.ok(paths['/get-session'].get);
-        assert.ok(paths['/sign-in/magic-link'].post);
-        for (const path of app.auth.options.disabledPaths) assert.equal(paths[path], undefined);
-      }
-    } finally {
-      await app.close();
+for (const [mode, enabled] of [['test', true], ['development', true], ['production', false], [undefined, false]]) {
+  test(`Scalar exposes the Better Auth schema only in development and test (NODE_ENV=${mode})`, async (t) => {
+    const app = await docsApp(t, mode);
+    const schemaURL = '/api/auth/open-api/generate-schema';
+    const reference = await app.inject('/api/reference/');
+    assert.equal(reference.statusCode, 200);
+    assert.equal(reference.body.includes(schemaURL), enabled, mode);
+    assert.equal((await app.inject('/api/reference/openapi.json')).statusCode, 200);
+    assert.equal((await app.inject('/api/auth/reference')).statusCode, 404);
+    const schema = await app.inject(schemaURL);
+    assert.equal(schema.statusCode, enabled ? 200 : 404, schema.body.slice(0, 200));
+    if (enabled) {
+      const { paths } = schema.json();
+      assert.ok(paths['/get-session'].get);
+      assert.ok(paths['/sign-in/magic-link'].post);
+      for (const path of ['/update-user', '/admin/update-user', '/admin/set-user-password']) assert.equal(paths[path], undefined);
     }
-  }
-});
+  });
+}

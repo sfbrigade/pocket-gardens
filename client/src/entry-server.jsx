@@ -25,13 +25,12 @@ export async function render (request, reply, staticContext) {
     reply.redirect(redirect);
     return;
   }
-  const user = request.user?.toJSON() ?? null;
   staticContext.context = {
     ...context,
     authContext: {
-      session: request.authSession && isActiveUser(user)
+      session: request.authSession && isActiveUser(request.user)
         ? {
-            user,
+            user: request.user.toJSON(),
             session: { id: request.authSession.session.id, userId: request.user.id, expiresAt: request.authSession.session.expiresAt },
           }
         : null

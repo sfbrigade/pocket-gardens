@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { StatusCodes } from 'http-status-codes';
 
-import { authenticate, build } from '#test/helper.js';
+import { authenticate, build, upload } from '#test/helper.js';
 import s3 from '#lib/s3.js';
 
 const photo = await readFile(new URL('../../fixtures/assets/640x480.jpg', import.meta.url));
@@ -132,17 +132,22 @@ test('/api/assets', async (t) => {
 
   await t.test('only signs an image currently attached to its user', async () => {
     const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
-    const image = `${crypto.randomUUID()}.jpg`;
-    const url = `/api/assets/users/${id}/image/${image}`;
-    await app.prisma.user.update({ where: { id }, data: { image } });
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const patch = image => app.inject({ method: 'PATCH', url: `/api/users/${id}`, headers: userHeaders, payload: { image } });
+    const attached = await patch(filename);
+    assert.equal(attached.statusCode, 200);
+    const url = attached.json().imageUrl;
     const response = await app.inject(url);
     assert.equal(response.statusCode, StatusCodes.MOVED_TEMPORARILY);
     assert.equal(response.headers['cache-control'], 'private, no-store');
-    assert.ok(response.headers.location.includes(`users/${id}/image/${image}`));
-    for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url + 'x']) {
+    const download = await fetch(response.headers.location);
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()), photo);
+    for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url.replace(id, id.toUpperCase()), url + 'x']) {
       assert.equal((await app.inject(path)).statusCode, 404);
     }
-    await app.prisma.user.update({ where: { id }, data: { image: null } });
+    assert.equal((await patch(null)).statusCode, 200);
+    assert.equal(await s3.objectExists(`users/${id}/image/${filename}`), false);
     const removed = await app.inject(url);
     assert.equal(removed.statusCode, 404);
     assert.equal(removed.headers['cache-control'], 'private, no-store');

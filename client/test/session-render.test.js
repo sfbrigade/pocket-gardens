@@ -39,7 +39,6 @@ test('server-side rendering handles session serialization and redirects', async 
     const signedOut = await render({ url: '/', urlData: () => '/', user: null }, {}, anonymous);
     assert.doesNotMatch(signedOut.html, /Demo(?:<!-- -->)?!/);
     assert.equal(anonymous.context.authContext.session, null);
-    assert.ok(page.html);
     assert.deepEqual(Object.keys(context.context.authContext), ['session']);
     assert.equal(context.context.authContext.session.user.imageUrl, null);
     assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-ban-reason|"accounts"|"banReason"/);
@@ -47,7 +46,7 @@ test('server-side rendering handles session serialization and redirects', async 
 
   await t.test('omits inactive sessions on public pages', async () => {
     const context = { context: {} };
-    const inactive = createRequestUser({ ...user, role: 'admin', banned: true });
+    const inactive = createRequestUser({ ...user, role: 'admin', firstName: 'X', banned: true });
     const page = await render({ url: '/', urlData: () => '/', user: inactive, authSession: { session: { id: 'inactive' } } }, {}, context);
     assert.equal(context.context.authContext.session, null);
     assert.doesNotMatch(page.html, /Demo/);
@@ -55,8 +54,8 @@ test('server-side rendering handles session serialization and redirects', async 
 
   await t.test('rejects an unformatted user before embedding it in the page', async () => {
     const context = { context: {} };
-    const rawUser = { id: user.id, banReason: 'private-ban-reason' };
-    await assert.rejects(render({ url: '/', urlData: () => '/', user: rawUser }, {}, context), TypeError);
+    const rawUser = { id: user.id, emailVerified: true, banReason: 'private-ban-reason' };
+    await assert.rejects(render({ url: '/', urlData: () => '/', user: rawUser, authSession: { session: { id: 'raw' } } }, {}, context), TypeError);
     assert.equal(context.context.authContext, undefined);
   });
 

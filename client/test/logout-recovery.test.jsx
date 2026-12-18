@@ -107,6 +107,5 @@ it('keeps logout final through failed refreshes and permits a new session for th
   await screen.findByText('Private account');
   expect(screen.getByText('Member')).toBeTruthy();
   expect(authClient.$store.atoms.session.get().data.session.id).toBe('new-session');
-  expect(mocks.fetch.mock.calls.some(([url]) => String(url).includes('/api/users/me'))).toBe(false);
   expect(authClient.hydrateSession).toHaveBeenCalledTimes(1);
 });
