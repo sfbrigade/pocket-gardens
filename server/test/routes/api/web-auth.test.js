@@ -1,58 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import axios from 'axios';
 import { build, mailToken, nodemailerMock, password, waitForMail } from '#test/helper.js';
 
 test('web client authentication through the application routes', async (t) => {
   const app = await build(t);
   let cookie = '';
   let unavailableProfileId;
-  let sessionProfileStatus;
   // Exercise the web client's real request paths, bodies and error handling.
-  const previousAdapter = axios.defaults.adapter;
-  axios.defaults.adapter = async config => {
-    if (config.method === 'get' && config.url === '/api/users/me' && sessionProfileStatus) {
-      const response = { status: sessionProfileStatus, data: null, headers: {}, config };
-      if (sessionProfileStatus === 204) return response;
-      throw new axios.AxiosError('Temporary profile read failure', undefined, config, undefined, response);
-    }
-    if (config.method === 'get' && config.url === `/api/users/${unavailableProfileId}`) {
-      const response = { status: 503, data: { message: 'Temporary profile read failure' }, config };
-      throw new axios.AxiosError('Profile read failed', undefined, config, undefined, response);
-    }
-    const headers = { ...config.headers.toJSON(), origin: process.env.BASE_URL, cookie };
-    const result = await app.inject({
-      method: config.method.toUpperCase(),
-      url: axios.getUri(config),
-      headers,
-      ...(config.data ? { payload: config.data } : {}),
-    });
-    if (result.cookies.length) cookie = result.cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
-    const response = { data: result.body, status: result.statusCode, headers: result.headers, config };
-    if (!config.validateStatus || config.validateStatus(response.status)) return response;
-    throw new axios.AxiosError(`Request failed with status code ${response.status}`, undefined, config, undefined, response);
-  };
   const previousFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = previousFetch; });
   globalThis.fetch = async (url, options = {}) => {
     const requestURL = new URL(url, process.env.BASE_URL);
+    if (!requestURL.pathname.startsWith('/api/')) return previousFetch(url, options);
+    const method = (options.method || 'GET').toUpperCase();
+    if (method === 'GET' && unavailableProfileId && requestURL.pathname === `/api/users/${unavailableProfileId}`) {
+      return Response.json({ message: 'Temporary profile read failure' }, { status: 503 });
+    }
     const headers = Object.fromEntries(new Headers(options.headers));
     const result = await app.inject({
-      method: options.method || 'GET',
+      method,
       url: requestURL.pathname + requestURL.search,
       headers: { ...headers, origin: process.env.BASE_URL, cookie },
-      ...(options.body ? { payload: options.body } : {}),
+      ...(options.body !== undefined ? { payload: options.body } : {}),
     });
     if (result.cookies.length) cookie = result.cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
     return new Response(result.statusCode === 204 ? null : result.body, { status: result.statusCode, headers: result.headers });
   };
-  let Api;
-  try {
-    ({ default: Api } = await import('../../../../client/src/Api.js'));
-  } finally {
-    axios.defaults.adapter = previousAdapter;
-    globalThis.fetch = previousFetch;
-  }
-  t.beforeEach(() => { cookie = ''; unavailableProfileId = undefined; sessionProfileStatus = undefined; });
+  const { default: Api } = await import('../../../../client/src/Api.js');
+  t.beforeEach(() => { cookie = ''; unavailableProfileId = undefined; });
 
   async function loginProfile (email, password) {
     await Api.auth.login(email, password);
@@ -86,7 +61,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(link.pathname, '/auth/magic-link');
     assert.equal(link.searchParams.get('from'), callbackURL);
     const mailCount = nodemailerMock.mock.getSentMail().length;
-    await assert.rejects(Api.auth.sendMagicLink('regular.user@test.com', 'https://untrusted.example/account'), { _form: 'Invalid callbackURL' });
+    await assert.rejects(Api.auth.sendMagicLink('regular.user@test.com', 'https://untrusted.example/account'), { name: 'ApiError', message: 'Invalid callbackURL' });
     await waitForMail();
     assert.equal(nodemailerMock.mock.getSentMail().length, mailCount);
   });
@@ -143,7 +118,7 @@ test('web client authentication through the application routes', async (t) => {
     const promoted = await Api.users.setRole(unavailableProfileId, 'admin');
     assert.equal(promoted.data.user.role, 'admin');
     assert.equal((await app.prisma.user.findUnique({ where: { id: unavailableProfileId } })).role, 'admin');
-    await assert.rejects(Api.users.get(unavailableProfileId), error => error.response?.status === 503);
+    await assert.rejects(Api.users.get(unavailableProfileId), { name: 'ApiError', status: 503 });
   });
 
   await t.test('an invited user verifies their email and gains or loses admin access on their existing session', async () => {
@@ -157,7 +132,7 @@ test('web client authentication through the application routes', async (t) => {
     const userId = signup.data.user.id;
     assert.equal((await app.prisma.invite.findUnique({ where: { id: invite.data.id } })).acceptedById, userId);
     await loginProfile('admin.user@test.com', 'test');
-    await assert.rejects(Api.users.setRole(userId, 'admin'), { _form: 'This user must verify their email before becoming an administrator.' });
+    await assert.rejects(Api.users.setRole(userId, 'admin'), { name: 'ApiError', message: 'This user must verify their email before becoming an administrator.' });
     await Api.auth.logout();
     await Api.auth.verifyEmail(token);
     await loginProfile(email, password);
@@ -174,7 +149,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal((await Api.users.setRole(userId, 'user')).data.user.role, 'user');
     cookie = memberCookie;
     assert.equal((await Api.users.me()).data.isAdmin, false);
-    await assert.rejects(Api.users.index(), error => error.response?.status === 403, 'Demotion must apply without logging in again');
+    await assert.rejects(Api.users.index(), { name: 'ApiError', status: 403 }, 'Demotion must apply without logging in again');
   });
 
   await t.test('the web client promotes verified users and demotes them through Better Auth', async () => {
@@ -189,7 +164,7 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(promoted.data.user.role, 'admin');
     assert.equal(promoted.data.user.emailVerified, true);
     assert.equal((await Api.users.setRole(memberId, 'user')).data.user.role, 'user');
-    await assert.rejects(Api.users.setRole(pendingId, 'admin'), { _form: 'This user must verify their email before becoming an administrator.' });
+    await assert.rejects(Api.users.setRole(pendingId, 'admin'), { name: 'ApiError', message: 'This user must verify their email before becoming an administrator.' });
     assert.equal((await Api.users.me()).data.id, admin.data.id);
     await Api.auth.logout();
     await loginProfile('regular.user@test.com', 'test');
@@ -252,8 +227,8 @@ test('web client authentication through the application routes', async (t) => {
     await loginProfile(email, password);
     await Api.passwords.update(token, `${password}Changed`);
     assert.equal((await Api.users.me()).status, 204, 'Password reset must revoke the old browser session');
-    await assert.rejects(Api.passwords.update(token, password), { _form: 'This link is invalid or has expired. Please request a new one.' });
-    await assert.rejects(Api.auth.login(email, password), { _form: 'Invalid email and/or password.' });
+    await assert.rejects(Api.passwords.update(token, password), { name: 'ApiError', message: 'This link is invalid or has expired. Please request a new one.' });
+    await assert.rejects(Api.auth.login(email, password), { name: 'ApiError', message: 'Invalid email and/or password.' });
     const login = await loginProfile(email, `${password}Changed`);
     assert.equal(login.data.email, email);
   });
@@ -272,7 +247,7 @@ test('web client authentication through the application routes', async (t) => {
     const signup = await Api.auth.register({ email, password, firstName: 'New', lastName: 'User' });
     assert.equal(signup.data.token, null);
     assert.equal((await Api.users.me()).status, 204);
-    await assert.rejects(Api.auth.login(email, password), { _form: 'Please verify your email before logging in.', _code: 'EMAIL_NOT_VERIFIED' });
+    await assert.rejects(Api.auth.login(email, password), { name: 'ApiError', message: 'Please verify your email before logging in.', code: 'EMAIL_NOT_VERIFIED' });
     await Api.auth.sendVerificationEmail(email);
     await Api.auth.verifyEmail(await mailToken(nodemailerMock.mock));
     const login = await loginProfile(email, password);
@@ -292,11 +267,11 @@ test('web client authentication through the application routes', async (t) => {
     const previousWindow = globalThis.window;
     globalThis.window = { location: '/login?from=/admin' };
     try {
-      await assert.rejects(Api.auth.login('unknown@example.com', password), { _form: 'Invalid email and/or password.' });
-      await assert.rejects(Api.auth.verifyEmail('invalid'), { _form: 'This link is invalid or has expired. Please request a new one.' });
+      await assert.rejects(Api.auth.login('unknown@example.com', password), { name: 'ApiError', message: 'Invalid email and/or password.' });
+      await assert.rejects(Api.auth.verifyEmail('invalid'), { name: 'ApiError', message: 'This link is invalid or has expired. Please request a new one.' });
       assert.equal((await confirmMagicLink('invalid')).error, 'INVALID_TOKEN');
-      await assert.rejects(Api.auth.sendMagicLink('invalid'), error => typeof error._form === 'string');
-      await assert.rejects(Api.passwords.update('invalid', password), { _form: 'This link is invalid or has expired. Please request a new one.' });
+      await assert.rejects(Api.auth.sendMagicLink('invalid'), error => error.name === 'ApiError' && typeof error.message === 'string' && error.message.length > 0);
+      await assert.rejects(Api.passwords.update('invalid', password), { name: 'ApiError', message: 'This link is invalid or has expired. Please request a new one.' });
       assert.equal(globalThis.window.location, '/login?from=/admin');
     } finally {
       if (previousWindow === undefined) delete globalThis.window;
@@ -337,7 +312,7 @@ test('web client authentication through the application routes', async (t) => {
 
   await t.test('magic-link request rate limits produce a useful form error', async () => {
     for (let attempt = 0; attempt < 5; attempt++) await Api.auth.sendMagicLink('unknown@example.com');
-    await assert.rejects(Api.auth.sendMagicLink('unknown@example.com'), { _form: 'Too many attempts. Please try again in a few minutes.' });
+    await assert.rejects(Api.auth.sendMagicLink('unknown@example.com'), { name: 'ApiError', message: 'Too many attempts. Please try again in a few minutes.' });
   });
 
   await t.test('native browser magic-link callbacks retain their redirects', async () => {
