@@ -5,8 +5,11 @@ import { act, createElement as h } from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
-export const draftStorageKey = 'pocket-gardens:plot-draft:v1';
+import { plotDraftKey } from '../../src/Plots/plot-form.js';
+
 export const testAccount = 'maintenance-test-account';
+export const draftStorageKey = plotDraftKey(testAccount);
+export { plotDraftKey };
 
 export async function interact (action) {
   await act(async () => { await action(); });
@@ -186,5 +189,5 @@ export async function setupPlotTests (t) {
     };
   }
 
-  return { dom, Api, mount, clearAccountQueries, mockDesktop, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
+  return { dom, Api, mount, clearAccountQueries, mockDesktop, revokePreview, readDraft: (account = testAccount) => JSON.parse(dom.window.sessionStorage.getItem(plotDraftKey(account))) };
 }

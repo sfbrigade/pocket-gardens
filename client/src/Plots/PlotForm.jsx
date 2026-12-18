@@ -20,52 +20,59 @@ import PlantPicker from './PlantPicker';
 import CarerPicker from './CarerPicker';
 import usePlotSuggestions from './usePlotSuggestions';
 import { changePlotPhoto, matchingPlotSubmission, preparePlotSubmission } from './plot-submission';
-import { beds, createPlotDraft, hasDraftContent, maxPlantQuantity, permissions, plotDraftErrors, plotFormErrors, soils, stages, sunLevels } from './plot-form';
+import { beds, createPlotDraft, hasDraftContent, maxPlantQuantity, permissions, plotDraftErrors, plotDraftKey, plotFormErrors, soils, stages, sunLevels } from './plot-form';
 
 export default function PlotForm () {
   useHead({ title: 'Create a garden' });
   const mounted = useMounted();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const origin = exploreOrigin(location.state);
+  const backLabel = origin ? 'Back to results' : 'Back to map';
+  const goBack = () => returnToExplore(navigate, origin);
+  const { user, isPending: authPending } = useAuthContext();
+  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
+  if (authPending || capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
+  if (capability.isError) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
+  if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
+  const storageKey = plotDraftKey(user?.id ?? 'anonymous');
+  return <PlotComposer key={storageKey} storageKey={storageKey} user={user} capability={capability.data} origin={origin} backLabel={backLabel} goBack={goBack} />;
+}
+
+function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack }) {
   const theme = useMantineTheme();
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, false);
   const navigate = useNavigate();
   const location = useLocation();
-  const origin = exploreOrigin(location.state);
   const savedGardenOptions = exploreLinkOptions(origin, { replace: true });
-  const backLabel = origin ? 'Back to results' : 'Back to map';
-  const goBack = () => returnToExplore(navigate, origin);
   const queryClient = useQueryClient();
-  const { user, isPending: authPending } = useAuthContext();
-  const staffAccountId = !authPending && canAdministerPlots(user) ? user.id : null;
-  // The shared browser draft and its saved retry payload contain public fields only.
+  const staffAccountId = canAdministerPlots(user) ? user.id : null;
+  // Keep private staff permission notes out of browser sessionStorage.
   const [staffNote, setStaffNote] = useState(null);
   const staffPermissionNotes = staffAccountId && staffNote?.accountId === staffAccountId ? staffNote.value : '';
-  const [initial] = useState(createPlotDraft);
-  const [saved, setSaved, removeSaved] = useSessionStorage({ key: 'pocket-gardens:plot-draft:v1', defaultValue: null });
-  const hydrated = useRef(false);
-  const [restored, setRestored] = useState(false);
+  const [saved, setSaved, removeSaved] = useSessionStorage({ key: storageKey, defaultValue: null, getInitialValueInEffect: false });
+  const [initial] = useState(() => {
+    const base = createPlotDraft();
+    if (saved && typeof saved === 'object' && typeof saved.submissionId === 'string' && Array.isArray(saved.plants)) {
+      return { ...base, ...saved, nameEdited: saved.nameEdited ?? !!saved.name, addressEdited: saved.addressEdited ?? !!saved.address };
+    }
+    return base;
+  });
+  const persist = useRef(true);
+  const [restored, setRestored] = useState(() => hasDraftContent(initial));
   const [pendingPosition, setPendingPosition] = useState(null);
   const handledLocation = useRef(null);
   const [photoStatus, setPhotoStatus] = useState(null);
   const submitting = useRef(false);
   const [photoReset, setPhotoReset] = useState(0);
   const [mapOpened, { open: openMap, close: closeMap }] = useDisclosure();
-  const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const form = useForm({
     name: 'plot-submission',
     mode: 'controlled',
     initialValues: initial,
-    onValuesChange: (values) => { if (hydrated.current) setSaved(values); },
+    onValuesChange: (values) => { if (persist.current) setSaved(values); },
     validate: plotDraftErrors,
   });
-  useEffect(() => {
-    if (!mounted || hydrated.current) return;
-    hydrated.current = true;
-    if (saved && typeof saved === 'object' && typeof saved.submissionId === 'string' && Array.isArray(saved.plants)) {
-      const values = { ...initial, ...saved, nameEdited: saved.nameEdited ?? !!saved.name, addressEdited: saved.addressEdited ?? !!saved.address };
-      form.setValues(values);
-      setRestored(hasDraftContent(values));
-    }
-  }, [mounted, saved]);
 
   function clearIncomingPosition () {
     navigate(location.pathname, { replace: true, state: { ...location.state, mapPosition: undefined } });
@@ -74,7 +81,7 @@ export default function PlotForm () {
 
   useEffect(() => {
     const incoming = location.state?.mapPosition;
-    if (!mounted || !hydrated.current || !capability.data?.canCreatePlot || !isMapPosition(incoming) || handledLocation.current === location.key) return;
+    if (!isMapPosition(incoming) || handledLocation.current === location.key) return;
     handledLocation.current = location.key;
     const draft = form.getValues();
     const samePosition = draft.position?.latitude === incoming.latitude && draft.position?.longitude === incoming.longitude;
@@ -85,7 +92,7 @@ export default function PlotForm () {
       if (!samePosition) form.setFieldValue('position', incoming);
       clearIncomingPosition();
     }
-  }, [mounted, capability.data?.canCreatePlot, location.key]);
+  }, [location.key]);
 
   const mutation = useMutation({
     mutationFn: ({ draft, attempt, staffPermissionNotes, checkSavedGarden }) => {
@@ -113,12 +120,12 @@ export default function PlotForm () {
   const uploadingPhoto = photoStatus === 'pending' || photoStatus === 'uploading';
   const photoFailed = photoStatus === 'error';
   const needsPhoto = values.photoWasSelected && !values.photo && !photoStatus;
-  const carersNeedStaff = values.carers.length > 0 && !capability.data?.canAssignCarers;
+  const carersNeedStaff = values.carers.length > 0 && !capability.canAssignCarers;
   const submissionBlocked = !!pendingPosition || uploadingPhoto || photoFailed || (!checkSavedGarden && (missingStaffNote || needsPhoto || carersNeedStaff));
   const dirty = !mutation.isSuccess && (hasDraftContent(values) || !!staffPermissionNotes.trim());
 
   function discard () {
-    const finish = () => { hydrated.current = false; removeSaved(); goBack(); };
+    const finish = () => { persist.current = false; removeSaved(); goBack(); };
     if (!dirty) finish();
     else modals.openConfirmModal({ title: 'Discard this garden draft?', children: <Text>Your unfinished garden will be removed.</Text>, labels: { confirm: 'Discard draft', cancel: 'Keep editing' }, onConfirm: finish });
   }
@@ -150,9 +157,6 @@ export default function PlotForm () {
 
   const map = <GardenMap mode='pick' disabled={mutation.isPending || !!pendingPosition} position={values.position} onPositionChange={(position) => { if (!mutation.isPending && !pendingPosition) form.setFieldValue('position', position); }} />;
   const stageLabel = stages.find(({ value }) => value === values.stage)?.label;
-  if (capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
-  if (capability.isError) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
-  if (!capability.data.canCreatePlot) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
 
   return (
     <Container size='xl' py='md' className='garden-form'>
@@ -190,7 +194,7 @@ export default function PlotForm () {
           mutation.mutate({ draft, attempt, staffPermissionNotes: staffNoteText, checkSavedGarden }, {
             onSuccess: ({ data }) => {
               if (form.getValues().submissionId !== draft.submissionId) return;
-              hydrated.current = false;
+              persist.current = false;
               removeSaved();
               form.resetDirty();
               navigate(publicPlotPath(data.id), { ...savedGardenOptions, state: { ...savedGardenOptions.state, created: true } });
@@ -253,8 +257,8 @@ export default function PlotForm () {
                   <Textarea label='Additional permission note' description='Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('permissionAdditionalNote')} />
                   {staffAccountId && <Textarea label='Staff-only permission notes' description='Visible to verified administrators. Unsaved text stays in this form.' autosize minRows={2} value={staffPermissionNotes} onChange={(event) => setStaffNote({ accountId: staffAccountId, value: event.currentTarget.value })} error={form.errors.staffPermissionNotes} />}
                   <Textarea label='Garden care note' description='Care guidance for the whole garden. Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('gardenCareNote')} />
-                  {capability.data.canAssignCarers || values.carers.length > 0
-                    ? <CarerPicker value={values.carers} onChange={(carers) => form.setFieldValue('carers', carers)} error={form.errors.carers} disabled={mutation.isPending || !!pendingPosition} canAssign={capability.data.canAssignCarers} />
+                  {capability.canAssignCarers || values.carers.length > 0
+                    ? <CarerPicker value={values.carers} onChange={(carers) => form.setFieldValue('carers', carers)} error={form.errors.carers} disabled={mutation.isPending || !!pendingPosition} canAssign={capability.canAssignCarers} />
                     : <Text c='dimmed' size='sm'>Sign in with a staff account to assign registered carers.</Text>}
                   {values.stage === 'active' && <TextInput type='date' label='First planted' description='Optional. An approximate date is fine.' {...form.getInputProps('firstPlanted')} />}
                 </Stack>
