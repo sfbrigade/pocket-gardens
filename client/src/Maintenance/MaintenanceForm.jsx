@@ -152,8 +152,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     onSuccess: ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
-      if (account.aborted) return;
-      client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
+      if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
     },

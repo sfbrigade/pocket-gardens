@@ -24,7 +24,7 @@ test('plant patches identify retained rows and omit their unchanged quantities',
 });
 
 test('maintenance composer recovers interrupted saves', async (t) => {
-  const { Api, dom, mount } = await setupPlotTests(t);
+  const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   await t.test('observations remain exclusive and another update starts with a fresh draft', async (t) => {
     const plot = { id: 'recPlotObservations', stage: 'active' };
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { ...payload, id: 'saved-observations' } }));
@@ -704,5 +704,31 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await view.submit();
     await waitFor(() => assert.match(view.container.textContent, /Update saved/));
     assert.notEqual(create.mock.calls[0].arguments[0].submissionId, create.mock.calls[1].arguments[0].submissionId);
+  });
+
+  await t.test('confirmed save still invalidates public history and garden details after an account change without caching the private record', async (t) => {
+    const plot = { id: 'recPlotSaveAccountChange', stage: 'active' };
+    const saving = Promise.withResolvers();
+    t.after(() => saving.resolve());
+    const getPlot = t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
+      await saving.promise;
+      return { data: { ...payload, id: 'saved-after-auth-change' } };
+    });
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/new`,
+      queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => view.field('Anything to add?'));
+    await view.change('Anything to add?', 'Watered beds');
+    await view.submit();
+    await waitFor(() => assert.equal(create.mock.calls.length, 1));
+    await interact(() => clearAccountQueries(view.client));
+    view.client.setQueryData(['maintenance', plot.id], { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
+    assert.equal(getPlot.mock.calls.length, 0);
+    await interact(() => saving.resolve());
+    await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id]).isInvalidated, true));
+    await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
+    assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change']), undefined);
   });
 });
