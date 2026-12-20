@@ -4,14 +4,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
-import identity from '../../Components/GardenIdentity.module.css';
 
 import { adminPlantOptions } from './plant-queries';
 import { GardenStageBadge } from 'components/GardenIdentity';
+import identity from 'components/GardenIdentity.module.css';
 import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
-import table from '../AdminTable.module.css';
+import table from 'src/Admin/AdminTable.module.css';
 import classes from './AdminPlantDetail.module.css';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 

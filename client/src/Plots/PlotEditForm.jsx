@@ -13,9 +13,9 @@ import { authPath } from 'src/LoginDestination';
 import { gardenReturnOptions } from 'src/explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
-import identity from '../Components/GardenIdentity.module.css';
-import actionButtonClasses from '../GardenFormButton.module.css';
-import forms from '../GardenForms.module.css';
+import identity from 'components/GardenIdentity.module.css';
+import actionButtonClasses from 'src/GardenFormButton.module.css';
+import forms from 'src/GardenForms.module.css';
 import classes from './PlotEditForm.module.css';
 
 const editorSections = [

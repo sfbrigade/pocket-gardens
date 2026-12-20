@@ -7,11 +7,11 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
-import actionButtonClasses from '../GardenFormButton.module.css';
-import forms from '../GardenForms.module.css';
-import classes from './PlotForm.module.css';
 
 import Api from 'src/Api';
+import actionButtonClasses from 'src/GardenFormButton.module.css';
+import forms from 'src/GardenForms.module.css';
+import classes from './PlotForm.module.css';
 import { useAuthContext } from 'src/AuthContext';
 import { canAdministerPlots, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from 'src/explore';

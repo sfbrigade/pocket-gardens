@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Button, Group, Image, Stack, Text } from '@mantine/core';
 import DropzoneUploader from '../Components/DropzoneUploader';
-import actionButtonClasses from '../GardenFormButton.module.css';
-import forms from '../GardenForms.module.css';
+import actionButtonClasses from 'src/GardenFormButton.module.css';
+import forms from 'src/GardenForms.module.css';
 
 export default function MaintenancePhotos ({ photos, onChange, disabled, onUploadStateChange }) {
   const [statuses, setStatuses] = useState([]);

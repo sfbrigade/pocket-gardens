@@ -4,9 +4,9 @@ import { Anchor, Box, Button, Container, Group, Loader, Paper, Table, Text, Text
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Plus, Search } from 'lucide-react';
-import table from '../AdminTable.module.css';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import table from 'src/Admin/AdminTable.module.css';
 import { plantLibraryOptions } from './plant-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';

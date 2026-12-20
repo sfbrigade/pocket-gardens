@@ -14,9 +14,9 @@ import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
-import identity from '../Components/GardenIdentity.module.css';
-import actionButtonClasses from '../GardenFormButton.module.css';
-import forms from '../GardenForms.module.css';
+import identity from 'components/GardenIdentity.module.css';
+import actionButtonClasses from 'src/GardenFormButton.module.css';
+import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
 
 function ChoiceCard ({ value, disabled }) {

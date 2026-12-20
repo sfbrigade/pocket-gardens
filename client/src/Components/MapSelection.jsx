@@ -9,7 +9,7 @@ import { LngLat, LngLatBounds, Marker } from 'maplibre-gl';
 import { plotsQueryOptions } from '../plots';
 import { distanceMetres, isMapPosition } from '../map-location';
 import { coordinatesOf, detailZoom, viewportBounds } from './useExploreCamera';
-import formButton from '../GardenFormButton.module.css';
+import formButton from 'src/GardenFormButton.module.css';
 import classes from './GardenMap.module.css';
 
 const pickerButtonClasses = { root: classes.pickerButton, label: formButton.label };
