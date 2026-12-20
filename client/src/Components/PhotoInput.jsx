@@ -31,7 +31,7 @@ function PhotoInput ({ children, description, disabled, error, id, label, onChan
           >
             {({ statuses: [entry], onRemove, onRetry }) => {
               if (!entry && !_value) {
-                return children || <UnstyledButton component='span' display='block' fz='sm' my='sm'>Drag-and-drop a photo file here, or click here to browse and select a file. JPEG, PNG, WebP or GIF, up to 10 MiB.</UnstyledButton>;
+                return children || <UnstyledButton component='span' display='block' fz='sm' lh='var(--mantine-line-height-md)' my='sm'>Drag-and-drop a photo file here, or click here to browse and select a file. JPEG, PNG, WebP or GIF, up to 10 MiB.</UnstyledButton>;
               }
               const preview = entry?.file.preview ?? valueUrl;
               const uploading = entry?.status === 'uploading';

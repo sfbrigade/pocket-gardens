@@ -87,7 +87,7 @@ export function ExploreCreateLink (props) {
           <Plus size={20} aria-hidden='true' />
         </ThemeIcon>
         <Box flex={1} miw={0}>
-          <Text component='strong' display='block'>Start a Pocket Garden</Text>
+          <Text component='strong' display='block' fw={700}>Start a Pocket Garden</Text>
           <Text component='small' display='block' fz='0.875rem' c='dimmed'>Put a spot on the map and tell us what you know.</Text>
         </Box>
         <Box display='flex' flex='0 0 auto' c='dimmed'>
