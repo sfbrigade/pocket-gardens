@@ -184,7 +184,7 @@
   min-height: var(--garden-tap-compact);
 }
 
-.locationStatus, .map-status {
+.locationStatus, .mapStatus {
   min-width: 0;
   width: fit-content;
   padding: 6px 10px;
@@ -199,7 +199,7 @@
   overflow-wrap: anywhere;
 }
 
-.map-status {
+.mapStatus {
   max-width: calc(100% - 20px);
   position: absolute;
   bottom: 90px;
@@ -207,7 +207,7 @@
   z-index: 600;
 }
 
-.map-status[role='alert'] {
+.mapStatus[role='alert'] {
   bottom: 50%;
   transform: translateY(50%);
   pointer-events: auto;

@@ -3,7 +3,7 @@
   overflow-wrap: anywhere;
 }
 
-.detailSection + .historyEntry + .historyEntry {
+.historyEntry + .historyEntry {
   border-top: 1px solid var(--garden-line-soft);
 }
 

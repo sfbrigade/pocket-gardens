@@ -50,7 +50,8 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
                       <Button classNames={actionButtonClasses} type='button' variant='subtle' size='compact-xs' disabled={disabled || index === photos.length - 1} onClick={(event) => { event.stopPropagation(); movePhoto(index, index + 1); }}>Move photo {number} down</Button>
                     </>
                   )}
-                  <Button classNames={actionButtonClasses}
+                  <Button
+                    classNames={actionButtonClasses}
                     type='button'
                     variant='subtle'
                     color='red'
