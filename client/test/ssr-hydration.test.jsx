@@ -52,19 +52,18 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     container.innerHTML = html;
   }
   window.STATIC_CONTEXT = JSON.parse(JSON.stringify(context.context));
-  const brand = container.querySelector('header a[href="/"]');
+  const brand = ssr && screen.getByRole('link', { name: 'Runtime title' });
   const errors = vi.spyOn(console, 'error');
   await act(async () => { await import('../src/entry-client'); });
 
+  const renderedBrand = screen.getByRole('link', { name: 'Runtime title' });
   if (ssr && import.meta.env.PROD) {
     expect(hydrateRoot).toHaveBeenCalledTimes(1);
-    expect(brand).toBeTruthy();
-    expect(container.querySelector('header a[href="/"]')).toBe(brand);
+    expect(renderedBrand).toBe(brand);
   } else {
     expect(createRoot).toHaveBeenCalledTimes(1);
     expect(hydrateRoot).not.toHaveBeenCalled();
   }
-  expect(screen.getByText('Runtime title')).toBeTruthy();
   expect(hydrateSession).toHaveBeenCalledTimes(signedIn ? 1 : 0);
   if (signedIn) expect(hydrateSession).toHaveBeenCalledWith(session);
   expect(screen.queryByText('Demo!') !== null).toBe(signedIn);

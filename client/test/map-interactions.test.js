@@ -47,12 +47,13 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => view.button('Use my location'));
     const features = t.mock.method(map, 'queryRenderedFeatures', () => [{}]);
     await interact(() => map.fire('error', { tile: {} }).fire('idle'));
-    assert.equal(view.container.querySelector('[data-map-layout] [role="alert"]'), null);
+    const layout = map.getContainer().closest('[data-map-layout]');
+    assert.equal(layout.querySelector('[role="alert"]'), null);
     assert.equal(map.doubleClickZoom.isEnabled(), false);
 
     features.mock.mockImplementation(() => []);
     await interact(() => map.fire('error', { tile: {} }).fire('idle'));
-    assert.ok(view.button('Retry map'));
+    assert.ok(layout.querySelector('[role="alert"]').contains(view.button('Retry map')));
     await interact(() => map.fire('dblclick', { lngLat: { lat: 37.78, lng: -122.42 } }));
     assert.equal(view.path, '/');
   });
@@ -128,7 +129,7 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/', showHome: true, canCreatePlot: false });
     await waitFor(() => view.button('List this map area'));
     assert.equal(view.button('Use my location').closest('.maplibregl-map'), null);
-    const resultsRegion = view.container.querySelector('[role="region"][aria-label="Explore gardens"]');
+    const resultsRegion = view.getByRole('region', { name: 'Explore gardens' });
     await interact(() => view.button('List this map area').focus());
     await view.click('List this map area');
     await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result="near"]')));
@@ -185,7 +186,7 @@ test('map viewport interactions', async (t) => {
     assert.deepEqual(marker.getLngLat().toArray(), [garden.Longitude, garden.Latitude]);
     assert.equal(dom.window.document.activeElement, pin);
     await interact(() => pin.click());
-    assert.match(view.container.querySelector('[data-map-preview]').textContent, /Active/);
+    assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
   });
 
   await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {
@@ -196,14 +197,14 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
     await waitFor(() => assert.ok(maps.pinForPlot(second.id)));
     await interact(() => maps.pinForPlot(second.id).click());
-    const picker = view.container.querySelector('[data-map-preview] select');
+    const picker = view.container.querySelector('.maplibregl-popup select');
     assert.deepEqual([...picker.options].map((option) => option.value), [garden.id, second.id]);
     assert.equal(picker.value, second.id);
     await interact(() => {
       picker.value = garden.id;
       picker.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
     });
-    const popup = view.container.querySelector('[data-map-preview]');
+    const popup = view.container.querySelector('.maplibregl-popup');
     assert.equal(popup.querySelector('h3').textContent, 'First garden');
     assert.equal(popup.querySelector('a').getAttribute('href'), '/plots/first');
     assert.strictEqual(popup.querySelector('select'), picker, 'switching colocated gardens keeps the selector mounted');
@@ -211,7 +212,9 @@ test('map viewport interactions', async (t) => {
     await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     assert.equal(dom.window.document.activeElement, maps.pinForPlot(second.id));
     await interact(() => maps.pinForPlot(nearby.id).click());
-    assert.equal(view.container.querySelector('[data-map-preview] select'), null);
+    const nearbyPopup = view.container.querySelector('.maplibregl-popup');
+    assert.equal(nearbyPopup.querySelector('a').getAttribute('href'), '/plots/nearby');
+    assert.equal(nearbyPopup.querySelector('select'), null);
   });
 
   await t.test('clicking an open pin toggles its preview closed and clicking the map closes it', async (t) => {
@@ -226,13 +229,13 @@ test('map viewport interactions', async (t) => {
     });
     const pin = maps.pinForPlot(garden.id);
     await clickPointer(pin);
-    assert.ok(view.container.querySelector('[data-map-preview]'));
+    assert.ok(view.container.querySelector('.maplibregl-popup'));
     await clickPointer(pin);
-    assert.equal(view.container.querySelector('[data-map-preview]'), null, 'clicking the open pin closes its preview');
+    assert.equal(view.container.querySelector('.maplibregl-popup'), null, 'clicking the open pin closes its preview');
     await clickPointer(pin);
-    assert.ok(view.container.querySelector('[data-map-preview]'));
+    assert.ok(view.container.querySelector('.maplibregl-popup'));
     await clickPointer(map.getCanvas());
-    assert.equal(view.container.querySelector('[data-map-preview]'), null, 'clicking the basemap closes the preview');
+    assert.equal(view.container.querySelector('.maplibregl-popup'), null, 'clicking the basemap closes the preview');
   });
 
   await t.test('clears stale preview state if refreshed search results drop and later re-add that garden', async (t) => {
@@ -242,16 +245,16 @@ test('map viewport interactions', async (t) => {
     const view = await mount(t, { initialEntry: '/?q=Transient', showHome: true });
     await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
     await interact(() => maps.pinForPlot(garden.id).click());
-    assert.ok(view.container.querySelector('[data-map-preview]'));
+    assert.ok(view.container.querySelector('.maplibregl-popup'));
 
     results = [];
     await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
-    await waitFor(() => assert.equal(view.container.querySelector('[data-map-preview]'), null));
+    await waitFor(() => assert.equal(view.container.querySelector('.maplibregl-popup'), null));
 
     results = [garden];
     await interact(() => view.client.invalidateQueries({ queryKey: ['plots', 'explore'] }));
     await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
-    assert.equal(view.container.querySelector('[data-map-preview]'), null, 'a dropped preview must not reopen on its own');
+    assert.equal(view.container.querySelector('.maplibregl-popup'), null, 'a dropped preview must not reopen on its own');
   });
 
   await t.test('keeps the selected pin when refreshed search results no longer match it', async (t) => {
@@ -349,8 +352,10 @@ test('map viewport interactions', async (t) => {
     });
     await mount(t, { initialEntry: '/?q=Narrow', showHome: true });
     await waitFor(() => assert.equal(maps.markers.size, 2));
-    for (const { Latitude, Longitude } of gardens) {
-      const { x, y } = map.project([Longitude, Latitude]);
+    const pins = gardens.map(({ Longitude, Latitude }) => map.project([Longitude, Latitude]));
+    const [west, east] = pins;
+    assert.ok(Math.abs(west.x - (maps.size.width - east.x)) < 1, 'oversized overlays should trigger equal side padding');
+    for (const { x, y } of pins) {
       assert.ok(x >= 0 && x <= maps.size.width, `pin at x=${x} is clipped`);
       assert.ok(y >= 0 && y <= maps.size.height, `pin at y=${y} is clipped`);
     }
@@ -538,7 +543,7 @@ test('map viewport interactions', async (t) => {
     await interact(() => map.fire('moveend'));
     await interact(() => delay(300));
     assert.strictEqual(markerAt(edge), edgeMarker);
-    assert.ok(view.container.querySelector('[data-map-preview]'));
+    assert.ok(view.container.querySelector('.maplibregl-popup'));
     await interact(() => view.container.querySelector('.maplibregl-popup-close-button').click());
     await waitFor(() => assert.equal(markerAt(edge), undefined));
 
@@ -557,7 +562,7 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(list.mock.calls.length, 2));
     await waitFor(() => assert.equal(markers().length, 1));
     assert.strictEqual(markerAt(buffered), bufferedMarker, 'the open popup survives replacement fetch coverage');
-    assert.ok(view.container.querySelector('[data-map-preview]'));
+    assert.ok(view.container.querySelector('.maplibregl-popup'));
     await interact(() => view.container.querySelector('.maplibregl-popup-close-button').click());
     await waitFor(() => assert.equal(markers().length, 0));
   });
@@ -680,11 +685,7 @@ test('map viewport interactions', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
     t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot], visitAccess] });
-    const pin = await waitFor(() => {
-      const marker = view.container.querySelector('button[data-explore-result]');
-      assert.ok(marker);
-      return marker;
-    });
+    const pin = await waitFor(() => maps.pinForPlot(plot.id) || assert.fail('Missing searched garden pin'));
     await interact(() => pin.click());
     await view.click('View garden details');
     // Wait for the detail camera update itself; the single-pin search fit already uses zoom 16 with search padding.
@@ -855,8 +856,8 @@ test('map viewport interactions', async (t) => {
       await interact(() => map.fire('dblclick', { lngLat: { lat, lng } }));
       assert.equal(view.path, '/');
     }
-    await waitFor(() => assert.ok(view.container.querySelector('button[data-explore-result]')));
-    for (const target of [view.container.querySelector('button[data-explore-result]'), view.container.querySelector('.maplibregl-ctrl-zoom-in'), view.button('Use my location')]) {
+    const pin = await waitFor(() => maps.pinForPlot('garden') || assert.fail('Missing garden pin'));
+    for (const target of [pin, view.container.querySelector('.maplibregl-ctrl-zoom-in'), view.button('Use my location')]) {
       await interact(() => target.dispatchEvent(new dom.window.MouseEvent('dblclick', { bubbles: true, cancelable: true })));
       assert.equal(view.path, '/', 'marker and control double-clicks must not create a garden');
     }

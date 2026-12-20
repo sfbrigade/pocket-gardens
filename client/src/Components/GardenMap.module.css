@@ -232,7 +232,7 @@
   }
 
   /* The preview and its close button share space with the overlay controls. */
-  .mapLayout:has([data-map-preview]) :is(.mapLegend, .mapLocate, .mapActions:not(:has(.mapArea))) {
+  .mapLayout:has(.previewBody) :is(.mapLegend, .mapLocate, .mapActions:not(:has(.mapArea))) {
     visibility: hidden;
   }
 }

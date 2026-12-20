@@ -41,9 +41,17 @@ test('garden stage changes are distinct from visits and recover from stale or lo
 
     const { data: capabilities } = await Api.maintenance.capabilities();
     const member = { ...admin, id: 'contributor', isAdmin: false };
-    const contributor = await mountGarden(t, member, [...queryData, [['maintenance-capabilities', member.id], { ...capabilities, canManage: false }]]);
-    await waitFor(() => assert.match(doc.querySelector('aside[aria-label="Garden details"]')?.textContent || '', /Potential site/));
-    assert.doesNotMatch(doc.body.textContent, /Edit garden details|Move to Preparing/);
+    const contributor = await mountGarden(t, member, [
+      ...queryData,
+      [['maintenance-capabilities', member.id], { ...capabilities, canManage: false }],
+      [['plot-edit-access', garden.id, member.id], { canEdit: false }],
+    ]);
+    const { within } = await import('@testing-library/react');
+    const details = contributor.getByRole('complementary', { name: 'Garden details' });
+    assert.match(details.textContent, /Potential site/);
+    const panel = within(details);
+    assert.equal(panel.queryByRole('link', { name: 'Edit garden details' }), null);
+    assert.equal(panel.queryByRole('button', { name: 'Move to Preparing' }), null);
     await contributor.click('History');
     await contributor.click('Add an update');
     const watered = await waitFor(() => contributor.getByRole('checkbox', { name: 'Watered' }));
