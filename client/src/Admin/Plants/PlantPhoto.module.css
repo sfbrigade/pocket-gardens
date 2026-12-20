@@ -1,0 +1,7 @@
+.photo {
+  overflow: hidden;
+}
+
+.photo[data-thumbnail] {
+  flex-shrink: 0;
+}

@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { Button, Group, Text } from '@mantine/core';
+import classes from './OffsetPagination.module.css';
 
 function PageButton ({ to, state, children }) {
   return to
@@ -15,7 +16,7 @@ function OffsetPagination ({ page, hasMore, getHref, linkState }) {
       <PageButton to={page > 1 ? getHref(page - 1) : null} state={linkState}>
         Previous
       </PageButton>
-      <Text size='sm' c='dimmed' style={{ fontVariantNumeric: 'tabular-nums' }}>Page {page}</Text>
+      <Text size='sm' c='dimmed' className={classes.page}>Page {page}</Text>
       <PageButton to={hasMore ? getHref(page + 1) : null} state={linkState}>
         Next
       </PageButton>
