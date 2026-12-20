@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
+import identity from '../../Components/GardenIdentity.module.css';
 
 import { adminPlantOptions } from './plant-queries';
 import { GardenStageBadge } from 'components/GardenIdentity';
@@ -176,7 +177,7 @@ function AdminPlantDetail ({ edit = false }) {
                               <GardenStageBadge stage={garden.stage} />
                             </Table.Td>
                             <Table.Td>
-                              <Badge className='garden-planting-status' radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
+                              <Badge className={identity.plantingStatus} radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
                                 {garden.state === 'planned' ? 'Planned' : 'Current'}
                               </Badge>
                             </Table.Td>

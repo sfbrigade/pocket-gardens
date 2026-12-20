@@ -14,6 +14,7 @@ import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
+import identity from '../Components/GardenIdentity.module.css';
 
 function ChoiceCard ({ value, disabled }) {
   return (
@@ -315,7 +316,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           <div className='garden-form-identity'>
             <Text size='sm' c='dimmed'>Updating</Text>
             <Text fw={700}>{plotDisplayName(garden.data)}</Text>
-            <Text className='garden-id'>{plotId}</Text>
+            <Text className={identity.id}>{plotId}</Text>
           </div>
           {!eligible && <Alert>This garden is not accepting new updates.{draft.attempt && ' Retry the prior save to check whether it succeeded.'}</Alert>}
           {paused && <Text>This garden is paused. You can record observations, notes, and photos.</Text>}

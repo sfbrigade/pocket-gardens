@@ -49,16 +49,6 @@
   overscroll-behavior: contain;
 }
 
-.garden-map-preview .garden-summary-name {
-  font: 650 1.2rem/1.15 var(--garden-display-font);
-}
-
-.garden-map-preview .garden-photo {
-  width: 44px;
-  height: 44px;
-  flex-basis: 44px;
-}
-
 .garden-map-preview .mantine-Button-root {
   color: var(--button-color);
 }

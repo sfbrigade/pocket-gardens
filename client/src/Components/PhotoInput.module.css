@@ -26,3 +26,7 @@
     opacity: 50%;
   }
 }
+
+.clickable {
+  cursor: pointer;
+}

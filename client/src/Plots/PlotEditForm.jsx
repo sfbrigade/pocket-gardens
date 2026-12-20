@@ -13,6 +13,7 @@ import { authPath } from 'src/LoginDestination';
 import { gardenReturnOptions } from 'src/explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
+import identity from '../Components/GardenIdentity.module.css';
 
 const editorSections = [
   {
@@ -271,7 +272,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
       <form onSubmit={form.onSubmit(save, revealErrors)}>
         <Stack className='garden-editor-content'>
           <Title order={1}>Edit garden details</Title>
-          <div className='garden-form-identity'><Text fw={700}>{plotDisplayName(plot)}</Text><Text className='garden-id'>{plot.id}</Text></div>
+          <div className='garden-form-identity'><Text fw={700}>{plotDisplayName(plot)}</Text><Text className={identity.id}>{plot.id}</Text></div>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}

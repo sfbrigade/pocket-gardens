@@ -1,7 +1,3 @@
-.site-main:has(.garden-form) {
-  background: var(--garden-ground);
-}
-
 .garden-form {
   --mantine-color-dimmed: var(--garden-muted);
   color: var(--garden-ink);

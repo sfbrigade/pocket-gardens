@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
 import { formatVisitDate } from '../visit-date';
 import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
+import identity from '../Components/GardenIdentity.module.css';
 
 export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
   const link = { ...actionLink, state: { ...actionLink.state, gardenTab: activeTab } };
@@ -82,7 +83,7 @@ export default function PlotHeader ({ plot }) {
       <div className='garden-detail-identity'>
         <Title order={1}>{name}</Title>
         <Group gap='xs'>
-          <Text className='garden-id'>{plot.id}</Text>
+          <Text className={identity.id}>{plot.id}</Text>
           <GardenStageBadge stage={plot.stage} />
         </Group>
         {plot.latestVisitDate && (

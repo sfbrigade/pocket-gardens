@@ -9,7 +9,7 @@ import { ModalsProvider } from '@mantine/modals';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
-import './App.css';
+import classes from './App.module.css';
 import './GardenForms.css';
 
 import { createQueryClient } from './query-client';
@@ -36,17 +36,18 @@ function App () {
         <ModalsProvider>
           <AuthContextProvider>
             <AppShell
+              classNames={classes}
               header={{ height: 56 }}
               navbar={{ width: 300, breakpoint: 'md', collapsed: { desktop: true, mobile: !opened } }}
               padding='md'
             >
-              <AppShell.Header className='site-shell-header'>
+              <AppShell.Header>
                 <Header opened={opened} close={close} toggle={toggle} siteTitle={siteTitle} />
               </AppShell.Header>
               <AppShell.Navbar aria-label='Mobile navigation' aria-hidden={!opened} hiddenFrom='md'>
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
-              <AppShell.Main px={0} className='site-main'>
+              <AppShell.Main px={0}>
                 <AppRoutes />
               </AppShell.Main>
             </AppShell>

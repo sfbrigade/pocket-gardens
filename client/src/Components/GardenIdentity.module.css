@@ -1,0 +1,101 @@
+.stage, .plantingStatus {
+  --badge-height: 24px;
+  --badge-fz: .75rem;
+  --badge-padding-x: 8px;
+  text-transform: none;
+  flex-shrink: 0;
+}
+
+.stage {
+  --badge-bg: var(--garden-tint);
+  --badge-color: var(--garden-muted);
+}
+
+.stage[data-stage='active'] {
+  --badge-bg: var(--garden-accent-soft);
+  --badge-color: var(--garden-accent-deep);
+}
+
+.stage[data-stage='potential'] {
+  --badge-bg: var(--garden-stage-potential-bg);
+  --badge-color: var(--garden-stage-potential-color);
+}
+
+.stage[data-stage='preparing'] {
+  --badge-bg: var(--garden-stage-preparing-bg);
+  --badge-color: var(--garden-stage-preparing-color);
+}
+
+.id {
+  font-family: var(--mantine-font-family-monospace);
+  color: var(--garden-muted);
+}
+
+.summary {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 12px;
+}
+
+.summaryCopy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.summaryName {
+  font-weight: 700;
+  margin: 0;
+}
+
+.summaryMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+}
+
+.id, .summaryLocation {
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+
+.photo {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  overflow: hidden;
+  color: var(--garden-accent);
+  background: var(--garden-tint);
+  border-radius: var(--mantine-radius-md);
+}
+
+.photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo[data-hero] {
+  width: 100%;
+  height: 190px;
+  border-radius: 0;
+}
+
+.photo[data-hero] > svg {
+  opacity: .7;
+}
+
+.summary[data-preview] .summaryName {
+  font: 650 1.2rem/1.15 var(--garden-display-font);
+}
+
+.summary[data-preview] .photo {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}

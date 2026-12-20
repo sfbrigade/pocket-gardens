@@ -2,16 +2,17 @@ import { Badge, Box, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
+import classes from './GardenIdentity.module.css';
 
 export function GardenStageBadge ({ stage }) {
-  return <Badge className='garden-stage' data-stage={stage}>{plotStageLabel(stage)}</Badge>;
+  return <Badge className={classes.stage} data-stage={stage}>{plotStageLabel(stage)}</Badge>;
 }
 
 export function GardenPhoto ({ photo, hero = false, alt = '' }) {
   const [failedPhoto, setFailedPhoto] = useState();
   const showPhoto = Boolean(photo && photo !== failedPhoto);
   return (
-    <Box data-garden-photo className='garden-photo' data-hero={hero || undefined}>
+    <Box data-garden-photo className={classes.photo} data-hero={hero || undefined}>
       {showPhoto
         ? <Image src={photo} alt={alt} loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
         : hero
@@ -26,16 +27,16 @@ export default function GardenIdentity ({ plot, preview = false }) {
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
   return (
-    <div className='garden-summary'>
+    <div className={classes.summary} data-preview={preview || undefined}>
       <GardenPhoto photo={plot.Photos?.[0]} />
-      <div className='garden-summary-copy'>
-        {preview ? <h3 className='garden-summary-name'>{name}</h3> : <span className='garden-summary-name'>{name}</span>}
-        <div className='garden-summary-meta'>
-          <Text component='span' className='garden-id'>{plot.id}</Text>
+      <div className={classes.summaryCopy}>
+        {preview ? <h3 className={classes.summaryName}>{name}</h3> : <span className={classes.summaryName}>{name}</span>}
+        <div className={classes.summaryMeta}>
+          <Text component='span' className={classes.id}>{plot.id}</Text>
           <GardenStageBadge stage={plot.stage} />
         </div>
-        {address && <Text component='span' c='dimmed' lineClamp={2} className='garden-summary-location'>{address}</Text>}
-        {locator && locator !== address && <Text component='span' c='dimmed' lineClamp={2} className='garden-summary-location'><strong>Look for</strong> {locator}</Text>}
+        {address && <Text component='span' c='dimmed' lineClamp={2} className={classes.summaryLocation}>{address}</Text>}
+        {locator && locator !== address && <Text component='span' c='dimmed' lineClamp={2} className={classes.summaryLocation}><strong>Look for</strong> {locator}</Text>}
       </div>
     </div>
   );

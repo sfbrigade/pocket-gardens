@@ -1,5 +1,6 @@
 import { Link, NavLink, useMatch } from 'react-router';
 import { Alert, Anchor, Avatar, Group, Menu, Stack, Text } from '@mantine/core';
+import classes from './NavigationLinks.module.css';
 
 import { isActiveAdmin } from './auth-session';
 import { useAuthContext } from './AuthContext';
@@ -11,7 +12,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
   const Layout = mobile ? Stack : Group;
 
   return (
-    <Layout className='site-navigation' component={mobile ? undefined : 'nav'} aria-label={mobile ? undefined : 'Site navigation'} p={mobile ? 'md' : undefined} gap={mobile ? 'xs' : 'sm'} visibleFrom={mobile ? undefined : 'md'}>
+    <Layout className={classes.navigation} component={mobile ? undefined : 'nav'} aria-label={mobile ? undefined : 'Site navigation'} p={mobile ? 'md' : undefined} gap={mobile ? 'xs' : 'sm'} visibleFrom={mobile ? undefined : 'md'}>
       <Anchor component={NavLink} to='/' end data-section-active={!!gardenRoute || undefined} onClick={close}>Explore</Anchor>
       <PocketGardensLinks onClick={close} />
       {user

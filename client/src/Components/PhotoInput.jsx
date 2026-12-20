@@ -32,7 +32,7 @@ function PhotoInput ({ children, description, disabled, error, id, label, onChan
           >
             {({ statuses: [entry], onRemove, onRetry }) => {
               if (!entry && !_value) {
-                return children || <Text className='clickable' inherit={false} fz='sm' my='sm'>Drag-and-drop a photo file here, or click here to browse and select a file. JPEG, PNG, WebP or GIF, up to 10 MiB.</Text>;
+                return children || <Text className={classes.clickable} inherit={false} fz='sm' my='sm'>Drag-and-drop a photo file here, or click here to browse and select a file. JPEG, PNG, WebP or GIF, up to 10 MiB.</Text>;
               }
               const preview = entry?.file.preview ?? valueUrl;
               const uploading = entry?.status === 'uploading';
