@@ -8,12 +8,6 @@
   min-height: var(--garden-tap);
 }
 
-.detailToolbar .back,
-.detailLinks button, .detailLinks a {
-  color: var(--garden-ink);
-  padding-inline: 7px;
-}
-
 .sharePanel {
   width: 100%;
   padding: 4px 0 6px;
@@ -30,6 +24,7 @@
 }
 
 .detailToolbar .toolbarAction {
+  color: var(--garden-ink);
   min-width: var(--garden-tap);
   padding-inline: 6px;
 }

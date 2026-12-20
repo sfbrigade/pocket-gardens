@@ -15,7 +15,7 @@ import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
 import identity from '../Components/GardenIdentity.module.css';
-import { actionButtonClasses } from '../GardenForms';
+import actionButtonClasses from '../GardenFormButton.module.css';
 import forms from '../GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
 
@@ -316,7 +316,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
           <Title order={1} size='h2'>{editing ? 'Edit update' : 'Add an update'}</Title>
-          <div className={forms.identity}>
+          <div className={forms.tintedCard}>
             <Text size='sm' c='dimmed'>Updating</Text>
             <Text fw={700}>{plotDisplayName(garden.data)}</Text>
             <Text className={identity.id}>{plotId}</Text>
@@ -355,7 +355,11 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
           {!quick && <Textarea label='Anything to add?' disabled={locked} {...form.getInputProps('notes')} autosize minRows={3} />}
           {editing && conflicted && <Alert color='yellow'>Your draft has been preserved. <Button type='button' variant='subtle' loading={reloading} onClick={loadLatest}>Load latest update</Button></Alert>}
           {error && <Alert color='red' role='alert'>{error}{draft.attempt && !conflicted && <Text size='sm'>Retry sends the same attempted update. Review garden history if you no longer want to retry.</Text>}</Alert>}
-          <Group className={forms.actions}><Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!canSubmit}>{draft.attempt ? 'Try again' : editing ? 'Save changes' : 'Add this update'}</Button><Button classNames={actionButtonClasses} variant='subtle' disabled={saving} onClick={cancel}>Cancel</Button><Button classNames={actionButtonClasses} variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>Discard local draft</Button></Group>
+          <Group className={forms.actions}>
+            <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!canSubmit}>{draft.attempt ? 'Try again' : editing ? 'Save changes' : 'Add this update'}</Button>
+            <Button classNames={actionButtonClasses} variant='subtle' disabled={saving} onClick={cancel}>Cancel</Button>
+            <Button classNames={actionButtonClasses} variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>Discard local draft</Button>
+          </Group>
         </Stack>
       </form>
     </Container>

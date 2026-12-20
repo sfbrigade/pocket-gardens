@@ -7,7 +7,7 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
-import { actionButtonClasses } from '../GardenForms';
+import actionButtonClasses from '../GardenFormButton.module.css';
 import forms from '../GardenForms.module.css';
 import classes from './PlotForm.module.css';
 
@@ -300,7 +300,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                   </Stack>
                 </Fieldset>
               )}
-              <Fieldset className={`${forms.card} ${classes.section} ${classes.review}`} legend='Review'>
+              <Fieldset className={`${forms.tintedCard} ${classes.section}`} legend='Review'>
                 <Stack gap='xs'>
                   <Text fw={600}>{values.name || values.address || 'Garden ID assigned on save'}</Text>
                   <Text>Stage: {stageLabel}</Text><Text>Look for: {values.locator || 'Required'}</Text>

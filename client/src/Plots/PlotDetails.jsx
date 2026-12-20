@@ -65,7 +65,7 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
             ? <Text>{plot.gardenCareNote}</Text>
             : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
           {canEditCareNote && (
-            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' classNames={{ root: classes.careAction }} variant='subtle' size='compact-sm' mt='xs'>
+            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' className={classes.careAction} variant='subtle' size='compact-sm' mt='xs'>
               {plot.gardenCareNote ? 'Edit care note' : 'Add care note'}
             </Button>
           )}

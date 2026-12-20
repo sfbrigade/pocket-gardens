@@ -13,11 +13,6 @@
   clear: left;
 }
 
-.review {
-  background: var(--garden-tint);
-  overflow-wrap: anywhere;
-}
-
 .mapFrame {
   position: sticky;
   top: 80px;

@@ -9,7 +9,7 @@
   letter-spacing: -.02em;
 }
 
-.card, .identity {
+.card, .tintedCard {
   min-width: 0;
   padding: 14px;
   border: 1px solid var(--garden-line);
@@ -17,7 +17,7 @@
   background: var(--garden-surface);
 }
 
-.identity {
+.tintedCard {
   background: var(--garden-tint);
   overflow-wrap: anywhere;
 }
@@ -35,17 +35,6 @@
 .actions {
   padding-block: 10px calc(10px + env(safe-area-inset-bottom));
   border-top: 1px solid var(--garden-line);
-}
-
-.actionButton {
-  min-height: var(--garden-tap);
-  height: auto;
-  padding-block: 8px;
-}
-
-.buttonLabel {
-  white-space: normal;
-  line-height: 1.25;
 }
 
 .actions button[type='submit'] {

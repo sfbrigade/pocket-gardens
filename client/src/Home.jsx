@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
+import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
@@ -11,7 +11,7 @@ import classes from './Home.module.css';
 import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolbar } from './Components/ExploreResults';
 import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
-import PlotHeader, { PlotHeaderActions } from './Plots/PlotHeader';
+import PlotHeader, { PlotHeaderActions, PlotToolbarButton } from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
@@ -156,7 +156,8 @@ export default function Home ({ unavailableLink = false }) {
 
   return (
     <Box
-      data-explore-page className={classes.page}
+      className={classes.page}
+      data-explore-page
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >
@@ -164,9 +165,9 @@ export default function Home ({ unavailableLink = false }) {
       {showGardenPanel && (
         <Box component='aside' ref={detailsRef} tabIndex={-1} className={classes.details} aria-label='Garden details'>
           <Group className={header.detailToolbar} gap='xs' justify='space-between'>
-            <Button component={Link} {...backLink} variant='subtle' classNames={{ root: `${header.toolbarAction} ${header.back}`, label: header.toolbarActionLabel }} aria-label={origin ? 'Back to results' : 'Back to map'}>
+            <PlotToolbarButton component={Link} {...backLink} aria-label={origin ? 'Back to results' : 'Back to map'}>
               <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
-            </Button>
+            </PlotToolbarButton>
             {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} actionLink={actionLink} />}
           </Group>
           <div className={classes.detailScroll} key={plotId}>

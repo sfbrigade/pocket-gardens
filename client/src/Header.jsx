@@ -7,7 +7,7 @@ import NavigationLinks from './NavigationLinks';
 function Header ({ opened, close, toggle, siteTitle }) {
   return (
     <Group className={classes.header} h='100%' align='center' justify='space-between' wrap='nowrap'>
-      <Group gap='sm' wrap='nowrap' className={classes.brand}>
+      <Group gap='sm' wrap='nowrap' miw={0}>
         <Link className={classes.wordmark} to='/' onClick={close}>{siteTitle}</Link>
         {siteTitle === 'Pocket Gardens' && <Text className={classes.place} visibleFrom='lg'>San Francisco</Text>}
       </Group>

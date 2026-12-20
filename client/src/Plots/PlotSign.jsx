@@ -13,8 +13,7 @@ import PlotLoadStatus from './PlotLoadStatus';
 export default function PlotSign () {
   useHead({
     title: 'Print garden sign',
-    // The sign stylesheet loads on every route. Scope margins to this page's lifetime
-    // without relying on named pages in browsers such as Safari.
+    // A stylesheet-level @page would remove margins on other routes too.
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();

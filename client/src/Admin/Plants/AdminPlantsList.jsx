@@ -4,7 +4,7 @@ import { Anchor, Box, Button, Container, Group, Loader, Paper, Table, Text, Text
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Plus, Search } from 'lucide-react';
-import classes from './AdminPlantsList.module.css';
+import table from '../AdminTable.module.css';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { plantLibraryOptions } from './plant-queries';
@@ -90,10 +90,10 @@ function AdminPlantsList () {
 
       <AdminQueryStatus query={query} message='Unable to load Plant Library.' />
       {!query.isError && (
-        <Paper withBorder radius='lg' className={classes.card}>
+        <Paper withBorder radius='lg' className={table.card}>
           <Table.ScrollContainer minWidth={600}>
             <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
-              <Table.Thead bg='var(--garden-tint)' c='dimmed' className={classes.tableHead}>
+              <Table.Thead bg='var(--garden-tint)' c='dimmed' className={table.noWrap}>
                 <Table.Tr>
                   <Table.Th>Plant</Table.Th>
                   <Table.Th>Common name</Table.Th>
@@ -146,7 +146,7 @@ function AdminPlantsList () {
                           ? <Text component='span' fs='italic'>{latinName}</Text>
                           : <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                       </Table.Td>
-                      <Table.Td className={classes.count}>
+                      <Table.Td className={`${table.count} ${table.noWrap}`}>
                         {plant.gardenCount === 1 ? '1 garden' : `${plant.gardenCount} gardens`}
                       </Table.Td>
                     </Table.Tr>
