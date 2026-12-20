@@ -1,53 +1,18 @@
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
   border-bottom: 1px solid var(--garden-line-soft);
 }
 
-.search {
-  display: flex;
-  flex: 1 1 min(140px, 100%);
-  min-width: 0;
-  align-items: stretch;
-}
-
 .searchInput {
-  flex: 1;
-  min-width: 0;
-}
-
-.searchInput input {
   height: var(--garden-tap-compact);
   min-height: var(--garden-tap-compact);
-  padding-inline: 10px 4px;
   border-color: var(--garden-line-strong);
-  border-radius: var(--mantine-radius-md) 0 0 var(--mantine-radius-md);
   background: var(--garden-tint);
   color: var(--garden-ink);
   font-size: 1rem;
 }
 
-.searchInput input::placeholder {
+.searchInput::placeholder {
   color: var(--garden-muted);
-}
-
-.searchInput input:focus-visible {
-  position: relative;
-  z-index: 1;
-}
-
-.search .searchSubmit {
-  height: var(--garden-tap-compact);
-  width: var(--garden-tap-compact);
-  padding: 0;
-  margin-inline-start: -1px;
-  border-color: var(--garden-line-strong);
-  border-radius: 0 var(--mantine-radius-md) var(--mantine-radius-md) 0;
-  background: var(--garden-tint);
-  color: var(--garden-ink);
 }
 
 .viewLabel {
@@ -60,79 +25,22 @@
   color: var(--garden-ink);
 }
 
-.searchActions {
-  flex-basis: 100%;
-}
-
-.create, .resultCard {
-  text-decoration: none;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  color: var(--garden-ink);
-  border: 1px solid var(--garden-line);
-  border-radius: var(--mantine-radius-lg);
+.card {
   background: var(--garden-surface);
-  padding: 14px;
 }
 
-.create {
-  align-items: center;
-  margin: 12px 14px 4px;
-  border-style: dashed;
-  border-color: var(--garden-line-strong);
-}
-
-.create strong, .create small {
-  display: block;
-}
-
-.create small {
-  font-size: .875rem;
-  color: var(--garden-muted);
-}
-
-.createIcon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 30px;
-  height: 30px;
-  color: var(--garden-stage-potential-color);
-  background: var(--garden-stage-potential-bg);
-  border-radius: var(--mantine-radius-sm);
-}
-
-.chevron {
-  flex-shrink: 0;
-  align-self: center;
-  margin-inline-start: auto;
-  color: var(--garden-muted);
-}
-
-.create:hover, .resultCard:hover {
+.card:hover {
   background: var(--garden-tint);
 }
 
 .list {
-  flex: 1;
-  min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  padding: 4px 14px 16px;
 }
 
 .gardens {
-  display: grid;
-  gap: 10px;
   list-style: none;
-  padding: 0;
-  margin: 0;
   overflow-wrap: anywhere;
-}
-
-.resultStatus {
-  padding: 8px 14px;
-  color: var(--garden-muted);
 }
 
 .pagination[data-single-page]:not(:focus-within) {

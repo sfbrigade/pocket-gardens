@@ -7,7 +7,6 @@ import { validate as isUuid } from 'uuid';
 
 import { adminPlantOptions } from './plant-queries';
 import { GardenStageBadge } from 'components/GardenIdentity';
-import identity from 'components/GardenIdentity.module.css';
 import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
@@ -26,7 +25,7 @@ function ReferenceField ({ label, value, italic = false }) {
       py='sm'
       className={classes.referenceRow}
     >
-      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} className={classes.referenceLabel}>
+      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} flex='0 0 auto'>
         {label}
       </Text>
       <Text
@@ -178,7 +177,7 @@ function AdminPlantDetail ({ edit = false }) {
                               <GardenStageBadge stage={garden.stage} />
                             </Table.Td>
                             <Table.Td>
-                              <Badge className={identity.plantingStatus} radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
+                              <Badge radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
                                 {garden.state === 'planned' ? 'Planned' : 'Current'}
                               </Badge>
                             </Table.Td>

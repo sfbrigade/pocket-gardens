@@ -1,4 +1,4 @@
-import { alpha, createTheme, defaultVariantColorsResolver, getAutoContrastValue, Text } from '@mantine/core';
+import { alpha, Badge, createTheme, defaultVariantColorsResolver, getAutoContrastValue, Text } from '@mantine/core';
 
 const AppTheme = createTheme({
   cursorType: 'pointer',
@@ -23,6 +23,10 @@ const AppTheme = createTheme({
   defaultRadius: 'md',
   radius: { xs: '4px', sm: '8px', md: '10px', lg: '14px', xl: '20px' },
   components: {
+    Badge: Badge.extend({
+      defaultProps: { tt: 'none', flex: '0 0 auto' },
+      vars: (_theme, props) => (props.size ? {} : { root: { '--badge-height': '24px', '--badge-fz': '0.75rem', '--badge-padding-x': '8px' } }),
+    }),
     Text: Text.extend({ defaultProps: { inherit: true } }),
   },
 });
@@ -30,11 +34,14 @@ const AppTheme = createTheme({
 export function cssVariablesResolver (theme) {
   const { gardenInk, leaf } = theme.colors;
   // A root-only override loses to Mantine's scheme selectors after hydration.
-  const anchor = { '--mantine-color-anchor': 'var(--garden-accent)' };
+  const shared = {
+    '--mantine-color-anchor': 'var(--garden-accent)',
+    '--mantine-color-dimmed': 'var(--garden-muted)',
+  };
   return {
     // SSR has no color-scheme attribute until Mantine mounts.
     variables: {
-      ...anchor,
+      ...shared,
       '--garden-ground': gardenInk[1],
       '--garden-surface': theme.white,
       '--garden-tint': gardenInk[0],
@@ -61,9 +68,9 @@ export function cssVariablesResolver (theme) {
       '--garden-stage-preparing-color': '#244e68',
       '--garden-stage-preparing-bg': '#dce8ee',
     },
-    light: anchor,
+    light: shared,
     dark: {
-      ...anchor,
+      ...shared,
       '--garden-ground': '#19211b',
       '--garden-surface': '#242d26',
       '--garden-tint': '#303a32',

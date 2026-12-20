@@ -7,17 +7,7 @@
   border-top: 1px solid var(--garden-line-soft);
 }
 
-.detailSection h2, .careNote h2 {
-  font-size: 1.125rem;
-  margin-bottom: 10px;
-}
-
 .careNote {
-  margin: 18px 20px 4px;
-  padding: 14px;
-  border: 1px solid var(--garden-line);
-  border-radius: var(--mantine-radius-lg);
-  background: var(--garden-tint);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -46,10 +36,6 @@
   white-space: pre-wrap;
 }
 
-.referencePhotos {
-  margin-top: 12px;
-}
-
 .plantList {
   display: grid;
   gap: 10px;
@@ -61,8 +47,4 @@
 
 .plantList > li {
   padding: 9px 0;
-}
-
-.careNote .careAction {
-  color: var(--garden-accent-deep);
 }

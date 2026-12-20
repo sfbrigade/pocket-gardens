@@ -30,9 +30,10 @@ test('filled primary controls follow the current scheme unless contrast is disab
   assert.equal(theme.variantColorResolver({ ...input, color: 'leaf' }).color, 'var(--mantine-color-white)');
 });
 
-test('anchors follow the garden accent before and after scheme selection', () => {
+test('anchors and dimmed text follow garden tokens before and after scheme selection', () => {
   for (const section of [variables, light, dark]) {
     assert.equal(section['--mantine-color-anchor'], 'var(--garden-accent)');
+    assert.equal(section['--mantine-color-dimmed'], 'var(--garden-muted)');
   }
   assert.equal(dark['--garden-accent'], '#a7c9af');
 });

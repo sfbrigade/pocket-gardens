@@ -1,5 +1,4 @@
 .page {
-  --mantine-color-dimmed: var(--garden-muted);
   display: flex;
   height: calc(100dvh - var(--app-shell-header-offset, 0px));
   min-height: 320px;
@@ -36,11 +35,6 @@
 
 .page[data-detail] .content {
   display: none;
-}
-
-.page :focus-visible {
-  outline: 2px solid var(--garden-accent);
-  outline-offset: 2px;
 }
 
 .mapFrame {

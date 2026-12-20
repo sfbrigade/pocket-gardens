@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Alert, Button, Checkbox, Container, Group, Loader, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Container, Group, Loader, Paper, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -8,13 +8,13 @@ import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'reac
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
 import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
-import identity from 'components/GardenIdentity.module.css';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
@@ -316,11 +316,11 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>
           <Title order={1} size='h2'>{editing ? 'Edit update' : 'Add an update'}</Title>
-          <div className={forms.tintedCard}>
+          <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
             <Text size='sm' c='dimmed'>Updating</Text>
             <Text fw={700}>{plotDisplayName(garden.data)}</Text>
-            <Text className={identity.id}>{plotId}</Text>
-          </div>
+            <GardenId>{plotId}</GardenId>
+          </Paper>
           {!eligible && <Alert>This garden is not accepting new updates.{draft.attempt && ' Retry the prior save to check whether it succeeded.'}</Alert>}
           {paused && <Text>This garden is paused. You can record observations, notes, and photos.</Text>}
           {hasPausedWork && (

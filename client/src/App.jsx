@@ -20,6 +20,8 @@ import AppTheme, { cssVariablesResolver } from './AppTheme';
 import Header from './Header';
 import NavigationLinks from './NavigationLinks';
 
+const theme = { ...AppTheme, focusClassName: classes.focusRing };
+
 function App () {
   const [queryClient] = useState(createQueryClient);
   const [opened, { close, toggle }] = useDisclosure();
@@ -31,11 +33,11 @@ function App () {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <MantineProvider theme={AppTheme} cssVariablesResolver={cssVariablesResolver}>
+      <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver}>
         <ModalsProvider>
           <AuthContextProvider>
             <AppShell
-              classNames={classes}
+              classNames={{ root: classes.root, header: classes.header, navbar: classes.navbar, main: classes.main }}
               header={{ height: 56 }}
               navbar={{ width: 300, breakpoint: 'md', collapsed: { desktop: true, mobile: !opened } }}
               padding='md'

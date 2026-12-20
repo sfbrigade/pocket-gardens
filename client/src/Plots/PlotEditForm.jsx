@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Paper, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -9,11 +9,11 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import Api from 'src/Api';
 import { useAuthContext } from 'src/AuthContext';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { GardenId } from 'components/GardenIdentity';
 import { authPath } from 'src/LoginDestination';
 import { gardenReturnOptions } from 'src/explore';
 import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
-import identity from 'components/GardenIdentity.module.css';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './PlotEditForm.module.css';
@@ -273,9 +273,12 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     <Container size='sm' py='md' data-garden-form className={`${forms.form} ${classes.editor}`}>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={form.onSubmit(save, revealErrors)}>
-        <Stack className={classes.editorContent}>
+        <Stack flex={1}>
           <Title order={1}>Edit garden details</Title>
-          <div className={forms.tintedCard}><Text fw={700}>{plotDisplayName(plot)}</Text><Text className={identity.id}>{plot.id}</Text></div>
+          <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
+            <Text fw={700}>{plotDisplayName(plot)}</Text>
+            <GardenId>{plot.id}</GardenId>
+          </Paper>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}
@@ -290,7 +293,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
             </Alert>
           )}
           <Fieldset variant='unstyled' disabled={saving || unavailable}>
-            <Accordion multiple value={expanded} onChange={setExpanded} classNames={{ root: classes.editorSections, item: classes.item, control: classes.control }}>
+            <Accordion variant='contained' radius='lg' multiple value={expanded} onChange={setExpanded} classNames={{ root: classes.editorSections, item: classes.item, control: classes.control }}>
               {sections.map((section) => {
                 const summary = !expanded.includes(section.id) && sectionSummary(section, form.values);
                 const descriptionId = summary ? `${summaryId}-${section.id}` : undefined;
@@ -308,7 +311,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
               })}
             </Accordion>
           </Fieldset>
-          <Group className={`${forms.actions} ${classes.editorActions}`}>
+          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${classes.editorActions}`}>
             <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
               ? <Button classNames={actionButtonClasses} component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>

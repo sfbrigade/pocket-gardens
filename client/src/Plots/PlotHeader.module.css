@@ -8,19 +8,8 @@
   min-height: var(--garden-tap);
 }
 
-.sharePanel {
-  width: 100%;
-  padding: 4px 0 6px;
-}
-
 .detailIdentity {
-  padding: 18px 20px;
   overflow-wrap: anywhere;
-}
-
-.detailIdentity h1 {
-  font-size: 1.625rem;
-  margin-bottom: 8px;
 }
 
 .detailToolbar .toolbarAction {

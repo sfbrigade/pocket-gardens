@@ -1,11 +1,10 @@
 .editorSections {
-  border: 1px solid var(--garden-line);
-  border-radius: var(--mantine-radius-lg);
-  background: var(--garden-surface);
+  --item-border-color: var(--garden-line);
+  --item-filled-color: var(--garden-surface);
 }
 
-.editorSections .item:last-child {
-  border-bottom: 0;
+.editorSections .item {
+  background: var(--garden-surface);
 }
 
 .editorSections .control {
@@ -29,14 +28,6 @@
   flex-direction: column;
 }
 
-.editorContent {
-  flex: 1;
-}
-
 .editorActions {
-  margin-block-start: auto;
-  position: sticky;
-  inset-block-end: 0;
   z-index: 2;
-  background: var(--garden-ground);
 }

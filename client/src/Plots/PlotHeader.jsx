@@ -1,11 +1,10 @@
 import { useId, useState } from 'react';
-import { Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Box, Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
 import { formatVisitDate } from '../visit-date';
-import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
-import identity from 'components/GardenIdentity.module.css';
+import { GardenId, GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
 import classes from './PlotHeader.module.css';
 
 export const PlotToolbarButton = Button.withProps({
@@ -70,7 +69,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
         <PlotToolbarButton component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...link} data-garden-action='sign'><Printer size={19} aria-hidden='true' /><span>Print sign</span></PlotToolbarButton>
       </Group>
       {showShareLink && (
-        <Stack gap='xs' id={sharePanelId} className={classes.sharePanel}>
+        <Stack gap='xs' id={sharePanelId} w='100%' pt={4} pb={6}>
           <TextInput label='Garden link' autoFocus readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
           <Group gap='xs'>
             <Button variant='default' onClick={copyLink}>Copy link</Button>
@@ -86,10 +85,10 @@ export default function PlotHeader ({ plot }) {
   const name = plotDisplayName(plot);
   return (
     <>
-      <div className={classes.detailIdentity}>
-        <Title order={1}>{name}</Title>
+      <Box px={20} py={18} className={classes.detailIdentity}>
+        <Title order={1} fz='1.625rem' mb={8}>{name}</Title>
         <Group gap='xs'>
-          <Text className={identity.id}>{plot.id}</Text>
+          <GardenId>{plot.id}</GardenId>
           <GardenStageBadge stage={plot.stage} />
         </Group>
         {plot.latestVisitDate && (
@@ -97,7 +96,7 @@ export default function PlotHeader ({ plot }) {
             Last visit <time dateTime={plot.latestVisitDate}>{formatVisitDate(plot.latestVisitDate)}</time>
           </Text>
         )}
-      </div>
+      </Box>
       <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />
     </>
   );

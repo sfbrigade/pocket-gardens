@@ -1,24 +1,45 @@
-import { Badge, Box, Image, Text } from '@mantine/core';
+import { Badge, Center, Flex, Group, Image, Stack, Text, Title } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 import classes from './GardenIdentity.module.css';
 
-export function GardenStageBadge ({ stage }) {
-  return <Badge className={classes.stage} data-stage={stage}>{plotStageLabel(stage)}</Badge>;
+const stageBadgeColors = {
+  active: { bg: 'var(--garden-accent-soft)', c: 'var(--garden-accent-deep)' },
+  potential: { bg: 'var(--garden-stage-potential-bg)', c: 'var(--garden-stage-potential-color)' },
+  preparing: { bg: 'var(--garden-stage-preparing-bg)', c: 'var(--garden-stage-preparing-color)' },
+};
+
+export function GardenId ({ children, component }) {
+  return <Text component={component} ff='monospace' fz='0.8125rem' c='dimmed' className={classes.wrap}>{children}</Text>;
 }
 
-export function GardenPhoto ({ photo, hero = false, alt = '' }) {
+export function GardenStageBadge ({ stage }) {
+  const colors = stageBadgeColors[stage] ?? { bg: 'var(--garden-tint)', c: 'var(--garden-muted)' };
+  return <Badge data-stage={stage} {...colors}>{plotStageLabel(stage)}</Badge>;
+}
+
+export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' }) {
   const [failedPhoto, setFailedPhoto] = useState();
   const showPhoto = Boolean(photo && photo !== failedPhoto);
+  const size = compact ? 44 : 56;
   return (
-    <Box data-garden-photo className={classes.photo} data-hero={hero || undefined}>
+    <Center
+      data-garden-photo
+      w={hero ? '100%' : size}
+      h={hero ? 190 : size}
+      flex={hero ? undefined : `0 0 ${size}px`}
+      bdrs={hero ? 0 : 'md'}
+      bg='var(--garden-tint)'
+      c='var(--garden-accent)'
+      className={classes.photo}
+    >
       {showPhoto
-        ? <Image src={photo} alt={alt} loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
+        ? <Image src={photo} alt={alt} w='100%' h='100%' fit='cover' loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
         : hero
-          ? <Leaf size={30} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No garden photo recorded yet'} />
+          ? <Leaf size={30} opacity={0.7} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No garden photo recorded yet'} />
           : <Leaf size={20} aria-hidden='true' />}
-    </Box>
+    </Center>
   );
 }
 
@@ -27,17 +48,19 @@ export default function GardenIdentity ({ plot, preview = false }) {
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
   return (
-    <div className={classes.summary} data-preview={preview || undefined}>
-      <GardenPhoto photo={plot.Photos?.[0]} />
-      <div className={classes.summaryCopy}>
-        {preview ? <h3 className={classes.summaryName}>{name}</h3> : <span className={classes.summaryName}>{name}</span>}
-        <div className={classes.summaryMeta}>
-          <Text component='span' className={classes.id}>{plot.id}</Text>
+    <Group align='flex-start' wrap='nowrap' gap={12} miw={0}>
+      <GardenPhoto photo={plot.Photos?.[0]} compact={preview} />
+      <Stack gap={6} miw={0} lh={1.35}>
+        {preview
+          ? <Title order={3} ff='var(--garden-display-font)' fw={650} fz='1.2rem' lh={1.15}>{name}</Title>
+          : <Text component='span' fw={700}>{name}</Text>}
+        <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
+          <GardenId component='span'>{plot.id}</GardenId>
           <GardenStageBadge stage={plot.stage} />
-        </div>
-        {address && <Text component='span' c='dimmed' lineClamp={2} className={classes.summaryLocation}>{address}</Text>}
-        {locator && locator !== address && <Text component='span' c='dimmed' lineClamp={2} className={classes.summaryLocation}><strong>Look for</strong> {locator}</Text>}
-      </div>
-    </div>
+        </Flex>
+        {address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}>{address}</Text>}
+        {locator && locator !== address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}><strong>Look for</strong> {locator}</Text>}
+      </Stack>
+    </Group>
   );
 }

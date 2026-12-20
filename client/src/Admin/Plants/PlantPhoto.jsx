@@ -15,7 +15,8 @@ function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, th
       bg='var(--garden-tint)'
       bd={showImage ? '1px solid var(--mantine-color-default-border)' : '1px dashed var(--mantine-color-default-border)'}
       bdrs='md'
-      className={classes.photo} mod={{ thumbnail }}
+      flex={thumbnail ? '0 0 auto' : undefined}
+      className={classes.photo}
     >
       {showImage
         ? <Image src={src} alt={alt} w='100%' h='100%' fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
