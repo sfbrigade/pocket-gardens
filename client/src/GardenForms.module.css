@@ -1,0 +1,53 @@
+.form {
+  --mantine-color-dimmed: var(--garden-muted);
+  color: var(--garden-ink);
+}
+
+.form h1, .form h2 {
+  font-family: var(--garden-display-font);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+.card, .identity {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  background: var(--garden-surface);
+}
+
+.identity {
+  background: var(--garden-tint);
+  overflow-wrap: anywhere;
+}
+
+.form :is(input:not([type='file'], [type='checkbox'], [type='hidden']), textarea) {
+  min-height: var(--garden-tap);
+  font-size: 1rem;
+}
+
+.form :where(input, textarea, a, button):focus-visible {
+  outline: 2px solid var(--garden-accent);
+  outline-offset: 2px;
+}
+
+.actions {
+  padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--garden-line);
+}
+
+.actionButton {
+  min-height: var(--garden-tap);
+  height: auto;
+  padding-block: 8px;
+}
+
+.buttonLabel {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.actions button[type='submit'] {
+  flex: 1 1 155px;
+}

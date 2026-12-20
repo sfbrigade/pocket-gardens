@@ -4,6 +4,7 @@ import { ActionIcon, Button, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation } from 'react-router';
+import forms from '../GardenForms.module.css';
 import { LocateFixed } from 'lucide-react';
 import { LngLat, LngLatBounds, Marker } from 'maplibre-gl';
 import { plotsQueryOptions } from '../plots';
@@ -188,8 +189,8 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
       {controls && mode === 'pick' && createPortal(
         <Paper p='xs' shadow='sm'>
           <Stack gap='xs'>
-            <Button size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
-            <Button size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
+            <Button classNames={{ label: forms.buttonLabel }} size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
+            <Button classNames={{ label: forms.buttonLabel }} size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
             {position && (sameCoordinates(nearbyPosition, position)

@@ -10,7 +10,6 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import classes from './App.module.css';
-import './GardenForms.css';
 
 import { createQueryClient } from './query-client';
 

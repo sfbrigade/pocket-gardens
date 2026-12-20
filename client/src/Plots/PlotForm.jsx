@@ -7,6 +7,9 @@ import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
+import { actionButtonClasses } from '../GardenForms';
+import forms from '../GardenForms.module.css';
+import classes from './PlotForm.module.css';
 
 import Api from 'src/Api';
 import { useAuthContext } from 'src/AuthContext';
@@ -161,7 +164,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
   const stageLabel = stages.find(({ value }) => value === values.stage)?.label;
 
   return (
-    <Container size='xl' py='md' data-garden-form className='garden-form'>
+    <Container size='xl' py='md' data-garden-form className={forms.form}>
       {dirty && <DraftRefreshGuard />}
       <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group>
       {capability.isRefetchError && (
@@ -226,9 +229,9 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
             <Stack gap='lg'>
               {restored && <Alert color='leaf' title='Draft restored'>Your unfinished garden is ready to continue.</Alert>}
               {form.errors._form && <Alert color='red' role='alert'>{form.errors._form}{mutation.error?.plotId && <Button variant='subtle' onClick={() => navigate(publicPlotPath(mutation.error.plotId), origin ? savedGardenOptions : undefined)}>View saved garden</Button>}</Alert>}
-              <Fieldset className='garden-form-section' legend='Location'>
+              <Fieldset className={`${forms.card} ${classes.section}`} legend='Location'>
                 <Stack>
-                  <Button onClick={openMap} variant='default' className='garden-form-location'>Choose or adjust the map location</Button>
+                  <Button onClick={openMap} variant='default' classNames={actionButtonClasses}>Choose or adjust the map location</Button>
                   {values.position ? <Paper withBorder p='sm'><Text fw={600}>Location set</Text><Text size='sm'>{values.position.latitude.toFixed(5)}, {values.position.longitude.toFixed(5)}{values.position.accuracy != null && ` · ±${Math.round(values.position.accuracy)} m`}</Text></Paper> : <Text c='dimmed'>A map pin is required. Use your location or tap the map.</Text>}
                   {form.errors.position && <Text c='red' role='alert'>{form.errors.position}</Text>}
                   <TextInput label='Address or cross street' description={previousAttempt && !values.addressEdited ? 'Retained from your last save attempt. You can edit it.' : suggestions.addressNote} {...form.getInputProps('address')} value={values.address} onChange={(event) => { form.setFieldValue('addressEdited', true); form.setFieldValue('address', event.currentTarget.value); }} />
@@ -236,7 +239,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                   <Textarea label='Where exactly is it?' description='Street side, plot order, or a fixed landmark, such as the second tree well north of the blue gate.' required autosize minRows={2} {...form.getInputProps('locator')} />
                 </Stack>
               </Fieldset>
-              <Fieldset className='garden-form-section' legend='Garden identity'>
+              <Fieldset className={`${forms.card} ${classes.section}`} legend='Garden identity'>
                 <Stack>
                   <TextInput label='Garden title' description={values.nameEdited ? 'Custom title. Other changes will keep it.' : 'Suggested from the address and exact location. You can edit it.'} {...form.getInputProps('name')} value={values.name} onChange={(event) => { form.setFieldValue('nameEdited', true); form.setFieldValue('name', event.currentTarget.value); }} />
                   {values.nameEdited && suggestions.title && <Button variant='subtle' size='compact-sm' onClick={() => form.setFieldValue('nameEdited', false)}>Reset to suggested title</Button>}
@@ -258,7 +261,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                   {needsPhoto && <Alert color='yellow' title='Reattach your photo'>Your other fields are restored. Choose the photo again or continue without it.<Button variant='subtle' onClick={() => { form.setFieldValue('photoWasSelected', false); form.clearFieldError('photo'); }}>Continue without photo</Button></Alert>}
                 </Stack>
               </Fieldset>
-              <Fieldset className='garden-form-section' legend='Permission and carers'>
+              <Fieldset className={`${forms.card} ${classes.section}`} legend='Permission and carers'>
                 <Stack><Select label='Permission' data={permissions} allowDeselect={false} {...form.getInputProps('permissionStatus')} />
                   {values.stage !== 'potential' && !['confirmed', 'not_required'].includes(values.permissionStatus) && <Alert color='yellow'>Permission has not been confirmed. You can still record this garden’s current stage.</Alert>}
                   <Textarea label='Additional permission note' description='Visible on the public garden page.' autosize minRows={2} {...form.getInputProps('permissionAdditionalNote')} />
@@ -270,7 +273,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                   {values.stage === 'active' && <TextInput type='date' label='First planted' description='Optional. An approximate date is fine.' {...form.getInputProps('firstPlanted')} />}
                 </Stack>
               </Fieldset>
-              <Fieldset className='garden-form-section' legend='Growing conditions'>
+              <Fieldset className={`${forms.card} ${classes.section}`} legend='Growing conditions'>
                 <Stack>
                   <Select label='Bed type' clearable data={beds} value={values.bedType || null} onChange={(value) => form.setFieldValue('bedType', value || '')} />
                   <NumberInput label='Approximate area (sq ft)' min={0} {...form.getInputProps('area')} />
@@ -280,7 +283,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                 </Stack>
               </Fieldset>
               {values.stage !== 'potential' && (
-                <Fieldset className='garden-form-section' legend={values.stage === 'active' ? 'Plants growing here' : 'Planned plants'}>
+                <Fieldset className={`${forms.card} ${classes.section}`} legend={values.stage === 'active' ? 'Plants growing here' : 'Planned plants'}>
                   <Stack>
                     <Text size='sm' c='dimmed'>Optional. Select a directory plant, or explicitly add a new one after searching.</Text>
                     <PlantPicker onSelect={addPlant} disabled={mutation.isPending} />
@@ -297,7 +300,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
                   </Stack>
                 </Fieldset>
               )}
-              <Fieldset className='garden-form-section garden-form-review' legend='Review'>
+              <Fieldset className={`${forms.card} ${classes.section} ${classes.review}`} legend='Review'>
                 <Stack gap='xs'>
                   <Text fw={600}>{values.name || values.address || 'Garden ID assigned on save'}</Text>
                   <Text>Stage: {stageLabel}</Text><Text>Look for: {values.locator || 'Required'}</Text>
@@ -314,14 +317,14 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
               )}
               {uploadingPhoto && <Text size='sm'>Wait for the photo to finish uploading before saving.</Text>}
               {photoFailed && <Text size='sm' c='red'>Retry or remove the reference photo before saving.</Text>}
-              <Group className='garden-form-actions' gap='xs'>
-                <Button type='submit' loading={mutation.isPending} disabled={submissionBlocked}>{checkSavedGarden ? 'Check for saved garden' : 'Create garden'}</Button>
-                <Button variant='subtle' onClick={discard}>Cancel and discard draft</Button>
+              <Group className={forms.actions} gap='xs'>
+                <Button classNames={actionButtonClasses} type='submit' loading={mutation.isPending} disabled={submissionBlocked}>{checkSavedGarden ? 'Check for saved garden' : 'Create garden'}</Button>
+                <Button classNames={actionButtonClasses} variant='subtle' onClick={discard}>Cancel and discard draft</Button>
               </Group>
             </Stack>
           </Fieldset>
         </form>
-        {desktop && !mapOpened && <Box style={{ position: 'sticky', top: 80, height: 'min(76dvh, 760px)', alignSelf: 'start', borderRadius: 12, overflow: 'hidden' }}>{map}</Box>}
+        {desktop && !mapOpened && <Box className={classes.mapFrame}>{map}</Box>}
       </SimpleGrid>
       <Modal opened={mapOpened} onClose={closeMap} fullScreen title='Where is the garden?' keepMounted={false}>
         <Box h='calc(100dvh - 150px)'>{mapOpened && map}</Box><Button fullWidth mt='md' disabled={!values.position} onClick={closeMap}>Use this location</Button>

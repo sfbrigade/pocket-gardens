@@ -1,0 +1,25 @@
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.choiceCard {
+  border-color: var(--garden-line);
+  overflow-wrap: anywhere;
+}
+
+.choiceCard[data-checked] {
+  border-color: var(--garden-accent);
+  background: var(--garden-accent-soft);
+}
+
+.choiceCard:disabled {
+  color: var(--mantine-color-disabled-color);
+  cursor: not-allowed;
+}
+
+.notes {
+  white-space: pre-wrap;
+}

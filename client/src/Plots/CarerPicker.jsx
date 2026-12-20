@@ -3,6 +3,7 @@ import { Button, Combobox, Group, Loader, Stack, Text, TextInput, useCombobox } 
 import { useDebouncedValue } from '@mantine/hooks';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { carerDirectoryOptions } from './directory-queries';
+import classes from './CarerPicker.module.css';
 
 export default function CarerPicker ({ value, onChange, error, disabled, canAssign }) {
   const [search, setSearch] = useState('');
@@ -37,7 +38,7 @@ export default function CarerPicker ({ value, onChange, error, disabled, canAssi
           />
         </Combobox.Target>
         <Combobox.Dropdown hidden={!search.trim() || !canAssign}>
-          <Combobox.Options style={{ maxHeight: 'min(15rem, 40vh)', overflowY: 'auto' }}>
+          <Combobox.Options className={classes.options}>
             {matches.map(({ id, displayName, email }) => (
               <Combobox.Option key={id} value={id}><Text size='sm'>{displayName}</Text>{email && <Text size='xs' c='dimmed'>{email}</Text>}</Combobox.Option>
             ))}
@@ -51,7 +52,7 @@ export default function CarerPicker ({ value, onChange, error, disabled, canAssi
       {!canAssign && <Text c='dimmed' size='sm'>Sign in with a staff account to keep these carers, or remove them before creating the garden.</Text>}
       {value.map(({ userId, displayName }) => (
         <Group key={userId} justify='space-between' wrap='nowrap'>
-          <Text style={{ overflowWrap: 'anywhere' }}>{displayName}</Text>
+          <Text className={classes.carerName}>{displayName}</Text>
           <Button variant='subtle' size='compact-sm' disabled={disabled} aria-label={`Remove ${displayName}`} onClick={() => onChange(value.filter((carer) => carer.userId !== userId))}>Remove</Button>
         </Group>
       ))}

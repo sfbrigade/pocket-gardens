@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { Button, Group, Image, Stack, Text } from '@mantine/core';
 import DropzoneUploader from '../Components/DropzoneUploader';
+import { actionButtonClasses } from '../GardenForms';
+import forms from '../GardenForms.module.css';
 
 export default function MaintenancePhotos ({ photos, onChange, disabled, onUploadStateChange }) {
   const [statuses, setStatuses] = useState([]);
@@ -22,7 +24,7 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
   }
 
   return (
-    <Stack gap='xs' className='garden-form-photos'>
+    <Stack gap='xs' className={forms.card}>
       <Text fw={700}>Photos — up to four, 10 MiB each</Text>
       <DropzoneUploader
         multiple
@@ -44,11 +46,11 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
                   {uploaded && <Text>Ready to save</Text>}
                   {photos.length > 1 && (
                     <>
-                      <Button type='button' variant='subtle' size='compact-xs' disabled={disabled || index === 0} onClick={(event) => { event.stopPropagation(); movePhoto(index, index - 1); }}>Move photo {number} up</Button>
-                      <Button type='button' variant='subtle' size='compact-xs' disabled={disabled || index === photos.length - 1} onClick={(event) => { event.stopPropagation(); movePhoto(index, index + 1); }}>Move photo {number} down</Button>
+                      <Button classNames={actionButtonClasses} type='button' variant='subtle' size='compact-xs' disabled={disabled || index === 0} onClick={(event) => { event.stopPropagation(); movePhoto(index, index - 1); }}>Move photo {number} up</Button>
+                      <Button classNames={actionButtonClasses} type='button' variant='subtle' size='compact-xs' disabled={disabled || index === photos.length - 1} onClick={(event) => { event.stopPropagation(); movePhoto(index, index + 1); }}>Move photo {number} down</Button>
                     </>
                   )}
-                  <Button
+                  <Button classNames={actionButtonClasses}
                     type='button'
                     variant='subtle'
                     color='red'
@@ -64,13 +66,13 @@ export default function MaintenancePhotos ({ photos, onChange, disabled, onUploa
                 </Group>
               );
             })}
-            {!disabled && statuses.length + restoredCount < 4 && <Button type='button' variant='default'>Take or choose photos (JPEG, PNG, WebP, GIF)</Button>}
+            {!disabled && statuses.length + restoredCount < 4 && <Button classNames={actionButtonClasses} type='button' variant='default'>Take or choose photos (JPEG, PNG, WebP, GIF)</Button>}
             {statuses.filter(({ status }) => status !== 'uploaded').map((status) => (
               <Group key={status.id}>
                 <Image src={status.file.preview} alt='Selected visit photo' w={100} h={80} fit='cover' />
                 <Text>{status.status === 'error' ? 'Upload failed. Retry or remove this photo before saving.' : 'Uploading…'}</Text>
-                <Button type='button' disabled={disabled} color='red' variant='subtle' onClick={(event) => { event.stopPropagation(); onRemove(status); }}>Remove selected photo</Button>
-                {status.status === 'error' && <Button type='button' disabled={disabled} onClick={(event) => { event.stopPropagation(); onRetry(status); }}>Retry photo upload</Button>}
+                <Button classNames={actionButtonClasses} type='button' disabled={disabled} color='red' variant='subtle' onClick={(event) => { event.stopPropagation(); onRemove(status); }}>Remove selected photo</Button>
+                {status.status === 'error' && <Button classNames={actionButtonClasses} type='button' disabled={disabled} onClick={(event) => { event.stopPropagation(); onRetry(status); }}>Retry photo upload</Button>}
               </Group>
             ))}
           </Stack>
