@@ -266,7 +266,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }[status] || 'Unable to save garden details. Try again.';
 
   return (
-    <Container size='sm' py='md' className='garden-form garden-editor'>
+    <Container size='sm' py='md' data-garden-form className='garden-form garden-editor'>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={form.onSubmit(save, revealErrors)}>
         <Stack className='garden-editor-content'>

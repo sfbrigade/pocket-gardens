@@ -50,7 +50,7 @@ export default function PlotSign () {
           <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
         </Stack>
         {url && (
-          <article className='garden-sign'>
+          <article data-garden-sign className='garden-sign'>
             <h1>{plotDisplayName(plot)}</h1>
             {address && <p className='garden-sign-address'>{address}</p>}
             <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} />

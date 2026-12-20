@@ -38,9 +38,9 @@ export function mapSize (map) {
 
 function fitSearch (map, bounds, { onlyIfClipped = false } = {}) {
   const container = map.getContainer();
-  const layout = container.closest('.garden-map-layout');
-  const legend = layout?.querySelector('.garden-map-legend');
-  const areaButton = layout?.querySelector('.explore-map-area');
+  const layout = container.closest('[data-map-layout]');
+  const legend = layout?.querySelector('[data-map-legend]');
+  const areaButton = layout?.querySelector('[data-map-area]');
   const viewport = container.getBoundingClientRect();
   const legendInset = legend ? legend.getBoundingClientRect().right - viewport.left : 0;
   const areaInset = areaButton ? viewport.bottom - areaButton.getBoundingClientRect().top : 0;

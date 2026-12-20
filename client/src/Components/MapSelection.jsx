@@ -36,6 +36,7 @@ function NearbyGardens ({ position }) {
 function LocationDot ({ map, position }) {
   const [dot] = useState(() => {
     const element = document.createElement('div');
+    element.dataset.mapLocation = '';
     element.className = 'garden-location-dot';
     element.setAttribute('aria-hidden', 'true');
     return new Marker({ element });
@@ -63,6 +64,7 @@ function LocationDot ({ map, position }) {
 function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
   const [marker] = useState(() => {
     const element = document.createElement('div');
+    element.dataset.mapPlacement = '';
     element.className = 'garden-pin garden-placement';
     element.title = 'New garden location';
     element.appendChild(document.createElement('span')).className = 'garden-pin-dot';
@@ -207,7 +209,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
             {locationStatus && <div className='explore-location-status'>{locationStatus}</div>}
             {onListArea && (
               <Button
-                size='sm' className='explore-map-area' variant='default' disabled={locating} onClick={() => {
+                size='sm' data-map-area className='explore-map-area' variant='default' disabled={locating} onClick={() => {
                   map.resize();
                   const bounds = viewportBounds(map);
                   if (bounds) onListArea(bounds);

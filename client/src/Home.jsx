@@ -155,7 +155,7 @@ export default function Home ({ unavailableLink = false }) {
 
   return (
     <Box
-      className='explore-page'
+      data-explore-page className='explore-page'
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >

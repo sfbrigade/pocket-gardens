@@ -28,7 +28,7 @@ test('Explore garden results and navigation', async (t) => {
     return link;
   };
   const resultIds = (view) => [...view.container.querySelectorAll('a[data-explore-result]')].map((element) => element.dataset.exploreResult);
-  const pinIds = (view) => [...view.container.querySelectorAll('.garden-pin[data-explore-result]')].map((element) => element.dataset.exploreResult);
+  const pinIds = (view) => [...view.container.querySelectorAll('button[data-explore-result]')].map((element) => element.dataset.exploreResult);
   const params = (view) => Object.fromEntries(new URLSearchParams(view.location.search));
   const search = async (view, text) => {
     await view.change('Search gardens', text);
@@ -61,7 +61,7 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(image.getAttribute('loading'), 'lazy');
     await interact(() => image.dispatchEvent(new dom.window.Event('error')));
     assert.equal(card.querySelector('img'), null);
-    assert.ok(card.querySelector('.garden-photo svg[aria-hidden="true"]'));
+    assert.ok(card.querySelector('[data-garden-photo] svg[aria-hidden="true"]'));
   });
 
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
@@ -89,7 +89,7 @@ test('Explore garden results and navigation', async (t) => {
     await waitFor(() => assert.deepEqual(resultIds(view), [next.id]));
     assert.equal(searchCalls()[1].arguments[0].offset, 25);
     assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
-    const scroll = view.container.querySelector('.explore-list');
+    const scroll = view.container.querySelector('[data-explore-scroll]');
     scroll.scrollTop = 200;
     await interact(() => {
       result(view, next.id).focus();
@@ -101,7 +101,7 @@ test('Explore garden results and navigation', async (t) => {
     assert.equal(view.location.search, '');
     await view.click('Back to results');
     assert.deepEqual(params(view), { q: 'Balboa', view: 'list', page: '2' });
-    assert.equal(view.container.querySelector('.explore-list').scrollTop, 200);
+    assert.equal(view.container.querySelector('[data-explore-scroll]').scrollTop, 200);
     assert.equal(dom.window.document.activeElement.dataset.exploreResult, next.id);
 
     await view.navigate(1);
@@ -134,7 +134,7 @@ test('Explore garden results and navigation', async (t) => {
     await view.click('Back to results');
     assert.equal(dom.window.document.activeElement, result(view, garden.id));
 
-    const pin = () => view.container.querySelector('.garden-pin[data-explore-result]');
+    const pin = () => view.container.querySelector('button[data-explore-result]');
     await waitFor(() => assert.ok(pin()));
     await interact(() => pin().click());
     await view.click('View garden details');
@@ -165,7 +165,7 @@ test('Explore garden results and navigation', async (t) => {
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));
     await interact(() => result(view, garden.id).click());
-    await waitFor(() => assert.ok(dom.window.document.querySelector('.explore-details h2')));
+    await waitFor(() => assert.ok(dom.window.document.querySelector('aside[aria-label="Garden details"] h2')));
     await interact(() => view.button('Back to results').focus());
     await view.click('Back to results');
     await waitFor(() => assert.equal(dom.window.document.activeElement, result(view, garden.id)));
@@ -183,7 +183,7 @@ test('Explore garden results and navigation', async (t) => {
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id, unpinned.id]));
     await interact(() => result(view, garden.id).click());
-    const list = view.container.querySelector('.explore-list');
+    const list = view.container.querySelector('[data-explore-scroll]');
     list.scrollTop = 240;
     await interact(() => result(view, unpinned.id).click());
     assert.equal(view.path, `/plots/${unpinned.id}`);

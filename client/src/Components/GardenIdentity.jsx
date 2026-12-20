@@ -11,7 +11,7 @@ export function GardenPhoto ({ photo, hero = false, alt = '' }) {
   const [failedPhoto, setFailedPhoto] = useState();
   const showPhoto = Boolean(photo && photo !== failedPhoto);
   return (
-    <Box className='garden-photo' data-hero={hero || undefined}>
+    <Box data-garden-photo className='garden-photo' data-hero={hero || undefined}>
       {showPhoto
         ? <Image src={photo} alt={alt} loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
         : hero

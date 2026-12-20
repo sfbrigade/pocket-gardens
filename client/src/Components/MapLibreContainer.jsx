@@ -74,6 +74,7 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
       className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', closeOnClick: false, focusAfterOpen: false,
     }).setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
     const element = popup.getElement();
+    element.dataset.mapPreview = '';
     popupElement.current = element;
     popup.on('close', onClose);
     function onMapClick ({ originalEvent }) {

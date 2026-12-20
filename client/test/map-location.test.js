@@ -21,7 +21,7 @@ test('current location on the map', async (t) => {
   const reportLocation = (latitude, longitude, accuracy) => interact(() => watchPosition.mock.calls.at(-1).arguments[0]({
     coords: { latitude, longitude, accuracy }, timestamp: Date.now(),
   }));
-  const locationLayers = () => [...maps.markers].filter((marker) => marker.getElement().classList.contains('garden-location-dot'));
+  const locationLayers = () => [...maps.markers].filter((marker) => marker.getElement().hasAttribute('data-map-location'));
   const dot = () => locationLayers()[0];
   const diameter = () => parseFloat(dot().getElement().style.getPropertyValue('--accuracy'));
   const assertLocation = (latitude, longitude, accuracy) => {
@@ -176,7 +176,7 @@ test('current location on the map', async (t) => {
     await view.click('Use my location');
     await reportLocation(37.775, -122.425, 25);
     await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
-    const marker = [...maps.markers].find((item) => item.getElement().classList.contains('garden-placement'));
+    const marker = [...maps.markers].find((item) => item.getElement().hasAttribute('data-map-placement'));
     assert.equal(marker.isDraggable(), false);
 
     const instance = map;
@@ -243,8 +243,8 @@ test('current location on the map', async (t) => {
     await view.click('Use my location');
     await reportLocation(37.775, -122.425, 25);
     await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
-    const viewport = map.getContainer().closest('.garden-map-viewport');
-    const controls = view.button('Use my location').closest('.garden-map-controls');
+    const viewport = map.getContainer().closest('[data-map-viewport]');
+    const controls = view.button('Use my location').closest('[data-map-controls]');
     assert.ok(controls && viewport);
     assert.ok(controls.parentElement === viewport.parentElement, 'picker controls have their own space outside the map viewport');
     const gardenPin = () => [...maps.markers].find((marker) => marker.isDraggable());

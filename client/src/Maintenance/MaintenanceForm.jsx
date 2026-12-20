@@ -307,7 +307,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
   // dates. Apply the current date limit when selecting a new value.
   const dateUnchanged = editing && draft.date === draft.baseline.date;
   return (
-    <Container size='sm' py='md' className='garden-form'>
+    <Container size='sm' py='md' data-garden-form className='garden-form'>
       {refreshGuard}
       <form onSubmit={form.onSubmit(submit)}>
         <Stack>

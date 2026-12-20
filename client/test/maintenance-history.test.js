@@ -101,7 +101,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
     const [page] = view.client.getQueryData(['maintenance', plot.id]).pages;
     assert.deepEqual(page, { records: [{ ...record, id: 'newer', notes: 'Newer visit' }], nextOffset: '20' });
-    assert.equal(view.container.querySelector('.garden-history-entry time').dateTime, record.createdAt);
+    assert.equal(view.container.querySelector('article time').dateTime, record.createdAt);
     await view.click('Load more updates');
     await waitFor(() => view.button('Try again'));
     assert.match(view.container.textContent, /Newer visit/);

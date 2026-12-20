@@ -144,7 +144,7 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
   }
 
   return (
-    <Box ref={list} className='explore-list' onScroll={onScroll}>
+    <Box ref={list} data-explore-scroll className='explore-list' onScroll={onScroll}>
       {!!plots?.length && (
         <ul className='explore-gardens' role='list' aria-label='Gardens'>
           {plots.map((plot) => {

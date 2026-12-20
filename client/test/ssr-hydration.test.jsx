@@ -52,14 +52,14 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     container.innerHTML = html;
   }
   window.STATIC_CONTEXT = JSON.parse(JSON.stringify(context.context));
-  const brand = container.querySelector('.site-wordmark');
+  const brand = container.querySelector('header a[href="/"]');
   const errors = vi.spyOn(console, 'error');
   await act(async () => { await import('../src/entry-client'); });
 
   if (ssr && import.meta.env.PROD) {
     expect(hydrateRoot).toHaveBeenCalledTimes(1);
     expect(brand).toBeTruthy();
-    expect(container.querySelector('.site-wordmark')).toBe(brand);
+    expect(container.querySelector('header a[href="/"]')).toBe(brand);
   } else {
     expect(createRoot).toHaveBeenCalledTimes(1);
     expect(hydrateRoot).not.toHaveBeenCalled();

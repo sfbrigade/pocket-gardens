@@ -39,7 +39,7 @@ afterEach(() => {
 it('throttles rapid scroll bursts to one trailing storage write with the latest position', () => {
   const setItemSpy = vi.spyOn(window.Storage.prototype, 'setItem');
   const { container } = render(gardenList('entry-1'));
-  const list = container.querySelector('.explore-list');
+  const list = container.querySelector('[data-explore-scroll]');
 
   for (let i = 1; i <= 50; i++) {
     list.scrollTop = i * 10;
@@ -70,7 +70,7 @@ it('throttles rapid scroll bursts to one trailing storage write with the latest 
 it('persists immediately on result click before the throttle timer fires and cancels the superseded timer', () => {
   const setItemSpy = vi.spyOn(window.Storage.prototype, 'setItem');
   const { container } = render(gardenList('entry-click'));
-  const list = container.querySelector('.explore-list');
+  const list = container.querySelector('[data-explore-scroll]');
 
   list.scrollTop = 180;
   fireEvent.scroll(list);
@@ -92,7 +92,7 @@ it('persists immediately on result click before the throttle timer fires and can
 
 it('flushes the previous entry before restoring the next one', () => {
   const { container, rerender } = render(gardenList('entry-a'));
-  const list = container.querySelector('.explore-list');
+  const list = container.querySelector('[data-explore-scroll]');
   fireEvent.scroll(list, { target: { scrollTop: 310 } });
   rerender(gardenList('entry-b'));
   expect(readExploreSnapshot('entry-a').scrollTop).toBe(310);
@@ -106,7 +106,7 @@ it('flushes the previous entry before restoring the next one', () => {
 
 it.each([{ active: false }, { plots: undefined }])('flushes and stops tracking while unavailable (%o)', props => {
   const { container, rerender } = render(gardenList('entry'));
-  const list = container.querySelector('.explore-list');
+  const list = container.querySelector('[data-explore-scroll]');
   fireEvent.scroll(list, { target: { scrollTop: 420 } });
   rerender(gardenList('entry', props));
   expect(readExploreSnapshot('entry').scrollTop).toBe(420);
@@ -119,7 +119,7 @@ it.each([{ active: false }, { plots: undefined }])('flushes and stops tracking w
 
 it('flushes on pagehide and unmount', () => {
   const { container, unmount } = render(gardenList('entry'));
-  const list = container.querySelector('.explore-list');
+  const list = container.querySelector('[data-explore-scroll]');
   fireEvent.scroll(list, { target: { scrollTop: 530 } });
   window.dispatchEvent(new window.Event('pagehide'));
   expect(readExploreSnapshot('entry').scrollTop).toBe(530);

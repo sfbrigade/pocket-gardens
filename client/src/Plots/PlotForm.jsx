@@ -161,7 +161,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
   const stageLabel = stages.find(({ value }) => value === values.stage)?.label;
 
   return (
-    <Container size='xl' py='md' className='garden-form'>
+    <Container size='xl' py='md' data-garden-form className='garden-form'>
       {dirty && <DraftRefreshGuard />}
       <Group justify='space-between' mb='lg'><div><Title order={1}>Create a new garden</Title><Text c='dimmed'>Add a garden to Pocket Gardens. You can fill the rest in later.</Text></div><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group>
       {capability.isRefetchError && (
