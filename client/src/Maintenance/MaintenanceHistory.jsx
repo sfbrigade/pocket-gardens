@@ -8,6 +8,7 @@ import { publicPlotPath } from 'src/plots';
 import { formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
+import classes from './MaintenanceHistory.module.css';
 
 function HistoryPhoto ({ url, number }) {
   const [failedUrl, setFailedUrl] = useState();
@@ -39,7 +40,7 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   if (!capabilities?.canCreate || (!eligible && !resumeCreate)) return null;
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
-    <Group className='garden-detail-actions' gap='xs' aria-busy={saving || undefined}>
+    <Group className={classes.detailActions} gap='xs' aria-busy={saving || undefined}>
       {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
       <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
     </Group>
@@ -53,13 +54,13 @@ export default function MaintenanceHistory ({ plot, account, capabilities, formL
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
   return (
-    <Stack className='garden-history' gap={0}>
+    <Stack gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
         <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...formLink} data-garden-action={recordId} variant='light'>
           Resume edit draft · {formatVisitDate(date)}
         </Button>
       ))}
-      <Text size='sm' c='dimmed' className='garden-history-caption'>Visit records describe past events. Garden care summaries and the current plant list are managed separately.</Text>
+      <Text size='sm' c='dimmed' className={classes.historyCaption}>Visit records describe past events. Garden care summaries and the current plant list are managed separately.</Text>
       {query.isPending && <Loader aria-label='Loading updates' />}
       {(query.isLoadingError || query.isRefetchError) && (
         <Alert color='red' role='alert'>
@@ -67,9 +68,9 @@ export default function MaintenanceHistory ({ plot, account, capabilities, formL
           <Button variant='subtle' disabled={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
         </Alert>
       )}
-      {query.isSuccess && !records.length && <Text className='garden-history-caption'>No updates recorded yet.</Text>}
+      {query.isSuccess && !records.length && <Text className={classes.historyCaption}>No updates recorded yet.</Text>}
       {records.map((record) => (
-        <article key={record.id} className='garden-history-entry'>
+        <article key={record.id} className={classes.historyEntry}>
           <Stack gap='xs'>
             <Group justify='space-between'>
               <Text component={record.date ? 'time' : 'p'} dateTime={record.date ?? undefined} fw={700}>{formatVisitDate(record.date)}</Text>
@@ -78,7 +79,7 @@ export default function MaintenanceHistory ({ plot, account, capabilities, formL
             <Text size='sm' c='dimmed'>{record.credit}</Text>
             {!!record.activity.length && <Text>{record.activity.join(', ')}</Text>}
             {!!record.observations.length && <Text>Observed: {record.observations.join(', ')}</Text>}
-            {record.notes && <Text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{record.notes}</Text>}
+            {record.notes && <Text className={classes.notes}>{record.notes}</Text>}
             {record.planting && <Text size='sm'>{record.planting}</Text>}
             {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
             {!!record.photos.length && (

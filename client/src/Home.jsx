@@ -5,7 +5,8 @@ import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import './Explore.css';
+import header from './Plots/PlotHeader.module.css';
+import classes from './Home.module.css';
 
 import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolbar } from './Components/ExploreResults';
 import GardenMap from './Components/GardenMap';
@@ -155,23 +156,23 @@ export default function Home ({ unavailableLink = false }) {
 
   return (
     <Box
-      data-explore-page className='explore-page'
+      data-explore-page className={classes.page}
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >
       {!showGardenPanel && <VisuallyHidden component='h1'>Explore gardens</VisuallyHidden>}
       {showGardenPanel && (
-        <Box component='aside' ref={detailsRef} tabIndex={-1} className='explore-details' aria-label='Garden details'>
-          <Group className='garden-detail-toolbar' gap='xs' justify='space-between'>
-            <Button component={Link} {...backLink} variant='subtle' className='garden-toolbar-action garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
+        <Box component='aside' ref={detailsRef} tabIndex={-1} className={classes.details} aria-label='Garden details'>
+          <Group className={header.detailToolbar} gap='xs' justify='space-between'>
+            <Button component={Link} {...backLink} variant='subtle' classNames={{ root: `${header.toolbarAction} ${header.back}`, label: header.toolbarActionLabel }} aria-label={origin ? 'Back to results' : 'Back to map'}>
               <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
             </Button>
             {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} actionLink={actionLink} />}
           </Group>
-          <div className='garden-detail-scroll' key={plotId}>
+          <div className={classes.detailScroll} key={plotId}>
             {!plot && <VisuallyHidden component='h1'>Garden details</VisuallyHidden>}
             {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
-              <div className='garden-detail-message'>
+              <div className={classes.detailMessage}>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}
                 {navigationState?.edited && <Alert color='leaf' role='status'>Garden details saved.</Alert>}
                 <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
@@ -180,7 +181,7 @@ export default function Home ({ unavailableLink = false }) {
             {plot && (
               <>
                 <PlotHeader plot={plot} />
-                <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className='garden-detail-tabs'>
+                <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className={classes.detailTabs}>
                   <Tabs.List grow aria-label='Garden details'>
                     <Tabs.Tab value='info'>Info</Tabs.Tab>
                     <Tabs.Tab value='plants'>Plants</Tabs.Tab>
@@ -196,9 +197,9 @@ export default function Home ({ unavailableLink = false }) {
           {plot && <MaintenanceActions plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
         </Box>
       )}
-      <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
+      <Box ref={resultsRef} className={classes.content} tabIndex={-1} role='region' aria-label='Explore gardens'>
         {(!showGardenPanel || showList) && (
-          <Box className='explore-browse'>
+          <Box className={classes.browse}>
             {!showGardenPanel && (
               <ExploreToolbar
                 query={query} view={view}
@@ -220,9 +221,9 @@ export default function Home ({ unavailableLink = false }) {
           </Box>
         )}
         {showMap && (
-          <Box className='explore-map-frame'>
+          <Box className={classes.mapFrame}>
             {showGardenPanel && showResults && !showList && (
-              <div className='explore-map-result-status'>
+              <div className={classes.mapResultStatus}>
                 <ExploreResultStatus search={query} area={area} page={page} results={results} unmapped={resultPlots ? resultPlots.length - mappable.length : 0} />
               </div>
             )}

@@ -7,6 +7,7 @@ import { v4 as uuid } from 'uuid';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { cacheUpdatedPlot } from 'src/plots';
+import classes from './PlotDetails.module.css';
 
 function stageVerificationOptions (accountId, plotId) {
   return queryOptions({
@@ -104,7 +105,7 @@ export default function PlotStage ({ plot, accountId }) {
   }
 
   return (
-    <Group className='garden-detail-section'>
+    <Group className={classes.detailSection}>
       {plot.stage === 'potential' && !blocked && !needsCheck && (
         <Button variant='light' loading={saving} onClick={confirmMove}>Move to Preparing</Button>
       )}

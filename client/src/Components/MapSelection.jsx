@@ -10,6 +10,7 @@ import { LngLat, LngLatBounds, Marker } from 'maplibre-gl';
 import { plotsQueryOptions } from '../plots';
 import { distanceMetres, isMapPosition } from '../map-location';
 import { coordinatesOf, detailZoom, viewportBounds } from './useExploreCamera';
+import classes from './GardenMap.module.css';
 
 function pinPosition ({ lat, lng }) {
   return { latitude: lat, longitude: lng };
@@ -38,7 +39,7 @@ function LocationDot ({ map, position }) {
   const [dot] = useState(() => {
     const element = document.createElement('div');
     element.dataset.mapLocation = '';
-    element.className = 'garden-location-dot';
+    element.className = classes.locationDot;
     element.setAttribute('aria-hidden', 'true');
     return new Marker({ element });
   });
@@ -66,9 +67,9 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
   const [marker] = useState(() => {
     const element = document.createElement('div');
     element.dataset.mapPlacement = '';
-    element.className = 'garden-pin garden-placement';
+    element.className = `${classes.pin} ${classes.placement}`;
     element.title = 'New garden location';
-    element.appendChild(document.createElement('span')).className = 'garden-pin-dot';
+    element.appendChild(document.createElement('span')).className = classes.pinDot;
     return new Marker({ element });
   });
   const onDrag = useEffectEvent(() => {
@@ -189,8 +190,8 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
       {controls && mode === 'pick' && createPortal(
         <Paper p='xs' shadow='sm'>
           <Stack gap='xs'>
-            <Button classNames={{ label: forms.buttonLabel }} size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
-            <Button classNames={{ label: forms.buttonLabel }} size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
+            <Button classNames={{ root: classes.pickerButton, label: forms.buttonLabel }} size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
+            <Button classNames={{ root: classes.pickerButton, label: forms.buttonLabel }} size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
             <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
             {locationStatus}
             {position && (sameCoordinates(nearbyPosition, position)
@@ -202,15 +203,15 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
       {controls && mode !== 'pick' && createPortal(
         <>
           <ActionIcon
-            className='explore-map-locate' aria-label='Use my location' title='Use my location'
+            className={classes.mapLocate} aria-label='Use my location' title='Use my location'
             disabled={disabled} loading={locating} variant='default' onClick={locate}
           ><LocateFixed size={20} aria-hidden='true' />
           </ActionIcon>
-          <div className='explore-map-actions'>
-            {locationStatus && <div className='explore-location-status'>{locationStatus}</div>}
+          <div className={classes.mapActions}>
+            {locationStatus && <div className={classes.locationStatus}>{locationStatus}</div>}
             {onListArea && (
               <Button
-                size='sm' data-map-area className='explore-map-area' variant='default' disabled={locating} onClick={() => {
+                size='sm' data-map-area className={classes.mapArea} variant='default' disabled={locating} onClick={() => {
                   map.resize();
                   const bounds = viewportBounds(map);
                   if (bounds) onListArea(bounds);

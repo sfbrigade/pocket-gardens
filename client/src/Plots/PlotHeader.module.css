@@ -1,0 +1,54 @@
+.detailToolbar {
+  padding: 8px 14px;
+  background: var(--garden-surface);
+  border-bottom: 1px solid var(--garden-line-soft);
+}
+
+.detailToolbar button, .detailToolbar a {
+  min-height: var(--garden-tap);
+}
+
+.detailToolbar .back,
+.detailLinks button, .detailLinks a {
+  color: var(--garden-ink);
+  padding-inline: 7px;
+}
+
+.sharePanel {
+  width: 100%;
+  padding: 4px 0 6px;
+}
+
+.detailIdentity {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.detailIdentity h1 {
+  font-size: 1.625rem;
+  margin-bottom: 8px;
+}
+
+.detailToolbar .toolbarAction {
+  min-width: var(--garden-tap);
+  padding-inline: 6px;
+}
+
+.toolbarActionLabel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  font-size: .75rem;
+  line-height: 1.2;
+}
+
+@media (width <= 22.5em) {
+  .detailToolbar {
+    padding-inline: 8px;
+  }
+
+  .detailToolbar .toolbarAction {
+    padding-inline: 4px;
+  }
+}

@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
 import GardenIdentity from './GardenIdentity';
+import classes from './ExploreResults.module.css';
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
   const [input, setInput] = useState(query);
@@ -12,9 +13,9 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
   useLayoutEffect(() => setInput(query), [query]);
 
   return (
-    <Box className='explore-toolbar'>
+    <Box className={classes.toolbar}>
       <form
-        role='search' className='explore-search' onSubmit={(event) => {
+        role='search' className={classes.search} onSubmit={(event) => {
           event.preventDefault();
           const value = input.trim();
           setInput(value);
@@ -24,10 +25,10 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         <TextInput
           ref={inputRef} aria-label='Search gardens' placeholder='Name, address, or Garden ID'
           type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
-          className='explore-search-input'
+          className={classes.searchInput}
           onChange={(event) => setInput(event.currentTarget.value)}
         />
-        <Button type='submit' variant='default' aria-label='Search' className='explore-search-submit'>
+        <Button type='submit' variant='default' aria-label='Search' className={classes.searchSubmit}>
           <Search size={20} aria-hidden='true' />
         </Button>
       </form>
@@ -36,10 +37,10 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         data={[{ label: 'Map', value: 'map' }, { label: 'List', value: 'list' }]}
         size='sm' radius='md' p={3} bd='1px solid var(--garden-line)' bg='var(--garden-tint)'
         color='var(--garden-surface)' withItemsBorders={false}
-        classNames={{ label: 'explore-view-label' }}
+        classNames={{ label: classes.viewLabel }}
       />
       {(input || query || onClearArea) && (
-        <Group gap='xs' className='explore-search-actions'>
+        <Group gap='xs' className={classes.searchActions}>
           {(input || query) && (
             <Button
               type='button' variant='subtle' onClick={() => {
@@ -59,10 +60,10 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
 
 export function ExploreCreateLink (props) {
   return (
-    <Link {...props} className='explore-create' aria-label='Start a Pocket Garden'>
-      <span className='explore-create-icon'><Plus size={20} aria-hidden='true' /></span>
+    <Link {...props} className={classes.create} aria-label='Start a Pocket Garden'>
+      <span className={classes.createIcon}><Plus size={20} aria-hidden='true' /></span>
       <span><strong>Start a Pocket Garden</strong><small>Put a spot on the map and tell us what you know.</small></span>
-      <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
+      <ChevronRight size={16} className={classes.chevron} aria-hidden='true' />
     </Link>
   );
 }
@@ -78,7 +79,7 @@ export function ExploreResultStatus ({ search, area, page, results, unmapped, on
   else if (!count) message = page > 1 ? 'No gardens on this page.' : search ? 'No gardens match your search.' : area ? 'No gardens in this map area.' : 'No gardens recorded.';
   else message = `${search ? 'Search results' : area ? 'Gardens in this map area' : 'All gardens'} · Showing ${count === 1 ? start : `${start}–${start + count - 1}`}${results.data.hasNext ? ' · More results available' : ''}`;
   return (
-    <Group className='explore-result-status' justify='space-between' gap='xs'>
+    <Group className={classes.resultStatus} justify='space-between' gap='xs'>
       {results.isError
         ? (
           <Alert color='red' role='alert'>
@@ -87,7 +88,7 @@ export function ExploreResultStatus ({ search, area, page, results, unmapped, on
           )
         : <Text size='sm' role='status'>{message}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
       {onPage && (
-        <Group className='explore-pagination' data-single-page={!(canGoBack || results.data?.hasNext) || undefined} role='group' aria-label='Result pages' gap='xs'>
+        <Group className={classes.pagination} data-single-page={!(canGoBack || results.data?.hasNext) || undefined} role='group' aria-label='Result pages' gap='xs'>
           <Button
             variant='default' size='sm' aria-disabled={!canGoBack} data-disabled={!canGoBack || undefined}
             tabIndex={canGoBack ? undefined : -1} onClick={() => { if (canGoBack) onPage(page - 1); }}
@@ -144,23 +145,23 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
   }
 
   return (
-    <Box ref={list} data-explore-scroll className='explore-list' onScroll={onScroll}>
+    <Box ref={list} data-explore-scroll className={classes.list} onScroll={onScroll}>
       {!!plots?.length && (
-        <ul className='explore-gardens' role='list' aria-label='Gardens'>
+        <ul className={classes.gardens} role='list' aria-label='Gardens'>
           {plots.map((plot) => {
             const link = plotLink(plot.id);
             return (
               <li key={plot.id}>
                 <Link
                   ref={plot.id === focusId ? restoreFocus : undefined} {...link} data-explore-result={plot.id}
-                  className='garden-result-card'
+                  className={classes.resultCard}
                   onClick={(event) => {
                     if (link.onClick && plainLinkClick(event)) cancelPendingScroll();
                     link.onClick?.(event, { scrollTop: list.current.scrollTop, source: 'list' });
                   }}
                 >
                   <GardenIdentity plot={plot} />
-                  <ChevronRight size={16} className='garden-chevron' aria-hidden='true' />
+                  <ChevronRight size={16} className={classes.chevron} aria-hidden='true' />
                 </Link>
               </li>
             );
