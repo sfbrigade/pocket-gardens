@@ -15,16 +15,17 @@ Run lint and focused tests first before full suites, builds, or browser/Docker c
 - Client full suite / build: `npm test -w client` / `npm run build -w client`
 - Server single test: `NODE_ENV=test node --test server/test/<path>.test.js` (integration tests require Docker)
 - Server full suite: `npm test -w server` (requires Docker/Testcontainers; takes several minutes)
-- Prisma client: `npm run prisma:generate -w server` after editing `server/prisma/schema.prisma`
+- Prisma client & server typecheck: `npm run prisma:generate -w server` after editing `server/prisma/schema.prisma` (prefix `DATABASE_URL=test` in worktrees without `server/.env`)
 
 ## Non-Obvious Conventions
 - **Client imports**: Use Vite aliases (`src/...`, `components/...`) consistently in `.jsx` files instead of parent-relative `../../` paths, but keep relative paths in pure `.js` modules imported by `node --test` (Node ESM does not resolve Vite aliases).
-- **Client styling**: Use Mantine style props, co-located `*.module.css`, `--garden-*` theme tokens (`cssVariablesResolver` in `client/src/AppTheme.js`), and `$mantine-breakpoint-*` mixins (`md = 62em`). Avoid static inline `style={{}}` objects and `.mantine-*` internal selector overrides. Keep global CSS strictly for MapLibre (`GardenMap.css`) and print (`PlotSign.css`).
+- **Client styling**: Prefer Mantine components, style props, and theme defaults (`client/src/AppTheme.js`) before writing custom CSS. Reach for co-located `*.module.css` (using `--garden-*` tokens and `$mantine-breakpoint-*` mixins, `md = 62em`) only when Mantine props cannot express the styling cleanly. Avoid static inline `style={{}}` objects, `.mantine-*` selector overrides, and global CSS (except for third-party DOM or document-level rules like `@page` that CSS Modules cannot scope).
 - **Client data & routing**: Prefer declarative React Router layout guards, `useSearchParams`, co-located TanStack Query `queryOptions` factories, `useHead`, and `ApiError` via `client/src/Api.js`.
+- **SSR**: Client routes are server-rendered in production (`client/src/entry-server.jsx`); guard browser-only APIs (`window`, `document`, `sessionStorage`) outside render.
 - **Server**: Keep Better Auth stock (passwordless magic-link auth, minimal custom hooks). Prefer plain Zod v4 schemas and pure functions over class wrappers, throw `ValidationError`, use `StatusCodes` with explicit `return reply.code(...).send(...)`, and log with `request.log` instead of `console.error`.
 - **Simplicity & quality**: Prefer already-installed libraries and framework APIs over custom wrappers or one-off abstractions. Do not copy flawed legacy patterns just for consistency. Keep comments only for non-obvious *why*, and write tests that actually fail when behavior breaks.
 
 ## Boundaries (Don't Touch / Ask First)
 - Do not edit already-applied migrations in `server/prisma/migrations/` or generated output in `server/prisma/generated/` and `client/dist/`.
 - Never touch real/production databases, secrets, or deploy configurations without explicit approval.
-- Stay within task/branch scope (no drive-by refactors)
+- Stay within task/branch scope (no drive-by refactors).
