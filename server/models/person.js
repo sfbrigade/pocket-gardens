@@ -2,13 +2,14 @@ import { z } from 'zod';
 
 const collapseSpaces = value => value.replace(/\s+/g, ' ');
 const emptyToNull = value => value || null;
+const isValidPhone = value => /^\+?[\d().\s-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''));
 
 export const PersonCreateSchema = z.strictObject({
   firstName: z.string().trim().min(1, 'Enter a first name.').max(100).transform(collapseSpaces),
   lastName: z.string().trim().max(100).optional().transform(value => value ? collapseSpaces(value) : null),
   email: z.string().trim().toLowerCase().pipe(z.union([z.literal(''), z.email()])).optional().transform(emptyToNull),
   phone: z.string().trim().max(30).refine(
-    value => !value || (/^\+?[\d().\s-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, ''))),
+    value => !value || isValidPhone(value),
     'Enter a valid phone number.'
   ).optional().transform(emptyToNull),
   homeZipCode: z.string().trim().regex(/^(?:\d{5})?$/, 'Enter a 5-digit ZIP code.').optional().transform(emptyToNull),
@@ -19,15 +20,15 @@ export const PersonCreateSchema = z.strictObject({
 });
 
 export const PersonUpdateSchema = z.strictObject({
-  firstName: z.string().trim().min(1, 'Enter a first name.').max(100).optional(),
-  lastName: z.string().trim().max(100).nullable().optional(),
+  firstName: z.string().trim().min(1, 'Enter a first name.').max(100).transform(collapseSpaces).optional(),
+  lastName: z.string().trim().max(100).nullable().transform(value => value ? collapseSpaces(value) : null).optional(),
   email: z.string().trim().toLowerCase().pipe(z.email()).nullable().optional(),
   phone: z.string().trim().max(30).refine(
-    value => /^\+?[\d().\s-]+$/.test(value) && /^\d{7,15}$/.test(value.replace(/\D/g, '')),
+    isValidPhone,
     'Enter a valid phone number.'
   ).nullable().optional(),
-  homeZipCode: z.string().trim().regex(/^(?:\d{5})?$/, 'Enter a 5-digit ZIP code.').nullable().optional(),
-  participationAreas: z.string().trim().max(255).nullable().optional(),
+  homeZipCode: z.string().trim().regex(/^(?:\d{5})?$/, 'Enter a 5-digit ZIP code.').nullable().transform(emptyToNull).optional(),
+  participationAreas: z.string().trim().max(255).nullable().transform(emptyToNull).optional(),
 }).refine((body) => Object.keys(body).length > 0, {
   message: 'At least one field is required',
   path: ['body'],

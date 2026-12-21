@@ -15,7 +15,7 @@ export default async function (fastify, opts) {
     schema: {
       description: 'Updates a Person object by id.',
       params: z.object({
-        id: z.string().uuid(),
+        id: z.uuid(),
       }),
       body: PersonUpdateSchema,
       response: {
@@ -43,14 +43,7 @@ export default async function (fastify, opts) {
       return reply.code(StatusCodes.NOT_FOUND).send();
     }
 
-    const { firstName, lastName, email, phone, homeZipCode, participationAreas } = request.body;
-    const updates = {};
-
-    if (firstName !== undefined) updates.firstName = firstName.replace(/\s+/g, ' ');
-    if (lastName !== undefined) updates.lastName = lastName?.replace(/\s+/g, ' ') || null;
-    if (email !== undefined) updates.email = email;
-    if (phone !== undefined) updates.phone = phone;
-    if (participationAreas !== undefined) updates.participationAreas = participationAreas || null;
+    const { homeZipCode, ...updates } = request.body;
 
     const updated = { ...existing, ...updates };
 
