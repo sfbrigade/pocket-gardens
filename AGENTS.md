@@ -1,0 +1,30 @@
+# Pocket Gardens
+
+Use [GLOSSARY.md](./GLOSSARY.md) for domain terms and [docs/adr/](./docs/adr/) for recorded architectural decisions.
+
+## Context
+- **Pre-launch**: No active production users yet, though volunteer and garden records have been imported from Airtable. Match safeguards and migration complexity to this stage—avoid speculative multi-release compatibility shims.
+- **Field use**: Primarily used on phones outdoors with spotty cellular connections (with future offline PWA support in mind).
+- **Design prototypes**: Visual/UX reference only. Implement UI and flows with this repo's React, Mantine, Better Auth, and Fastify/Prisma stack rather than copying prototype scaffolding.
+
+## Commands
+Run lint and focused tests first before full suites, builds, or browser/Docker checks.
+- Lint: `npm run lint:check` (auto-fix: `npm run lint`)
+- Client single Node test: `node --test client/test/<file>.test.js`
+- Client single UI test: `npm run test:ui -w client -- test/<file>.test.jsx`
+- Client full suite / build: `npm test -w client` / `npm run build -w client`
+- Server single test: `NODE_ENV=test node --test server/test/<path>.test.js` (integration tests require Docker)
+- Server full suite: `npm test -w server` (requires Docker/Testcontainers; takes several minutes)
+- Prisma client: `npm run prisma:generate -w server` after editing `server/prisma/schema.prisma`
+
+## Non-Obvious Conventions
+- **Client imports**: Use Vite aliases (`src/...`, `components/...`) consistently in `.jsx` files instead of parent-relative `../../` paths, but keep relative paths in pure `.js` modules imported by `node --test` (Node ESM does not resolve Vite aliases).
+- **Client styling**: Use Mantine style props, co-located `*.module.css`, `--garden-*` theme tokens (`cssVariablesResolver` in `client/src/AppTheme.js`), and `$mantine-breakpoint-*` mixins (`md = 62em`). Avoid static inline `style={{}}` objects and `.mantine-*` internal selector overrides. Keep global CSS strictly for MapLibre (`GardenMap.css`) and print (`PlotSign.css`).
+- **Client data & routing**: Prefer declarative React Router layout guards, `useSearchParams`, co-located TanStack Query `queryOptions` factories, `useHead`, and `ApiError` via `client/src/Api.js`.
+- **Server**: Keep Better Auth stock (passwordless magic-link auth, minimal custom hooks). Prefer plain Zod v4 schemas and pure functions over class wrappers, throw `ValidationError`, use `StatusCodes` with explicit `return reply.code(...).send(...)`, and log with `request.log` instead of `console.error`.
+- **Simplicity & quality**: Prefer already-installed libraries and framework APIs over custom wrappers or one-off abstractions. Do not copy flawed legacy patterns just for consistency. Keep comments only for non-obvious *why*, and write tests that actually fail when behavior breaks.
+
+## Boundaries (Don't Touch / Ask First)
+- Do not edit already-applied migrations in `server/prisma/migrations/` or generated output in `server/prisma/generated/` and `client/dist/`.
+- Never touch real/production databases, secrets, or deploy configurations without explicit approval.
+- Stay within task/branch scope (no drive-by refactors), do not commit temporary plan files, and never push unless explicitly asked.
