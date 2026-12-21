@@ -545,17 +545,48 @@ test('/api/people', async (t) => {
 
       const statusCodes = responses.map(response => response.statusCode).sort();
 
-      assert.deepStrictEqual(statusCodes[0], StatusCodes.OK);
-      assert.ok([
-        StatusCodes.CONFLICT,
+      assert.deepStrictEqual(statusCodes, [
+        StatusCodes.OK,
         StatusCodes.UNPROCESSABLE_ENTITY,
-      ].includes(statusCodes[1]));
+      ]);
+
+      const invalid = responses.find(response =>
+        response.statusCode === StatusCodes.UNPROCESSABLE_ENTITY
+      );
+
+      assert.ok(invalid.json().errors.some(error => error.path === '_form'));
 
       const updated = await app.prisma.person.findUnique({
         where: { id: person.id },
       });
 
       assert.ok(updated.email || updated.phone);
+    });
+
+    await t.test('allows simultaneous updates to different Person fields', async (t) => {
+      const person = await app.prisma.person.findFirst({
+        where: { firstName: 'Alice', lastName: 'Smith' },
+      });
+
+      const responses = await Promise.all([
+        app.inject().patch(`/api/people/${person.id}`).payload({
+          firstName: 'Alicia',
+        }).headers(adminHeaders),
+        app.inject().patch(`/api/people/${person.id}`).payload({
+          participationAreas: 'Mission',
+        }).headers(adminHeaders),
+      ]);
+
+      for (const response of responses) {
+        assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+      }
+
+      const updated = await app.prisma.person.findUnique({
+        where: { id: person.id },
+      });
+
+      assert.deepStrictEqual(updated.firstName, 'Alicia');
+      assert.deepStrictEqual(updated.participationAreas, 'Mission');
     });
 
     await t.test('allows missing required Person information to be added', async (t) => {

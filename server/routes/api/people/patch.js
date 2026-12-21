@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { ValidationError } from '#lib/validation-error.js';
 import {
   findOrCreateHomeZipId,
-  findPersonById,
   formatPerson,
+  PERSON_DETAIL_INCLUDE,
   PersonUpdateSchema,
   PersonDetailResponseSchema,
 } from '#models/person.js';
@@ -22,63 +22,47 @@ export default async function (fastify, opts) {
         [StatusCodes.OK]: PersonDetailResponseSchema,
         ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: ReasonPhrases.NOT_FOUND },
-        [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
     onRequest: fastify.requireAdmin,
   }, async function (request, reply) {
     const { id } = request.params;
-
-    const existing = await fastify.prisma.person.findUnique({
-      where: { id },
-      select: {
-        firstName: true,
-        email: true,
-        phone: true,
-      },
-    });
-
-    if (!existing) {
-      return reply.code(StatusCodes.NOT_FOUND).send();
-    }
-
     const { homeZipCode, ...updates } = request.body;
 
-    const updated = { ...existing, ...updates };
-
-    if (!updated.firstName?.trim()) {
-      throw new ValidationError('firstName', 'Enter a first name.');
-    }
-
-    if (!updated.email?.trim() && !updated.phone?.trim()) {
-      throw new ValidationError('_form', 'Enter an email address or phone number.');
-    }
-
     const record = await fastify.prisma.$transaction(async (tx) => {
+      const [existing] = await tx.$queryRaw`
+        SELECT "firstName", "email", "phone"
+        FROM "Person"
+        WHERE id = ${id}::uuid
+        FOR UPDATE
+      `;
+
+      if (!existing) return null;
+
+      const updated = { ...existing, ...updates };
+
+      if (!updated.firstName?.trim()) {
+        throw new ValidationError('firstName', 'Enter a first name.');
+      }
+
+      if (!updated.email?.trim() && !updated.phone?.trim()) {
+        throw new ValidationError('_form', 'Enter an email address or phone number.');
+      }
+
       if (homeZipCode !== undefined) {
         updates.homeZipId = await findOrCreateHomeZipId(tx, homeZipCode);
       }
 
-      const { count } = await tx.person.updateMany({
-        where: {
-          id,
-          firstName: existing.firstName,
-          email: existing.email,
-          phone: existing.phone,
-        },
+      return tx.person.update({
+        where: { id },
         data: updates,
+        include: PERSON_DETAIL_INCLUDE,
       });
-
-      if (count === 0) return null;
-
-      return findPersonById(tx, id);
     });
 
     if (!record) {
-      return reply.code(StatusCodes.CONFLICT).send({
-        message: 'The Person information has changed. Reload and review your changes.',
-      });
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
 
     return reply.send(formatPerson(record));
