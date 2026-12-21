@@ -5,8 +5,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import Api from 'src/Api';
-import { profileKey } from '../../auth-session';
-import { useAuthContext } from '../../AuthContext';
 
 function AdminPersonEditForm () {
   useHead({ title: 'Edit Person' });
@@ -57,7 +55,6 @@ function AdminPersonEditForm () {
 }
 
 function PersonEditor ({ id, person, peopleListState }) {
-  const authContext = useAuthContext();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
@@ -81,17 +78,29 @@ function PersonEditor ({ id, person, peopleListState }) {
 
   const onSubmitMutation = useMutation({
     mutationFn: (values) => Api.people.update(id, values),
-    onSuccess: (response) => {
-      // This callback can finish after logout or after the editor unmounts.
-      const currentUser = queryClient.getQueryData(profileKey(authContext.user.id));
-      if (currentUser?.id !== authContext.user.id || !currentUser.isAdmin) return;
-
-      queryClient.setQueryData(['people', id], response.data);
-      queryClient.invalidateQueries({ queryKey: ['people'] });
-      navigate(`/admin/people/${id}`, { state: peopleListState });
+    onMutate: () => {
+      return queryClient.getQueryCache().find({
+        queryKey: ['people', id],
+        exact: true,
+      });
     },
-    onError: (errors) => form.setErrors(errors),
-    onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+    onSuccess: async (response, values, originalQuery) => {
+      const queryKey = ['people', id];
+      const queryCache = queryClient.getQueryCache();
+
+      if (originalQuery && queryCache.find({ queryKey, exact: true }) === originalQuery) {
+        await queryClient.cancelQueries({ queryKey, exact: true });
+
+        if (queryCache.find({ queryKey, exact: true }) === originalQuery) {
+          queryClient.setQueryData(queryKey, response.data);
+        }
+      }
+
+      queryClient.invalidateQueries({
+        queryKey: ['people'],
+        predicate: ({ queryKey }) => queryKey.length !== 2 || queryKey[1] !== id,
+      });
+    },
   });
 
   function handleSubmit (values) {
@@ -109,7 +118,11 @@ function PersonEditor ({ id, person, peopleListState }) {
       return;
     }
 
-    onSubmitMutation.mutate(data);
+    onSubmitMutation.mutate(data, {
+      onSuccess: () => navigate(`/admin/people/${id}`, { state: peopleListState }),
+      onError: (errors) => form.setErrors(errors),
+      onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+    });
   }
 
   return (

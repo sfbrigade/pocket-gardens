@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
 import { setSession } from './mock-auth-client';
-import { profileKey } from '../src/auth-session';
 import { StaticContext } from '../src/StaticContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import AdminPersonEditForm from '../src/Admin/People/AdminPersonEditForm';
@@ -49,7 +48,14 @@ const editPath = `${detailPath}/edit`;
 
 function Location () {
   const location = useLocation();
-  return <output data-testid='location'>{location.pathname}</output>;
+  const navigate = useNavigate();
+
+  return (
+    <>
+      <output data-testid='location'>{location.pathname}</output>
+      <button type='button' onClick={() => navigate('/')}>Go home</button>
+    </>
+  );
 }
 
 function renderPersonEditor (initialEntry = editPath) {
@@ -339,11 +345,9 @@ describe('admin Person editing', () => {
     expect(Api.people.get).toHaveBeenCalledTimes(2);
   });
 
-  it('updates the Person Detail cache and invalidates People queries', async () => {
+  it('updates the Person Detail cache and invalidates People list queries', async () => {
     const { user, queryClient } = renderPersonEditor();
     const email = await screen.findByLabelText('Email');
-
-    await waitFor(() => expect(queryClient.getQueryData(profileKey(profile.id))).toEqual(profile));
 
     queryClient.setQueryData(['people', 1, ''], [person]);
 
@@ -358,7 +362,76 @@ describe('admin Person editing', () => {
       email: 'john.updated@example.com',
     });
 
+    expect(queryClient.getQueryState(['people', person.id]).isInvalidated).toBe(false);
     expect(queryClient.getQueryState(['people', 1, '']).isInvalidated).toBe(true);
+    expect(Api.people.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not navigate or scroll after leaving the form during a save', async () => {
+    const save = Promise.withResolvers();
+    Api.people.update.mockReturnValueOnce(save.promise);
+
+    const { user, queryClient } = renderPersonEditor();
+    const email = await screen.findByLabelText('Email');
+    const updated = { ...person, email: 'john.updated@example.com' };
+
+    await user.clear(email);
+    await user.type(email, updated.email);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(Api.people.update).toHaveBeenCalledTimes(1));
+
+    await user.click(screen.getByRole('button', { name: 'Go home' }));
+    await screen.findByText('Home destination');
+
+    window.scrollTo.mockClear();
+
+    await act(async () => {
+      save.resolve({ status: 200, data: updated });
+    });
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(queryClient.getQueryData(['people', person.id])).toEqual(updated);
+    expect(screen.getByTestId('location').textContent).toBe('/');
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('prevents an older Person request from overwriting saved information', async () => {
+    const read = Promise.withResolvers();
+    const save = Promise.withResolvers();
+
+    Api.people.update.mockReturnValueOnce(save.promise);
+
+    const { user, queryClient } = renderPersonEditor();
+    const email = await screen.findByLabelText('Email');
+    const updated = { ...person, email: 'john.updated@example.com' };
+    const queryKey = ['people', person.id];
+
+    Api.people.get.mockReturnValueOnce(read.promise);
+
+    await act(async () => {
+      queryClient.refetchQueries({ queryKey, exact: true });
+    });
+
+    await waitFor(() => expect(Api.people.get).toHaveBeenCalledTimes(2));
+
+    await user.clear(email);
+    await user.type(email, updated.email);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await act(async () => {
+      save.resolve({ status: 200, data: updated });
+    });
+
+    await screen.findByText('Person detail destination');
+
+    await act(async () => {
+      read.resolve({ status: 200, data: person });
+    });
+
+    expect(queryClient.getQueryData(queryKey)).toEqual(updated);
+    expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('idle');
   });
 
   it('prevents duplicate submissions while saving', async () => {
@@ -404,6 +477,70 @@ describe('admin Person editing', () => {
 });
 
 describe('leaving a session during Person editing', () => {
+  it('does not overwrite Person information after switching admin accounts', async () => {
+    const current = { ...profile, id: 'current', isAdmin: true };
+    const save = Promise.withResolvers();
+    const queryKey = ['people', person.id];
+    const updated = { ...person, email: 'john.updated@example.com' };
+    const currentPerson = { ...person, email: 'john.current@example.com' };
+
+    Api.people.update.mockReturnValueOnce(save.promise);
+
+    const { user, queryClient } = renderPersonEditor();
+    const email = await screen.findByLabelText('Email');
+
+    await user.clear(email);
+    await user.type(email, updated.email);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(Api.people.update).toHaveBeenCalledTimes(1));
+
+    const originalQuery = queryClient.getQueryCache().find({
+      queryKey,
+      exact: true,
+    });
+
+    Api.users.me.mockResolvedValue({
+      status: 200,
+      data: current,
+    });
+
+    Api.people.get.mockResolvedValue({
+      status: 200,
+      data: currentPerson,
+    });
+
+    await act(async () => {
+      setSession(current);
+    });
+
+    await waitFor(() => {
+      const currentQuery = queryClient.getQueryCache().find({
+        queryKey,
+        exact: true,
+      });
+
+      expect(currentQuery).toBeDefined();
+      expect(currentQuery).not.toBe(originalQuery);
+      expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
+    });
+
+    const listQueryKey = ['people', 1, ''];
+    queryClient.setQueryData(listQueryKey, [currentPerson]);
+
+    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(false);
+
+    await act(async () => {
+      save.resolve({ status: 200, data: updated });
+    });
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
+    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(true);
+    expect(screen.queryByText('Person detail destination')).toBeNull();
+  });
+
   for (const switchAccount of [false, true]) {
     it(`ignores an old Person save after ${switchAccount ? 'switching accounts' : 'logging out'}`, async () => {
       const current = { ...profile, id: 'current', isAdmin: false };

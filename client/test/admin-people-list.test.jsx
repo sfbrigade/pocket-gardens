@@ -7,8 +7,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
-import { profileKey } from '../src/auth-session';
-import { AuthContext } from '../src/AuthContext';
 import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
 
 function renderPeople (initialEntry) {
@@ -18,9 +16,6 @@ function renderPeople (initialEntry) {
   let navigate;
 
   window.scrollTo = vi.fn();
-
-  const admin = { id: 'admin', isAdmin: true, emailVerified: true, banned: false };
-  queryClient.setQueryData(profileKey(admin.id), admin);
 
   function TrackNavigation () {
     location = useLocation();
@@ -33,12 +28,10 @@ function renderPeople (initialEntry) {
       <MemoryRouter initialEntries={[initialEntry]}>
         <QueryClientProvider client={queryClient}>
           <MantineProvider>
-            <AuthContext value={{ user: admin }}>
-              <TrackNavigation />
-              <Routes>
-                <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
-              </Routes>
-            </AuthContext>
+            <TrackNavigation />
+            <Routes>
+              <Route path='/admin/people/*' element={<AdminPeopleRoutes />} />
+            </Routes>
           </MantineProvider>
         </QueryClientProvider>
       </MemoryRouter>
