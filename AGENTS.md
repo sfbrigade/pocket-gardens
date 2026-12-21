@@ -5,7 +5,7 @@ Use [GLOSSARY.md](./GLOSSARY.md) for domain terms and [docs/adr/](./docs/adr/) f
 ## Context
 - **Pre-launch**: No active production users yet, though volunteer and garden records have been imported from Airtable. Match safeguards and migration complexity to this stage—avoid speculative multi-release compatibility shims.
 - **Field use**: Primarily used on phones outdoors with spotty cellular connections (with future offline PWA support in mind).
-- **Design prototypes**: Visual/UX reference only. Implement UI and flows with this repo's React, Mantine, Better Auth, and Fastify/Prisma stack rather than copying prototype scaffolding.
+- **Designs & mockups**: Implement UI designs using this repo's React, Mantine, Better Auth, and Fastify/Prisma stack rather than copying raw HTML/CSS or mock auth/storage scaffolding.
 
 ## Commands
 Run lint and focused tests first before full suites, builds, or browser/Docker checks.
@@ -27,4 +27,4 @@ Run lint and focused tests first before full suites, builds, or browser/Docker c
 ## Boundaries (Don't Touch / Ask First)
 - Do not edit already-applied migrations in `server/prisma/migrations/` or generated output in `server/prisma/generated/` and `client/dist/`.
 - Never touch real/production databases, secrets, or deploy configurations without explicit approval.
-- Stay within task/branch scope (no drive-by refactors), do not commit temporary plan files, and never push unless explicitly asked.
+- Stay within task/branch scope (no drive-by refactors)
