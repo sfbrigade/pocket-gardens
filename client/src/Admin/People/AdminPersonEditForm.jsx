@@ -88,17 +88,18 @@ function PersonEditor ({ id, person, peopleListState }) {
       const queryKey = ['people', id];
       const queryCache = queryClient.getQueryCache();
 
-      if (originalQuery && queryCache.find({ queryKey, exact: true }) === originalQuery) {
-        await queryClient.cancelQueries({ queryKey, exact: true });
+      await queryClient.cancelQueries({ queryKey: ['people'] });
 
-        if (queryCache.find({ queryKey, exact: true }) === originalQuery) {
-          queryClient.setQueryData(queryKey, response.data);
-        }
+      const detailUpdated = originalQuery &&
+        queryCache.find({ queryKey, exact: true }) === originalQuery;
+
+      if (detailUpdated) {
+        queryClient.setQueryData(queryKey, response.data);
       }
 
       queryClient.invalidateQueries({
         queryKey: ['people'],
-        predicate: ({ queryKey }) => queryKey.length !== 2 || queryKey[1] !== id,
+        predicate: ({ queryKey }) => !detailUpdated || queryKey.length !== 2 || queryKey[1] !== id,
       });
     },
   });
