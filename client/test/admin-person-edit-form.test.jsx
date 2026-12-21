@@ -304,7 +304,7 @@ describe('admin Person editing', () => {
 
   it.each([
     'Unable to update person.',
-    'Person information has changed. Review the latest information before saving again.',
+    'Enter an email address or phone number.',
   ])('displays an update error and preserves the entered information: %s', async (message) => {
     Api.people.update.mockRejectedValueOnce({ _form: message });
 

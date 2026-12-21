@@ -187,14 +187,7 @@ const Api = {
       return instance.get(`/api/people/${id}`);
     },
     update (id, data) {
-      return instance.patch(`/api/people/${id}`, data).catch((error) => {
-        if (error.response?.status === 409) {
-          throw formError({
-            _form: error.response.data?.message || 'Person information has changed. Review the latest information before saving again.',
-          });
-        }
-        return handleError(error);
-      });
+      return instance.patch(`/api/people/${encodeURIComponent(id)}`, data).catch(handleError);
     },
   },
   plots: {
