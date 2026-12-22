@@ -4,6 +4,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { gardenPhotoCaption } from './garden-photos';
 import classes from './GardenPhotoGallery.module.css';
 
+// Retry and navigation buttons can disappear while focused. Keep arrow keys in the dialog.
+function retainDialogFocus (button) {
+  return () => {
+    if (button === document.activeElement) button.closest('[role="dialog"]')?.focus({ preventScroll: true });
+  };
+}
+
 function GalleryImage ({ photo }) {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -11,7 +18,7 @@ function GalleryImage ({ photo }) {
     return (
       <Stack align='center' gap='xs'>
         <Text role='status'>Photo unavailable</Text>
-        <Button variant='default' onClick={() => { setAttempt(attempt + 1); setFailed(false); }}>Try again</Button>
+        <Button ref={retainDialogFocus} variant='default' mih='var(--garden-tap)' onClick={() => { setAttempt(attempt + 1); setFailed(false); }}>Try again</Button>
       </Stack>
     );
   }
@@ -64,7 +71,7 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
           </Center>
           <Group justify='center' wrap='nowrap' gap='xs'>
             {photos.length > 1 && (
-              <ActionIcon aria-label='Previous photo' variant='default' size='var(--garden-tap)' aria-disabled={index === 0} onClick={() => move(-1)}>
+              <ActionIcon ref={retainDialogFocus} aria-label='Previous photo' variant='default' size='var(--garden-tap)' aria-disabled={index === 0} onClick={() => move(-1)}>
                 <ChevronLeft aria-hidden='true' />
               </ActionIcon>
             )}
@@ -73,7 +80,7 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
               <Text size='sm' className={classes.caption}>{gardenPhotoCaption(photo)}</Text>
             </Box>
             {photos.length > 1 && (
-              <ActionIcon aria-label='Next photo' variant='default' size='var(--garden-tap)' aria-disabled={index === photos.length - 1} onClick={() => move(1)}>
+              <ActionIcon ref={retainDialogFocus} aria-label='Next photo' variant='default' size='var(--garden-tap)' aria-disabled={index === photos.length - 1} onClick={() => move(1)}>
                 <ChevronRight aria-hidden='true' />
               </ActionIcon>
             )}

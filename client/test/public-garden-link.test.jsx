@@ -319,6 +319,12 @@ it('opens all garden photos from the hero and navigates without loading History'
   await user.click(next);
   expect(image()).toBe('/second.jpg');
   expect(dialog.getByText('Garden reference photo 2')).toBeTruthy();
+  fireEvent.error(dialog.getByRole('img'));
+  await user.click(dialog.getByRole('button', { name: 'Try again' }));
+  expect(image()).toBe('/second.jpg?retry=1');
+  await user.keyboard('{ArrowLeft}');
+  expect(image()).toBe('/cover.jpg');
+  await user.click(next);
   await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
   expect(image()).toBe('/second.jpg');
   await user.keyboard('{ArrowRight}');
