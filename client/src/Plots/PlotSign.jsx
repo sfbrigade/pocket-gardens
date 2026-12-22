@@ -4,15 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import classes from './PlotSign.module.css';
 
 import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
 import { exploreBackLink, exploreOrigin, gardenReturnOptions } from '../explore';
 import PlotLoadStatus from './PlotLoadStatus';
-import './PlotSign.css';
 
 export default function PlotSign () {
   useHead({
     title: 'Print garden sign',
+    // A stylesheet-level @page would remove margins on other routes too.
     style: [{ textContent: '@page { margin: 0; }' }],
   });
   const { plotId } = useParams();
@@ -36,9 +37,9 @@ export default function PlotSign () {
     : { to: publicPlotPath(plot?.id || plotId, navigationState?.gardenTab), ...gardenReturnOptions(navigationState) };
 
   return (
-    <Container size='sm' className='garden-sign-page'>
+    <Container size='sm' className={classes.signPage}>
       <Stack>
-        <Stack className='garden-sign-controls'>
+        <Stack className={classes.signControls}>
           <Group justify='space-between'>
             <Button component={Link} variant='subtle' {...backLink}>
               {unavailable ? origin ? 'Back to results' : 'Back to map' : 'Back to garden'}
@@ -48,11 +49,11 @@ export default function PlotSign () {
           <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
         </Stack>
         {url && (
-          <article className='garden-sign'>
+          <article data-garden-sign className={classes.sign}>
             <h1>{plotDisplayName(plot)}</h1>
-            {address && <p className='garden-sign-address'>{address}</p>}
+            {address && <p className={classes.signAddress}>{address}</p>}
             <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} />
-            <p className='garden-sign-caption'>Scan to view this garden</p>
+            <p className={classes.signCaption}>Scan to view this garden</p>
           </article>
         )}
       </Stack>

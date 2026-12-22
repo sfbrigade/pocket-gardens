@@ -8,6 +8,4 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 
-PROFILE_DATA=$(node -e 'process.stdout.write(JSON.stringify({ firstName: process.argv[1], lastName: process.argv[2] }))' -- "$1" "$2")
-
-exec npx auth create-admin --config "$SCRIPT_DIR/../auth.js" --email "$3" --name "$1 $2" --data "$PROFILE_DATA"
+exec node "$SCRIPT_DIR/create-admin.js" "$1" "$2" "$3"

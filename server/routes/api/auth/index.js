@@ -1,3 +1,4 @@
+import { authDocsEnabled } from '#lib/auth-docs.js';
 import { fromNodeHeaders } from 'better-auth/node';
 
 export default async function (fastify) {
@@ -5,6 +6,11 @@ export default async function (fastify) {
   fastify.route({
     method: ['GET', 'POST'],
     url: '/*',
+    schema: {
+      description: authDocsEnabled()
+        ? 'Select Better Auth in /api/reference for authentication endpoints. Access depends on the enabled features and your permissions.'
+        : 'Handles authentication and cookie sessions.',
+    },
     async handler (request, reply) {
       const headers = fromNodeHeaders(request.headers);
       // Always overwrite this header with Fastify's trusted connection address.

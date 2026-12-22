@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
+import { UploadFilenameSchema } from '#lib/upload-policy.js';
 import { assetUrl } from '#lib/assets.js';
 
-const UserAttributesSchema = z.object({
+export const UserRegisterSchema = z.object({
   firstName: z
     .string()
     .min(2, 'First name must be between 2 and 30 characters long')
@@ -14,14 +15,10 @@ const UserAttributesSchema = z.object({
   email: z.email('Please enter a valid email address.'),
 });
 
-export const UserRegisterSchema = UserAttributesSchema.extend({
-  inviteId: z.uuid().optional(),
-});
-
-export const UserResponseSchema = UserAttributesSchema.extend({
+export const UserResponseSchema = UserRegisterSchema.extend({
   id: z.uuid(),
-  picture: z.string().nullable(),
-  pictureUrl: z.string().nullable(),
+  image: z.string().nullable(),
+  imageUrl: z.string().nullable(),
   isAdmin: z.boolean(),
   emailVerified: z.boolean(),
   createdAt: z.coerce.date(),
@@ -30,9 +27,9 @@ export const UserResponseSchema = UserAttributesSchema.extend({
 });
 
 export const UserUpdateSchema = z.strictObject({
-  firstName: UserAttributesSchema.shape.firstName,
-  lastName: UserAttributesSchema.shape.lastName,
-  picture: z.string().nullable(),
+  firstName: UserRegisterSchema.shape.firstName,
+  lastName: UserRegisterSchema.shape.lastName,
+  image: UploadFilenameSchema.nullable(),
 }).partial();
 
 function userRoles (data) {
@@ -40,14 +37,15 @@ function userRoles (data) {
 }
 
 function publicUserFields (data, roles) {
-  const { id, firstName, lastName, email, picture, emailVerified, createdAt, updatedAt, banned } = data;
+  const { id, firstName, lastName, email, image, emailVerified, createdAt, updatedAt, banned } = data;
+  const imageUrl = assetUrl('users', id, 'image', image);
   return {
     id,
     firstName,
     lastName,
     email,
-    picture: picture ?? null,
-    pictureUrl: assetUrl('users', id, 'picture', picture),
+    image: imageUrl ? image : null,
+    imageUrl,
     isAdmin: roles.includes('admin'),
     emailVerified: Boolean(emailVerified),
     createdAt,

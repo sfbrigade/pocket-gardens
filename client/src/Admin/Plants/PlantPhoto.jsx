@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Center, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
+import classes from './PlantPhoto.module.css';
 
-function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, style }) {
+function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, thumbnail }) {
   const [failedSrc, setFailedSrc] = useState(null);
   const showImage = Boolean(src && src !== failedSrc);
 
@@ -14,7 +15,8 @@ function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, st
       bg='var(--garden-tint)'
       bd={showImage ? '1px solid var(--mantine-color-default-border)' : '1px dashed var(--mantine-color-default-border)'}
       bdrs='md'
-      style={{ overflow: 'hidden', ...style }}
+      flex={thumbnail ? '0 0 auto' : undefined}
+      className={classes.photo}
     >
       {showImage
         ? <Image src={src} alt={alt} w='100%' h='100%' fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
@@ -30,7 +32,7 @@ export function PlantThumbnail ({ src, alt = '', size = 44 }) {
       alt={alt}
       width={size}
       height={size}
-      style={{ flexShrink: 0 }}
+      thumbnail
       fallback={<Leaf size={Math.round(size * 0.42)} color='var(--mantine-color-dimmed)' aria-hidden='true' />}
     />
   );

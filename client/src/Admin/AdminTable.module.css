@@ -1,0 +1,11 @@
+.card {
+  overflow: hidden;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.noWrap {
+  white-space: nowrap;
+}

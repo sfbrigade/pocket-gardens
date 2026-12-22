@@ -1,5 +1,6 @@
 import { Link, NavLink, useMatch } from 'react-router';
 import { Alert, Anchor, Avatar, Group, Menu, Stack, Text } from '@mantine/core';
+import classes from './NavigationLinks.module.css';
 
 import { isActiveAdmin } from './auth-session';
 import { useAuthContext } from './AuthContext';
@@ -11,7 +12,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
   const Layout = mobile ? Stack : Group;
 
   return (
-    <Layout className='site-navigation' component={mobile ? undefined : 'nav'} aria-label={mobile ? undefined : 'Site navigation'} p={mobile ? 'md' : undefined} gap={mobile ? 'xs' : 'sm'} visibleFrom={mobile ? undefined : 'md'}>
+    <Layout className={classes.navigation} component={mobile ? undefined : 'nav'} aria-label={mobile ? undefined : 'Site navigation'} p={mobile ? 'md' : undefined} gap={mobile ? 'xs' : 'sm'} visibleFrom={mobile ? undefined : 'md'}>
       <Anchor component={NavLink} to='/' end data-section-active={!!gardenRoute || undefined} onClick={close}>Explore</Anchor>
       <PocketGardensLinks onClick={close} />
       {user
@@ -20,7 +21,6 @@ export default function NavigationLinks ({ close, mobile = false }) {
             {isActiveAdmin(user) && (mobile
               ? (
                 <>
-                  <Anchor component={NavLink} to='/admin/invites' onClick={close}>Invites</Anchor>
                   <Anchor component={NavLink} to='/admin/people' onClick={close}>People</Anchor>
                   <Anchor component={NavLink} to='/admin/plants' onClick={close}>Plant Library</Anchor>
                   <Anchor component={NavLink} to='/admin/users' onClick={close}>Users</Anchor>
@@ -32,7 +32,6 @@ export default function NavigationLinks ({ close, mobile = false }) {
                     <Anchor component={NavLink} to='/admin' onClick={close}>Admin</Anchor>
                   </Menu.Target>
                   <Menu.Dropdown>
-                    <Menu.Item component={Link} to='/admin/invites' onClick={close}>Invites</Menu.Item>
                     <Menu.Item component={Link} to='/admin/people' onClick={close}>People</Menu.Item>
                     <Menu.Item component={Link} to='/admin/plants' onClick={close}>Plant Library</Menu.Item>
                     <Menu.Item component={Link} to='/admin/users' onClick={close}>Users</Menu.Item>
@@ -41,7 +40,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
                 ))}
             <Group gap='xs' wrap='nowrap'>
               <Text component='span' display='block' truncate maw='12rem'>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></Text>
-              {user.pictureUrl && <Avatar src={user.pictureUrl} />}
+              {user.imageUrl && <Avatar src={user.imageUrl} />}
             </Group>
             <Anchor component='button' type='button' disabled={signOut.isPending} onClick={() => signOut.mutate(undefined, { onSuccess: close })}>
               {signOut.isPending ? 'Logging out…' : 'Log out'}
@@ -56,7 +55,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
           withCloseButton
           onClose={() => signOut.reset()}
         >
-          {signOut.error._form || 'Unable to log out. Please try again.'}
+          {signOut.error.message || 'Unable to log out. Please try again.'}
         </Alert>
       )}
     </Layout>

@@ -1,0 +1,17 @@
+.navigation > a, .navigation > button {
+  padding: 8px 10px;
+  color: var(--garden-muted);
+  border-radius: var(--mantine-radius-sm);
+  font-weight: 600;
+}
+
+.navigation > a[aria-current='page'], .navigation > a[data-section-active],
+.navigation > a:hover, .navigation > button:hover {
+  background: var(--garden-tint);
+  color: var(--garden-ink);
+  text-decoration: none;
+}
+
+.navigation > a[href='/login'] {
+  color: var(--garden-accent-deep);
+}

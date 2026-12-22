@@ -1,10 +1,16 @@
 import { useId, useState } from 'react';
-import { Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
+import { Box, Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
 import { Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
 import { formatVisitDate } from '../visit-date';
-import { GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
+import { GardenId, GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
+import classes from './PlotHeader.module.css';
+
+export const PlotToolbarButton = Button.withProps({
+  variant: 'subtle',
+  classNames: { root: classes.toolbarAction, label: classes.toolbarActionLabel },
+});
 
 export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
   const link = { ...actionLink, state: { ...actionLink.state, gardenTab: activeTab } };
@@ -44,26 +50,26 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
 
   return (
     <>
-      <Group gap={4} className='garden-detail-links'>
+      <Group gap={4}>
         {canEdit && (
-          <Button component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...link} data-garden-action='edit' variant='subtle' className='garden-toolbar-action' aria-label='Edit garden details'>
+          <PlotToolbarButton component={Link} to={`${publicPlotPath(plot.id)}/edit`} {...link} data-garden-action='edit' aria-label='Edit garden details'>
             <Pencil size={19} aria-hidden='true' /><span>Edit</span>
-          </Button>
+          </PlotToolbarButton>
         )}
-        <Button variant='subtle' className='garden-toolbar-action' disabled={!url} aria-expanded={showShareLink} aria-controls={showShareLink ? sharePanelId : undefined} onClick={shareGarden}><Share size={19} aria-hidden='true' /><span>Share</span></Button>
+        <PlotToolbarButton disabled={!url} aria-expanded={showShareLink} aria-controls={showShareLink ? sharePanelId : undefined} onClick={shareGarden}><Share size={19} aria-hidden='true' /><span>Share</span></PlotToolbarButton>
         {destination && (
           <Menu position='bottom-end' withinPortal>
-            <Menu.Target><Button variant='subtle' className='garden-toolbar-action' aria-label='Get directions'><Navigation size={19} aria-hidden='true' /><span>Directions</span></Button></Menu.Target>
+            <Menu.Target><PlotToolbarButton aria-label='Get directions'><Navigation size={19} aria-hidden='true' /><span>Directions</span></PlotToolbarButton></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item component='a' href={`https://www.google.com/maps/dir/?api=1&destination=${destination}`} target='_blank' rel='noopener noreferrer'>Google Maps</Menu.Item>
               <Menu.Item component='a' href={`https://maps.apple.com/directions?destination=${destination}`} target='_blank' rel='noopener noreferrer'>Apple Maps</Menu.Item>
             </Menu.Dropdown>
           </Menu>
         )}
-        <Button component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...link} data-garden-action='sign' variant='subtle' className='garden-toolbar-action'><Printer size={19} aria-hidden='true' /><span>Print sign</span></Button>
+        <PlotToolbarButton component={Link} to={`${publicPlotPath(plot.id)}/sign`} {...link} data-garden-action='sign'><Printer size={19} aria-hidden='true' /><span>Print sign</span></PlotToolbarButton>
       </Group>
       {showShareLink && (
-        <Stack gap='xs' id={sharePanelId} className='garden-share-panel'>
+        <Stack gap='xs' id={sharePanelId} w='100%' pt={4} pb={6}>
           <TextInput label='Garden link' autoFocus readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
           <Group gap='xs'>
             <Button variant='default' onClick={copyLink}>Copy link</Button>
@@ -79,10 +85,10 @@ export default function PlotHeader ({ plot }) {
   const name = plotDisplayName(plot);
   return (
     <>
-      <div className='garden-detail-identity'>
-        <Title order={1}>{name}</Title>
+      <Box px={20} py={18} className={classes.detailIdentity}>
+        <Title order={1} fz='1.625rem' mb={8}>{name}</Title>
         <Group gap='xs'>
-          <Text className='garden-id'>{plot.id}</Text>
+          <GardenId>{plot.id}</GardenId>
           <GardenStageBadge stage={plot.stage} />
         </Group>
         {plot.latestVisitDate && (
@@ -90,7 +96,7 @@ export default function PlotHeader ({ plot }) {
             Last visit <time dateTime={plot.latestVisitDate}>{formatVisitDate(plot.latestVisitDate)}</time>
           </Text>
         )}
-      </div>
+      </Box>
       <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />
     </>
   );

@@ -14,7 +14,7 @@ export function RequireAuth () {
     return (
       <Container>
         <Alert color='red'>
-          {profileError.message}
+          {profileError.message || 'Unable to load your account. Please try again.'}
           <Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button>
         </Alert>
       </Container>
@@ -29,13 +29,13 @@ export function RequireAdmin () {
 }
 
 export function RequireGuest () {
-  const { user } = useAuthContext();
+  const { user, profileError } = useAuthContext();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const mounted = useMounted();
   // History state is unavailable during SSR and takes precedence over the query.
   const navigationState = mounted ? state : null;
   const from = loginDestination(navigationState?.from || searchParams.get('from'));
-  if (mounted && user) return <Navigate to={from} replace />;
+  if (mounted && user && !profileError) return <Navigate to={from} replace />;
   return <Outlet context={{ from, navigationState }} />;
 }

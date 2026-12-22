@@ -1,4 +1,5 @@
 import { v4 as uuid } from 'uuid';
+import { formErrors } from '../api-error.js';
 import { plotPermissionLabels } from '../plots.js';
 
 export const stages = [{ value: 'potential', label: 'Potential' }, { value: 'preparing', label: 'Preparing' }, { value: 'active', label: 'Active' }];
@@ -7,6 +8,8 @@ export const maxPlantQuantity = 2147483647;
 export const beds = ['Tree well', 'Hell strip', 'Median', 'Raised bed', 'Neighborhood hub', 'Other'];
 export const soils = ['Sandy', 'Clay', 'Bedrock', 'Rocky / concrete', 'Loam', 'Not usable', 'Unknown'];
 export const sunLevels = ['Full sun', 'Partial sun', 'Shade', 'Unknown'];
+
+export const plotDraftKey = (account = 'anonymous') => `pocket-gardens:plot-draft:v2:${account}`;
 
 export function createPlotDraft () {
   return {
@@ -36,7 +39,7 @@ export function createPlotDraft () {
 }
 
 export function hasDraftContent (values) {
-  return !!(values.position || values.address || values.locator || values.name || values.photoWasSelected ||
+  return !!(values.position || values.address || values.locator || values.name || values.photo || values.photoWasSelected ||
     values.stage !== 'potential' || values.permissionStatus !== 'unknown' || values.permissionAdditionalNote || values.gardenCareNote || values.carers?.length || values.firstPlanted ||
     values.bedType || values.area !== '' || values.sunExposure || values.soilType || values.environmentalNotes || values.plants.length);
 }
@@ -88,7 +91,7 @@ export function plotPayload (values) {
   };
 }
 
-export function plotFormErrors (errors) {
+export function plotFormErrors (error) {
   const names = {
     carerUserIds: 'carers',
     Latitude: 'position',
@@ -102,5 +105,5 @@ export function plotFormErrors (errors) {
     'Est. Area (Sq. Ft)': 'area',
     'Soil Type': 'soilType',
   };
-  return Object.fromEntries(Object.entries(errors).filter(([key]) => key !== 'plotId').map(([key, value]) => [names[key] || key, value]));
+  return formErrors(error, key => names[key] || key);
 }

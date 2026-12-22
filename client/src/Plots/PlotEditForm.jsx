@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Paper, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import Api from '../Api';
-import { useAuthContext } from '../AuthContext';
-import DraftRefreshGuard from '../Components/DraftRefreshGuard';
-import { authPath } from '../LoginDestination';
-import { gardenReturnOptions } from '../explore';
-import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotPermissionLabels, publicPlotPath } from '../plots';
+import Api from 'src/Api';
+import { useAuthContext } from 'src/AuthContext';
+import DraftRefreshGuard from 'components/DraftRefreshGuard';
+import { GardenId } from 'components/GardenIdentity';
+import { authPath } from 'src/LoginDestination';
+import { gardenReturnOptions } from 'src/explore';
+import { cacheUpdatedPlot, canAdministerPlots, canContributeToPlots, plotDisplayName, plotEditorOptions, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { permissions } from './plot-form';
+import actionButtonClasses from 'src/GardenFormButton.module.css';
+import forms from 'src/GardenForms.module.css';
+import classes from './PlotEditForm.module.css';
 
 const editorSections = [
   {
@@ -96,13 +100,8 @@ export default function PlotEditForm () {
   const canEdit = !isPending && canContributeToPlots(user);
   const isStaff = canAdministerPlots(user);
   const garden = useQuery({
-    // Keep administrator-only data separate from public detail and map caches.
-    queryKey: ['plot-editor', canEdit ? user.id : undefined, plotId, isStaff],
-    queryFn: ({ signal }) => Api.plots.getForEdit(plotId, signal).then(({ data }) => data),
+    ...plotEditorOptions(plotId, canEdit ? user.id : undefined, isStaff),
     enabled: mounted && canEdit,
-    gcTime: 0,
-    staleTime: Infinity,
-    retry: false,
   });
 
   if (!mounted || isPending || (canEdit && garden.isPending && !garden.isPaused)) {
@@ -120,7 +119,7 @@ export default function PlotEditForm () {
     401: 'Sign in again to edit garden details.',
     403: 'You can edit gardens and notes you submitted. Staff can edit any garden.',
     404: 'Garden not found.',
-  }[garden.error?.response?.status];
+  }[garden.error?.status];
   return (
     <Container py='md'>
       <Stack>
@@ -211,7 +210,6 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   });
   const mutation = useMutation({
     mutationKey,
-    networkMode: 'always',
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
     onSuccess: async ({ data }, { changes, snapshot }) => {
       try {
@@ -227,7 +225,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const changed = Object.keys(changedFields(form.values, baseline));
   const dirty = changed.length > 0;
   const conflicts = changed.filter((field) => Object.hasOwn(draft.baseline, field) && draft.baseline[field] !== baseline[field].trim());
-  const status = mutation.error?.response?.status;
+  const status = mutation.error?.status;
   const unavailable = status === 401 || status === 403 || status === 404;
   const stale = status === 409;
 
@@ -238,8 +236,8 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     mutation.mutate({ changes, snapshot: readDraft(storageKey) }, {
       onSuccess: () => navigate(backPath, { ...backOptions, state: { ...backOptions.state, edited: true } }),
       onError: (error) => {
-        if (error.response?.status === 422) {
-          const errors = error.response.data?.errors;
+        if (error.status === 422) {
+          const errors = error.issues;
           if (Array.isArray(errors)) {
             const fieldErrors = Object.fromEntries(errors.filter((issue) => Object.hasOwn(fieldLabels, issue?.path)).map(({ path, message }) => [path, message]));
             form.setErrors(fieldErrors);
@@ -272,12 +270,15 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }[status] || 'Unable to save garden details. Try again.';
 
   return (
-    <Container size='sm' py='md' className='garden-form garden-editor'>
+    <Container size='sm' py='md' data-garden-form className={`${forms.form} ${classes.editor}`}>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={form.onSubmit(save, revealErrors)}>
-        <Stack className='garden-editor-content'>
+        <Stack flex={1}>
           <Title order={1}>Edit garden details</Title>
-          <div className='garden-form-identity'><Text fw={700}>{plotDisplayName(plot)}</Text><Text className='garden-id'>{plot.id}</Text></div>
+          <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
+            <Text fw={700}>{plotDisplayName(plot)}</Text>
+            <GardenId>{plot.id}</GardenId>
+          </Paper>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}
           {stale && <Alert>Reopen the editor to compare your public draft with the latest values.{changed.includes('staffPermissionNotes') && ' Unsaved staff notes stay in this form until you leave.'}</Alert>}
@@ -292,7 +293,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
             </Alert>
           )}
           <Fieldset variant='unstyled' disabled={saving || unavailable}>
-            <Accordion multiple value={expanded} onChange={setExpanded} className='garden-editor-sections'>
+            <Accordion variant='contained' radius='lg' multiple value={expanded} onChange={setExpanded} classNames={{ root: classes.editorSections, item: classes.item, control: classes.control }}>
               {sections.map((section) => {
                 const summary = !expanded.includes(section.id) && sectionSummary(section, form.values);
                 const descriptionId = summary ? `${summaryId}-${section.id}` : undefined;
@@ -310,11 +311,11 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
               })}
             </Accordion>
           </Fieldset>
-          <Group className='garden-form-actions garden-editor-actions'>
-            <Button type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
+          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${classes.editorActions}`}>
+            <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
-              ? <Button component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>
-              : <Button type='button' variant='subtle' disabled={saving} onClick={cancel}>{unavailable ? 'Back to garden' : 'Cancel'}</Button>}
+              ? <Button classNames={actionButtonClasses} component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>
+              : <Button classNames={actionButtonClasses} type='button' variant='subtle' disabled={saving} onClick={cancel}>{unavailable ? 'Back to garden' : 'Cancel'}</Button>}
           </Group>
         </Stack>
       </form>

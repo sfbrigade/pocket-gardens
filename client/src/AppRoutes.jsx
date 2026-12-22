@@ -3,7 +3,6 @@ import { createRoutesFromElements, Navigate, Route, useRoutes } from 'react-rout
 import { Container, Loader } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 
-import { useStaticContext } from './StaticContext';
 import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
 import Home from './Home';
 import PlotForm from './Plots/PlotForm';
@@ -12,9 +11,6 @@ import PlotSign from './Plots/PlotSign';
 import MaintenanceForm from './Maintenance/MaintenanceForm';
 import Login from './Login';
 import EmailLink from './EmailLink';
-import Invite from './Invites/Invite';
-import ForgotPassword from './Passwords/ForgotPassword';
-import ResetPassword from './Passwords/ResetPassword';
 import Register from './Register';
 import UserForm from './Users/UserForm';
 
@@ -32,7 +28,7 @@ function indexRedirect (to) {
   return <Route index handle={{ redirectTo: to }} element={<Navigate to={to} replace />} />;
 }
 
-const routes = createRoutesFromElements(
+export const appRoutes = createRoutesFromElements(
   <>
     <Route path='/' element={<Home />} />
     <Route path='/plots/new' element={<PlotForm />} />
@@ -44,16 +40,9 @@ const routes = createRoutesFromElements(
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>
       <Route path='/login' element={<Login />} />
+      <Route path='/register' element={<Register />} />
     </Route>
-    <Route path='/auth/verify-email' element={<EmailLink key='verify-email' action='verify-email' />} />
-    <Route path='/auth/magic-link' element={<EmailLink key='magic-link' action='magic-link' />} />
-    <Route path='/passwords'>
-      {indexRedirect('/passwords/forgot')}
-      <Route path='forgot' element={<ForgotPassword />} />
-      <Route path='reset' element={<ResetPassword />} />
-      <Route path='reset/:token' element={<ResetPassword />} />
-    </Route>
-    <Route path='/invites/:inviteId' element={<Invite />} />
+    <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
         <Route index element={<UserForm />} />
@@ -66,13 +55,7 @@ const routes = createRoutesFromElements(
     </Route>
   </>
 );
-const routesWithRegistration = [...routes, { path: '/register', element: <Register /> }];
-
-export function getAppRoutes (env) {
-  return env?.VITE_FEATURE_REGISTRATION === 'true' ? routesWithRegistration : routes;
-}
 
 export default function AppRoutes () {
-  const { env } = useStaticContext();
-  return useRoutes(getAppRoutes(env));
+  return useRoutes(appRoutes);
 }

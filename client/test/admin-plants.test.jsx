@@ -1,10 +1,12 @@
+import { createQueryClient } from '../src/query-client.js';
+import { ApiError } from '../src/api-error.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, StaticRouter, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
@@ -19,9 +21,10 @@ const LAVENDER_ID = 'a2222222-2222-4222-8222-222222222222';
 const SPARSE_ID = 'a3333333-3333-4333-8333-333333333333';
 const ALPHA_PLOT_ID = '11111111-1111-4111-8111-111111111111';
 const BETA_PLOT_ID = '22222222-2222-4222-8222-222222222222';
+const OAK_PLOT_ID = '33333333-3333-4333-8333-333333333333';
 
 function renderPlants (initialEntry = '/admin/plants') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = createQueryClient({ queries: { retry: false } });
   const user = userEvent.setup();
   let location;
   let navigate;
@@ -194,7 +197,7 @@ it('keeps current browse page when clearing an unsubmitted draft', async () => {
 });
 
 it('server-renders creation while detail and edit wait for the requested plant', () => {
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   const renderRoute = location => renderToString(
     <UnheadProvider head={createHead()}>
       <StaticRouter location={location}>
@@ -235,6 +238,7 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
       gardens: [
         { plotId: ALPHA_PLOT_ID, name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active', state: 'current' },
         { plotId: BETA_PLOT_ID, name: null, streetAddress: null, stage: 'preparing', state: 'planned' },
+        { plotId: OAK_PLOT_ID, name: 'Oak Garden', state: 'current' },
       ],
     },
   });
@@ -252,15 +256,17 @@ it('opens a plant detail record, shows reference fields, photos, derived gardens
   fireEvent.error(broken);
   expect(screen.getByText('Photo unavailable')).toBeTruthy();
 
-  const alphaLink = screen.getByRole('link', { name: 'Alpha Garden' });
-  expect(alphaLink.getAttribute('href')).toBe(`/plots/${ALPHA_PLOT_ID}?tab=plants`);
-  expect(screen.getByText('Active')).toBeTruthy();
-  expect(screen.getByText('Current')).toBeTruthy();
-
-  const betaLink = screen.getByRole('link', { name: 'Pocket garden' });
-  expect(betaLink.getAttribute('href')).toBe(`/plots/${BETA_PLOT_ID}?tab=plants`);
-  expect(screen.getByText('Preparing')).toBeTruthy();
-  expect(screen.getByText('Planned')).toBeTruthy();
+  for (const { name, plotId, label, stage, status } of [
+    { name: /Alpha Garden/, plotId: ALPHA_PLOT_ID, label: 'Active', stage: 'active', status: 'Current' },
+    { name: /Pocket garden/, plotId: BETA_PLOT_ID, label: 'Preparing', stage: 'preparing', status: 'Planned' },
+    { name: /Oak Garden/, plotId: OAK_PLOT_ID, label: 'Stage not recorded', status: 'Current' },
+  ]) {
+    const row = within(screen.getByRole('row', { name }));
+    expect(row.getByRole('link', { name }).getAttribute('href')).toBe(`/plots/${plotId}?tab=plants`);
+    const stageCell = row.getByRole('cell', { name: label });
+    expect(stageCell.querySelector('[data-stage]')?.dataset.stage).toBe(stage);
+    expect(row.getByRole('cell', { name: status })).toBeTruthy();
+  }
 
   const back = screen.getByRole('link', { name: 'Back to Plant Library' });
   expect(back.getAttribute('href')).toBe(listPath);
@@ -277,7 +283,7 @@ it('handles sparse records with no photos or gardens, invalid IDs, 404s, and ret
   expect(get).not.toHaveBeenCalled();
   expect(screen.getByRole('link', { name: 'Back to Plant Library' }).getAttribute('href')).toBe('/admin/plants');
 
-  get.mockRejectedValueOnce({ response: { status: 404 } });
+  get.mockRejectedValueOnce(new ApiError('Request failed', { status: 404 }));
   await view.navigate(`/admin/plants/${LAVENDER_ID}`);
   expect(await screen.findByRole('heading', { name: 'Plant not found' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
@@ -369,7 +375,7 @@ it('refreshes the library even when its first read is still pending at save time
 it('hides cached plant details when access is denied on refresh', async () => {
   vi.spyOn(Api.adminPlants, 'get')
     .mockResolvedValueOnce({ data: detail })
-    .mockRejectedValueOnce({ response: { status: 403 } });
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }));
   const { queryClient } = renderPlants('/admin/plants/' + POPPY_ID);
   await screen.findByText('Alpha Garden');
   await act(async () => queryClient.invalidateQueries({ queryKey: ['admin-plants'] }));
@@ -470,20 +476,16 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
 it('submits optional fields despite failed duplicate lookup and keeps values through save errors', async () => {
   const index = vi.spyOn(Api.adminPlants, 'index').mockRejectedValue(new Error('Offline'));
   const create = vi.spyOn(Api.adminPlants, 'create')
-    .mockRejectedValueOnce({
-      response: {
-        status: 422,
-        data: {
-          errors: [
-            { path: 'photos', message: 'Reattach this photo.' },
-            { path: 'body', message: 'Review the form.' },
-            { path: 'commonName', message: 'Check this name.' },
-          ]
-        }
-      }
-    })
-    .mockRejectedValueOnce({ response: { status: 403 } })
-    .mockRejectedValueOnce({ response: { status: 500 } });
+    .mockRejectedValueOnce(new ApiError('Validation', {
+      status: 422,
+      issues: [
+        { path: 'photos', message: 'Reattach this photo.' },
+        { path: 'body', message: 'Review the form.' },
+        { path: 'commonName', message: 'Check this name.' },
+      ]
+    }))
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }))
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 500 }));
   const { user } = renderPlants('/admin/plants/new');
   await user.type(field(/Plant name/), 'Sage');
   await user.type(field('Common name'), 'White sage');
@@ -512,7 +514,7 @@ it('submits optional fields despite failed duplicate lookup and keeps values thr
 
 it('requires a real name on sparse edits and handles a missing record during save', async () => {
   const get = vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({ data: { ...sparse, gardens: [] } });
-  const update = vi.spyOn(Api.adminPlants, 'update').mockRejectedValue({ response: { status: 404 } });
+  const update = vi.spyOn(Api.adminPlants, 'update').mockRejectedValue(new ApiError('Request failed', { status: 404 }));
   const view = renderPlants('/admin/plants/invalid/edit');
   expect(await screen.findByText('Plant not found')).toBeTruthy();
   expect(get).not.toHaveBeenCalled();

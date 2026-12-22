@@ -1,0 +1,10 @@
+.root {
+  min-height: var(--garden-tap);
+  height: auto;
+  padding-block: 8px;
+}
+
+.label {
+  white-space: normal;
+  line-height: 1.25;
+}

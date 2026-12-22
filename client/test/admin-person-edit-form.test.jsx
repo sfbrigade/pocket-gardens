@@ -6,6 +6,7 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
+import { ApiError } from '../src/api-error';
 import Api from '../src/Api';
 import { setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
@@ -15,7 +16,6 @@ import { RequireAuth, RequireAdmin } from '../src/RouteGuards';
 
 vi.mock('../src/Api', () => ({
   default: {
-    users: { me: vi.fn() },
     people: { get: vi.fn(), update: vi.fn() },
   },
 }));
@@ -96,7 +96,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   setSession(profile);
 
-  Api.users.me.mockResolvedValue({ status: 200, data: profile });
   Api.people.get.mockResolvedValue({ status: 200, data: person });
   Api.people.update.mockImplementation(async (id, values) => {
     const updated = { ...person, ...values };
@@ -119,7 +118,8 @@ describe('admin Person editing', () => {
     expect(screen.getByLabelText('Phone').value).toBe(person.phone);
     expect(screen.getByLabelText('ZIP code').value).toBe(person.homeZipCode);
     expect(screen.getByLabelText('Areas they’re usually around').value).toBe(person.participationAreas);
-    expect(Api.people.get).toHaveBeenCalledWith(person.id);
+    expect(Api.people.get.mock.calls[0][0]).toBe(person.id);
+    expect(Api.people.get.mock.calls[0][1]).toHaveProperty('aborted', false);
   });
 
   it('updates all Person information and returns to the Person Detail page', async () => {
@@ -312,7 +312,10 @@ describe('admin Person editing', () => {
     'Unable to update person.',
     'Enter an email address or phone number.',
   ])('displays an update error and preserves the entered information: %s', async (message) => {
-    Api.people.update.mockRejectedValueOnce({ _form: message });
+    Api.people.update.mockRejectedValueOnce(new ApiError(message, {
+      status: 422,
+      issues: [{ path: '_form', message }],
+    }));
 
     const { user } = renderPersonEditor();
     const email = await screen.findByLabelText('Email');
@@ -338,7 +341,7 @@ describe('admin Person editing', () => {
 
     const { user } = renderPersonEditor();
 
-    await screen.findByText('Unable to load person');
+    await screen.findByText('Unable to load person.');
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect((await screen.findByLabelText('Email')).value).toBe(person.email);
@@ -400,6 +403,7 @@ describe('admin Person editing', () => {
   it('prevents an older Person request from overwriting saved information', async () => {
     const read = Promise.withResolvers();
     const save = Promise.withResolvers();
+    let readSignal;
 
     Api.people.update.mockReturnValueOnce(save.promise);
 
@@ -408,7 +412,10 @@ describe('admin Person editing', () => {
     const updated = { ...person, email: 'john.updated@example.com' };
     const queryKey = ['people', person.id];
 
-    Api.people.get.mockReturnValueOnce(read.promise);
+    Api.people.get.mockImplementationOnce((_id, signal) => {
+      readSignal = signal;
+      return read.promise;
+    });
 
     await act(async () => {
       queryClient.refetchQueries({ queryKey, exact: true });
@@ -425,13 +432,17 @@ describe('admin Person editing', () => {
     });
 
     await screen.findByText('Person detail destination');
+    expect(readSignal.aborted).toBe(true);
 
     await act(async () => {
       read.resolve({ status: 200, data: person });
+      await read.promise;
     });
 
-    expect(queryClient.getQueryData(queryKey)).toEqual(updated);
-    expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('idle');
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKey)).toEqual(updated);
+      expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('idle');
+    });
   });
 
   it('prevents duplicate submissions while saving', async () => {
@@ -482,6 +493,7 @@ describe('leaving a session during Person editing', () => {
     const save = Promise.withResolvers();
     const oldRead = Promise.withResolvers();
     const read = Promise.withResolvers();
+    let oldReadSignal;
     const queryKey = ['people', person.id];
     const updated = { ...person, email: 'john.updated@example.com' };
     const currentPerson = { ...person, email: 'john.current@example.com' };
@@ -503,18 +515,16 @@ describe('leaving a session during Person editing', () => {
       exact: true,
     });
 
-    Api.users.me.mockResolvedValue({
-      status: 200,
-      data: current,
-    });
-
     Api.people.get.mockResolvedValue({
       status: 200,
       data: currentPerson,
     });
 
     if (pendingRead) {
-      Api.people.get.mockReturnValueOnce(oldRead.promise);
+      Api.people.get.mockImplementationOnce((_id, signal) => {
+        oldReadSignal = signal;
+        return oldRead.promise;
+      });
     }
 
     await act(async () => {
@@ -550,7 +560,11 @@ describe('leaving a session during Person editing', () => {
       save.resolve({ status: 200, data: updated });
     });
 
-    await waitFor(() => expect(Api.people.get).toHaveBeenCalledWith(person.id));
+    await waitFor(() => {
+      expect(Api.people.get.mock.calls[0][0]).toBe(person.id);
+      expect(Api.people.get.mock.calls[0][1]).toHaveProperty('aborted', false);
+    });
+    if (pendingRead) expect(oldReadSignal.aborted).toBe(true);
 
     expect(queryClient.getQueryData(queryKey)).toEqual(pendingRead ? undefined : currentPerson);
     expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(true);
@@ -567,9 +581,13 @@ describe('leaving a session during Person editing', () => {
     if (pendingRead) {
       await act(async () => {
         oldRead.resolve({ status: 200, data: currentPerson });
+        await oldRead.promise;
       });
 
-      expect(queryClient.getQueryData(queryKey)).toEqual(refreshedPerson);
+      await waitFor(() => {
+        expect(queryClient.getQueryData(queryKey)).toEqual(refreshedPerson);
+        expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('idle');
+      });
     }
 
     expect(screen.queryByText('Person detail destination')).toBeNull();
@@ -591,11 +609,6 @@ describe('leaving a session during Person editing', () => {
       await user.click(screen.getByRole('button', { name: 'Save changes' }));
 
       await waitFor(() => expect(Api.people.update).toHaveBeenCalled());
-
-      Api.users.me.mockResolvedValue({
-        status: switchAccount ? 200 : 204,
-        data: switchAccount ? current : null,
-      });
 
       await act(async () => {
         setSession(switchAccount ? current : null);

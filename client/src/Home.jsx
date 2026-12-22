@@ -1,22 +1,22 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { Alert, Box, Button, Group, Tabs, VisuallyHidden } from '@mantine/core';
+import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import './Explore.css';
+import header from './Plots/PlotHeader.module.css';
+import classes from './Home.module.css';
 
-import Api from './Api';
 import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolbar } from './Components/ExploreResults';
 import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
-import PlotHeader, { PlotHeaderActions } from './Plots/PlotHeader';
+import PlotHeader, { PlotHeaderActions, PlotToolbarButton } from './Plots/PlotHeader';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from './Maintenance/maintenance-queries';
-import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
@@ -24,7 +24,8 @@ import { currentMapView } from './map-view';
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
   const mounted = useMounted();
-  const desktop = useMediaQuery('(min-width: 60em)', false);
+  const theme = useMantineTheme();
+  const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, false);
   const { plotId } = useParams();
   const invalidLink = unavailableLink || isReservedPlotId(plotId);
   const navigate = useNavigate();
@@ -113,7 +114,7 @@ export default function Home ({ unavailableLink = false }) {
     else search.set('tab', tab);
     navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });
   }
-  const { data: capabilities } = useQuery({ queryKey: ['plots', 'capabilities'], queryFn: ({ signal }) => Api.plots.capabilities(signal).then(({ data }) => data), enabled: mounted });
+  const { data: capabilities } = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const plotQuery = useQuery({
     ...plotQueryOptions(plotId),
     enabled: mounted && !!plotId && !invalidLink,
@@ -155,23 +156,24 @@ export default function Home ({ unavailableLink = false }) {
 
   return (
     <Box
-      className='explore-page'
+      className={classes.page}
+      data-explore-page
       data-detail={showGardenPanel || undefined}
       data-view={view}
     >
       {!showGardenPanel && <VisuallyHidden component='h1'>Explore gardens</VisuallyHidden>}
       {showGardenPanel && (
-        <Box component='aside' ref={detailsRef} tabIndex={-1} className='explore-details' aria-label='Garden details'>
-          <Group className='garden-detail-toolbar' gap='xs' justify='space-between'>
-            <Button component={Link} {...backLink} variant='subtle' className='garden-toolbar-action garden-back' aria-label={origin ? 'Back to results' : 'Back to map'}>
+        <Box component='aside' ref={detailsRef} tabIndex={-1} className={classes.details} aria-label='Garden details'>
+          <Group className={header.detailToolbar} gap='xs' justify='space-between'>
+            <PlotToolbarButton component={Link} {...backLink} aria-label={origin ? 'Back to results' : 'Back to map'}>
               <ChevronLeft size={20} aria-hidden='true' /><span>Back</span>
-            </Button>
+            </PlotToolbarButton>
             {plot && <PlotHeaderActions key={plot.id} plot={plot} canEdit={editAccess.canEdit} activeTab={activeTab} actionLink={actionLink} />}
           </Group>
-          <div className='garden-detail-scroll' key={plotId}>
+          <div className={classes.detailScroll} key={plotId}>
             {!plot && <VisuallyHidden component='h1'>Garden details</VisuallyHidden>}
             {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
-              <div className='garden-detail-message'>
+              <div className={classes.detailMessage}>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}
                 {navigationState?.edited && <Alert color='leaf' role='status'>Garden details saved.</Alert>}
                 <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
@@ -180,7 +182,7 @@ export default function Home ({ unavailableLink = false }) {
             {plot && (
               <>
                 <PlotHeader plot={plot} />
-                <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className='garden-detail-tabs'>
+                <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className={classes.detailTabs}>
                   <Tabs.List grow aria-label='Garden details'>
                     <Tabs.Tab value='info'>Info</Tabs.Tab>
                     <Tabs.Tab value='plants'>Plants</Tabs.Tab>
@@ -196,9 +198,9 @@ export default function Home ({ unavailableLink = false }) {
           {plot && <MaintenanceActions plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
         </Box>
       )}
-      <Box ref={resultsRef} className='explore-content' tabIndex={-1} role='region' aria-label='Explore gardens'>
+      <Box ref={resultsRef} className={classes.content} tabIndex={-1} role='region' aria-label='Explore gardens'>
         {(!showGardenPanel || showList) && (
-          <Box className='explore-browse'>
+          <Box className={classes.browse}>
             {!showGardenPanel && (
               <ExploreToolbar
                 query={query} view={view}
@@ -220,9 +222,9 @@ export default function Home ({ unavailableLink = false }) {
           </Box>
         )}
         {showMap && (
-          <Box className='explore-map-frame'>
+          <Box className={classes.mapFrame}>
             {showGardenPanel && showResults && !showList && (
-              <div className='explore-map-result-status'>
+              <div className={classes.mapResultStatus}>
                 <ExploreResultStatus search={query} area={area} page={page} results={results} unmapped={resultPlots ? resultPlots.length - mappable.length : 0} />
               </div>
             )}

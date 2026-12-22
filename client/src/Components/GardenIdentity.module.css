@@ -1,0 +1,7 @@
+.photo {
+  overflow: hidden;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}

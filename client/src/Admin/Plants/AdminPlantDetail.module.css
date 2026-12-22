@@ -2,27 +2,11 @@
   overflow-wrap: anywhere;
 }
 
-.card {
-  overflow: hidden;
-}
-
 .referenceRow + .referenceRow {
   border-top: 1px solid var(--mantine-color-default-border);
-}
-
-.referenceLabel {
-  flex-shrink: 0;
 }
 
 .referenceValue {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-
-.count {
-  font-variant-numeric: tabular-nums;
-}
-
-.tableHead {
-  white-space: nowrap;
 }

@@ -1,0 +1,27 @@
+.form {
+  color: var(--garden-ink);
+}
+
+.form h1, .form h2 {
+  font-family: var(--garden-display-font);
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.form :is(input:not([type='file'], [type='checkbox'], [type='hidden']), textarea) {
+  min-height: var(--garden-tap);
+  font-size: 1rem;
+}
+
+.actions {
+  padding-block: 10px calc(10px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--garden-line);
+}
+
+.actions button[type='submit'] {
+  flex: 1 1 155px;
+}

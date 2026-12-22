@@ -26,7 +26,7 @@ Pocket Gardens includes existing functionality alongside features being develope
 - **Plant Library:** Maintain plant information associated with community gardens.
 - **People Management:** Provide administrative tools for viewing and searching people records, with additional functionality under development.
 - **Maintenance Tracking:** Record and manage garden maintenance activities.
-- **Member Authentication:** Allow members to sign in securely using email links or a password.
+- **Member Authentication:** Allow members to register and sign in securely using passwordless email links.
 
 ## 🛠️ Tech Stack
 
@@ -57,7 +57,7 @@ The context diagram illustrates how residents and administrators interact with P
 
 ### 🗄️ Database Schema
 
-Pocket Gardens uses PostgreSQL and Prisma to organize and store information about gardens, plants, volunteers, user accounts, and maintenance activities. The database contains 22 models that define how this information is stored and connected.
+Pocket Gardens uses PostgreSQL and Prisma to organize and store information about gardens, plants, volunteers, user accounts, and maintenance activities. The database contains 21 models that define how this information is stored and connected.
 
 For a closer look at the tables, fields, and relationships, see the [Prisma Schema](server/prisma/schema.prisma).
 
@@ -66,8 +66,8 @@ For a closer look at the tables, fields, and relationships, see the [Prisma Sche
 ### Authentication Setup
 
 Authentication uses Better Auth `1.7.25` under `/api/auth`, with the official React
-client and cookie sessions. Email links are the default for signup and login;
-passwords are optional. Existing users sign in without registering again.
+client, passwordless magic links, and cookie sessions. Registration is open and
+existing users sign in without registering again.
 
 Configure `server/.env` using `server/example.env`. Before local startup,
 `npm run dev` runs `bin/setup-dev-env.mjs` to create the env files, generate a private
@@ -79,10 +79,9 @@ does not run this helper and requires an explicitly configured secret.
 - `BASE_URL`: the public application origin without `/api`; use HTTPS in production.
 - `TRUSTED_PROXIES`: the actual trusted reverse proxy IP addresses/CIDRs; leave unset for direct connections.
 - `SMTP_ENABLED=true` and SMTP settings: required for registration and authentication mail. Local development can use Mailcatcher.
-- `VITE_FEATURE_REGISTRATION`: when not `true`, new signup requires a matching, unused invitation. Existing users can still request login links.
 
 See the [authentication reference](docs/authentication.md) for existing-account
-migration, deployment checks, password setup, sessions, and administrator access.
+migration, deployment checks, sessions, and administrator access.
 
 ### One-time Setup
 
@@ -134,7 +133,7 @@ migration, deployment checks, password setup, sessions, and administrator access
    bin/create-admin.sh Firstname Lastname email
    ```
 
-   Put in your name and email address; the bootstrap CLI prompts for a password and creates a verified administrator. Existing production administrators are preserved by migration and do not need to be recreated. To promote another verified user, use **Admin → Users → Edit Profile → Administrator access**.
+   Put in your name and email address; the bootstrap script creates a verified passwordless administrator who can sign in via magic link. Existing production administrators are preserved by migration and do not need to be recreated. To promote another verified user, use **Admin → Users → Edit Profile → Administrator access**.
 
 7. To stop the server, press CONTROL-C in the window with the running server.
    If it is successful, you will see something like this:
@@ -174,7 +173,7 @@ docker compose exec -e ALLOW_DB_SEED=true server npm run db:seed -w server
 ```
 
 This uses the project's existing test fixtures to create sample users, people,
-plants, plots, maintenance records, and invitations without requiring Airtable
+plants, plots, and maintenance records without requiring Airtable
 credentials.
 
 Seeding is only available for local development. The command keeps existing administrator

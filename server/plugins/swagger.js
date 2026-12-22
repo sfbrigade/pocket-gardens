@@ -1,3 +1,4 @@
+import { authDocsEnabled } from '#lib/auth-docs.js';
 import fp from 'fastify-plugin';
 import { ReasonPhrases, StatusCodes } from 'http-status-codes';
 import swagger from '@fastify/swagger';
@@ -50,5 +51,13 @@ export default fp(async (fastify) => {
   });
   await fastify.register(scalar, {
     routePrefix: '/api/reference',
+    configuration: authDocsEnabled()
+      ? {
+          sources: [
+            { url: '/api/reference/openapi.json', title: 'Pocket Gardens API' },
+            { url: '/api/auth/open-api/generate-schema', title: 'Better Auth' },
+          ],
+        }
+      : undefined,
   });
 });

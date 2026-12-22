@@ -39,11 +39,9 @@ export default async function (fastify) {
       email: person.email,
       phone: person.phone,
       hasAccount: false,
-      hasPendingInvite: false,
       homeZipCode,
       participationAreas: person.participationAreas,
       account: null,
-      pendingInvite: null,
       assignedPlots: [],
     });
   });

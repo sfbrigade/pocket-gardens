@@ -5,8 +5,10 @@ import { act, createElement as h } from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
-export const draftStorageKey = 'pocket-gardens:plot-draft:v1';
+import { plotDraftKey } from '../../src/Plots/plot-form.js';
+
 export const testAccount = 'maintenance-test-account';
+export const draftStorageKey = plotDraftKey(testAccount);
 
 export async function interact (action) {
   await act(async () => { await action(); });
@@ -56,9 +58,10 @@ export async function setupPlotTests (t) {
   // Import the client renderer after installing the DOM so React enables input events.
   const { createRoot } = await import('react-dom/client');
   const { within } = await import('@testing-library/react');
-  const { MantineProvider } = await import('@mantine/core');
+  const { DEFAULT_THEME, MantineProvider } = await import('@mantine/core');
   const { ModalsProvider } = await import('@mantine/modals');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createQueryClient } = await import('../../src/query-client.js');
+  const { QueryClientProvider } = await import('@tanstack/react-query');
   const { MemoryRouter, Route, Routes, useLocation, useNavigate } = await import('react-router');
   const { createHead, UnheadProvider } = await import('@unhead/react/server');
   const vite = await createServer({
@@ -75,6 +78,7 @@ export async function setupPlotTests (t) {
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
   const { default: Api } = await vite.ssrLoadModule('/src/Api.js');
   const { AuthContext } = await vite.ssrLoadModule('/src/AuthContext.js');
+  const { clearAccountQueries } = await vite.ssrLoadModule('/src/auth-session.js');
   t.mock.method(Api.plots, 'getForEdit', async (...args) => {
     const { data } = await Api.plots.get(...args);
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
@@ -91,9 +95,15 @@ export async function setupPlotTests (t) {
     },
   };
 
-  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, staleTime = Infinity } = {}) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime }, mutations: { gcTime: Infinity } } });
-    client.setQueryData(['plots', 'capabilities'], { canCreatePlot, canAssignCarers });
+  function mockDesktop (test) {
+    const matchMedia = dom.window.matchMedia;
+    const desktop = `(min-width: ${DEFAULT_THEME.breakpoints.md})`;
+    test.mock.method(dom.window, 'matchMedia', (media) => ({ ...matchMedia(media), matches: media === desktop }));
+  }
+
+  async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, profileError, refetchProfile, staleTime = Infinity } = {}) {
+    const client = createQueryClient({ queries: { retry: false, staleTime, gcTime: Infinity }, mutations: { gcTime: Infinity } });
+    client.setQueryData(['plot-capabilities'], { canCreatePlot, canAssignCarers });
     for (const [key, data] of queryData) client.setQueryData(key, data);
     const container = dom.window.document.createElement('div');
     dom.window.document.body.appendChild(container);
@@ -118,10 +128,11 @@ export async function setupPlotTests (t) {
       path = location.pathname;
       return null;
     }
-    await interact(() => root.render(h(QueryClientProvider, { client },
+    const head = createHead();
+    const render = (currentUser) => interact(() => root.render(h(QueryClientProvider, { client },
       h(MantineProvider, { theme },
-        h(AuthContext, { value: { user, isPending: false } },
-          h(ModalsProvider, null, h(UnheadProvider, { value: createHead() },
+        h(AuthContext, { value: { user: currentUser, isPending: false, profileError, refetchProfile } },
+          h(ModalsProvider, null, h(UnheadProvider, { value: head },
             h(MemoryRouter, { initialEntries: [initialEntry] },
               h(Location),
               h(Routes, null,
@@ -133,6 +144,7 @@ export async function setupPlotTests (t) {
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),
                 showHome && h(Route, { path: '/plots/:plotId', element: h(Home) }),
                 h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') }))))))))));
+    await render(user);
     const { getByLabelText } = within(dom.window.document.body);
     const field = (label) => getByLabelText((text) => text.replace(/\s*\*$/, '').trim() === label, { selector: 'input, textarea, select' });
     const button = (text) => {
@@ -147,6 +159,7 @@ export async function setupPlotTests (t) {
       button,
       getByRole: within(container).getByRole,
       unmount,
+      switchAccount: id => render({ id }),
       get path () { return path; },
       get location () { return location; },
       navigate: (path, options) => interact(() => navigate(path, options)),
@@ -178,5 +191,5 @@ export async function setupPlotTests (t) {
     };
   }
 
-  return { dom, Api, mount, revokePreview, readDraft: () => JSON.parse(dom.window.sessionStorage.getItem(draftStorageKey)) };
+  return { dom, Api, mount, clearAccountQueries, mockDesktop, revokePreview, readDraft: (account = testAccount) => JSON.parse(dom.window.sessionStorage.getItem(plotDraftKey(account))) };
 }

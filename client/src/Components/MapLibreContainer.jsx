@@ -7,6 +7,7 @@ import { Link, useLocation } from 'react-router';
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import classes from './GardenMap.module.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition } from '../map-location';
@@ -22,7 +23,7 @@ const positron = 'https://tiles.openfreemap.org/styles/positron';
 const previewPadding = { top: 8, right: 8, bottom: 64, left: 8 };
 
 const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
-  const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: 'garden-marker' }));
+  const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: classes.marker }));
   const button = useRef(null);
   const name = plotDisplayName(plot);
   const label = `${name} · ${plotStageLabel(plot.stage)}`;
@@ -40,13 +41,13 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
 
   return createPortal(
     <button
-      ref={button} type='button' className='garden-pin'
+      ref={button} type='button' className={classes.pin}
       data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
       title={name} aria-label={label}
       onClick={(event) => onOpen(plot, event.currentTarget)}
     >
-      <span className='garden-pin-dot' />
-      {selected && <span className='garden-selected-pin-label'>{label}</span>}
+      <span className={classes.pinDot} />
+      {selected && <span className={classes.selectedPinLabel}>{label}</span>}
     </button>,
     marker.getElement()
   );
@@ -71,7 +72,7 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
   });
   useLayoutEffect(() => {
     const popup = new Popup({
-      className: 'garden-map-preview', offset: 14, padding: previewPadding, maxWidth: 'none', closeOnClick: false, focusAfterOpen: false,
+      offset: 14, padding: previewPadding, maxWidth: 'none', closeOnClick: false, focusAfterOpen: false,
     }).setLngLat([plot.Longitude, plot.Latitude]).setDOMContent(content).addTo(map);
     const element = popup.getElement();
     popupElement.current = element;
@@ -105,7 +106,7 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
 
   return createPortal(
     <>
-      <div className='garden-preview-body'>
+      <div className={classes.previewBody}>
         {colocated.length > 1 && (
           <NativeSelect
             label={`${colocated.length} gardens at this location`} mb='xs' value={plot.id}
@@ -238,7 +239,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
           plotLink={plotLink} onSelect={select} onClose={close}
         />
       )}
-      {basemapReady && browsing && status && <div role='status' aria-live='polite' className='map-status'>{status}</div>}
+      {basemapReady && browsing && status && <div role='status' aria-live='polite' className={classes.mapStatus}>{status}</div>}
       <MapSelection {...selection} map={map} basemapReady={basemapReady} rememberLocation={rememberLocation} />
     </>
   );
@@ -297,16 +298,16 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
 
   return (
     <>
-      <div className='garden-basemap' ref={container} />
+      <div className={classes.basemap} ref={container} />
       {map && (
         <MapContents
           {...props} mode={mode} map={map} basemapReady={ready} disabled={disabled}
           onCreatePlot={ready ? onCreatePlot : undefined}
         />
       )}
-      {basemap === 'loading' && <div className='map-status' role='status'>Loading basemap…</div>}
+      {basemap === 'loading' && <div className={classes.mapStatus} role='status'>Loading basemap…</div>}
       {basemap === 'failed' && (
-        <div className='map-status' role='alert'>
+        <div className={classes.mapStatus} role='alert'>
           Unable to load the basemap. <Button type='button' size='xs' onClick={retry}>Retry map</Button>
         </div>
       )}

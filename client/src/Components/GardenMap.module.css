@@ -1,0 +1,296 @@
+.mapLayout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  isolation: isolate;
+}
+
+.mapViewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.basemap {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  position: relative;
+  z-index: 0;
+  container-type: size;
+}
+
+.previewBody {
+  /* Reserve space for the pin, details link and map attribution. */
+  max-height: max(3rem, calc(100cqh - 190px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.marker {
+  z-index: 1;
+}
+
+.pin {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.placement {
+  width: var(--garden-tap-compact);
+  height: var(--garden-tap-compact);
+  z-index: 2;
+}
+
+.locationDot {
+  pointer-events: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #4285f4;
+  border: 3px solid white;
+}
+
+.locationDot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: var(--accuracy);
+  height: var(--accuracy);
+  border: 1px solid #4285f44d;
+  border-radius: 50%;
+  background: #4285f41f;
+}
+
+.pinDot {
+  display: block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--garden-stage-paused);
+  box-shadow: 0 1px 4px #16201a66;
+}
+
+[data-stage='active'] > .pinDot { background: var(--garden-stage-active); }
+[data-stage='paused'] > .pinDot { background: var(--garden-stage-paused); border-radius: 4px; }
+[data-stage='archived'] > .pinDot { background: var(--garden-stage-archived); border-radius: 3px; transform: rotate(45deg) scale(.78); }
+[data-stage='preparing'] > .pinDot { background: #fff; border-color: var(--garden-stage-preparing); }
+[data-stage='potential'] > .pinDot { background: #fff; border: 2px dashed var(--garden-stage-potential); }
+
+.pin[data-selected='true'] .pinDot {
+  outline: 2px solid var(--garden-ink);
+  outline-offset: 3px;
+}
+
+.mapLegend, .browseControls {
+  position: absolute;
+  z-index: 1;
+}
+
+.mapLegend {
+  inset: 10px auto auto 10px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-md);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+}
+
+.mapLegend button {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: var(--garden-tap-compact);
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.mapLegend ul {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.mapLegend[data-expanded='false'] ul {
+  display: none;
+}
+
+.mapLegend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mapLegend .pinDot {
+  width: 12px;
+  height: 12px;
+  box-shadow: none;
+}
+
+.browseControls {
+  inset: 0;
+  pointer-events: none;
+}
+
+.browseControls button {
+  pointer-events: auto;
+  box-shadow: var(--garden-shadow);
+}
+
+.mapLocate {
+  border: 1px solid var(--garden-line-strong);
+  border-radius: var(--mantine-radius-md);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+  --ai-size: var(--garden-tap-compact);
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+
+.mapActions {
+  position: absolute;
+  inset: auto 10px 40px;
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+
+.mapArea {
+  flex: none;
+  margin-inline-start: auto;
+  min-height: var(--garden-tap-compact);
+}
+
+.locationStatus, .mapStatus {
+  min-width: 0;
+  width: fit-content;
+  padding: 6px 10px;
+  border-radius: var(--mantine-radius-sm);
+  background: var(--garden-surface);
+  color: var(--garden-ink);
+  box-shadow: var(--garden-shadow);
+  pointer-events: none;
+}
+
+.locationStatus {
+  overflow-wrap: anywhere;
+}
+
+.mapStatus {
+  max-width: calc(100% - 20px);
+  position: absolute;
+  bottom: 90px;
+  left: 10px;
+  z-index: 600;
+}
+
+.mapStatus[role='alert'] {
+  bottom: 50%;
+  transform: translateY(50%);
+  pointer-events: auto;
+}
+
+@media (width < $mantine-breakpoint-md) {
+  /* Give the area button its own row so it cannot cover pins or attribution. */
+  .browseControls:has(.mapArea) {
+    display: contents;
+  }
+
+  .mapActions:has(.mapArea) {
+    position: static;
+    order: 1;
+    padding: 6px 10px;
+    border-top: 1px solid var(--garden-line);
+    background: var(--garden-surface);
+  }
+
+  .mapLocate {
+    z-index: 1;
+  }
+
+  /* The preview and its close button share space with the overlay controls. */
+  .mapLayout:has(.previewBody) :is(.mapLegend, .mapLocate, .mapActions:not(:has(.mapArea))) {
+    visibility: hidden;
+  }
+}
+
+@mixin larger-than $mantine-breakpoint-md {
+  .mapLegend button {
+    display: none;
+  }
+
+  .mapLegend[data-expanded='false'] ul {
+    display: grid;
+  }
+}
+
+.pickerControls {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  /* Keep the panel clear of the zoom controls in the top-left corner. */
+  max-width: min(260px, calc(100% - 76px));
+}
+
+@media (width < $mantine-breakpoint-md) {
+  .pickerControls {
+    position: static;
+    order: 1;
+    max-width: none;
+    max-height: 45%;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+}
+
+.pickerControls .pickerButton {
+  height: auto;
+  min-height: var(--button-height);
+  padding-block: 4px;
+}
+
+.mapLayout .selectedPinLabel {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+  max-width: min(15rem, calc(100cqw - 28px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 7px;
+  border: 0;
+  border-radius: var(--mantine-radius-xs);
+  background: #16201a;
+  color: #fff;
+  font: 600 .75rem/1.35 var(--mantine-font-family);
+}
+
+.marker:has([data-selected='true']), .marker:focus-within {
+  z-index: 2;
+}

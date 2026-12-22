@@ -1,25 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useListState } from '@mantine/hooks';
-import { useMutation } from '@tanstack/react-query';
 import { useDropzone } from 'react-dropzone-esm';
 import { v4 as uuid } from 'uuid';
 
-import uploadPhoto from '../upload-photo';
+import uploadPhoto from 'src/upload-photo';
 
-function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, networkMode, onQueued, onRemoved, onUploaded, deferred = false, onSelected, onStatusChange }) {
+function DropzoneUploader ({ className, children, disabled, id, maxFiles, multiple, onQueued, onRemoved, onUploaded, onStatusChange }) {
   const [statuses, statusList] = useListState([]);
-  useEffect(() => { onStatusChange?.(statuses); }, [onStatusChange, statuses]);
+  const reportStatus = useEffectEvent(() => onStatusChange?.(statuses));
+  useEffect(() => { reportStatus(); }, [statuses]);
   const [rejectedFiles, setRejectedFiles] = useState([]);
   const disabledRef = useRef(disabled);
   useEffect(() => { disabledRef.current = disabled; }, [disabled]);
   const active = useRef(false);
   const uploads = useRef(new Map());
   const previews = useRef(new Map());
-  const mutation = useMutation({
-    mutationFn: uploadPhoto,
-    networkMode,
-    retry: false,
-  });
 
   useEffect(() => {
     active.current = true;
@@ -36,9 +31,11 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     if (uploads.current.has(status.id)) return;
     const controller = new AbortController();
     uploads.current.set(status.id, controller);
-    statusList.applyWhere(({ id }) => id === status.id, (entry) => ({ ...entry, status: 'uploading', error: null }));
+    if (status.status === 'error') {
+      statusList.applyWhere(({ id }) => id === status.id, (entry) => ({ ...entry, status: 'uploading', error: null }));
+    }
     try {
-      const filename = await mutation.mutateAsync({ file: status.file, signal: controller.signal });
+      const filename = await uploadPhoto({ file: status.file, signal: controller.signal });
       if (controller.signal.aborted || !uploads.current.has(status.id)) return;
       const completed = { ...status, filename, status: 'uploaded', error: null };
       onUploaded?.(completed);
@@ -53,7 +50,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
   }
 
   function onDropAccepted (files) {
-    if (!active.current || disabledRef.current) return;
+    if (!active.current || disabledRef.current || (!multiple && previews.current.size)) return;
     if (multiple && maxFiles > 0 && previews.current.size + files.length > maxFiles) {
       setRejectedFiles(files.map((file) => ({ file, errors: [{ message: 'Too many photos selected.' }] })));
       return;
@@ -63,13 +60,12 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
       const id = uuid();
       const preview = URL.createObjectURL(file);
       previews.current.set(id, preview);
-      return { id, file: Object.assign(file, { preview }), status: deferred ? 'selected' : 'pending', filename: null };
+      return { id, file: Object.assign(file, { preview }), status: 'uploading', filename: null };
     });
     onQueued?.(next);
     if (multiple) statusList.append(...next);
     else statusList.setState(next);
-    if (deferred) onSelected?.(files[0]);
-    else for (const status of next) upload(status);
+    for (const status of next) upload(status);
   }
 
   function onRemove (status) {
@@ -85,6 +81,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     id,
     multiple,
     maxFiles: multiple && maxFiles ? Math.max(1, maxFiles - statuses.length) : maxFiles ?? 0,
+    minSize: 1,
     maxSize: 10 * 1024 * 1024,
     accept: { 'image/jpeg': [], 'image/png': [], 'image/webp': [], 'image/gif': [] },
     onDropAccepted,

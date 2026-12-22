@@ -1,6 +1,8 @@
+import { mockPhoton } from './helpers/photon.js';
+import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPlotDraft } from '../src/Plots/plot-form.js';
+import { createPlotDraft, plotDraftKey } from '../src/Plots/plot-form.js';
 import { draftStorageKey, interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 test('garden saves respect navigation and newer drafts', async (t) => {
@@ -12,8 +14,8 @@ test('garden saves respect navigation and newer drafts', async (t) => {
       const saving = Promise.withResolvers();
       const create = t.mock.method(Api.plots, 'create', () => saving.promise);
       const view = await mount(t);
-      const coverageKey = ['plots', { north: 37.8, south: 37.7, east: -122.4, west: -122.5 }];
-      const nearbyKey = ['plots', { north: 37.771, south: 37.769, east: -122.429, west: -122.431 }];
+      const coverageKey = ['plots', 'viewport', { north: 37.8, south: 37.7, east: -122.4, west: -122.5 }];
+      const nearbyKey = ['plots', 'viewport', { north: 37.771, south: 37.769, east: -122.429, west: -122.431 }];
       view.client.setQueryData(coverageKey, []);
       view.client.setQueryData(nearbyKey, []);
       await waitFor(() => assert.equal(view.field('Where exactly is it?').value, original.locator));
@@ -57,7 +59,7 @@ test('garden saves respect navigation and newer drafts', async (t) => {
     dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(draft));
     const pending = Promise.withResolvers();
     const create = t.mock.method(Api.plots, 'create', () => pending.promise);
-    const lookup = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected address lookup'); });
+    const lookup = mockPhoton(t, async () => { throw new Error('Unexpected address lookup'); });
     const addressKey = ['nearby-address', '37.77000', '-122.43000'];
     const address = '440 5th Avenue, San Francisco';
     const title = '440 5th Avenue · Second tree well';
@@ -69,7 +71,7 @@ test('garden saves respect navigation and newer drafts', async (t) => {
     await waitFor(() => assert.equal(create.mock.calls.length, 1));
     const payload = create.mock.calls[0].arguments[0];
     assert.equal(payload.submissionId, draft.submissionId);
-    await interact(() => pending.reject({ _form: 'Save response lost' }));
+    await interact(() => pending.reject(new ApiError('Save response lost')));
     await waitFor(() => assert.match(first.container.textContent, /Save response lost/));
     await first.unmount();
 
@@ -89,9 +91,10 @@ test('garden saves respect navigation and newer drafts', async (t) => {
   });
 
   await t.test('creation submits staff permission notes without persisting them in the draft or retry payload', async (t) => {
+    const adminDraftKey = plotDraftKey('admin');
     const original = { ...createPlotDraft(), locator: 'Second tree well', position: { latitude: 37.77, longitude: -122.43 }, addressEdited: true };
-    dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(original));
-    const create = t.mock.method(Api.plots, 'create', async () => { throw Object.assign(new Error('Try again'), { _form: 'Try again' }); });
+    dom.window.sessionStorage.setItem(adminDraftKey, JSON.stringify(original));
+    const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Try again'); });
     const view = await mount(t, { user: { id: 'admin', isAdmin: true, emailVerified: true } });
     await waitFor(() => assert.equal(view.field('Where exactly is it?').value, original.locator));
     await view.change('Garden care note', '  Water weekly  ');
@@ -103,12 +106,13 @@ test('garden saves respect navigation and newer drafts', async (t) => {
     assert.equal(payload.gardenCareNote, 'Water weekly');
     assert.equal(payload.permissionAdditionalNote, 'Enter from the sidewalk');
     assert.equal(payload.staffPermissionNotes, 'Private permission record');
-    assert.doesNotMatch(dom.window.sessionStorage.getItem(draftStorageKey), /staffPermissionNotes|Private permission record/);
-    assert.equal(readDraft().submissionAttempt.hadStaffNote, true);
+    assert.doesNotMatch(dom.window.sessionStorage.getItem(adminDraftKey), /staffPermissionNotes|Private permission record/);
+    assert.equal(readDraft('admin').submissionAttempt.hadStaffNote, true);
     await view.unmount();
 
     const member = await mount(t, { user: { id: 'member', isAdmin: false, emailVerified: true }, canAssignCarers: false });
-    await waitFor(() => assert.equal(member.field('Garden care note').value, '  Water weekly  '));
+    await waitFor(() => assert.equal(member.field('Garden care note').value, ''));
+    assert.equal(member.field('Where exactly is it?').value, '');
     assert.doesNotMatch(member.container.textContent, /Staff-only permission notes/);
     await member.unmount();
 
@@ -120,6 +124,6 @@ test('garden saves respect navigation and newer drafts', async (t) => {
     await waitFor(() => assert.equal(restored.path, '/plots/pg_recovered'));
     assert.deepEqual(lookup.mock.calls[0].arguments, [original.submissionId]);
     assert.equal(create.mock.calls.length, 1);
-    assert.equal(dom.window.sessionStorage.getItem(draftStorageKey), null);
+    assert.equal(dom.window.sessionStorage.getItem(adminDraftKey), null);
   });
 });

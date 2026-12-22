@@ -5,10 +5,12 @@ import { useHead } from '@unhead/react';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
 
-import Api from 'src/Api';
-import { plotStageColor, plotStageLabel, publicPlotPath } from 'src/plots';
+import { adminPlantOptions } from './plant-queries';
+import { GardenStageBadge } from 'components/GardenIdentity';
+import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
+import table from 'src/Admin/AdminTable.module.css';
 import classes from './AdminPlantDetail.module.css';
 import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
 
@@ -23,7 +25,7 @@ function ReferenceField ({ label, value, italic = false }) {
       py='sm'
       className={classes.referenceRow}
     >
-      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} className={classes.referenceLabel}>
+      <Text component='dt' size='sm' fw={600} c='dimmed' w={{ xs: 160 }} flex='0 0 auto'>
         {label}
       </Text>
       <Text
@@ -50,19 +52,9 @@ function AdminPlantDetail ({ edit = false }) {
   };
   const validId = typeof id === 'string' && isUuid(id);
 
-  const query = useQuery({
-    queryKey: ['admin-plants', edit ? 'edit' : 'detail', id],
-    ...(edit && { gcTime: 0, staleTime: Infinity }),
-    enabled: validId,
-    networkMode: 'always',
-    retry: false,
-    queryFn: async ({ signal }) => {
-      const response = await Api.adminPlants.get(id, signal);
-      return response.data;
-    },
-  });
+  const query = useQuery({ ...adminPlantOptions(id, edit), enabled: validId });
 
-  const status = query.error?.response?.status;
+  const status = query.error?.status;
   const unavailable = !validId || [404, 422].includes(status);
   const plant = unavailable || [401, 403].includes(status) ? null : query.data;
   const title = plant ? plantDisplayTitle(plant) : unavailable ? 'Plant Not Found' : 'Plant Library';
@@ -105,7 +97,7 @@ function AdminPlantDetail ({ edit = false }) {
 
         <Box mb='xl'>
           <Title order={2} size='h3' mb='xs'>Reference information</Title>
-          <Paper withBorder radius='lg' className={classes.card}>
+          <Paper withBorder radius='lg' className={table.card}>
             <Stack component='dl' gap={0} m={0}>
               <ReferenceField label='Plant name' value={plant.plantName} />
               <ReferenceField label='Common name' value={plant.commonName} />
@@ -120,7 +112,7 @@ function AdminPlantDetail ({ edit = false }) {
           <Group align='baseline' gap='xs' mb='xs'>
             <Title order={2} size='h3'>Photos</Title>
             {photos.length > 0 && (
-              <Text size='sm' c='dimmed' className={classes.count}>{photos.length}</Text>
+              <Text size='sm' c='dimmed' className={table.count}>{photos.length}</Text>
             )}
           </Group>
           {photos.length === 0
@@ -145,7 +137,7 @@ function AdminPlantDetail ({ edit = false }) {
         <Box>
           <Group align='baseline' gap='xs' mb='xs'>
             <Title order={2} size='h3'>Recorded gardens</Title>
-            <Text size='sm' c='dimmed' className={classes.count}>
+            <Text size='sm' c='dimmed' className={table.count}>
               {gardens.length === 1 ? '1 garden' : `${gardens.length} gardens`}
             </Text>
           </Group>
@@ -156,10 +148,10 @@ function AdminPlantDetail ({ edit = false }) {
               </Paper>
               )
             : (
-              <Paper withBorder radius='lg' className={classes.card}>
+              <Paper withBorder radius='lg' className={table.card}>
                 <Table.ScrollContainer minWidth={560}>
                   <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
-                    <Table.Thead bg='var(--garden-tint)' c='dimmed' className={classes.tableHead}>
+                    <Table.Thead bg='var(--garden-tint)' c='dimmed' className={table.noWrap}>
                       <Table.Tr>
                         <Table.Th>Garden</Table.Th>
                         <Table.Th>Address</Table.Th>
@@ -174,7 +166,7 @@ function AdminPlantDetail ({ edit = false }) {
                         return (
                           <Table.Tr key={garden.plotId}>
                             <Table.Td>
-                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} c='leaf.7' fw={600} underline='always'>
+                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
                                 {gardenName}
                               </Anchor>
                             </Table.Td>
@@ -182,12 +174,10 @@ function AdminPlantDetail ({ edit = false }) {
                               {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' tt='none' fw={600} color={plotStageColor(garden.stage)}>
-                                {plotStageLabel(garden.stage)}
-                              </Badge>
+                              <GardenStageBadge stage={garden.stage} />
                             </Table.Td>
                             <Table.Td>
-                              <Badge radius='xl' variant='light' tt='none' fw={600} color={garden.state === 'planned' ? 'blue' : 'leaf'}>
+                              <Badge radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
                                 {garden.state === 'planned' ? 'Planned' : 'Current'}
                               </Badge>
                             </Table.Td>

@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useId, useState } from 'react';
 import { useDisclosure, useMounted } from '@mantine/hooks';
 import './GardenMap.css';
+import classes from './GardenMap.module.css';
 
 import { plotStageLabel, plotStageLabels } from '../plots';
 
@@ -25,22 +26,22 @@ export default function GardenMap ({ ref, ...props }) {
   const [legendOpen, { toggle: toggleLegend }] = useDisclosure();
   const legendId = useId();
   return (
-    <div className='garden-map-layout'>
+    <div data-map-layout className={classes.mapLayout}>
       {props.mode !== 'pick' && (
-        <div className='garden-map-legend' data-expanded={legendOpen}>
+        <div data-map-legend className={classes.mapLegend} data-expanded={legendOpen}>
           <button type='button' aria-label='Map key' title='Map key' aria-controls={legendId} aria-expanded={legendOpen} onClick={toggleLegend}>
-            {['active', 'potential', 'paused'].map((stage) => <span key={stage} data-stage={stage} aria-hidden='true'><span className='garden-pin-dot' /></span>)}
+            {['active', 'potential', 'paused'].map((stage) => <span key={stage} data-stage={stage} aria-hidden='true'><span className={classes.pinDot} /></span>)}
           </button>
           <ul id={legendId} role='list' aria-label='Garden stages'>
             {Object.entries(plotStageLabels).map(([stage, label]) => (
-              <li key={stage} data-stage={stage}><span className='garden-pin-dot' aria-hidden='true' />{label}</li>
+              <li key={stage} data-stage={stage}><span className={classes.pinDot} aria-hidden='true' />{label}</li>
             ))}
-            <li><span className='garden-pin-dot' aria-hidden='true' />{plotStageLabel(null)}</li>
+            <li><span className={classes.pinDot} aria-hidden='true' />{plotStageLabel(null)}</li>
           </ul>
         </div>
       )}
-      <div ref={setControls} className={props.mode === 'pick' ? 'garden-map-controls' : 'explore-map-controls'} />
-      <div className='garden-map-viewport'>
+      <div ref={setControls} data-map-controls className={props.mode === 'pick' ? classes.pickerControls : classes.browseControls} />
+      <div data-map-viewport className={classes.mapViewport}>
         <MapErrorBoundary>
           <Suspense fallback={loadingMap}>
             {mounted ? <MapLibreContainer ref={ref} {...props} controls={controls} /> : loadingMap}

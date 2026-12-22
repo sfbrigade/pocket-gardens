@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { StatusCodes } from 'http-status-codes';
 
-import { authenticate, build } from '#test/helper.js';
+import { authenticate, build, upload } from '#test/helper.js';
 import s3 from '#lib/s3.js';
 
 const photo = await readFile(new URL('../../fixtures/assets/640x480.jpg', import.meta.url));
@@ -12,7 +12,7 @@ const valid = { contentType: 'image/jpeg', byteSize: photo.length };
 test('/api/assets', async (t) => {
   const app = await build(t);
   let userHeaders;
-  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com', 'test'); });
+  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const create = (payload = valid, headers = userHeaders) => app.inject({ method: 'POST', url: '/api/assets', payload, headers });
 
   await t.test('anonymous issuance is denied', async () => {
@@ -74,20 +74,20 @@ test('/api/assets', async (t) => {
     const good = (await create()).json();
     assert.ok((await fetch(good.url, { method: 'PUT', headers: good.headers, body: photo })).ok);
     const user = await app.prisma.user.findUnique({ where: { email: 'regular.user@test.com' } });
-    const patchPicture = (picture) => app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: userHeaders, payload: { picture } });
-    assert.equal((await patchPicture(good.filename)).statusCode, 200);
-    const permanent = `users/${user.id}/picture/${good.filename}`;
+    const patchImage = (image) => app.inject({ method: 'PATCH', url: `/api/users/${user.id}`, headers: userHeaders, payload: { image } });
+    assert.equal((await patchImage(good.filename)).statusCode, 200);
+    const permanent = `users/${user.id}/image/${good.filename}`;
     assert.ok(await s3.objectExists(permanent));
     const bad = (await create()).json();
     const forged = Buffer.alloc(photo.length, 32);
     forged.write('<html>not a photo</html>');
     assert.ok((await fetch(bad.url, { method: 'PUT', headers: bad.headers, body: forged })).ok);
-    const rejected = await patchPicture(bad.filename);
+    const rejected = await patchImage(bad.filename);
     assert.equal(rejected.statusCode, 422);
-    assert.equal(rejected.json().errors[0].path, 'picture');
-    assert.equal((await app.prisma.user.findUnique({ where: { id: user.id } })).picture, good.filename);
-    assert.ok(await s3.objectExists(permanent), 'invalid replacement must preserve the previous picture');
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    assert.equal(rejected.json().errors[0].path, 'image');
+    assert.equal((await app.prisma.user.findUnique({ where: { id: user.id } })).image, good.filename);
+    assert.ok(await s3.objectExists(permanent), 'invalid replacement must preserve the previous image');
+    const admin = await authenticate(app, 'admin.user@test.com');
     const garden = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Review fixture', Photos: [bad.filename] } });
     assert.equal(garden.statusCode, 422);
     assert.equal(garden.json().errors[0].path, 'Photos');
@@ -106,7 +106,7 @@ test('/api/assets', async (t) => {
       assert.ok((await fetch(issued.url, { method: 'PUT', headers: issued.headers, body: changed })).ok);
       return copy(...args);
     });
-    const admin = await authenticate(app, 'admin.user@test.com', 'test');
+    const admin = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({ method: 'POST', url: '/api/plots', headers: admin, payload: { Latitude: 37.77, Longitude: -122.43, 'Location Description': 'Changing source', Photos: [issued.filename] } });
     assert.equal(response.statusCode, 422);
     assert.equal(response.json().errors[0].path, 'Photos');
@@ -116,7 +116,7 @@ test('/api/assets', async (t) => {
 
   await t.test('issuance is rate limited per signed-in user before signing another URL', async (t) => {
     const signing = t.mock.method(s3, 'getSignedUploadUrl');
-    const other = await authenticate(app, 'admin.user@test.com', 'test');
+    const other = await authenticate(app, 'admin.user@test.com');
     let response;
     for (let i = 0; i < 31; i++) {
       response = await create();
@@ -130,9 +130,26 @@ test('/api/assets', async (t) => {
     assert.equal((await create(valid, other)).statusCode, 200, 'another account has its own allowance');
   });
 
-  await t.test('GET redirects to a signed asset url', async () => {
-    const response = await app.inject().get('/api/assets/users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg');
+  await t.test('only signs an image currently attached to its user', async () => {
+    const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const patch = image => app.inject({ method: 'PATCH', url: `/api/users/${id}`, headers: userHeaders, payload: { image } });
+    const attached = await patch(filename);
+    assert.equal(attached.statusCode, 200);
+    const url = attached.json().imageUrl;
+    const response = await app.inject(url);
     assert.equal(response.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.ok(response.headers.location.includes('users/12345678-1234-5678-1234-567812345678/picture/12345678-1234-5678-1234-567812345678.jpeg'));
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+    const download = await fetch(response.headers.location);
+    assert.deepEqual(Buffer.from(await download.arrayBuffer()), photo);
+    for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url.replace(id, id.toUpperCase()), url + 'x']) {
+      assert.equal((await app.inject(path)).statusCode, 404);
+    }
+    assert.equal((await patch(null)).statusCode, 200);
+    assert.equal(await s3.objectExists(`users/${id}/image/${filename}`), false);
+    const removed = await app.inject(url);
+    assert.equal(removed.statusCode, 404);
+    assert.equal(removed.headers['cache-control'], 'private, no-store');
   });
 });

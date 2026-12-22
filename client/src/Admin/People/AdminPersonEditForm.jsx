@@ -4,7 +4,10 @@ import { isEmail, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
+import { formErrors } from 'src/api-error';
 import Api from 'src/Api';
+import { personQueryOptions } from './people-queries';
 
 function AdminPersonEditForm () {
   useHead({ title: 'Edit Person' });
@@ -14,15 +17,9 @@ function AdminPersonEditForm () {
     ? { peopleListQueryString: state.peopleListQueryString }
     : undefined;
 
-  const query = useQuery({
-    queryKey: ['people', id],
-    queryFn: async () => {
-      const response = await Api.people.get(id);
-      return response.data;
-    },
-  });
+  const query = useQuery(personQueryOptions(id));
 
-  if (query.isPending) {
+  if (query.isLoading) {
     return (
       <Container>
         <Loader aria-label='Loading person' />
@@ -30,14 +27,10 @@ function AdminPersonEditForm () {
     );
   }
 
-  if (query.isError && !query.data) {
+  if (!query.data) {
     return (
       <Container>
-        <Alert color='red' title='Unable to load person'>
-          <Button variant='subtle' onClick={() => query.refetch()}>
-            Try again
-          </Button>
-        </Alert>
+        <AdminQueryStatus query={query} message='Unable to load person.' />
         <Anchor
           component={Link}
           to={{
@@ -121,7 +114,7 @@ function PersonEditor ({ id, person, peopleListState }) {
 
     onSubmitMutation.mutate(data, {
       onSuccess: () => navigate(`/admin/people/${id}`, { state: peopleListState }),
-      onError: (errors) => form.setErrors(errors),
+      onError: error => form.setErrors(formErrors(error)),
       onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
     });
   }

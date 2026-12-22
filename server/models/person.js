@@ -41,19 +41,11 @@ export const PersonResponseSchema = z.object({
   email: z.string().nullable(),
   phone: z.string().nullable(),
   hasAccount: z.boolean(),
-  hasPendingInvite: z.boolean(),
 });
 
 const PersonAccountSchema = z.object({
   id: z.uuid(),
   email: z.string(),
-});
-
-const PersonPendingInviteSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  createdAt: z.coerce.date(),
-  intendedRole: z.enum(['user', 'admin']),
 });
 
 const AssignedPlotSchema = z.object({
@@ -68,7 +60,6 @@ export const PersonDetailResponseSchema = PersonResponseSchema.extend({
   participationAreas: z.string().nullable(),
   assignedPlots: z.array(AssignedPlotSchema),
   account: PersonAccountSchema.nullable(),
-  pendingInvite: PersonPendingInviteSchema.nullable(),
 });
 
 export const PERSON_DETAIL_INCLUDE = {
@@ -81,17 +72,6 @@ export const PERSON_DETAIL_INCLUDE = {
     select: {
       id: true,
       email: true,
-    },
-  },
-  invites: {
-    where: { acceptedAt: null, revokedAt: null },
-    orderBy: { createdAt: 'desc' },
-    take: 1,
-    select: {
-      id: true,
-      email: true,
-      createdAt: true,
-      intendedRole: true,
     },
   },
   assignedPlots: {
@@ -118,8 +98,6 @@ export function derivePersonDisplayName (person, fallback = null) {
 export function formatPerson (person) {
   if (!person) return person;
 
-  const pendingInvite = person.user ? null : (person.invites[0] ?? null);
-
   return {
     id: person.id,
     firstName: person.firstName,
@@ -127,11 +105,9 @@ export function formatPerson (person) {
     email: person.email,
     phone: person.phone,
     hasAccount: Boolean(person.user),
-    hasPendingInvite: Boolean(pendingInvite),
     homeZipCode: person.homeZip?.code ?? null,
     participationAreas: person.participationAreas,
     account: person.user ?? null,
-    pendingInvite,
     assignedPlots: person.assignedPlots.map(({ plot }) => ({
       id: plot.id,
       name: plot.name,

@@ -8,14 +8,13 @@ vi.mock('../src/Components/MapLibreContainer', () => ({ default: () => <div>Map 
 
 const profile = { id: 'admin', firstName: 'Demo', lastName: 'Gardener', email: 'demo@example.test', isAdmin: true, emailVerified: true };
 const admin = { ...profile, toJSON: () => profile };
-const session = { user: { id: profile.id }, session: { id: 'ssr-session', userId: profile.id } };
-const loginState = { flash: 'Email verified.', loginMethod: 'password', from: '/account', email: profile.email };
+const session = { user: profile, session: { id: 'ssr-session', userId: profile.id } };
+const loginState = { flash: 'Check your inbox.', from: '/account', email: profile.email };
 
 beforeEach(() => {
   // Each page load has its own entry module and Better Auth session store.
   vi.resetModules();
   vi.stubEnv('PROD', true);
-  vi.stubEnv('VITE_FEATURE_REGISTRATION', 'true');
   vi.stubEnv('VITE_SITE_TITLE', 'Default title');
   document.body.innerHTML = '<div id="root"></div>';
 });
@@ -36,8 +35,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   const hydrateSession = vi.fn(client.hydrateSession);
   vi.doMock('../src/auth-client', () => ({ authClient: { hydrateSession, useSession: client.useSession } }));
   const { default: Api } = await import('../src/Api');
-  vi.spyOn(Api.users, 'me').mockResolvedValue({ status: 200, data: profile });
-  vi.spyOn(Api.users, 'get').mockResolvedValue({ data: profile });
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
@@ -55,25 +52,33 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
     container.innerHTML = html;
   }
   window.STATIC_CONTEXT = JSON.parse(JSON.stringify(context.context));
-  delete window.STATIC_CONTEXT.env.VITE_FEATURE_REGISTRATION;
-  const brand = container.querySelector('.site-wordmark');
+  const brand = ssr && screen.getByRole('link', { name: 'Runtime title' });
   const errors = vi.spyOn(console, 'error');
   await act(async () => { await import('../src/entry-client'); });
 
+  const renderedBrand = screen.getByRole('link', { name: 'Runtime title' });
   if (ssr && import.meta.env.PROD) {
     expect(hydrateRoot).toHaveBeenCalledTimes(1);
-    expect(brand).toBeTruthy();
-    expect(container.querySelector('.site-wordmark')).toBe(brand);
+    expect(renderedBrand).toBe(brand);
   } else {
     expect(createRoot).toHaveBeenCalledTimes(1);
     expect(hydrateRoot).not.toHaveBeenCalled();
   }
-  expect(screen.getByText('Runtime title')).toBeTruthy();
   expect(hydrateSession).toHaveBeenCalledTimes(signedIn ? 1 : 0);
   if (signedIn) expect(hydrateSession).toHaveBeenCalledWith(session);
   expect(screen.queryByText('Demo!') !== null).toBe(signedIn);
   expect(errors).not.toHaveBeenCalled();
 }
+
+it('serves the garden palette before Mantine sets a color scheme', async () => {
+  const { render } = await import('../src/entry-server');
+  const { html } = await render({ url: '/', urlData: () => '/' }, {}, { context: {} });
+  document.documentElement.removeAttribute('data-mantine-color-scheme');
+  document.getElementById('root').innerHTML = html;
+  const styles = window.getComputedStyle(document.documentElement);
+  expect(styles.getPropertyValue('--garden-ground')).toBe('#edefe9');
+  expect(styles.getPropertyValue('--mantine-color-anchor')).toBe('var(--garden-accent)');
+});
 
 it.each([
   ['/', false, 'Map ready'],
@@ -81,9 +86,16 @@ it.each([
   ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
+  ['/register', false, 'Email me a registration link'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
-  await loadPage(url, { signedIn });
-  expect(await screen.findByText(content)).toBeTruthy();
+  const requests = vi.spyOn(globalThis, 'fetch');
+  try {
+    await loadPage(url, { signedIn });
+    expect(await screen.findByText(content)).toBeTruthy();
+    expect(requests.mock.calls.filter(([url]) => String(url).startsWith('/api/users/'))).toEqual([]);
+  } finally {
+    requests.mockRestore();
+  }
 });
 
 it('sets the admin title when the lazy routes mount after hydration', async () => {
@@ -92,13 +104,11 @@ it('sets the admin title when the lazy routes mount after hydration', async () =
   await waitFor(() => expect(document.title).toBe('Manage Users - Runtime title'));
 });
 
-it('applies login history after hydration and preserves registration defaults', async () => {
+it('applies login history after hydration and shows registration link', async () => {
   await loadPage('/login?from=%2Fadmin%2Fusers', { state: loginState });
   expect(screen.getByText(loginState.flash)).toBeTruthy();
-  expect(screen.getByLabelText('Password', { exact: true })).toBeTruthy();
   expect(screen.getByLabelText('Email', { exact: true }).value).toBe(profile.email);
-  expect(screen.getByText('Forgot your password?').search).toBe('?from=%2Faccount');
-  expect(screen.getByText('Need an account?')).toBeTruthy();
+  expect(screen.getByText('Need an account?').search).toBe('?from=%2Faccount');
 });
 
 it('redirects an already signed-in user directly to the destination saved in history', async () => {

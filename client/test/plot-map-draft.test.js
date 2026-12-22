@@ -1,3 +1,4 @@
+import { mockPhoton } from './helpers/photon.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPlotDraft } from '../src/Plots/plot-form.js';
@@ -9,7 +10,7 @@ const initialEntry = { pathname: '/plots/new', state: { mapPosition: incoming } 
 
 test('incoming map pins protect recovered drafts', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ features: [] }) }));
+  mockPhoton(t);
   const create = t.mock.method(Api.plots, 'create', async () => { throw new Error('Unexpected save'); });
 
   for (const choice of ['Keep existing draft', 'Discard draft and start here']) {

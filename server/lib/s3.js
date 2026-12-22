@@ -17,24 +17,22 @@ import { uploadUrlSeconds } from './upload-policy.js';
 let client;
 let signerClient;
 
+function createS3Client (endpoint = process.env.AWS_S3_ENDPOINT) {
+  return new S3Client({
+    credentials: {
+      accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
+      secretAccessKey: process.env.AWS_S3_SECRET_ACCESS_KEY,
+    },
+    endpoint: endpoint || undefined,
+    region: process.env.AWS_S3_REGION,
+    forcePathStyle: true,
+  });
+}
+
 function init () {
   if (!client) {
-    const options = {
-      credentials: {
-        accessKeyId: process.env.AWS_S3_ACCESS_KEY_ID,
-        secretAccessKey: process.env.AWS_S3_SECRET_ACCESS_KEY,
-      },
-      endpoint: process.env.AWS_S3_ENDPOINT,
-      region: process.env.AWS_S3_REGION,
-      forcePathStyle: true,
-    };
-    client = new S3Client(options);
-    if (process.env.AWS_S3_SIGNER_ENDPOINT) {
-      signerClient = new S3Client({
-        ...options,
-        endpoint: process.env.AWS_S3_SIGNER_ENDPOINT,
-      });
-    }
+    client = createS3Client();
+    if (process.env.AWS_S3_SIGNER_ENDPOINT) signerClient = createS3Client(process.env.AWS_S3_SIGNER_ENDPOINT);
   }
 }
 
@@ -126,16 +124,18 @@ function getSignedUploadUrl (ContentType, Key, ContentLength) {
 async function headObject (Key) {
   init();
   try {
-    const response = await client.send(
+    return await client.send(
       new HeadObjectCommand({
         Bucket: process.env.AWS_S3_BUCKET,
         Key,
       })
     );
-    return response;
-  } catch (err) {
-    if (err.$metadata?.httpStatusCode === StatusCodes.NOT_FOUND || ['NotFound', 'NoSuchKey'].includes(err.name)) return null;
-    throw err;
+  } catch (error) {
+    const status = error.$metadata?.httpStatusCode;
+    const codes = [error.name, error.Code];
+    if (codes.some(code => ['NoSuchBucket', 'AccessDenied', 'Forbidden'].includes(code))) throw error;
+    if (status === StatusCodes.NOT_FOUND || (status == null && codes.some(code => ['NotFound', 'NoSuchKey'].includes(code)))) return null;
+    throw error;
   }
 }
 

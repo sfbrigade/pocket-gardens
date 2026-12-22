@@ -3,9 +3,8 @@
 /**
  * Populate the local development database with existing test fixtures.
  *
- * Loads sample data for users, people, plants, plots, maintenance records,
- * and invitations. Skips seeding if any of the other listed models already
- * contain data.
+ * Loads sample data for users, people, plants, plots, and maintenance records.
+ * Skips seeding if any of the other listed models already contain data.
  *
  * Usage:
  *   bin/seed.js
@@ -53,8 +52,7 @@ async function main () {
     prisma.plant.count(),
     prisma.plot.count(),
     prisma.maintenanceRecord.count(),
-    prisma.maintenanceRecordPlant.count(),
-    prisma.invite.count()
+    prisma.maintenanceRecordPlant.count()
   ]);
 
   if (existingRecords.some(count => count > 0)) {

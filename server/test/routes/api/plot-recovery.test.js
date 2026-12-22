@@ -11,7 +11,7 @@ test('plot submission recovery', async (t) => {
   const app = await build(t);
   const { prisma } = app;
   let headers;
-  t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com', 'test'); });
+  t.beforeEach(async () => { headers = await authenticate(app, 'admin.user@test.com'); });
   const draft = () => ({
     submissionId: randomUUID(),
     Latitude: 37.77,

@@ -1,0 +1,130 @@
+.page {
+  display: flex;
+  height: calc(100dvh - var(--app-shell-header-offset, 0px));
+  min-height: 320px;
+  background: var(--garden-ground);
+  color: var(--garden-ink);
+}
+
+.content, .browse, .details, .mapFrame {
+  min-width: 0;
+  min-height: 0;
+}
+
+.content, .browse {
+  display: flex;
+  flex: 1;
+}
+
+.content {
+  flex-direction: column;
+}
+
+.browse, .details {
+  flex-direction: column;
+  background: var(--garden-surface);
+}
+
+.browse {
+  flex: 0 0 auto;
+}
+
+.page[data-view='list'] .browse {
+  flex: 1;
+}
+
+.page[data-detail] .content {
+  display: none;
+}
+
+.mapFrame {
+  flex: 1;
+  min-height: 230px;
+  position: relative;
+  margin: 12px 14px 14px;
+  border: 1px solid var(--garden-line);
+  border-radius: var(--mantine-radius-lg);
+  overflow: hidden;
+}
+
+.mapResultStatus {
+  position: absolute;
+  z-index: 2;
+  bottom: 26px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--garden-surface);
+  box-shadow: var(--garden-shadow);
+}
+
+.details {
+  display: flex;
+  flex: 1;
+}
+
+.detailTabs button {
+  min-height: var(--garden-tap);
+}
+
+.detailScroll {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+.detailMessage {
+  padding: 18px 20px;
+  overflow-wrap: anywhere;
+}
+
+.detailTabs {
+  --tabs-color: var(--garden-accent);
+  padding-top: 12px;
+}
+
+.detailTabs button[aria-selected='true'] {
+  color: var(--garden-accent-deep);
+  border-block-end-color: var(--garden-accent);
+  font-weight: 700;
+}
+
+.detailTabs button:hover {
+  background: var(--garden-tint);
+}
+
+.detailTabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+@mixin larger-than $mantine-breakpoint-md {
+  .content {
+    flex-direction: row;
+  }
+
+  .page[data-detail] .content {
+    display: flex;
+  }
+
+  .details, .page[data-view='map'] .browse {
+    flex: 0 0 clamp(450px, 39vw, 580px);
+    border-inline-end: 1px solid var(--garden-line);
+  }
+
+  .page[data-view='list'] .browse {
+    max-width: 760px;
+  }
+
+  .mapFrame {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+@media (width < $mantine-breakpoint-md) {
+  .mapFrame:has([data-map-area]) {
+    min-height: 286px;
+  }
+}

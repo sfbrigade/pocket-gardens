@@ -1,3 +1,4 @@
+import { formErrors } from '../../api-error.js';
 import { parsePageParam } from '../admin-pagination.js';
 
 export const PLANT_LIBRARY_PAGE_SIZE = 25;
@@ -61,14 +62,9 @@ export function plantPayload (values, plant) {
 }
 
 export function plantSaveErrors (error) {
-  const { status, data } = error.response ?? {};
-  if (status === 422 && data?.errors?.length) {
-    const errors = {};
-    for (const { path, message } of data.errors) {
-      const key = textFields.includes(path) || path === 'photos' ? path : '_form';
-      errors[key] = [errors[key], message].filter(Boolean).join(' ');
-    }
-    return errors;
+  const { status, issues } = error;
+  if (status === 422 && issues?.length) {
+    return formErrors(error, path => textFields.includes(path) || path === 'photos' ? path : '_form', ' ');
   }
   const message = {
     401: 'Sign in again to save this plant.',

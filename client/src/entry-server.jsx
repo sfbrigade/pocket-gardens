@@ -3,16 +3,16 @@ import { matchRoutes, StaticRouter } from 'react-router';
 import { createHead, UnheadProvider, renderSSRHead } from '@unhead/react/server';
 
 import { buildStaticContext, StaticContext } from './StaticContext';
-import { getAppRoutes } from './AppRoutes';
-import { isActiveAdmin } from './auth-session';
+import { appRoutes } from './AppRoutes';
+import { isActiveAdmin, isActiveUser } from './auth-session';
 import { authPath } from './LoginDestination';
 import App from './App';
 
 // StaticRouter cannot send HTTP redirects. Resolve parent guards before indexes.
-function serverRedirect (request, routes) {
-  const matches = matchRoutes(routes, request.urlData('path'));
+function serverRedirect (request) {
+  const matches = matchRoutes(appRoutes, request.urlData('path'));
   for (const { route: { handle } } of matches ?? []) {
-    if (handle?.auth === 'user' && !request.user) return authPath('/login', request.url);
+    if (handle?.auth === 'user' && !isActiveUser(request.user)) return authPath('/login', request.url);
     if (handle?.auth === 'admin' && !isActiveAdmin(request.user)) return '/';
     if (handle?.redirectTo) return handle.redirectTo;
   }
@@ -20,7 +20,7 @@ function serverRedirect (request, routes) {
 
 export async function render (request, reply, staticContext) {
   const context = buildStaticContext(staticContext.context);
-  const redirect = serverRedirect(request, getAppRoutes(context.env));
+  const redirect = serverRedirect(request);
   if (redirect) {
     reply.redirect(redirect);
     return;
@@ -28,10 +28,9 @@ export async function render (request, reply, staticContext) {
   staticContext.context = {
     ...context,
     authContext: {
-      user: request.user?.toJSON() ?? null,
-      session: request.authSession
+      session: request.authSession && isActiveUser(request.user)
         ? {
-            user: { id: request.user.id },
+            user: request.user.toJSON(),
             session: { id: request.authSession.session.id, userId: request.user.id, expiresAt: request.authSession.session.expiresAt },
           }
         : null

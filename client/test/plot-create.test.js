@@ -1,18 +1,22 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import axios from 'axios';
+import Api from '../src/Api.js';
+import { ApiError, formErrors } from '../src/api-error.js';
 
-let respond;
-axios.defaults.adapter = async (config) => respond(config);
-const { default: Api } = await import('../src/Api.js');
-
-test('plot creation errors retain recovery information and field validation', async () => {
-  respond = async () => {
-    throw new axios.AxiosError('Conflict', undefined, undefined, undefined, { status: 409, data: { message: 'Already saved', plotId: 'pg_saved' } });
-  };
-  await assert.rejects(Api.plots.create({}), (error) => error instanceof Error && error.plotId === 'pg_saved' && error._form === 'Already saved');
-  respond = async () => {
-    throw new axios.AxiosError('Invalid', undefined, undefined, undefined, { status: 422, data: { errors: [{ path: 'plants', message: 'Select a plant' }] } });
-  };
-  await assert.rejects(Api.plots.create({}), (error) => error instanceof Error && error.plants === 'Select a plant');
+test('plot creation errors retain recovery information and field validation', async (t) => {
+  const issue = { path: 'plants', message: 'Select a plant' };
+  const responses = [
+    Response.json({ message: 'Already saved', plotId: 'pg_saved' }, { status: 409 }),
+    Response.json({ errors: [issue, issue, { path: 'Photos', message: 'Limit 10 MiB' }] }, { status: 422 }),
+    new Response(null, { status: 404 }),
+  ];
+  t.mock.method(globalThis, 'fetch', async () => responses.shift());
+  await assert.rejects(Api.plots.create({}), { name: 'ApiError', status: 409, plotId: 'pg_saved', message: 'Already saved' });
+  await assert.rejects(Api.plots.create({}), error => {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.issues.length, 3);
+    assert.deepEqual(formErrors(error), { plants: 'Select a plant', Photos: 'Limit 10 MiB' });
+    return true;
+  });
+  await assert.rejects(Api.plots.getSubmission('missing'), /No saved garden was found/);
 });

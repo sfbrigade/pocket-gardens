@@ -1,5 +1,6 @@
-import { Button, Group, Image, List, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Group, Image, List, Paper, Stack, Text, Title } from '@mantine/core';
 import { Link } from 'react-router';
+import classes from './PlotDetails.module.css';
 
 import PocketGardensLinks from '../Components/PocketGardensLinks';
 import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
@@ -9,7 +10,7 @@ function GardenFacts ({ facts }) {
   const recorded = facts.filter(([, value]) => value != null && value !== '');
   if (!recorded.length) return <Text c='dimmed'>No details recorded yet.</Text>;
   return (
-    <dl className='garden-facts'>
+    <dl className={classes.facts}>
       {recorded.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl>
   );
@@ -18,16 +19,16 @@ function GardenFacts ({ facts }) {
 export function PlotPlants ({ plot }) {
   const plants = plot.plants ?? [];
   if (!plants.length) {
-    return <section className='garden-detail-section'><Title order={2}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
+    return <section className={classes.detailSection}><Title order={2} fz='1.125rem' mb={10}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
   }
   const planned = plants.filter(({ state }) => state === 'planned');
   const current = plants.filter(({ state }) => state !== 'planned');
   return (
-    <div className='garden-plants'>
+    <div>
       {[[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0).map(([items, label]) => (
-        <section className='garden-detail-section' key={label}>
-          <Title order={2}>{label}</Title>
-          <ul className='garden-plant-list' role='list'>
+        <section className={classes.detailSection} key={label}>
+          <Title order={2} fz='1.125rem' mb={10}>{label}</Title>
+          <ul className={classes.plantList} role='list'>
             {items.map((plant) => (
               <li key={plant.plantId}>
                 <Group justify='space-between' gap='xs'>
@@ -58,44 +59,44 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
     <>
       {staffAccountId && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
       {(plot.gardenCareNote || canEditCareNote) && (
-        <section className='garden-care-note'>
-          <Title order={2}>Care note</Title>
+        <Paper component='section' mx={20} mt={18} mb={4} p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' className={classes.careNote}>
+          <Title order={2} fz='1.125rem' mb={10}>Care note</Title>
           {plot.gardenCareNote
             ? <Text>{plot.gardenCareNote}</Text>
             : <Text size='sm' c='dimmed'>No care note recorded yet.</Text>}
           {canEditCareNote && (
-            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' variant='subtle' size='compact-sm' mt='xs'>
+            <Button component={Link} to={`${publicPlotPath(plot.id)}/edit?section=care`} {...formLink} data-garden-action='care' c='var(--garden-accent-deep)' variant='subtle' size='compact-sm' mt='xs'>
               {plot.gardenCareNote ? 'Edit care note' : 'Add care note'}
             </Button>
           )}
-        </section>
+        </Paper>
       )}
-      <section className='garden-detail-section'>
-        <Title order={2}>Location</Title>
+      <section className={classes.detailSection}>
+        <Title order={2} fz='1.125rem' mb={10}>Location</Title>
         <GardenFacts facts={[
           ['Address', plotAddress(plot)], ['Look for', plot['Location Description']], ['Coordinates', coordinates],
         ]}
         />
       </section>
-      <section className='garden-detail-section'>
-        <Title order={2}>Carers</Title>
+      <section className={classes.detailSection}>
+        <Title order={2} fz='1.125rem' mb={10}>Carers</Title>
         {plot.assignedVolunteers?.length
           ? <List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List>
           : <Text c='dimmed'>No carers assigned yet.</Text>}
       </section>
-      <section className='garden-detail-section'>
-        <Title order={2}>Garden information</Title>
+      <section className={classes.detailSection}>
+        <Title order={2} fz='1.125rem' mb={10}>Garden information</Title>
         <GardenFacts facts={facts} />
         {plot.Photos?.length > 1 && (
-          <details className='garden-reference-photos'>
+          <Box component='details' mt={12}>
             <summary>More reference photos</summary>
             <Stack mt='sm'>
               {plot.Photos.slice(1).map((url, index) => <Image key={url} src={url} alt={`Garden reference photo ${index + 2}`} radius='md' mah={260} fit='contain' loading='lazy' />)}
             </Stack>
-          </details>
+          </Box>
         )}
       </section>
-      <Group className='garden-detail-section' gap='md'><PocketGardensLinks size='sm' /></Group>
+      <Group className={classes.detailSection} gap='md'><PocketGardensLinks size='sm' /></Group>
     </>
   );
 }

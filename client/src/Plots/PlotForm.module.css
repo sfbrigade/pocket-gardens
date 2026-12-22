@@ -1,0 +1,23 @@
+.section > legend {
+  /* Keep the fieldset's accessible name while laying the legend out inside the card. */
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-block-end: 8px;
+  color: var(--garden-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.section > legend + * {
+  clear: left;
+}
+
+.mapFrame {
+  position: sticky;
+  top: 80px;
+  height: min(76dvh, 760px);
+  align-self: start;
+  border-radius: 12px;
+  overflow: hidden;
+}

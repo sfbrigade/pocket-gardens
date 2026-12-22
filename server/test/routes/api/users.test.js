@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 import { StatusCodes } from 'http-status-codes';
-import path from 'node:path';
+import s3 from '#lib/s3.js';
 
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 
 test('/api/users', async (t) => {
   const app = await build(t);
   let adminHeaders;
-  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com', 'test'); });
+  t.beforeEach(async () => { adminHeaders = await authenticate(app, 'admin.user@test.com'); });
   let userHeaders;
-  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com', 'test'); });
+  t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const { prisma } = app;
 
   await t.test('GET /', async (t) => {
@@ -50,8 +50,8 @@ test('/api/users', async (t) => {
         email: 'admin.user@test.com',
         isAdmin: true,
         emailVerified: true,
-        picture: null,
-        pictureUrl: null,
+        image: null,
+        imageUrl: null,
         createdAt: '2024-12-27T15:53:41.000Z',
         updatedAt,
         banned: false
@@ -72,8 +72,8 @@ test('/api/users', async (t) => {
         email: 'regular.user@test.com',
         isAdmin: false,
         emailVerified: true,
-        picture: null,
-        pictureUrl: null,
+        image: null,
+        imageUrl: null,
         createdAt: data.createdAt,
         updatedAt: data.updatedAt,
         banned: false,
@@ -102,44 +102,43 @@ test('/api/users', async (t) => {
       assert.strictEqual(data.name, 'John Doe');
     });
 
-    await t.test('attaches an uploaded picture', async (t) => {
-      const picture = '56826175-033e-4a89-8d51-8d7f602e01d9.jpg';
-      await upload([['640x480.jpg', picture]]);
-      const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({
-        picture
-      }).headers(userHeaders);
-      assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
-
-      let data = JSON.parse(response.body);
-      assert.deepStrictEqual(data.picture, picture);
-      assert.deepStrictEqual(data.pictureUrl, `/api/assets/users/${data.id}/picture/${picture}`);
-
-      data = await prisma.user.findUnique({ where: { id: 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5' } });
-      assert.deepStrictEqual(data.picture, picture);
-
-      assert.ok(await assetExists(path.join('users', `${data.id}`, 'picture', picture)));
-      const session = await app.inject({ url: '/api/auth/get-session', headers: userHeaders });
-      assert.strictEqual(session.json().user.picture, picture);
-      const profile = await app.inject({ url: '/api/users/me', headers: userHeaders });
-      assert.strictEqual(profile.statusCode, 200, profile.body);
-      assert.strictEqual(profile.json().pictureUrl, `/api/assets/users/${data.id}/picture/${picture}`);
+    await t.test('rejects paths and external images before touching storage', async (t) => {
+      const head = t.mock.method(s3, 'headObject');
+      for (const image of ['unissued.jpg', '', '.', '..', '../a.jpg', 'folder\\file.jpg', 'https://example.org/a.png']) {
+        const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({ image }).headers(userHeaders);
+        assert.equal(response.statusCode, 422);
+        assert.equal(response.json().errors[0].path, 'image');
+      }
+      assert.equal(head.mock.callCount(), 0);
     });
 
-    await t.test('replaces the picture under the canonical user ID when the URL uses uppercase', async () => {
+    await t.test('returns the attached image in both profiles and replaces it under the canonical ID', async () => {
       const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
       const previous = `${crypto.randomUUID()}.jpg`;
-      const picture = `${crypto.randomUUID()}.jpg`;
-      await upload([['640x480.jpg', previous], ['640x480.jpg', picture]]);
-      const initial = await app.inject().patch(`/api/users/${id}`).payload({ picture: previous }).headers(userHeaders);
+      const image = `${crypto.randomUUID()}.jpg`;
+      await upload([['640x480.jpg', previous], ['640x480.jpg', image]]);
+      const initial = await app.inject().patch(`/api/users/${id}`).payload({ image: previous }).headers(userHeaders);
       assert.strictEqual(initial.statusCode, StatusCodes.OK, initial.body);
-      assert.ok(await assetExists(`users/${id}/picture/${previous}`));
+      assert.ok(await assetExists(`users/${id}/image/${previous}`));
 
-      const response = await app.inject().patch(`/api/users/${id.toUpperCase()}`).payload({ picture }).headers(userHeaders);
+      const response = await app.inject().patch(`/api/users/${id.toUpperCase()}`).payload({ image }).headers(userHeaders);
       assert.strictEqual(response.statusCode, StatusCodes.OK, response.body);
-      const key = `users/${id}/picture/${picture}`;
-      assert.strictEqual(response.json().pictureUrl, `/api/assets/${key}`);
+      const key = `users/${id}/image/${image}`;
+      const saved = response.json();
+      assert.strictEqual(saved.image, image);
+      assert.strictEqual(saved.imageUrl, `/api/assets/${key}`);
       assert.ok(await assetExists(key));
-      assert.strictEqual(await assetExists(`users/${id}/picture/${previous}`), false);
+      assert.strictEqual(await assetExists(`users/${id}/image/${previous}`), false);
+
+      const session = await app.inject({ url: '/api/auth/get-session', headers: userHeaders });
+      assert.strictEqual(session.statusCode, 200, session.body);
+      const snapshot = session.json();
+      assert.deepStrictEqual(Object.keys(snapshot.session).sort(), ['expiresAt', 'id', 'userId']);
+      assert.strictEqual(snapshot.session.userId, id);
+      assert.deepStrictEqual(snapshot.user, { ...saved, role: 'user' });
+      const profile = await app.inject({ url: '/api/users/me', headers: userHeaders });
+      assert.strictEqual(profile.statusCode, 200, profile.body);
+      assert.deepStrictEqual(profile.json(), saved);
     });
 
     await t.test('disallows admin attribute changes for user', async (t) => {
