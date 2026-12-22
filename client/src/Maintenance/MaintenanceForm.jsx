@@ -14,7 +14,7 @@ import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } 
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { maintenanceHistoryOptions, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
+import { maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
@@ -34,10 +34,10 @@ export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
   useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
-  const { account, authPending, capabilities } = useMaintenanceCapabilities();
+  const { account, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
-    ...maintenanceRecordOptions(recordId),
+    ...maintenanceRecordOptions(recordId, viewerKey),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
@@ -57,7 +57,7 @@ export default function MaintenanceForm () {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;
     return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
   }
-  return <MaintenanceComposer key={storageKey} plotId={gardenId} updatesLink={updatesLink} garden={garden} capabilities={capabilities} recordId={recordId} record={record} recordUnavailable={recordUnavailable} storageKey={storageKey} previousKey={previousKey} />;
+  return <MaintenanceComposer key={storageKey} viewerKey={viewerKey} plotId={gardenId} updatesLink={updatesLink} garden={garden} capabilities={capabilities} recordId={recordId} record={record} recordUnavailable={recordUnavailable} storageKey={storageKey} previousKey={previousKey} />;
 }
 
 function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, previousKey, currentDraft }) {
@@ -104,7 +104,7 @@ function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, previousKey, c
   );
 }
 
-function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey, previousKey }) {
+function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey, previousKey }) {
   const editing = !!recordId;
   const initialRecord = editing ? record.data : null;
   const { today } = capabilities.data;
@@ -156,8 +156,8 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     onSuccess: ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
-      if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
-      client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
+      if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id, viewerKey).queryKey, data);
+      client.invalidateQueries({ queryKey: ['maintenance', plotId] });
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });

@@ -16,7 +16,8 @@ test('identity changes preserve public garden reads while aborting private work'
   const privateKeys = [
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
-    ['maintenance-record', 'record'], ['people', 'person'], ['unknown'],
+    ['maintenance', 'garden', 'old:true'], ['maintenance-capabilities', 'old:true'],
+    ['maintenance-record', 'record', 'old:true'], ['people', 'person'], ['unknown'],
   ];
   const pending = Promise.withResolvers();
   const requests = [...publicKeys, ...privateKeys].map(queryKey => {

@@ -43,7 +43,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     const member = { ...admin, id: 'contributor', isAdmin: false };
     const contributor = await mountGarden(t, member, [
       ...queryData,
-      [['maintenance-capabilities', member.id], { ...capabilities, canManage: false }],
+      [['maintenance-capabilities', `${member.id}:false`], { ...capabilities, canManage: false }],
       [['plot-edit-access', garden.id, member.id], { canEdit: false }],
     ]);
     const { within } = await import('@testing-library/react');
@@ -67,7 +67,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
 
     const visitDraft = JSON.stringify({ ...newMaintenanceDraft('2026-11-15'), notes: 'Follow-up visit draft' });
     dom.window.sessionStorage.setItem(draftKey(admin.id, garden.id), visitDraft);
-    const staff = await mountGarden(t, admin, [...queryData, [['maintenance-capabilities', admin.id], capabilities]]);
+    const staff = await mountGarden(t, admin, [...queryData, [['maintenance-capabilities', `${admin.id}:true`], capabilities]]);
     await waitFor(() => staff.button('Edit garden details'));
     await confirmMove(staff);
     await waitFor(() => assert.match(doc.body.textContent, /Garden moved to Preparing/));

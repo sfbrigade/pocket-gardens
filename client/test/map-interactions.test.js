@@ -592,7 +592,7 @@ test('map viewport interactions', async (t) => {
   });
 
   const { data: capabilities } = await Api.maintenance.capabilities();
-  const visitAccess = [['maintenance-capabilities', testAccount], capabilities];
+  const visitAccess = [['maintenance-capabilities', `${testAccount}:false`], capabilities];
   for (const [tab, routeId, action, returnAction = 'Cancel'] of [
     ['History', 'recGarden', 'Add an update'],
     ['History', '11111111-1111-4111-8111-111111111111', 'Add an update'],

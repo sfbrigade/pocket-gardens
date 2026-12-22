@@ -47,9 +47,9 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot, account, capabilities, formLink }) {
+export default function MaintenanceHistory ({ plot, account, viewerKey, capabilities, formLink }) {
   const mounted = useMounted();
-  const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id));
+  const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id, viewerKey));
   const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];

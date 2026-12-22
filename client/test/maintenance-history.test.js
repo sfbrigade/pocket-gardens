@@ -22,6 +22,27 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(capabilities.mock.calls.length, 1);
   });
 
+  await t.test('staff data disappears immediately on demotion or logout before fresh History arrives', async (t) => {
+    const plot = { id: 'recPrivate', stage: 'active' };
+    const record = { id: 'restricted', date: null, credit: 'Contributor', activity: [], observations: [], notes: 'Staff evidence', photos: [], plants: [], createdAt: '2026-10-16T18:00:00Z' };
+    const refresh = Promise.withResolvers();
+    t.after(() => refresh.resolve({ data: [], headers: {} }));
+    const index = t.mock.method(Api.maintenance, 'index', async () => ({ data: [record], headers: {} }));
+    for (const next of [testAccount, null]) {
+      const view = await mount(t, {
+        initialEntry: `/plots/${plot.id}?tab=updates`,
+        user: { id: testAccount, isAdmin: true },
+        showHome: true,
+        queryData: [[['plot', plot.id], plot]],
+      });
+      await waitFor(() => assert.match(view.container.textContent, /Staff evidence/));
+      index.mock.mockImplementationOnce(() => refresh.promise);
+      await view.switchAccount(next);
+      assert.doesNotMatch(view.container.textContent, /Staff evidence/);
+      await view.unmount();
+    }
+  });
+
   await t.test('tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', 'Pocket Garden Name': 'Alpha Garden', stage: 'active', plants: [] };
     const load = t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
@@ -99,7 +120,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
-    const [page] = view.client.getQueryData(['maintenance', plot.id]).pages;
+    const [page] = view.client.getQueryData(['maintenance', plot.id, `${testAccount}:false`]).pages;
     assert.deepEqual(page, { records: [{ ...record, id: 'newer', notes: 'Newer visit' }], nextOffset: '20' });
     assert.equal(view.container.querySelector('article time').dateTime, record.createdAt);
     await view.click('Load more updates');
@@ -142,7 +163,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => view.button('Cancel'));
 
     index.mock.mockImplementation(() => reload.promise);
-    view.client.removeQueries({ queryKey: ['maintenance', plot.id], exact: true });
+    view.client.removeQueries({ queryKey: ['maintenance', plot.id, `${testAccount}:false`], exact: true });
     await view.click('Cancel');
     assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     await interact(() => reload.resolve(history));

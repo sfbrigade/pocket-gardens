@@ -159,7 +159,7 @@ export async function setupPlotTests (t) {
       button,
       getByRole: within(container).getByRole,
       unmount,
-      switchAccount: id => render({ id }),
+      switchAccount: id => render(id ? { id } : null),
       get path () { return path; },
       get location () { return location; },
       navigate: (path, options) => interact(() => navigate(path, options)),
