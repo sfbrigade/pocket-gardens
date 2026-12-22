@@ -1,3 +1,4 @@
+import { formatVisitDate } from '../src/visit-date.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,6 +61,8 @@ test('garden history loads on the History tab and preserves the selected garden'
       queryData: [[['plot', plot.id], plot]],
     });
 
+    await waitFor(() => assert.ok(view.client.getQueryData(['plot-photos', plot.id])));
+    t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
     const missing = await waitFor(() => {
       const image = view.container.querySelector('img[src="/missing.jpg"]');
       assert.ok(image);
@@ -72,7 +75,52 @@ test('garden history loads on the History tab and preserves the selected garden'
     const available = view.container.querySelector('button img[src="/available.jpg"]');
     assert.ok(available);
     await interact(() => available.click());
+    await waitFor(() => assert.equal(view.client.getQueryState(['plot-photos', plot.id]).status, 'error'));
     await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]')));
+  });
+
+  await t.test('a later History page opens the exact photo and tracks its identity across refreshes', async (t) => {
+    const plot = { id: 'recGallery', Photos: ['/cover.jpg'] };
+    const other = { id: 'recOther', Photos: ['/cover.jpg'] };
+    const visit = {
+      id: 'older',
+      date: '2026-08-12',
+      credit: 'Lee',
+      activity: [],
+      observations: [],
+      plants: [],
+      photos: [{ id: 'a', url: '/a.jpg' }, { id: 'b', url: '/b.jpg' }],
+      createdAt: '2026-09-02T12:00:00Z',
+    };
+    const newer = { ...visit, id: 'newer', photos: [], date: '2026-08-13' };
+    t.mock.method(Api.maintenance, 'index', async ({ offset }) => Number(offset) === 0
+      ? { data: [newer], headers: { 'x-next-offset': '20' } }
+      : { data: [visit], headers: {} });
+    const photoKey = ['plot-photos', plot.id];
+    const view = await mount(t, {
+      initialEntry: '/plots/recGallery?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [['plot', other.id], other], [photoKey, { visits: [visit] }]],
+    });
+    const dialog = () => dom.window.document.querySelector('[role="dialog"]');
+    await waitFor(() => view.button('Load more updates'));
+    await view.click('Load more updates');
+    const label = `View visit photo 2, ${formatVisitDate(visit.date)}`;
+    await waitFor(() => view.button(label));
+    await view.click(label);
+    await waitFor(() => assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg'));
+    assert.match(dialog().textContent, /3 of 3/);
+    assert.ok(dialog().textContent.includes(`${formatVisitDate(visit.date)} · Lee`));
+    await interact(() => view.client.setQueryData(photoKey, { visits: [{ ...visit, photos: [visit.photos[1]] }] }));
+    await waitFor(() => assert.match(dialog().textContent, /2 of 2/));
+    assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg');
+    await interact(() => view.client.setQueryData(photoKey, { visits: [] }));
+    await waitFor(() => assert.ok(!dialog()));
+    assert.equal(view.location.search, '?tab=updates');
+    await view.click('View photo (1)');
+    await waitFor(() => assert.ok(dialog()));
+    await view.navigate('/plots/recOther');
+    await waitFor(() => assert.ok(!dialog()));
   });
 
   await t.test('retrying a failed next page appends older updates', async (t) => {
@@ -184,11 +232,19 @@ test('garden history loads on the History tab and preserves the selected garden'
 
   await t.test('soft deletion needs confirmation and refreshes the active history', async (t) => {
     const plot = { id: 'recPlotDelete', stage: 'active', plants: [] };
-    const record = { id: 'record-delete', version: 3, date: '2026-09-02', credit: 'Pocket Gardens team', activity: [], observations: [], notes: 'A visit to remove', plants: [], photos: [], createdAt: '2026-09-02T12:00:00Z' };
+    const record = { id: 'record-delete', version: 3, date: '2026-09-02', credit: 'Pocket Gardens team', activity: [], observations: [], notes: 'A visit to remove', plants: [], photos: [{ id: 'removed', url: '/removed.jpg' }], createdAt: '2026-09-02T12:00:00Z' };
     let deleted = false;
     t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
     const remove = t.mock.method(Api.maintenance, 'remove', async () => { deleted = true; return {}; });
-    const view = await mount(t, { initialEntry: '/plots/recPlotDelete?tab=updates', showHome: true, queryData: [[['plot', plot.id], plot]] });
+    const refresh = Promise.withResolvers();
+    t.after(() => refresh.resolve({ data: { visits: [] } }));
+    const gallery = t.mock.method(Api.plots, 'photos', () => refresh.promise);
+    const view = await mount(t, {
+      initialEntry: '/plots/recPlotDelete?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [['plot-photos', plot.id], { visits: [record] }]],
+    });
+    assert.ok(view.button('View photo (1)'));
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     await view.click('Delete update');
     await view.click('Keep update');
@@ -197,6 +253,8 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('Delete this update');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
     assert.deepEqual(remove.mock.calls[0].arguments, [record.id, 3]);
+    await waitFor(() => assert.equal(gallery.mock.calls.length, 1));
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /View photo/));
   });
 
   await t.test('conflict refresh and successful deletion preserve previously loaded pages', async (t) => {

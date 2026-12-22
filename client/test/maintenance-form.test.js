@@ -724,11 +724,13 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await view.submit();
     await waitFor(() => assert.equal(create.mock.calls.length, 1));
     await interact(() => clearAccountQueries(view.client));
+    view.client.setQueryData(['plot-photos', plot.id], { visits: [] });
     view.client.setQueryData(['maintenance', plot.id], { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
     assert.equal(getPlot.mock.calls.length, 0);
     await interact(() => saving.resolve());
     await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id]).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
+    assert.equal(view.client.getQueryState(['plot-photos', plot.id]).isInvalidated, true);
     assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change']), undefined);
   });
 });
