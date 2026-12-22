@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
-import { activities, observations, today } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, observations, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -43,6 +43,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   id: z.uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
+  publicSummary: z.string().nullable(),
   authorRole: z.enum(['staff', 'carer', 'community']),
   version: z.number().int(),
   editedAt: z.iso.datetime().nullable(),
@@ -155,30 +156,38 @@ function maintenanceCredit ({ creditKind, volunteer }) {
   return { credit: derivePersonDisplayName(volunteer, 'Contributor'), authorRole: 'community' };
 }
 
-export function formatMaintenanceRecord (record) {
+export function formatMaintenanceRecord (record, viewer = null) {
   if (!record) return record;
-  return {
+  const publicSummary = canViewSensitiveMaintenance(viewer) ? null : sensitivePublicSummary(record.observations);
+  const metadata = {
     id: record.id,
-    observations: record.observations,
     ...maintenanceCredit(record),
+    publicSummary,
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
     date: formatDate(record.date),
-    activity: record.activity,
-    notes: record.notes,
-    planting: record.planting,
-    estNextVisit: formatDate(record.estNextVisit),
     plotId: record.plotId,
     plotName: record.plot?.name ?? null,
     plotStreetAddress: record.plot?.streetAddress ?? null,
     volunteerId: record.volunteerId,
+    createdAt: formatTimestamp(record.createdAt),
+    updatedAt: formatTimestamp(record.updatedAt),
+  };
+  if (publicSummary) {
+    return { ...metadata, observations: [], activity: [], notes: null, planting: null, estNextVisit: null, plants: [], photos: [] };
+  }
+  return {
+    ...metadata,
+    observations: record.observations,
+    activity: record.activity,
+    notes: record.notes,
+    planting: record.planting,
+    estNextVisit: formatDate(record.estNextVisit),
     plants: record.plants.map(({ id, plantId, quantity, plant }) => ({ id, plantId, quantity, name: plant?.plantName || plant?.commonName || plant?.latinName || null })),
     photos: record.photos.flatMap((row) => {
       const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
       return url ? [{ id: row.id, url }] : [];
     }),
-    createdAt: formatTimestamp(record.createdAt),
-    updatedAt: formatTimestamp(record.updatedAt),
   };
 }
 

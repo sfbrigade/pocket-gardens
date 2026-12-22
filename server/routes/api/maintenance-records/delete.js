@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { maintenanceActorId, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { canViewSensitiveMaintenance, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager, sensitivePublicSummary } from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
@@ -18,12 +18,15 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
+    const staff = canViewSensitiveMaintenance(request.user);
+    const editable = staff ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
     let changed;
     let writeError;
     try {
       changed = await fastify.prisma.maintenanceRecord.updateMany({
-        where: { id, version: request.body.version, deletedAt: null },
+        where: { id, version: request.body.version, ...editable },
         data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: maintenanceActorId(request.user) },
       });
     } catch (error) {
@@ -34,8 +37,9 @@ export default async function (fastify) {
     // A write error may mean the update committed and its acknowledgment was lost.
     const existing = await fastify.prisma.maintenanceRecord.findUnique({
       where: { id },
-      select: { deletedAt: true },
+      select: { deletedAt: true, observations: true },
     });
+    if (!staff && existing && sensitivePublicSummary(existing.observations)) return fastify.requireAdmin(request, reply);
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
     if (!changed) throw writeError;
     if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();

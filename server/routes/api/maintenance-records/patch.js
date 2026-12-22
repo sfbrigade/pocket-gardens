@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, maintenanceActorId, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager, sensitivePublicSummary } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -29,27 +29,31 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
     const body = request.body;
     const { id } = request.params;
+    const staff = canViewSensitiveMaintenance(request.user);
+    const editable = staff ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
     const fingerprint = maintenanceFingerprint(body);
     const copied = [];
     let callbackCompleted = false;
     const recover = () => fastify.prisma.maintenanceRecord.findFirst({
-      where: { id, deletedAt: null, lastMutationId: body.mutationId, lastMutationFingerprint: fingerprint },
+      where: { id, ...editable, lastMutationId: body.mutationId, lastMutationFingerprint: fingerprint },
       select: { id: true },
     });
-    let committed = Boolean(await recover());
-    if (!committed) {
+    let outcome = await recover() ? StatusCodes.OK : null;
+    if (!outcome) {
       try {
-        committed = await fastify.prisma.$transaction(async (tx) => {
+        outcome = await fastify.prisma.$transaction(async (tx) => {
           const existing = await findMaintenanceRecordById(tx, id);
-          if (!existing) return false;
+          if (!existing) return StatusCodes.NOT_FOUND;
+          if (!staff && sensitivePublicSummary(existing.observations)) return StatusCodes.FORBIDDEN;
           if (existing.version !== body.version) throw conflict();
           if (body.activity?.some((value) => !activities.includes(value) && !existing.activity.includes(value))) throw new ValidationError('activity', 'Choose a supported activity');
           if (body.photos?.length > 4 && (body.photos.some(({ upload }) => upload) || body.photos.length > existing.photos.length)) throw new ValidationError('photos', 'Attach up to four photos');
           if (hasMaintenanceContent(existing) && !hasMaintenanceContent({ ...existing, ...body })) throw new ValidationError('notes', 'Keep an activity, observation, plant, photo, or note');
           const updated = await tx.maintenanceRecord.updateMany({
-            where: { id: existing.id, version: body.version, deletedAt: null },
+            where: { id: existing.id, version: body.version, ...editable },
             data: {
               ...maintenanceRecordFieldsFromBody(body),
               version: { increment: 1 },
@@ -63,15 +67,16 @@ export default async function (fastify) {
           if (body.plants !== undefined) await syncMaintenanceRecordPlants(tx, existing.id, body.plants, existing.plants);
           if (body.photos !== undefined) await changeMaintenancePhotos(tx, existing, body.photos, { retainUpload: true, onCopyTarget: (key) => copied.push(key) });
           callbackCompleted = true;
-          return true;
+          return StatusCodes.OK;
         }, { timeout: 60000 });
       } catch (error) {
         await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
-        committed = Boolean(await recover());
-        if (!committed) throw error;
+        if (!await recover()) throw error;
+        outcome = StatusCodes.OK;
       }
     }
-    if (!committed) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (outcome === StatusCodes.FORBIDDEN) return fastify.requireAdmin(request, reply);
+    if (outcome === StatusCodes.NOT_FOUND) return reply.code(outcome).send();
     await cleanupPhotoObjects((body.photos ?? []).flatMap(({ upload }) => upload ? [`_uploads/${upload}`] : []), request.log);
     // Cleanup failures must not turn an already-committed correction into a 500.
     try { await cleanupMaintenancePhotos(fastify.prisma, request.log, { recordId: id }); } catch (error) { request.log.warn({ err: error }, 'Maintenance cleanup remains pending'); }
@@ -86,6 +91,6 @@ export default async function (fastify) {
     });
     if (!current) return reply.code(StatusCodes.NOT_FOUND).send();
     if (current.lastMutationId !== body.mutationId || current.lastMutationFingerprint !== fingerprint) throw conflict();
-    return reply.send({ ...formatMaintenanceRecord(current), cleanupPending: current._count.photos > 0 });
+    return reply.send({ ...formatMaintenanceRecord(current, request.user), cleanupPending: current._count.photos > 0 });
   });
 }

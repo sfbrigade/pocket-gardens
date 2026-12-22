@@ -25,6 +25,7 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
+    reply.header('Cache-Control', 'private, no-store');
     const { plotId, volunteerId, from, to } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
@@ -50,6 +51,6 @@ export default async function (fastify, opts) {
       skip,
       take,
     });
-    return reply.send(slice(records, reply).map(formatMaintenanceRecord));
+    return reply.send(slice(records, reply).map(record => formatMaintenanceRecord(record, request.user)));
   });
 }

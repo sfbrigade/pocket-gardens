@@ -38,7 +38,8 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    if (await replayMaintenanceCreate(fastify.prisma, request.body, reply)) return reply;
+    reply.header('Cache-Control', 'private, no-store');
+    if (await replayMaintenanceCreate(fastify.prisma, request.body, reply, request.user)) return reply;
     const contributor = request.user?.canContribute ? request.user : null;
     const copied = [];
     let callbackCompleted = false;
@@ -70,10 +71,10 @@ export default async function (fastify) {
         return saved;
       }, { timeout: 60000 });
       await cleanupPhotoObjects((request.body.photos ?? []).map(({ upload }) => `_uploads/${upload}`), request.log);
-      return reply.code(StatusCodes.CREATED).send(formatMaintenanceRecord(record));
+      return reply.code(StatusCodes.CREATED).send(formatMaintenanceRecord(record, request.user));
     } catch (error) {
       await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
-      if (await replayMaintenanceCreate(fastify.prisma, request.body, reply)) return reply;
+      if (await replayMaintenanceCreate(fastify.prisma, request.body, reply, request.user)) return reply;
       throw error;
     }
   });

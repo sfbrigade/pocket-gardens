@@ -50,6 +50,78 @@ test('maintenance update workflows', async (t) => {
     assert.equal((await post(payload)).json().authorRole, 'carer');
   });
 
+  await t.test('only active staff see sensitive details, even on concurrent retries and direct photo reads', async () => {
+    const url = '/api/maintenance-records';
+    const author = await authenticate(app, 'regular.user@test.com');
+    const capabilities = await app.inject({ url: url + '/capabilities' });
+    const taken = 'Plants taken or damaged by someone';
+    assert.deepEqual(capabilities.json().sensitiveObservations, [taken, 'Vandalism']);
+    assert.ok(capabilities.json().observations.includes(taken));
+    assert.equal(capabilities.headers['cache-control'], 'private, no-store');
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const payload = draft({
+      observations: [taken, 'Plants look dry'],
+      activity: ['Planted'],
+      notes: 'Private report',
+      planting: 'Private details',
+      estNextVisit: '2026-10-14',
+      photos: [{ upload: filename }],
+      plants: [{ plantId: 'a1111111-1111-4111-8111-111111111111' }],
+    });
+    const submit = () => app.inject({ method: 'POST', url, payload, headers: author });
+    const submissions = await Promise.all([submit(), submit()]);
+    assert.deepEqual(submissions.map(r => r.statusCode).sort(), [200, 201]);
+    const { id } = submissions[0].json();
+    const detail = url + '/' + id;
+    function checkPublic (response) {
+      assert.equal(response.headers['cache-control'], 'private, no-store');
+      assert.ok(!response.body.includes(filename));
+      assert.doesNotMatch(response.body, /Private|taken or damaged|Plants look dry/);
+      const data = response.json();
+      const record = Array.isArray(data) ? data.find(r => r.id === id) : data;
+      assert.equal(record.publicSummary, 'Plants lost here. Replanting needed.');
+      assert.equal(record.date, payload.date);
+      assert.equal(record.credit, 'Community contributor');
+      assert.equal(record.authorRole, 'community');
+      for (const key of ['activity', 'observations', 'photos', 'plants']) assert.deepEqual(record[key], []);
+      for (const key of ['notes', 'planting', 'estNextVisit']) assert.equal(record[key], null);
+    }
+    submissions.forEach(checkPublic);
+    const staff = (await app.inject({ url: detail, headers })).json();
+    assert.equal(staff.publicSummary, null);
+    assert.deepEqual(staff.observations, payload.observations);
+    assert.equal(staff.notes, payload.notes);
+    assert.equal(staff.plants.length, 1);
+    const photo = staff.photos[0].url;
+    assert.equal((await app.inject({ url: photo, headers })).statusCode, 302);
+    const list = (await app.inject({ url, headers })).json();
+    assert.equal(list.find(r => r.id === id).notes, payload.notes);
+    await app.prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { banned: true } });
+    for (const viewer of [undefined, author, headers]) {
+      checkPublic(await app.inject({ url, headers: viewer }));
+      checkPublic(await app.inject({ url: detail, headers: viewer }));
+      assert.equal((await app.inject({ url: photo, headers: viewer })).statusCode, 404);
+    }
+  });
+
+  await t.test('replays use current visibility and partial edits keep the restriction until staff remove it', async () => {
+    const author = await authenticate(app, 'regular.user@test.com');
+    const payload = draft();
+    const submit = () => app.inject({ method: 'POST', url: '/api/maintenance-records', payload, headers: author });
+    const { id } = (await submit()).json();
+    const restricted = await edit(id, { version: 1, mutationId: crypto.randomUUID(), observations: ['Vandalism'] });
+    assert.equal(restricted.headers['cache-control'], 'private, no-store');
+    assert.deepEqual(restricted.json().observations, ['Vandalism']);
+    const corrected = await edit(id, { version: 2, mutationId: crypto.randomUUID(), notes: 'Staff correction' });
+    assert.equal(corrected.json().notes, 'Staff correction');
+    const replay = await submit();
+    assert.equal(replay.json().publicSummary, 'Garden damage reported. Attention needed.');
+    assert.doesNotMatch(replay.body, /Staff correction|Vandalism/);
+    await edit(id, { version: 3, mutationId: crypto.randomUUID(), observations: [], notes: 'Public correction' });
+    assert.equal((await submit()).json().notes, 'Public correction');
+  });
+
   await t.test('repeated and concurrent creates recover one record, while changed reuse conflicts', async () => {
     const payload = draft();
     const responses = await Promise.all([create(payload), create(payload)]);
@@ -373,6 +445,17 @@ test('maintenance update workflows', async (t) => {
       }
     });
     Object.assign(process.env, overrides);
+    const sensitive = await app.inject({ method: 'POST', url: '/api/maintenance-records', payload: draft({ observations: ['Vandalism'] }) });
+    assert.equal(sensitive.json().authorRole, 'community');
+    assert.equal(sensitive.json().notes, null);
+    const restricted = '/api/maintenance-records/' + sensitive.json().id;
+    const member = await authenticate(app, 'regular.user@test.com');
+    for (const [viewer, status] of [[undefined, 401], [member, 403]]) {
+      const options = { url: restricted, headers: viewer };
+      assert.equal((await app.inject({ ...options, method: 'PATCH', payload: { ...update(1), observations: [], photos: [] } })).statusCode, status);
+      assert.equal((await app.inject({ ...options, method: 'DELETE', payload: { version: 1 } })).statusCode, status);
+    }
+    assert.equal((await app.inject({ url: restricted, headers })).json().version, 1);
     assert.equal((await app.inject({ method: 'PATCH', url, payload: update(2) })).statusCode, 200);
     assert.equal(await actor(), null);
     assert.equal((await edit(saved.id, update(3))).statusCode, 200);
