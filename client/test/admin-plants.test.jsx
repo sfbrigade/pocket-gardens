@@ -423,11 +423,14 @@ it('does not restore private plant data when a save completes after logout', asy
   await user.clear(await screen.findByLabelText('Characteristics'));
   await user.click(button('Save changes'));
   expect(queryClient.isMutating()).toBe(1);
+  const planting = ['plot-plant', ALPHA_PLOT_ID, POPPY_ID];
+  queryClient.setQueryData(planting, { plant: poppy });
   unmount();
   clearAccountQueries(queryClient);
   await act(async () => pending.resolve({ data: { ...detail, characteristics: null } }));
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   expect(queryClient.getQueriesData({ queryKey: ['admin-plants'] })).toEqual([]);
+  expect(queryClient.getQueryState(planting).isInvalidated).toBe(true);
 });
 
 it('opens a fresh edit session and reviews only the saved changes even if refresh fails', async () => {

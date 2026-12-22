@@ -5,8 +5,6 @@ import { parsePageParam } from '../admin-pagination.js';
 export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
 
-export { cleanPlantValue, plantDisplayTitle } from '../../plants.js';
-
 export function normalizePlantSearch (value) {
   const cleaned = (value ?? '').replaceAll('\0', '').trim();
   // Drop a dangling high surrogate if slice() split a surrogate pair.

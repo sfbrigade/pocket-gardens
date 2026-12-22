@@ -79,8 +79,9 @@ test('public garden planting details', async (t) => {
         ...fields,
       },
     });
-    await visit('early', '2023-01-01');
+    await visit('early', '2023-01-01', { activity: ['Watered', 'Planted'] });
     const latest = await visit('latest', '2023-02-01');
+    await visit('watered', '2023-03-01', { activity: ['Watered'] });
     await visit('missing', null);
     await visit('future', '2999-01-01');
     await visit('other plot', '2023-03-01', { plotId: '22222222-2222-4222-8222-222222222222' });

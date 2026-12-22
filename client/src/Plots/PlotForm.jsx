@@ -9,12 +9,11 @@ import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
-import { invalidatePlotPlants } from './plot-plant-queries';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './PlotForm.module.css';
 import { useAuthContext } from 'src/AuthContext';
-import { canAdministerPlots, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { canAdministerPlots, invalidatePlotPlants, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from 'src/explore';
 import { isMapPosition } from 'src/map-location';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';

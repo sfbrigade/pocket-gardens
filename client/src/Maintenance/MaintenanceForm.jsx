@@ -6,12 +6,11 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import { accountSignal } from 'src/auth-session';
-import { invalidatePlotPlants } from 'src/Plots/plot-plant-queries';
 import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
-import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { invalidatePlotPlants, plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';

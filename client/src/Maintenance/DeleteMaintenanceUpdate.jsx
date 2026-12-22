@@ -4,8 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from 'src/api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
 import Api from 'src/Api';
-import { plotDetailQueries } from 'src/plots';
-import { invalidatePlotPlants } from 'src/Plots/plot-plant-queries';
+import { invalidatePlotPlants, plotDetailQueries } from 'src/plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();

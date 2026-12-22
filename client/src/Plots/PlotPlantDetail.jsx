@@ -14,8 +14,7 @@ import { exploreBackLink, exploreLinkOptions, exploreOrigin, gardenReturnOptions
 import { MaintenanceActions } from 'src/Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import { cleanPlantValue, formatRecordedPlantingDate, plantDisplayTitle } from 'src/plants';
-import { isReservedPlotId, publicPlotPath } from 'src/plots';
-import { isUnavailablePlotPlant, plotPlantQueryOptions } from './plot-plant-queries';
+import { isReservedPlotId, plotPlantQueryOptions, publicPlotPath } from 'src/plots';
 import classes from './PlotPlantDetail.module.css';
 
 function GardenPlanting ({ detail }) {
@@ -40,7 +39,7 @@ function GardenPlanting ({ detail }) {
           <Text component='dd' m={0}>
             {lastRecordedPlantingDate
               ? <time dateTime={lastRecordedPlantingDate}>{formatRecordedPlantingDate(lastRecordedPlantingDate, today)}</time>
-              : planned ? 'Not planted yet' : 'Planting date not recorded'}
+              : 'Planting date not recorded'}
           </Text>
         </Group>
       </Stack>
@@ -136,11 +135,11 @@ export default function PlotPlantDetail () {
   const navigationState = mounted ? state : null;
   const origin = exploreOrigin(navigationState);
   const links = exploreLinkOptions(origin);
-  const reserved = isReservedPlotId(plotId);
+  const reserved = isReservedPlotId(plotId) || plotId.toLowerCase() === 'new';
   const invalid = reserved || !isUuid(plantId);
   const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId), enabled: mounted && !invalid });
-  const unavailable = invalid || isUnavailablePlotPlant(query.error);
-  const detail = unavailable ? null : query.data;
+  const detail = query.data;
+  const unavailable = invalid || (detail === null && !query.isError);
   const garden = detail?.garden;
   const { account, capabilities, authPending } = useMaintenanceCapabilities(mounted && !!garden);
   const title = detail && plantDisplayTitle(detail.plant, 'Plant name not recorded');

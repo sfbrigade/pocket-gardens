@@ -6,13 +6,16 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import { setSession } from './mock-auth-client';
-import App from '../src/App';
-import Api from '../src/Api';
-import { ApiError } from '../src/api-error';
-import { StaticContext } from '../src/StaticContext';
-import { draftKey } from '../src/Maintenance/maintenance-draft';
+import App from 'src/App';
+import Api from 'src/Api';
+import { ApiError } from 'src/api-error';
+import { StaticContext } from 'src/StaticContext';
+import * as queryClient from 'src/query-client';
+import { maintenanceCapabilitiesOptions } from 'src/Maintenance/maintenance-queries';
+import { plotPlantQueryOptions } from 'src/plots';
+import { draftKey } from 'src/Maintenance/maintenance-draft';
 
-vi.mock('../src/Components/GardenMap', () => ({ default: () => null }));
+vi.mock('components/GardenMap', () => ({ default: () => null }));
 
 const id = '11111111-1111-4111-8111-111111111111';
 const plantId = 'a2222222-2222-4222-8222-222222222222';
@@ -48,7 +51,10 @@ function open (entry = path) {
   return userEvent.setup();
 }
 
+let client;
 beforeEach(() => {
+  client = queryClient.createQueryClient({ queries: { retryDelay: 0 } });
+  vi.spyOn(queryClient, 'createQueryClient').mockReturnValue(client);
   setSession(null);
   vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({ data: detail });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
@@ -88,12 +94,13 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, plant: { id: plannedId, commonName: 'Sage' }, planting: { state: 'planned', quantity: 0 }, lastRecordedPlantingDate: null } });
   await user.click(screen.getByRole('link', { name: /Sage/ }));
   await screen.findByRole('heading', { name: 'Sage' });
-  for (const text of ['Planned', '0', 'Not planted yet', 'No care note recorded for this planting.', 'Plant reference information is not available yet.']) {
+  for (const text of ['Planned', '0', 'Planting date not recorded', 'No care note recorded for this planting.', 'Plant reference information is not available yet.']) {
     expect(screen.getByText(text)).toBeTruthy();
   }
 });
 
 it('separates garden care, planting history and the library on a public deep link', async () => {
+  client.setQueryData(maintenanceCapabilitiesOptions('anonymous').queryKey, { canCreate: true });
   const user = open(`/plots/recAlias/plants/${plantId}`);
   await screen.findByRole('heading', { name: 'Lavender' });
   expect(document.title).toContain('Lavender · Oak Garden');
@@ -139,11 +146,11 @@ it.each([
   ['archived', false, false, null],
 ])('respects update and library permissions for %s gardens', async (stage, isAdmin, resume, label) => {
   setSession({ ...contributor, isAdmin });
+  client.setQueryData(maintenanceCapabilitiesOptions(contributor.id).queryKey, { canCreate: true });
   if (resume) window.sessionStorage.setItem(draftKey(contributor.id, id), JSON.stringify({ submissionId: 'draft' }));
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, garden: { ...garden, stage } } });
   open();
   await screen.findByText('At this garden');
-  await waitFor(() => expect(Api.maintenance.capabilities).toHaveBeenCalled());
   if (label) {
     expect((await screen.findByRole('link', { name: label })).getAttribute('href')).toBe(`/plots/${id}/updates/new`);
     expect(screen.getByRole('link', { name: 'Photo update' }).getAttribute('href')).toBe(`/plots/${id}/updates/new?quick=photo`);
@@ -153,7 +160,7 @@ it.each([
   else expect(edit).toBeNull();
 });
 
-it.each(['/plots/recAlias/plants/nope', `/plots/carers/plants/${plantId}`])('skips invalid detail requests at %s', async path => {
+it.each(['/plots/recAlias/plants/nope', `/plots/new/plants/${plantId}`, `/plots/carers/plants/${plantId}`])('skips invalid detail requests at %s', async path => {
   open(path);
   await screen.findByText('This plant record is unavailable.');
   expect(Api.plots.getPlant).not.toHaveBeenCalled();
@@ -168,6 +175,7 @@ it('hides cached details after a definitive not-found response', async () => {
   await screen.findByText('This plant record is unavailable.');
   expect(screen.queryByText('At this garden')).toBeNull();
   expect(Api.plots.getPlant).toHaveBeenCalledTimes(2);
+  expect(client.getQueryData(plotPlantQueryOptions(id, plantId).queryKey)).toBeNull();
 });
 
 it('retains cached details offline and refreshes after reconnect', async () => {
@@ -190,7 +198,7 @@ it('keeps the last successful details available when refresh fails and lets the 
   await user.click(screen.getByRole('link', { name: 'Back to plants' }));
   Api.plots.getPlant.mockRejectedValue(new ApiError('Unavailable', { status: 503 }));
   await user.click(await screen.findByRole('link', { name: /Lavender/ }));
-  await screen.findByText('Unable to refresh plant details.', {}, { timeout: 3000 });
+  await screen.findByText('Unable to refresh plant details.');
   expect(screen.getByText('Water at the base')).toBeTruthy();
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, planting: { ...planting, notes: 'Updated instructions' } } });
   await user.click(screen.getByRole('button', { name: 'Try again' }));

@@ -1,5 +1,4 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { plotPlantQueriesForPlot } from './Plots/plot-plant-queries.js';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
@@ -93,6 +92,23 @@ export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }
 
+export function plotPlantQueryOptions (plotId, plantId) {
+  return queryOptions({
+    queryKey: ['plot-plant', plotId, plantId.toLowerCase()],
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      try {
+        const { data } = await Api.plots.getPlant(plotId, plantId, signal);
+        return data;
+      } catch (error) {
+        // Replace stale details on a definitive miss. A later network error must not bring them back.
+        if (isUnavailableGarden(error) || error.status === 422) return null;
+        throw error;
+      }
+    },
+  });
+}
+
 export function isReservedPlotId (id) {
   // These names resolve to collection endpoints under /api/plots.
   return id === 'capabilities' || id === 'carers';
@@ -103,6 +119,20 @@ export function plotDetailQueries (id, routeId = id) {
     queryKey: ['plot'],
     predicate: ({ queryKey, state }) => queryKey.length === 2 && (queryKey[1] === routeId || queryKey[1] === id || state.data?.id === id),
   };
+}
+
+function plotPlantQueriesForPlot (id, routeId = id) {
+  return {
+    queryKey: ['plot-plant'],
+    // An initial read through a legacy link may not have a canonical ID yet.
+    predicate: ({ queryKey, state }) => queryKey[1] === id || queryKey[1] === routeId || state.data?.garden.id === id || state.data === undefined,
+  };
+}
+
+export async function invalidatePlotPlants (client, plotId) {
+  const queries = plotId ? plotPlantQueriesForPlot(plotId) : { queryKey: ['plot-plant'] };
+  await client.cancelQueries(queries);
+  client.invalidateQueries(queries);
 }
 
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
