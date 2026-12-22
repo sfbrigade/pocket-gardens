@@ -3,9 +3,9 @@ import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from 'src/api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
-import { plotPlantQueriesForPlot } from 'src/Plots/plot-plant-queries';
 import Api from 'src/Api';
 import { plotDetailQueries } from 'src/plots';
+import { invalidatePlotPlants } from 'src/Plots/plot-plant-queries';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();
@@ -14,13 +14,12 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const mutation = useMutation({
     mutationFn: ({ id, version }) => Api.maintenance.remove(id, version),
     onSuccess: async (_result, { id }) => {
-      const details = plotPlantQueriesForPlot(plotId);
-      await Promise.all([client.cancelQueries(historyQuery), client.cancelQueries(details)]);
-      client.invalidateQueries(details);
+      await client.cancelQueries(historyQuery);
       client.setQueryData(historyQuery.queryKey, history => withoutMaintenanceRecord(history, id));
       client.resetQueries({ queryKey: maintenanceRecordOptions(id).queryKey, exact: true });
       client.invalidateQueries(historyQuery);
       client.invalidateQueries(plotDetailQueries(plotId));
+      await invalidatePlotPlants(client, plotId);
     },
   });
   const saving = mutation.isPending;

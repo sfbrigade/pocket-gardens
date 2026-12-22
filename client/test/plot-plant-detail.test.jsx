@@ -183,3 +183,17 @@ it('retains cached details offline and refreshes after reconnect', async () => {
   await act(() => onlineManager.setOnline(true));
   await screen.findByText('42');
 });
+
+it('keeps the last successful details available when refresh fails and lets the visitor retry', async () => {
+  const user = open();
+  await screen.findByText('At this garden');
+  await user.click(screen.getByRole('link', { name: 'Back to plants' }));
+  Api.plots.getPlant.mockRejectedValue(new ApiError('Unavailable', { status: 503 }));
+  await user.click(await screen.findByRole('link', { name: /Lavender/ }));
+  await screen.findByText('Unable to refresh plant details.', {}, { timeout: 3000 });
+  expect(screen.getByText('Water at the base')).toBeTruthy();
+  Api.plots.getPlant.mockResolvedValue({ data: { ...detail, planting: { ...planting, notes: 'Updated instructions' } } });
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  await screen.findByText('Updated instructions');
+  expect(screen.queryByText('Unable to refresh plant details.')).toBeNull();
+});

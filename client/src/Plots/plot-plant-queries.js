@@ -22,6 +22,12 @@ export function plotPlantQueriesForPlot (id, routeId = id) {
   };
 }
 
+export async function invalidatePlotPlants (client, plotId) {
+  const queries = plotId ? plotPlantQueriesForPlot(plotId) : { queryKey: ['plot-plant'] };
+  await client.cancelQueries(queries);
+  client.invalidateQueries(queries);
+}
+
 export function plotPlantQueriesForPlant (id) {
   return { queryKey: ['plot-plant'], predicate: ({ queryKey }) => queryKey[2].toLowerCase() === id.toLowerCase() };
 }

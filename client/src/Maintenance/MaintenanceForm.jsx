@@ -6,7 +6,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import { accountSignal } from 'src/auth-session';
-import { plotPlantQueriesForPlot } from 'src/Plots/plot-plant-queries';
+import { invalidatePlotPlants } from 'src/Plots/plot-plant-queries';
 import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
@@ -160,9 +160,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
-      const details = plotPlantQueriesForPlot(plotId);
-      await client.cancelQueries(details);
-      client.invalidateQueries(details);
+      await invalidatePlotPlants(client, plotId);
     },
   });
   const saves = useMutationState({ filters: saveFilter });

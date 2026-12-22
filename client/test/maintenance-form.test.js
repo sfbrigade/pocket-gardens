@@ -67,6 +67,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active', 'Pocket Garden Name': 'Alpha' };
     const responses = [];
     const storedAttempts = [];
+    const detailKey = ['plot-plant', 'legacy', 'plant'];
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
       responses.push(payload);
       storedAttempts.push(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id)))?.attempt);
@@ -85,12 +86,13 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await first.unmount();
     const second = await mount(t, {
       ...options,
-      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }]],
+      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }], [detailKey, { garden: plot }]],
     });
     await waitFor(() => assert.equal(second.field('Anything to add?').value, 'No weeds today'));
     assert.equal(second.button('Try again').disabled, false);
     await second.click('Try again');
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
+    assert.equal(second.client.getQueryState(detailKey).isInvalidated, true);
     assert.deepEqual(responses[0], responses[1]);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
   });
@@ -726,12 +728,9 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await interact(() => clearAccountQueries(view.client));
     view.client.setQueryData(['maintenance', plot.id], { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
     assert.equal(getPlot.mock.calls.length, 0);
-    const detailKey = ['plot-plant', 'legacy', 'plant'];
-    view.client.setQueryData(detailKey, { garden: plot });
     await interact(() => saving.resolve());
     await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id]).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
-    await waitFor(() => assert.equal(view.client.getQueryState(detailKey).isInvalidated, true));
     assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change']), undefined);
   });
 });

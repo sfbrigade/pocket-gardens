@@ -1,13 +1,15 @@
 import { ValidationError } from '#lib/validation-error.js';
 
 export const activities = ['Watered', 'Weeded', 'Planted', 'Mulched', 'Cleared litter', 'Just had a look', 'Something else'];
-export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
 
+// Keep sensitive visits out of public summaries even when a visit also records ordinary work.
 export const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
 export const PUBLIC_MAINTENANCE_WHERE = {
   deletedAt: null,
   NOT: { observations: { hasSome: sensitiveObservations } },
 };
+
+export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
 
 const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Los_Angeles',

@@ -18,7 +18,7 @@ test('plant picker interactions in the garden form', async (t) => {
       if (++nextPageAttempts === 1) throw new Error('Unavailable');
       return { data: [sage], headers: {} };
     });
-    const create = t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_with-sage' } }));
+    const create = t.mock.method(Api.plots, 'create', async () => ({ data: { id: 'pg_with-sage', plants: [{ plantId: sage.id, state: 'current', quantity: null }] } }));
     const view = await mount(t);
     await waitFor(() => assert.equal(view.field('What stage is this garden in?').value, 'Active'));
     await view.change('Find a plant', 'a');
@@ -36,8 +36,11 @@ test('plant picker interactions in the garden form', async (t) => {
     await waitFor(() => assert.ok([...dom.window.document.querySelectorAll('[role=option]')].some((option) => option.textContent === 'Sage')));
     await view.selectPlantOption('Sage');
     assert.equal(readDraft().plants.length, 1);
+    const detailKey = ['plot-plant', 'other', sage.id];
+    view.client.setQueryData(detailKey, { garden: { id: 'other' } });
     await view.submit();
     await waitFor(() => assert.equal(view.path, '/plots/pg_with-sage'));
+    assert.equal(view.client.getQueryState(detailKey).isInvalidated, true);
     assert.deepEqual(create.mock.calls[0].arguments[0].plants.map(({ plantId }) => plantId), [sage.id]);
   });
 
