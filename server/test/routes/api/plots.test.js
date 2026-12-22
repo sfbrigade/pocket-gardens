@@ -185,6 +185,35 @@ test('/api/plots', async (t) => {
     assert.equal(summary.permissionStatus, null);
   });
 
+  await t.test('nearby ranks all matches before paging and keeps missing distances last', async () => {
+    const search = 'nearby test landmark';
+    const origin = { latitude: 37.78, longitude: -122.42 };
+    const nearby = body => app.inject({ method: 'POST', url: '/api/plots/nearby', payload: { ...origin, ...body } });
+    const rows = Array.from({ length: 26 }, (_, i) => ({
+      ...origin, latitude: origin.latitude + i / 1000, name: String(100 - i), locationDescription: search,
+    }));
+    await prisma.plot.createMany({ data: [...rows, { locationDescription: search, ...origin }, { name: 'A', locationDescription: search }] });
+    const first = await nearby({ search });
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.headers['cache-control'], 'private, no-store');
+    assert.equal(first.headers['x-next-offset'], '25');
+    const last = await nearby({ search, offset: 25 });
+    assert.equal(last.headers['x-next-offset'], undefined);
+    const all = [...first.json(), ...last.json()];
+    assert.deepEqual(all.map(p => p['Pocket Garden Name']), ['100', undefined, ...rows.slice(1).map(row => row.name), 'A']);
+    assert.equal(all[0].distanceMetres, 0);
+    assert.equal(Math.round(all[2].distanceMetres), 111);
+    assert.ok(!('distanceMetres' in all.at(-1)));
+    const exact = await nearby({ search: 'recPlotAlpha' });
+    assert.deepEqual(exact.json().map(p => p.distanceMetres), [0]);
+    assert.deepEqual((await nearby({ search: alphaId, offset: 1 })).json(), []);
+    const area = { north: 37.761, south: 37.759, east: -122.43, west: -122.45 };
+    assert.deepEqual((await nearby(area)).json().map(p => p.id), [betaId]);
+    for (const invalid of [{ search, ...area }, { north: 0 }, { latitude: null }, { longitude: '' }, { latitude: 91 }, { offset: false }, { pageSize: 101 }]) {
+      assert.equal((await nearby(invalid)).statusCode, 422);
+    }
+  });
+
   await t.test('GET / searches the public directory before applying pagination', async (t) => {
     const sharedName = 'Explore Fixture Garden';
     const gardens = Array.from({ length: 26 }, (_, index) => ({

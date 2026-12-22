@@ -12,15 +12,17 @@ import {
 
 const VIEWPORT_KEYS = ['north', 'south', 'east', 'west'];
 
-const ListQuerySchema = z.strictObject({
-  ...offsetPaginationFields(),
-  search: z.string().trim().max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
-  sort: z.literal('name').optional(),
-  north: z.coerce.number().min(-90).max(90).optional(),
-  south: z.coerce.number().min(-90).max(90).optional(),
-  east: z.coerce.number().min(-180).max(180).optional(),
-  west: z.coerce.number().min(-180).max(180).optional(),
-}).superRefine((data, ctx) => {
+function filters (number) {
+  return {
+    search: z.string().trim().max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
+    north: number.min(-90).max(90).optional(),
+    south: number.min(-90).max(90).optional(),
+    east: number.min(-180).max(180).optional(),
+    west: number.min(-180).max(180).optional(),
+  };
+}
+
+function validateArea (data, ctx) {
   const present = VIEWPORT_KEYS.filter((key) => data[key] !== undefined);
   if (data.search && present.length > 0) {
     ctx.addIssue({ code: 'custom', message: 'Garden search covers all areas. Omit the viewport bounds.', path: ['search'] });
@@ -38,9 +40,28 @@ const ListQuerySchema = z.strictObject({
       path: ['north'],
     });
   }
-});
+}
 
-function searchWhere (search) {
+const ListQuerySchema = z.strictObject({
+  ...offsetPaginationFields(),
+  ...filters(z.coerce.number()),
+  sort: z.literal('name').optional(),
+}).superRefine(validateArea);
+
+const NearbySchema = z.strictObject({
+  ...filters(z.number()),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  offset: z.number().int().nonnegative().optional(),
+  pageSize: z.number().int().min(1).max(100).optional(),
+}).superRefine(validateArea);
+
+const NearbyPlotSchema = PlotSchema.extend({ distanceMetres: z.number().nonnegative().optional() });
+const byName = [{ name: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }];
+
+function plotFilter (params) {
+  const { search, north } = params;
+  if (!search) return north === undefined ? {} : buildViewportWhere(params);
   const contains = search.replace(/[\\%_]/g, '\\$&');
   const match = { contains, mode: 'insensitive' };
   return {
@@ -55,6 +76,16 @@ function searchWhere (search) {
   };
 }
 
+function distanceMetres (position, { latitude, longitude }) {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+  const radians = Math.PI / 180;
+  const dLat = (latitude - position.latitude) * radians;
+  const dLng = (longitude - position.longitude) * radians;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(position.latitude * radians) * Math.cos(latitude * radians) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 export default async function (fastify) {
   fastify.get('/', {
     schema: {
@@ -66,25 +97,59 @@ export default async function (fastify) {
       },
     },
   }, async function (request, reply) {
-    const { search, sort, north } = request.query;
+    const { search, sort } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     if (search) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE });
       if (exact) return reply.send(skip ? [] : [formatPlotSummary(exact)]);
     }
-    const where = search ? searchWhere(search) : north === undefined ? {} : buildViewportWhere(request.query);
-    const orderBy = search || sort === 'name'
-      ? [{ name: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }]
-      : { id: 'asc' };
-
     const records = await fastify.prisma.plot.findMany({
-      where,
+      where: plotFilter(request.query),
       include: PLOT_PHOTOS_INCLUDE,
-      orderBy,
+      orderBy: search || sort === 'name' ? byName : { id: 'asc' },
       skip,
       take,
     });
 
     return reply.send(slice(records, reply).map(formatPlotSummary));
+  });
+
+  fastify.post('/nearby', {
+    schema: {
+      description: 'Returns gardens nearest first from a rounded origin, with the same search or area filters as GET /api/plots. Use X-Next-Offset for the next page.',
+      body: NearbySchema,
+      response: {
+        [StatusCodes.OK]: z.array(NearbyPlotSchema),
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
+      },
+    },
+    onRequest: async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+    },
+  }, async (request, reply) => {
+    const origin = request.body;
+    const { skip, take, slice } = offsetPagination(origin);
+    const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE });
+    if (exact) {
+      return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(origin, exact) }]);
+    }
+
+    // Stable distance sorting retains the directory's name and ID order for ties.
+    const matches = await fastify.prisma.plot.findMany({
+      where: plotFilter(origin),
+      select: { id: true, latitude: true, longitude: true },
+      orderBy: byName,
+    });
+    const ranked = matches.map(plot => ({ id: plot.id, distance: distanceMetres(origin, plot) }));
+    ranked.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+    const page = slice(ranked.slice(skip, skip + take), reply);
+    const rows = await fastify.prisma.plot.findMany({
+      where: { id: { in: page.map(row => row.id) } },
+      include: PLOT_PHOTOS_INCLUDE,
+    });
+    const byId = new Map(rows.map(row => [row.id, row]));
+    return reply.code(StatusCodes.OK).send(page.filter(row => byId.has(row.id)).map(({ id, distance }) => ({
+      ...formatPlotSummary(byId.get(id)), distanceMetres: distance,
+    })));
   });
 }
