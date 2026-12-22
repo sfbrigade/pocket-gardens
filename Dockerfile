@@ -30,9 +30,8 @@ RUN npm run build -w client && \
 FROM base AS runtime
 
 # Retain psql for ad-hoc admin database access without pulling curl into the image.
-RUN install -d /usr/share/postgresql-common/pgdg && \
-    node -e 'fetch("https://www.postgresql.org/media/keys/ACCC4CF8.asc").then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(t => require("node:fs").writeFileSync("/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc", t))' && \
-    echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
+ADD --chmod=0644 https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
+RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
     apt-get update && \
     apt-get install -y --no-install-recommends postgresql-client-18 && \
     rm -rf /var/lib/apt/lists/*
@@ -47,16 +46,7 @@ RUN --mount=type=cache,target=/root/.npm \
 
 COPY app.json Procfile ./
 COPY --from=builder $APP_HOME/client/dist ./client/dist
-
-COPY server/app.js server/auth.js server/config.js server/prisma.config.js ./server/
-COPY server/bin ./server/bin
-COPY server/emails ./server/emails
-COPY server/lib ./server/lib
-COPY server/models ./server/models
-COPY server/plugins ./server/plugins
-COPY server/routes ./server/routes
-COPY server/prisma/client.js server/prisma/schema.prisma ./server/prisma/
-COPY server/prisma/migrations ./server/prisma/migrations
+COPY server/ ./server/
 COPY --from=builder $APP_HOME/server/prisma/generated ./server/prisma/generated
 
 CMD ["./node_modules/.bin/pm2-runtime", "npm", "--", "start", "-w", "server"]
