@@ -143,7 +143,7 @@ test('viewport plot queries', async (t) => {
 test('Explore rounds location and formats distances only for mapped results', () => {
   assert.equal(roundCoordinate(-122.432167), -122.4322);
   assert.deepEqual([undefined, null, 0, 121, 949, 950, 1400, 9500].map(formatDistance), [
-    undefined, undefined, '< 10 m away', '120 m away', '950 m away', '0.9 km away', '1.4 km away', '10 km away',
+    undefined, undefined, '< 10 m away', '120 m away', '950 m away', '1.0 km away', '1.4 km away', '10 km away',
   ]);
 });
 

@@ -26,5 +26,6 @@ export function formatDistance (metres) {
   if (!Number.isFinite(metres) || metres < 0) return;
   if (metres < 5) return '< 10 m away';
   if (metres < 950) return `${Math.round(metres / 10) * 10} m away`;
-  return `${(metres / 1000).toFixed(metres < 9500 ? 1 : 0)} km away`;
+  if (metres < 9500) return `${(Math.round(metres / 100) / 10).toFixed(1)} km away`;
+  return `${Math.round(metres / 1000)} km away`;
 }

@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, NativeSelect, Text } from '@mantine/core';
+import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -23,7 +23,7 @@ import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZo
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
 const positron = 'https://tiles.openfreemap.org/styles/positron';
-const previewPadding = { top: 8, right: 8, bottom: 64, left: 8 };
+const previewPadding = { top: 8, right: 8, bottom: 40, left: 8 };
 
 const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen, picking }) {
   const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: classes.marker }));
@@ -114,7 +114,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
 
   return createPortal(
     <div className={classes.previewContent}>
-      <div className={classes.previewBody} data-secondary={!!action}>
+      <div className={classes.previewBody}>
         {colocated.length > 1 && (
           <NativeSelect
             label={`${colocated.length} gardens at this location`} mb='xs' value={plot.id}
@@ -126,9 +126,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
             {colocated.map((pin) => <option key={pin.id} value={pin.id}>{plotDisplayName(pin)} · {pin.id}</option>)}
           </NativeSelect>
         )}
-        <GardenIdentity plot={plot} preview />
-        {plot.locationConfirmed === false && <Text size='sm' fw={600} mt='xs'>Location unconfirmed</Text>}
-        {notice && <Text size='sm' mt='xs'>{notice}</Text>}
+        <GardenIdentity plot={plot} preview notice={notice} />
       </div>
       {detailsLink && (
         <Button

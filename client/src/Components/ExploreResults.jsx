@@ -6,6 +6,7 @@ import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapsho
 import { EXPLORE_PAGE_SIZE } from '../plots';
 import { useExploreLocation } from 'src/ExploreLocation';
 import GardenIdentity from './GardenIdentity';
+import formButton from 'src/GardenFormButton.module.css';
 import classes from './ExploreResults.module.css';
 
 export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, onPickLocation }) {
@@ -29,7 +30,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, on
         }}
       >
         <TextInput
-          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, plant, neighborhood, or ID'
+          ref={inputRef} aria-label='Search gardens' placeholder='Name, plant, address…' title='Search by name, plant, address, landmark, neighborhood, or Garden ID'
           type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
           classNames={{ input: classes.searchInput }}
           rightSectionWidth='var(--garden-tap-compact)'
@@ -43,7 +44,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, on
         />
       </Box>
       <SegmentedControl
-        aria-label='Explore view' value={view} onChange={onView}
+        aria-label='Explore view' value={view} onChange={next => { location.cancelPicking(); onView(next); }}
         data={[{ label: 'Map', value: 'map' }, { label: 'List', value: 'list' }]}
         size='sm' radius='md' p={3} bd='1px solid var(--garden-line)' bg='var(--garden-tint)'
         color='var(--garden-surface)' withItemsBorders={false}
@@ -56,7 +57,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, on
           {location.message && <Text size='sm' role='status'>{location.message}</Text>}
           {location.failed && (
             <Button
-              size='sm' variant='light' onClick={() => {
+              size='sm' variant='light' classNames={formButton} onClick={() => {
                 location.startPicking();
                 onPickLocation();
               }}
@@ -90,9 +91,9 @@ export function ExploreCreateLink (props) {
       component={Link}
       {...props}
       display='flex'
-      p={14}
+      p={{ base: 8, md: 14 }}
       mx={14}
-      mt={12}
+      mt={{ base: 6, md: 12 }}
       mb={4}
       bdrs='lg'
       c='var(--garden-ink)'
@@ -106,7 +107,7 @@ export function ExploreCreateLink (props) {
         </ThemeIcon>
         <Box flex={1} miw={0}>
           <Text component='strong' display='block' fw={700}>Start a Pocket Garden</Text>
-          <Text component='small' display='block' fz='0.875rem' c='dimmed'>Put a spot on the map and tell us what you know.</Text>
+          <Text component='small' visibleFrom='md' display='block' fz='0.875rem' c='dimmed'>Put a spot on the map and tell us what you know.</Text>
         </Box>
         <Box display='flex' flex='0 0 auto' c='dimmed'>
           <ChevronRight size={16} aria-hidden='true' />

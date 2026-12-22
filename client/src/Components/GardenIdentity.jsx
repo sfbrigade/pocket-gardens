@@ -44,7 +44,7 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
   );
 }
 
-export default function GardenIdentity ({ plot, preview = false }) {
+export default function GardenIdentity ({ plot, preview = false, notice }) {
   const name = plotDisplayName(plot);
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
@@ -56,10 +56,13 @@ export default function GardenIdentity ({ plot, preview = false }) {
           ? <Title order={3} ff='var(--garden-display-font)' fw={650} fz='1.2rem' lh={1.15}>{name}</Title>
           : <Text component='span' fw={700}>{name}</Text>}
         <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
-          <GardenId component='span'>{plot.id}</GardenId>
+          {!preview && <GardenId component='span'>{plot.id}</GardenId>}
           <GardenStageBadge stage={plot.stage} />
+          {preview && plot.locationConfirmed === false && <Text component='span' fz='0.8125rem' fw={600}>Location unconfirmed</Text>}
           {!preview && Number.isFinite(plot.distanceMetres) && <Text component='span' size='sm' fw={600}>{formatDistance(plot.distanceMetres)}</Text>}
         </Flex>
+        {notice && <Text size='sm'>{notice}</Text>}
+        {preview && <GardenId component='span'>{plot.id}</GardenId>}
         {address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}>{address}</Text>}
         {locator && locator !== address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}><strong>Look for</strong> {locator}</Text>}
       </Stack>

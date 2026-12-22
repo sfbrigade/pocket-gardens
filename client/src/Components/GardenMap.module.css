@@ -22,18 +22,17 @@
 }
 
 .previewContent {
-  max-height: max(4rem, calc(100cqh - 130px));
-  overflow: auto;
-  overscroll-behavior: contain;
+  /* Keep the actions in view while long descriptions and shared-pin choices scroll. */
+  display: flex;
+  flex-direction: column;
+  max-height: max(9rem, calc(100cqh - 110px));
 }
 
-.previewBody[data-secondary='true'] {
-  max-height: max(3rem, calc(100cqh - 234px));
+.previewContent > a {
+  flex-shrink: 0;
 }
 
 .previewBody {
-  /* Reserve space for the pin, details link and map attribution. */
-  max-height: max(3rem, calc(100cqh - 190px));
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -217,6 +216,10 @@
   gap: 8px;
 }
 
+.locationStatus button {
+  box-shadow: none;
+}
+
 .mapArea {
   flex: none;
   margin-inline-start: auto;
@@ -268,6 +271,11 @@
     padding: 6px 10px;
     border-top: 1px solid var(--garden-line);
     background: var(--garden-surface);
+  }
+
+  .mapActions:has(.mapArea) .locationStatus {
+    padding: 0;
+    box-shadow: none;
   }
 
   .mapLocate {

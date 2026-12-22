@@ -187,7 +187,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
                 {picking
                   ? (
                     <>
-                      <Text size='sm' role='status'>Tap the map where you are standing.</Text>
+                      <Text size='sm' role='status'>Tap where you are.</Text>
                       <Button size='sm' variant='default' onClick={() => explore.cancelPicking()}>Cancel</Button>
                     </>
                     )
@@ -199,7 +199,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
                           Set where you are by tapping the map
                         </Button>
                       )}
-                      {explore.origin && <Button size='sm' variant='subtle' onClick={() => explore.clear()}>Clear location</Button>}
+                      {explore.origin && <Button size='compact-md' variant='subtle' onClick={() => explore.clear()}>Clear location</Button>}
                     </>
                     )}
               </div>

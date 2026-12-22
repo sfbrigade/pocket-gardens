@@ -81,7 +81,7 @@ export function useDeviceLocation () {
   function setPoint (point) {
     stop();
     setFailed(false);
-    setMessage(point ? 'Location set by hand.' : '');
+    setMessage(point ? 'Set by hand.' : '');
     setUserLocation(point);
   }
 
