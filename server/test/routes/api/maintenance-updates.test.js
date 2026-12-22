@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
+import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 
@@ -27,6 +28,26 @@ test('maintenance update workflows', async (t) => {
       assert.equal(saved.credit, 'Pocket Gardens team');
       assert.equal(saved.createdById, undefined);
     }
+  });
+
+  await t.test('credits the original role on this garden, even after reassignment and correction', async () => {
+    const users = await app.prisma.user.findMany({ where: { email: { in: ['admin.user@test.com', 'regular.user@test.com'] } } });
+    await createPlotCarers(app.prisma, plotId, users.map(user => user.id));
+    assert.equal((await create(draft())).json().authorRole, 'staff');
+
+    const contributor = await authenticate(app, 'regular.user@test.com');
+    const post = payload => app.inject({ method: 'POST', url: '/api/maintenance-records', headers: contributor, payload });
+    assert.equal((await post(draft({ plotId: 'recPlotBeta' }))).json().authorRole, 'community');
+    const payload = draft();
+    const saved = (await post(payload)).json();
+    assert.equal(saved.authorRole, 'carer');
+    assert.equal(saved.credit, 'Community contributor');
+    assert.equal(saved.volunteerId, null);
+    assert.equal(saved.createdById, undefined);
+    await app.prisma.plotAssignedVolunteer.deleteMany({ where: { plotId } });
+    await app.prisma.user.update({ where: { email: 'regular.user@test.com' }, data: { role: 'admin' } });
+    assert.equal((await edit(saved.id, { version: 1, mutationId: crypto.randomUUID(), notes: 'Corrected' })).json().authorRole, 'carer');
+    assert.equal((await post(payload)).json().authorRole, 'carer');
   });
 
   await t.test('repeated and concurrent creates recover one record, while changed reuse conflicts', async () => {
@@ -52,6 +73,7 @@ test('maintenance update workflows', async (t) => {
 
   await t.test('validates quiet observation exclusivity, blank notes, future dates and untrusted identity', async () => {
     for (const changes of [
+      { authorRole: 'staff' }, { creditKind: 'admin' },
       { observations: ['Nothing stood out', 'Plants look dry'] },
       { notes: '   ' }, { date: '2999-01-01' }, { volunteerId: 'b1111111-1111-4111-8111-111111111111' },
     ]) assert.equal((await create(draft(changes))).statusCode, 422);

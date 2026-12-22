@@ -43,6 +43,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   id: z.uuid(),
   observations: z.array(z.string()),
   credit: z.string(),
+  authorRole: z.enum(['staff', 'carer', 'community']),
   version: z.number().int(),
   editedAt: z.iso.datetime().nullable(),
   date: DateSchema.nullable(),
@@ -147,10 +148,11 @@ function formatTimestamp (date) {
 }
 
 function maintenanceCredit ({ creditKind, volunteer }) {
-  if (creditKind === 'admin') return 'Pocket Gardens team';
-  if (creditKind === 'community') return 'Community contributor';
-  if (creditKind === 'anonymous') return 'Anonymous';
-  return derivePersonDisplayName(volunteer, 'Contributor');
+  if (creditKind === 'admin') return { credit: 'Pocket Gardens team', authorRole: 'staff' };
+  if (creditKind === 'carer') return { credit: 'Community contributor', authorRole: 'carer' };
+  if (creditKind === 'community') return { credit: 'Community contributor', authorRole: 'community' };
+  if (creditKind === 'anonymous') return { credit: 'Anonymous', authorRole: 'community' };
+  return { credit: derivePersonDisplayName(volunteer, 'Contributor'), authorRole: 'community' };
 }
 
 export function formatMaintenanceRecord (record) {
@@ -158,7 +160,7 @@ export function formatMaintenanceRecord (record) {
   return {
     id: record.id,
     observations: record.observations,
-    credit: maintenanceCredit(record),
+    ...maintenanceCredit(record),
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
     date: formatDate(record.date),

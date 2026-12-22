@@ -84,6 +84,8 @@ test('/api/maintenance-records', async (t) => {
     ]);
     assert.deepStrictEqual(data[0].photos, []);
     assert.strictEqual(data[0].cleanupPending, undefined);
+    assert.strictEqual(data[0].authorRole, 'community');
+    assert.strictEqual(data[0].credit, 'Alex Gardener');
     assert.strictEqual(data[0].date, '2026-08-20');
     assert.strictEqual(data[0].plotName, 'Alpha Garden');
     assert.strictEqual(data[0].plotStreetAddress, '100 Test St');

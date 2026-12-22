@@ -12,6 +12,16 @@ import {
   syncMaintenanceRecordPlants,
 } from '#models/maintenance-record.js';
 
+async function contributorCreditKind (tx, plotId, contributor) {
+  if (!contributor) return 'anonymous';
+  if (contributor.isAdmin) return 'admin';
+  const assignment = await tx.plotAssignedVolunteer.findFirst({
+    where: { plotId, person: { userId: contributor.id } },
+    select: { plotId: true },
+  });
+  return assignment ? 'carer' : 'community';
+}
+
 export default async function (fastify) {
   fastify.post('/', {
     onRequest: requireMaintenanceCreator(fastify),
@@ -45,7 +55,7 @@ export default async function (fastify) {
             plotId: plot.id,
             submissionId: body.submissionId,
             submissionFingerprint: maintenanceFingerprint(request.body),
-            creditKind: contributor ? (contributor.isAdmin ? 'admin' : 'community') : 'anonymous',
+            creditKind: await contributorCreditKind(tx, plot.id, contributor),
             createdById: contributor?.id ?? null,
           },
         });
