@@ -120,9 +120,14 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
       return Api.plots.create(staffPermissionNotes ? { ...payload, staffPermissionNotes } : payload);
     },
     onSettled: () => { submitting.current = false; },
-    onSuccess: ({ data }) => {
+    onSuccess: async ({ data }) => {
       queryClient.setQueryData(plotQueryOptions(data.id).queryKey, data);
       queryClient.invalidateQueries({ queryKey: ['plots'] });
+      if (data.plants?.some(plant => plant.state === 'current' && plant.quantity !== 0)) {
+        const details = { queryKey: ['plot-plant'] };
+        await queryClient.cancelQueries(details);
+        queryClient.invalidateQueries(details);
+      }
     },
   });
   const previousAttempt = matchingPlotSubmission(form.values);

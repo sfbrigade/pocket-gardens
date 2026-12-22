@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import { accountSignal } from 'src/auth-session';
+import { plotPlantQueriesForPlant } from 'src/Plots/plot-plant-queries';
 import Api from 'src/Api';
 import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
 import { adminPlantOptions, plantSuggestionsOptions } from './plant-queries';
@@ -56,6 +57,10 @@ export default function AdminPlantForm ({ plant }) {
         { queryKey: adminPlantOptions(data.id).queryKey },
         { queryKey: ['plant-directory'] },
       ];
+      if (plant) {
+        queries.push(plotPlantQueriesForPlant(data.id));
+        if (['plantName', 'commonName', 'latinName'].some(key => plant[key] !== data[key])) queries.push({ queryKey: ['plot'] });
+      }
       // Invalidation alone can reuse an in-flight first read from before the save.
       await Promise.all(queries.map(query => client.cancelQueries(query)));
       if (account.aborted) return;

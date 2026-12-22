@@ -457,8 +457,14 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(index).toHaveBeenCalledWith({ search: 'Golden poppy', pageSize: 4 }, expect.any(AbortSignal));
   expect(screen.queryByRole('link', { name: 'California Poppy' })).toBeNull();
   expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
+  const garden = ['plot', 'garden'];
+  const planting = ['plot-plant', 'garden', POPPY_ID];
+  view.queryClient.setQueryData(garden, {});
+  view.queryClient.setQueryData(planting, {});
   await view.user.click(button('Save changes'));
   await screen.findByText('Plant updated.');
+  expect(view.queryClient.getQueryState(garden).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(planting).isInvalidated).toBe(true);
   expect(update).toHaveBeenCalledExactlyOnceWith(POPPY_ID, {
     plantName: saved.plantName,
     commonName: null,

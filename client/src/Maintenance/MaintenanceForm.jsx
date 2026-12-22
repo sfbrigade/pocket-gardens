@@ -6,6 +6,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import { accountSignal } from 'src/auth-session';
+import { plotPlantQueriesForPlot } from 'src/Plots/plot-plant-queries';
 import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
@@ -153,12 +154,15 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
-    onSuccess: ({ data }, { submissionId }, account) => {
+    onSuccess: async ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
+      const details = plotPlantQueriesForPlot(plotId);
+      await client.cancelQueries(details);
+      client.invalidateQueries(details);
     },
   });
   const saves = useMutationState({ filters: saveFilter });

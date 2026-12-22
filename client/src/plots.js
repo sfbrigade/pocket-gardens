@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { plotPlantQueriesForPlot } from './Plots/plot-plant-queries.js';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
@@ -28,6 +29,10 @@ export function publicPlotPath (id, detailTab) {
   const path = `/plots/${encodeURIComponent(id)}`;
   const tab = gardenDetailTab(detailTab);
   return tab === 'info' ? path : `${path}?tab=${tab}`;
+}
+
+export function publicPlotPlantPath (plotId, plantId) {
+  return `${publicPlotPath(plotId)}/plants/${encodeURIComponent(plantId)}`;
 }
 
 export function publicPlotUrl (id) {
@@ -109,6 +114,10 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const affectsMap = Object.keys(mapChanges).length > 0;
   const viewports = { queryKey: ['plots', 'viewport'] };
   const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];
+  const identity = ['Pocket Garden Name', 'Street Address', 'Street City Address (for Maps)', 'stage'];
+  // Other gardens also link to this garden by name and address.
+  if (identity.some(field => Object.hasOwn(changes, field))) queries.push({ queryKey: ['plot-plant'] });
+  else if (Object.hasOwn(changes, 'gardenCareNote')) queries.push(plotPlantQueriesForPlot(plot.id, routeId));
   // Cancel reads that may have started before the save, including empty caches.
   await Promise.all(queries.map((query) => client.cancelQueries(query)));
   const current = client.getQueryData(plotQueryOptions(plot.id).queryKey) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? publicPlot;

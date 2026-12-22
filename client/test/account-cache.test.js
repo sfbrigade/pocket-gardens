@@ -12,7 +12,7 @@ test('identity changes preserve public garden reads while aborting private work'
   const client = createQueryClient();
   t.after(() => client.clear());
   const account = accountSignal(client);
-  const publicKeys = [['plot', 'garden'], viewport, explore];
+  const publicKeys = [['plot-plant', 'garden', 'plant'], ['plot', 'garden'], viewport, explore];
   const privateKeys = [
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
@@ -56,4 +56,19 @@ test('garden updates only seed public fields and invalidate public lists', async
   assert.deepEqual(client.getQueryData(viewport), [plot]);
   assert.ok(client.getQueryState(explore).isInvalidated);
   assert.equal(client.getQueryState(['plot-capabilities']).isInvalidated, false);
+});
+
+test('care edits refresh one garden including legacy links, identity changes refresh other garden lists', async t => {
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  const garden = { id: 'garden', stage: 'archived', gardenCareNote: 'New instructions' };
+  const legacy = ['plot-plant', 'alias', 'plant'];
+  const other = ['plot-plant', 'other', 'plant'];
+  client.setQueryData(legacy, { garden });
+  client.setQueryData(other, { garden: { id: 'other' } });
+  await cacheUpdatedPlot(client, garden, ['gardenCareNote']);
+  assert.ok(client.getQueryState(legacy).isInvalidated);
+  assert.equal(client.getQueryState(other).isInvalidated, false);
+  await cacheUpdatedPlot(client, garden, ['stage']);
+  assert.ok(client.getQueryState(other).isInvalidated);
 });

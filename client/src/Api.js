@@ -106,6 +106,9 @@ const Api = {
     get (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}`, { signal });
     },
+    getPlant (plotId, plantId, signal) {
+      return request(`/api/plots/${encodeURIComponent(plotId)}/plants/${encodeURIComponent(plantId)}`, { signal });
+    },
     getForEdit (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
     },

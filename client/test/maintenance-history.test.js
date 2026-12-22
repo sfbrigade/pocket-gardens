@@ -262,8 +262,11 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     assert.equal(getPlot.mock.calls.length, 0);
+    const detailKey = ['plot-plant', 'legacy', 'plant'];
+    view.client.setQueryData(detailKey, { garden: plot });
     await interact(() => deleting.resolve());
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    await waitFor(() => assert.equal(view.client.getQueryState(detailKey).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
   });
 });
