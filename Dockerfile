@@ -10,6 +10,13 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/* && \
     echo 'export PATH="./node_modules/.bin:$PATH"' >> /root/.bashrc
 
+# Retain psql for ad-hoc admin database access without pulling curl into the image.
+ADD --chmod=0644 https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
+RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client-18 && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR $APP_HOME
 
 FROM base AS builder
@@ -28,13 +35,6 @@ RUN npm run build -w client && \
     DATABASE_URL=placeholder npm run prisma:generate -w server
 
 FROM base AS runtime
-
-# Retain psql for ad-hoc admin database access without pulling curl into the image.
-ADD --chmod=0644 https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
-RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
-    apt-get update && \
-    apt-get install -y --no-install-recommends postgresql-client-18 && \
-    rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
 COPY client/package.json client/
