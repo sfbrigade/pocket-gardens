@@ -33,7 +33,7 @@ test('incoming map pins protect recovered drafts', async (t) => {
       await waitFor(() => assert.match(view.container.textContent, /You have an unfinished garden/));
       assert.deepEqual(readDraft(), original);
       assert.equal(view.field('Garden title').value, original.name);
-      assert.equal(view.field('Address').value, original.address);
+      assert.equal(view.field('Address or cross street').value, original.address);
       assert.ok(view.button('Create garden').closest('fieldset').disabled);
       await view.submit();
       assert.equal(create.mock.calls.length, 0);
@@ -48,7 +48,7 @@ test('incoming map pins protect recovered drafts', async (t) => {
       if (choice === 'Keep existing draft') {
         assert.deepEqual(readDraft(), original);
         assert.equal(view.field('Garden title').value, original.name);
-        assert.equal(view.field('Address').value, original.address);
+        assert.equal(view.field('Address or cross street').value, original.address);
       } else {
         await waitFor(() => assert.deepEqual(readDraft().position, incoming));
         assert.notEqual(readDraft().submissionId, original.submissionId);
@@ -57,14 +57,14 @@ test('incoming map pins protect recovered drafts', async (t) => {
         assert.equal(view.field('Garden title').value, '');
         assert.deepEqual(readDraft().plants, []);
         assert.equal(readDraft().photoWasSelected, false);
-        await view.change('Address', 'New manual address');
+        await view.change('Address or cross street', 'New manual address');
         await view.change('Garden title', 'New manual title');
       }
       const retained = readDraft();
       await view.unmount();
       view = await mount(t);
       await waitFor(() => assert.equal(view.field('Garden title').value, retained.name));
-      assert.equal(view.field('Address').value, retained.address);
+      assert.equal(view.field('Address or cross street').value, retained.address);
       assert.deepEqual(readDraft(), retained);
       assert.equal(create.mock.calls.length, 0);
     });

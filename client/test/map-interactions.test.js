@@ -190,6 +190,29 @@ test('map viewport interactions', async (t) => {
     assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
   });
 
+  await t.test('an open preview refreshes the next step and update action with the garden', async (t) => {
+    const garden = { id: 'site', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    const view = await mount(t, { initialEntry: '/?q=site', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    await interact(() => maps.pinForPlot(garden.id).click());
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.equal(popup.querySelectorAll('a').length, 1);
+    for (const [stage, permissionStatus, notice, canUpdate] of [
+      ['potential', 'unknown', /need confirmation/, false],
+      ['potential', 'not_required', /review site suitability/, false],
+      ['preparing', 'needed', /confirm permission/, true],
+      ['preparing', 'confirmed', /finish site preparation/, true],
+      ['archived', null, /history/, false],
+    ]) {
+      await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+        plots: [{ ...garden, stage, permissionStatus }],
+      }));
+      await waitFor(() => assert.match(popup.textContent, notice));
+      assert.equal(popup.textContent.includes('Add an update'), canUpdate);
+    }
+  });
+
   await t.test('map previews follow the chosen garden, confirmation, draft and access', async (t) => {
     const active = { id: 'west', stage: 'active', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
     const paused = { ...active, id: 'east', stage: 'paused', locationConfirmed: false };
@@ -208,6 +231,24 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('href'), '/plots/west/updates/new'));
     const popup = view.container.querySelector('.maplibregl-popup');
     assert.doesNotMatch(popup.textContent, /Location unconfirmed/);
+    const accessKey = ['maintenance-capabilities', testAccount];
+    const granted = view.client.getQueryData(accessKey);
+    await interact(() => view.client.setQueryData(accessKey, { ...granted, canCreate: false }));
+    await waitFor(() => assert.equal(popup.querySelectorAll('a').length, 1));
+    assert.equal(popup.querySelector('a').textContent, 'View garden details');
+    await interact(() => view.client.setQueryData(accessKey, granted));
+    await waitFor(() => view.button('Resume update draft'));
+
+    const pending = Promise.withResolvers();
+    const save = view.client.getMutationCache().build(view.client, {
+      mutationKey: ['maintenance-save', key],
+      mutationFn: () => pending.promise,
+      onSuccess: () => dom.window.sessionStorage.removeItem(key),
+    });
+    const completion = save.execute();
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('aria-busy'), 'true'));
+    await interact(() => { pending.resolve(); return completion; });
+    await waitFor(() => assert.equal(view.button('Add an update').getAttribute('href'), '/plots/west/updates/new'));
     const picker = popup.querySelector('select');
     await interact(() => {
       picker.value = paused.id;

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
@@ -59,14 +59,18 @@ export default function Home ({ unavailableLink = false }) {
   const showResults = showExplore && (showList || (showMap && filtered));
   const { origin: sortOrigin, readCamera, saveCamera, leaveExplore } = useExploreLocation();
   useLayoutEffect(() => leaveExplore, [leaveExplore]);
-  const previousOrigin = useRef(sortOrigin);
-  const resetPage = !showGardenPanel && page > 1 && previousOrigin.current !== sortOrigin;
+  const [previousOrigin, setPreviousOrigin] = useState(sortOrigin);
+  const sortChanged = !showGardenPanel && previousOrigin !== sortOrigin;
   useLayoutEffect(() => {
-    if (showGardenPanel) return;
-    previousOrigin.current = sortOrigin;
-    if (resetPage) navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true });
-  }, [sortOrigin, showGardenPanel, resetPage, currentExplore, navigate]);
-  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults && !resetPage });
+    if (!sortChanged) return;
+    if (page > 1) {
+      navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true });
+      return;
+    }
+    saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });
+    setPreviousOrigin(sortOrigin);
+  }, [sortChanged, sortOrigin, page, currentExplore, entryKey, navigate]);
+  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults && !sortChanged });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
@@ -237,7 +241,7 @@ export default function Home ({ unavailableLink = false }) {
               />
             )}
             {showList && (
-              <ExploreGardenList plots={resultPlots} entryKey={entryKey} active={!showGardenPanel} plotLink={plotLink} focusId={source === 'map' ? undefined : focusId} restoreFocus={restoreFocus} />
+              <ExploreGardenList plots={resultPlots} entryKey={entryKey} active={!showGardenPanel && !sortChanged} plotLink={plotLink} focusId={source === 'map' ? undefined : focusId} restoreFocus={restoreFocus} />
             )}
           </Box>
         )}

@@ -52,8 +52,29 @@ test('current location on the map', async (t) => {
     await view.navigate(-2);
     await waitFor(() => assert.match(view.container.textContent, /120 m away/));
     await view.click('Clear location');
-    await waitFor(() => assert.doesNotMatch(view.container.textContent, /Nearest first|120 m away/));
+    await waitFor(() => assert.match(view.container.textContent, /No gardens match/));
+    assert.doesNotMatch(view.container.textContent, /Nearest first|120 m away/);
     assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /37\.7751|122\.422/);
+  });
+
+  await t.test('changing sort order starts at the first garden even on page one', async (t) => {
+    const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...garden, distanceMetres: 121 }] }));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result]')));
+    const scroll = view.container.querySelector('[data-explore-scroll]');
+    scroll.scrollTop = 350;
+    await interact(() => scroll.dispatchEvent(new dom.window.Event('scroll')));
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.422, 20);
+    await waitFor(() => assert.match(view.container.textContent, /120 m away/));
+    assert.equal(scroll.scrollTop, 0);
+    scroll.scrollTop = 250;
+    await interact(() => scroll.dispatchEvent(new dom.window.Event('scroll')));
+    await view.click('Clear location');
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /Nearest first/));
+    assert.equal(scroll.scrollTop, 0);
   });
 
   for (const viewName of ['list', 'map']) {
@@ -144,7 +165,8 @@ test('current location on the map', async (t) => {
     await view.click('Clear location');
     assert.equal(locationLayers().length, 0);
     await interact(() => map.setZoom(15));
-    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /-122\.42345/);
+    assert.ok(Math.abs(map.getCenter().lng + 122.4235) < 1e-8);
+    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /-122\.423[45]/);
   });
 
   await t.test('waits for the location recenter before listing the map area', async (t) => {

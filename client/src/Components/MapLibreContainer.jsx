@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useL
 import { createPortal } from 'react-dom';
 import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
-import { useQuery } from '@tanstack/react-query';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
@@ -15,7 +15,6 @@ import { currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
 import { useExploreLocation } from 'src/ExploreLocation';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
-import { gardenPreview } from 'components/garden-preview';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
 import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZoom, viewportBounds } from './useExploreCamera';
@@ -23,6 +22,11 @@ import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZo
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
 const positron = 'https://tiles.openfreemap.org/styles/positron';
+const updateLabels = {
+  active: 'Add an update',
+  preparing: 'Add an update',
+  paused: 'Record an observation',
+};
 const previewPadding = { top: 8, right: 8, bottom: 40, left: 8 };
 
 const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen, picking }) {
@@ -62,9 +66,22 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
   const [content] = useState(() => document.createElement('div'));
   const popupElement = useRef(null);
   const detailsLink = plotLink?.(plot.id);
-  const hasDraft = plotUpdateLink && readMaintenanceDraft(draftKey(account, plot.id));
-  const { notice, action } = gardenPreview(plot, !!plotUpdateLink, hasDraft);
-  const updateLink = action && plotUpdateLink(plot.id);
+  const storageKey = draftKey(account, plot.id);
+  const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
+  const hasDraft = plotUpdateLink && readMaintenanceDraft(storageKey);
+  const action = hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
+  const updateLink = action && plotUpdateLink?.(plot.id);
+  const ready = ['confirmed', 'not_required'].includes(plot.permissionStatus);
+  const notice = {
+    potential: ready
+      ? 'Next: review site suitability and preparation plans.'
+      : 'Site being considered. Suitability and permission need confirmation.',
+    preparing: ready
+      ? 'Next: finish site preparation and confirm planting plans.'
+      : 'Next: confirm permission before planting.',
+    paused: 'Garden work is on hold. Observations can still be recorded.',
+    archived: 'Archived garden. View recorded information and history.',
+  }[plot.stage];
   // Zooming cannot separate gardens that have exactly the same coordinates.
   const colocated = pins.filter((pin) => pin.Longitude === plot.Longitude && pin.Latitude === plot.Latitude);
   // Padding guides anchor choice, but on small screens no anchor may fit.
@@ -110,7 +127,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
   useLayoutEffect(() => {
     keepVisible();
-  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, action]);
+  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, updateLink?.to, action]);
 
   return createPortal(
     <div className={classes.previewContent}>
@@ -141,7 +158,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
       )}
       {updateLink && (
         <Button
-          component={Link} {...updateLink} variant='default' size='sm' fullWidth mt='xs'
+          component={Link} {...updateLink} aria-busy={saving || undefined} variant='default' size='sm' fullWidth mt='xs'
           onClick={event => updateLink.onClick?.(event, { camera: { ...currentMapView(map), size: mapSize(map) } })}
         >
           {action}

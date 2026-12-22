@@ -100,7 +100,7 @@ export function ExploreLocationProvider ({ children }) {
     setPicking(false);
   }, [stop]);
 
-  // A camera centered by GPS would otherwise copy the exact fix to sessionStorage.
+  // GPS-centered views would otherwise save the sorting origin to sessionStorage.
   const saveCamera = useCallback((key, camera) => {
     if (!cameras.current) return saveExploreSnapshot(key, { camera });
     const views = cameras.current;
