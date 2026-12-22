@@ -46,7 +46,7 @@ RUN --mount=type=cache,target=/root/.npm \
 
 COPY app.json Procfile ./
 COPY --from=builder $APP_HOME/client/dist ./client/dist
-COPY server/ ./server/
+COPY --exclude=tsconfig.json server/ ./server/
 COPY --from=builder $APP_HOME/server/prisma/generated ./server/prisma/generated
 
 CMD ["./node_modules/.bin/pm2-runtime", "npm", "--", "start", "-w", "server"]
