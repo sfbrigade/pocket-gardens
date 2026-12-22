@@ -13,9 +13,8 @@ import { isActiveAdmin } from 'src/auth-session';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, gardenReturnOptions } from 'src/explore';
 import { MaintenanceActions } from 'src/Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
-import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
+import { cleanPlantValue, formatRecordedPlantingDate, plantDisplayTitle } from 'src/plants';
 import { isReservedPlotId, publicPlotPath } from 'src/plots';
-import { formatRecordedPlantingDate } from 'src/visit-date';
 import { isUnavailablePlotPlant, plotPlantQueryOptions } from './plot-plant-queries';
 import classes from './PlotPlantDetail.module.css';
 
@@ -137,7 +136,8 @@ export default function PlotPlantDetail () {
   const navigationState = mounted ? state : null;
   const origin = exploreOrigin(navigationState);
   const links = exploreLinkOptions(origin);
-  const invalid = isReservedPlotId(plotId) || !isUuid(plantId);
+  const reserved = isReservedPlotId(plotId);
+  const invalid = reserved || !isUuid(plantId);
   const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId), enabled: mounted && !invalid });
   const unavailable = invalid || isUnavailablePlotPlant(query.error);
   const detail = unavailable ? null : query.data;
@@ -146,7 +146,6 @@ export default function PlotPlantDetail () {
   const title = detail && plantDisplayTitle(detail.plant, 'Plant name not recorded');
   const gardenName = garden?.name?.trim() || 'Pocket garden';
   useHead({ title: detail ? `${title} · ${gardenName}` : 'Plant details' });
-  const reserved = isReservedPlotId(plotId);
   const backLink = reserved
     ? exploreBackLink(navigate, origin)
     : { to: publicPlotPath(garden?.id ?? plotId, 'plants'), ...gardenReturnOptions(navigationState) };

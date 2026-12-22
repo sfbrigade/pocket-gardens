@@ -1,28 +1,21 @@
+const absoluteDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+
+function calendarDay (value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value) ? date : null;
+}
+
 export function formatVisitDate (date) {
-  const day = new Date(`${date}T12:00:00Z`);
-  return Number.isNaN(day.getTime()) ? 'Date not recorded' : day.toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
-}
-
-export function todayInPacific (now = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Los_Angeles',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${year}-${month}-${day}`;
-}
-
-function calendarTime (date) {
-  const day = new Date(`${date}T00:00:00Z`);
-  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === date ? day.getTime() : NaN;
+  const day = calendarDay(date);
+  return day ? absoluteDate.format(day) : 'Date not recorded';
 }
 
 export function formatRelativeDate (date, today) {
-  // Calendar days stay 24 hours apart in UTC, even when Pacific clocks change.
-  const days = (calendarTime(today) - calendarTime(date)) / 86400000;
-  if (!Number.isFinite(days) || days < 0) return null;
+  const day = calendarDay(date);
+  const reference = calendarDay(today);
+  if (!day || !reference || day > reference) return null;
+  const days = (reference - day) / 86_400_000;
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days < 14) return `${days} days ago`;
@@ -30,8 +23,4 @@ export function formatRelativeDate (date, today) {
   if (days < 365) return `${Math.min(11, Math.round(days / 30))} months ago`;
   const years = Math.floor(days / 365);
   return years === 1 ? '1 year ago' : `${years} years ago`;
-}
-
-export function formatRecordedPlantingDate (date, today = todayInPacific()) {
-  return [formatVisitDate(date), formatRelativeDate(date, today)].filter(Boolean).join(' · ');
 }
