@@ -18,8 +18,8 @@ import { cleanPlantValue, formatRecordedPlantingDate, plantDisplayTitle } from '
 import { isReservedPlotId, plotPlantQueryOptions, publicPlotPath } from 'src/plots';
 import classes from './PlotPlantDetail.module.css';
 
-function GardenPlanting ({ detail }) {
-  const { planting, garden, lastRecordedPlantingDate, today } = detail;
+function GardenPlanting ({ detail, today }) {
+  const { planting, garden, lastRecordedPlantingDate } = detail;
   const planned = planting.state === 'planned';
   const note = planting.notes?.trim();
   const gardenNote = garden.gardenCareNote?.trim();
@@ -143,6 +143,7 @@ export default function PlotPlantDetail () {
   const invalid = reserved || !isUuid(plantId);
   const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId), enabled: mounted && !invalid });
   const detail = query.data;
+  const refreshBlocked = query.isError || query.isPaused;
   const unavailable = invalid || (detail === null && !query.isError);
   const garden = detail?.garden;
   const { account, capabilities, authPending } = useMaintenanceCapabilities(mounted && !!garden);
@@ -161,7 +162,7 @@ export default function PlotPlantDetail () {
       {unavailable
         ? <Alert color='red' role='alert'>This plant record is unavailable.</Alert>
         : query.isPending && !query.isPaused && <Group justify='center'><Loader aria-label='Loading plant details' /></Group>}
-      {!unavailable && (query.isError || query.isPaused) && (
+      {!unavailable && refreshBlocked && (
         <Alert color={detail ? 'yellow' : 'red'} role='alert' mb='md'>
           <Group justify='space-between'>
             <Text>{detail ? 'Unable to refresh plant details.' : 'Unable to load plant details.'}{query.isPaused && ' Waiting for a connection.'}</Text>
@@ -177,7 +178,7 @@ export default function PlotPlantDetail () {
             <GardenId>{garden.id}</GardenId>
             {garden.address && <Text c='dimmed' size='sm'>{garden.address}</Text>}
           </header>
-          <GardenPlanting detail={detail} />
+          <GardenPlanting detail={detail} today={refreshBlocked ? undefined : detail.today} />
           <PlantReference plant={detail.plant} title={title} />
           <OtherGardens gardens={detail.otherGardens} linkOptions={links} />
           <Divider />

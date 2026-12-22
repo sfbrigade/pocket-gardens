@@ -182,12 +182,15 @@ it('hides cached details after a definitive not-found response', async () => {
   expect(client.getQueryData(key)).toBeNull();
 });
 
-it('retains cached details offline and refreshes after reconnect', async () => {
-  client.setQueryData(plotPlantQueryOptions(id, plantId).queryKey, detail);
+it('recalculates elapsed time offline after Pacific midnight and refreshes on reconnect', async ({ onTestFinished }) => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-02T07:01:00Z') });
+  onTestFinished(() => vi.useRealTimers());
+  client.setQueryData(plotPlantQueryOptions(id, plantId).queryKey, { ...detail, lastRecordedPlantingDate: detail.today });
   onlineManager.setOnline(false);
   open();
   await screen.findByText(/Waiting for a connection/);
-  expect(screen.getByText('At this garden')).toBeTruthy();
+  expect(screen.getByText('Oct 1, 2026 · Yesterday')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, planting: { ...planting, quantity: 42 } } });
   await act(() => onlineManager.setOnline(true));
   await screen.findByText('42');
