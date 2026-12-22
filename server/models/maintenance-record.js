@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
-import { activities, observations, today } from '#lib/maintenance-policy.js';
+import { activities, observations, today, visiblePhotoVisits } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -179,12 +179,10 @@ function formatPhotoVisit (record) {
 }
 
 export async function findPlotPhotoVisits (prisma, plotId, user) {
-  const sensitive = ['Plants taken or damaged by someone', 'Vandalism'];
   const records = await prisma.maintenanceRecord.findMany({
     where: {
       plotId,
-      deletedAt: null,
-      ...(!(user?.isActive && user.isAdmin) && { NOT: { observations: { hasSome: sensitive } } }),
+      ...visiblePhotoVisits(user),
       photos: { some: { pendingRemovalAt: null, file: { not: null } } },
     },
     select: photoVisitSelect,
@@ -214,10 +212,18 @@ export function formatMaintenanceRecord (record) {
   };
 }
 
-export function findMaintenanceRecordById (prisma, id) {
+export function maintenanceReadSelect (user) {
+  const { photos } = MAINTENANCE_RECORD_SELECT;
+  return {
+    ...MAINTENANCE_RECORD_SELECT,
+    photos: { ...photos, where: { ...photos.where, maintenanceRecord: visiblePhotoVisits(user) } },
+  };
+}
+
+export function findMaintenanceRecordById (prisma, id, select = MAINTENANCE_RECORD_SELECT) {
   return prisma.maintenanceRecord.findFirst({
     where: { id, deletedAt: null },
-    select: MAINTENANCE_RECORD_SELECT,
+    select,
   });
 }
 

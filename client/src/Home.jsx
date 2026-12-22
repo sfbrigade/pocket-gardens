@@ -221,7 +221,9 @@ export default function Home ({ unavailableLink = false }) {
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
-                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} onOpenPhoto={gallery.handleOpenPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} /></Tabs.Panel>
+                  <Tabs.Panel value='updates'>
+                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={gallery.handleOpenPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
+                  </Tabs.Panel>
                 </Tabs>
                 <GardenPhotoGallery {...gallery.galleryProps} desktop={desktop} />
               </>

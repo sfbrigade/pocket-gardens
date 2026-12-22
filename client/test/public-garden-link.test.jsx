@@ -14,7 +14,7 @@ import { StaticContext } from '../src/StaticContext';
 
 vi.mock('../src/Api', () => ({
   default: {
-    plots: { get: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
+    plots: { get: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { index: vi.fn(), capabilities: vi.fn() },
   },
 }));
@@ -47,6 +47,7 @@ beforeEach(() => {
   setSession(null);
   Api.plots.photos.mockReset().mockResolvedValue({ data: { visits: [] } });
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
+  Api.plots.editAccess.mockResolvedValue({ data: { canEdit: false } });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
   Api.plots.index.mockResolvedValue({ data: [plot], headers: {} });
   Api.maintenance.index.mockReset().mockResolvedValue({ data: [], headers: {} });
@@ -364,11 +365,16 @@ it('discards a staff gallery and refreshes its count on a role change', async ()
   const member = { id: 'member', emailVerified: true, firstName: 'Member', isAdmin: false };
   setSession({ ...member, isAdmin: true });
   Api.plots.photos.mockResolvedValueOnce({ data: { visits: [photoVisit] } });
-  const user = openGarden();
-  await user.click(await screen.findByRole('button', { name: 'View photo (1)' }));
+  const record = { ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
+  Api.maintenance.index.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
+  const user = openGarden('/plots/recGarden?tab=updates');
+  const thumbnail = await screen.findByRole('button', { name: /View visit photo/ });
+  expect(await screen.findByRole('button', { name: 'View photo (1)' })).toBeTruthy();
+  await user.click(thumbnail);
   expect(await screen.findByRole('dialog')).toBeTruthy();
   await act(() => setSession(member));
   await waitFor(() => expect(Api.plots.photos).toHaveBeenCalledTimes(2));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(screen.queryByRole('button', { name: /View photo/ })).toBeNull();
+  expect(await screen.findByRole('article')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /View (visit )?photo/ })).toBeNull();
 });

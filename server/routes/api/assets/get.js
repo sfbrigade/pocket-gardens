@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { visiblePhotoVisits } from '#lib/maintenance-policy.js';
 import { assetKey } from '#lib/assets.js';
 import s3 from '#lib/s3.js';
 
@@ -32,7 +33,7 @@ export default async function (fastify, opts) {
           owner = await fastify.prisma.plantPhoto.findUnique({ where: { id, file }, select: { id: true } });
         } else {
           owner = await fastify.prisma.maintenanceRecordPhoto.findFirst({
-            where: { id, file, pendingRemovalAt: null, maintenanceRecord: { deletedAt: null } },
+            where: { id, file, pendingRemovalAt: null, maintenanceRecord: visiblePhotoVisits(request.user) },
             select: { id: true },
           });
         }

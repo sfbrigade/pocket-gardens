@@ -90,6 +90,78 @@ test('/api/plots', async (t) => {
     }
   });
 
+  await t.test('GET /:id/photos respects visibility across History pages and asset redirects', async () => {
+    const plot = await prisma.plot.create({ data: { airtableId: 'recGallery' } });
+    const get = (id, headers) => app.inject({ url: `/api/plots/${id}/photos`, headers });
+    const missing = await get('recMissing');
+    assert.strictEqual(missing.statusCode, 404);
+    assert.strictEqual(missing.headers['cache-control'], 'private, no-store');
+    assert.deepStrictEqual((await get(plot.id)).json(), { visits: [] });
+
+    const visit = (airtableId, fields = {}, photos = [{ file: 'photo.jpg' }]) => prisma.maintenanceRecord.create({
+      data: {
+        airtableId,
+        plotId: plot.id,
+        activity: [],
+        creditKind: 'community',
+        photos: { create: photos },
+        ...fields,
+      },
+      include: { photos: { orderBy: { position: 'asc' } } },
+    });
+    const newest = await visit('future', { date: new Date('2999-01-01'), notes: 'Not in gallery' }, [
+      { file: 'second.jpg', position: 2 },
+      { file: 'first.jpg', position: 1 },
+      { file: 'removed.jpg', pendingRemovalAt: new Date() },
+    ]);
+    const middle = Array.from({ length: 20 }, () => crypto.randomUUID()).sort();
+    await prisma.maintenanceRecord.createMany({
+      data: middle.map(id => ({ id, airtableId: id, plotId: plot.id, activity: [], date: new Date('2026-01-01') })),
+    });
+    await prisma.maintenanceRecordPhoto.createMany({
+      data: middle.map(maintenanceRecordId => ({ maintenanceRecordId, file: 'visit.jpg' })),
+    });
+    await visit('no-photos', {}, []);
+    const oldest = await visit('undated');
+    await visit('deleted', { deletedAt: new Date() });
+    await visit('invalid', {}, [{ file: '../bad.jpg' }, { file: null }]);
+    await visit('other-garden', { plotId: alphaId });
+    const incident = await visit('incident', { observations: ['Vandalism', 'Plants look dry'] });
+    const damage = await visit('damage', { observations: ['Plants taken or damaged by someone'] });
+
+    const response = await get(plot.airtableId);
+    assert.strictEqual(response.statusCode, 200);
+    assert.strictEqual(response.headers['cache-control'], 'private, no-store');
+    const { visits } = response.json();
+    assert.deepStrictEqual(visits.map(record => record.id), [newest.id, ...middle, oldest.id]);
+    assert.deepStrictEqual(visits[0], {
+      id: newest.id,
+      date: '2999-01-01',
+      credit: 'Community contributor',
+      photos: newest.photos.filter(photo => !photo.pendingRemovalAt).map(({ id, file }) => ({ id, url: `/api/assets/maintenance_record_photos/${id}/file/${file}` })),
+    });
+    assert.strictEqual(visits.at(-1).date, null);
+    const member = await authenticate(app, 'regular.user@test.com');
+    const staff = await authenticate(app, 'admin.user@test.com');
+    assert.deepStrictEqual((await get(plot.id, member)).json(), response.json());
+    const staffGallery = await get(plot.id, staff);
+    assert.strictEqual(staffGallery.headers['cache-control'], 'private, no-store');
+    const staffVisits = staffGallery.json().visits;
+    assert.deepStrictEqual(staffVisits.map(record => record.id), [newest.id, ...middle, ...[oldest.id, incident.id, damage.id].sort()]);
+
+    const history = (headers) => app.inject({ url: `/api/maintenance-records?plotId=${plot.id}&pageSize=100`, headers });
+    const publicHistory = await history();
+    assert.strictEqual(publicHistory.headers['cache-control'], 'private, no-store');
+    assert.deepStrictEqual(publicHistory.json().filter(record => record.photos.length).map(record => record.id), [newest.id, ...middle, oldest.id]);
+    const [photo] = staffVisits.find(record => record.id === incident.id).photos;
+    assert.deepStrictEqual((await history(staff)).json().find(record => record.id === incident.id).photos, [photo]);
+    const url = `/api/maintenance-records/${incident.id}`;
+    assert.deepStrictEqual((await app.inject({ url, headers: member })).json().photos, []);
+    assert.deepStrictEqual((await app.inject({ url, headers: staff })).json().photos, [photo]);
+    assert.strictEqual((await app.inject({ url: photo.url, headers: member })).statusCode, StatusCodes.NOT_FOUND);
+    assert.strictEqual((await app.inject({ url: photo.url, headers: staff })).statusCode, StatusCodes.MOVED_TEMPORARILY);
+  });
+
   await t.test('GET /:id reports the latest public visit that has already occurred', async () => {
     const garden = await prisma.plot.create({ data: { airtableId: 'latest-visit-garden' } });
     const records = [

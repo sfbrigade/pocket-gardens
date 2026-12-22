@@ -6,7 +6,7 @@ import { offsetPagination } from '#lib/offset-pagination.js';
 import {
   formatMaintenanceRecord,
   maintenanceHistoryOrder,
-  MAINTENANCE_RECORD_SELECT,
+  maintenanceReadSelect,
   MaintenanceRecordListQuerySchema,
   MaintenanceRecordSchema,
 } from '#models/maintenance-record.js';
@@ -26,10 +26,11 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
+    reply.header('Cache-Control', 'private, no-store');
     const { plotId, volunteerId, from, to } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
-    if (plotId && !plot) return reply.send([]);
+    if (plotId && !plot) return reply.code(StatusCodes.OK).send([]);
     const where = {
       deletedAt: null,
       ...(plotId && { plotId: plot.id }),
@@ -43,11 +44,11 @@ export default async function (fastify, opts) {
     };
     const records = await fastify.prisma.maintenanceRecord.findMany({
       where,
-      select: MAINTENANCE_RECORD_SELECT,
+      select: maintenanceReadSelect(request.user),
       orderBy: maintenanceHistoryOrder,
       skip,
       take,
     });
-    return reply.send(slice(records, reply).map(formatMaintenanceRecord));
+    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatMaintenanceRecord));
   });
 }
