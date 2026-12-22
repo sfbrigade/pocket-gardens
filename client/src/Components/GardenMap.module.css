@@ -70,7 +70,11 @@
   border: 3px solid white;
 }
 
-.locationDot::before {
+.pin:disabled, .marker:has(.pin:disabled) {
+  pointer-events: none;
+}
+
+.locationDot[data-has-accuracy='true']::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -208,6 +212,7 @@
   position: absolute;
   inset: auto 10px 40px;
   display: flex;
+  flex-wrap: wrap;
   align-items: end;
   gap: 8px;
 }
@@ -230,6 +235,10 @@
 }
 
 .locationStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
   overflow-wrap: anywhere;
 }
 
@@ -301,7 +310,7 @@
   }
 }
 
-.pickerControls .pickerButton {
+.pickerControls .pickerButton, .locationStatus .pickerButton {
   height: auto;
   min-height: var(--button-height);
   padding-block: 4px;

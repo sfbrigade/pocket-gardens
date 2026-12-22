@@ -166,20 +166,23 @@ export function plotsQueryOptions (bounds) {
   });
 }
 
-export function exploreQueryOptions ({ query, area, page }) {
+export function exploreQueryOptions ({ query, area, page }, origin) {
   return queryOptions({
-    queryKey: ['plots', 'explore', query, page, ...(area ? [area] : [])],
-    meta: { public: true },
+    queryKey: ['plots', 'explore', query, page, area ?? null, origin ? [origin.latitude, origin.longitude] : null],
+    meta: { public: !origin },
+    ...(origin && { gcTime: 0 }),
     staleTime: 30_000,
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await Api.plots.index({
+      const params = {
         ...area,
         search: query || undefined,
-        sort: 'name',
         offset: (page - 1) * EXPLORE_PAGE_SIZE,
         pageSize: EXPLORE_PAGE_SIZE,
-      }, signal);
+      };
+      const response = origin
+        ? await Api.plots.nearby({ ...params, ...origin }, signal)
+        : await Api.plots.index({ ...params, sort: 'name' }, signal);
       return { plots: response.data, hasNext: Boolean(response.headers?.['x-next-offset']) };
     },
   });

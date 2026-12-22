@@ -452,6 +452,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   await view.user.clear(field('Common name'));
   await view.user.type(field('General care instructions'), '{End}{Enter}Little water');
   await view.user.clear(field(/Plant name/));
+  view.queryClient.setQueryData(['plots', 'explore', 'poppy', 1], { plots: [] });
   await view.user.type(field(/Plant name/), 'Golden poppy');
   await screen.findByText('Similar plants in the library');
   expect(index).toHaveBeenCalledWith({ search: 'Golden poppy', pageSize: 4 }, expect.any(AbortSignal));
@@ -459,6 +460,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
   await view.user.click(button('Save changes'));
   await screen.findByText('Plant updated.');
+  expect(view.queryClient.getQueryState(['plots', 'explore', 'poppy', 1]).isInvalidated).toBe(true);
   expect(update).toHaveBeenCalledExactlyOnceWith(POPPY_ID, {
     plantName: saved.plantName,
     commonName: null,

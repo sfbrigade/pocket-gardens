@@ -4,10 +4,12 @@ import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
+import { useExploreLocation } from 'src/ExploreLocation';
 import GardenIdentity from './GardenIdentity';
 import classes from './ExploreResults.module.css';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, onPickLocation }) {
+  const location = useExploreLocation();
   const [input, setInput] = useState(query);
   const inputRef = useRef(null);
   useLayoutEffect(() => setInput(query), [query]);
@@ -47,6 +49,22 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         color='var(--garden-surface)' withItemsBorders={false}
         classNames={{ label: classes.viewLabel }}
       />
+      {view === 'list' && (
+        <Group gap='xs' flex='0 0 100%'>
+          <Button variant='default' size='sm' loading={location.locating} onClick={() => location.locate()}>Use my location</Button>
+          {location.origin && <Button variant='subtle' size='sm' onClick={() => location.clear()}>Clear location</Button>}
+          {location.message && <Text size='sm' role='status'>{location.message}</Text>}
+          {location.failed && (
+            <Button
+              size='sm' variant='light' onClick={() => {
+                location.startPicking();
+                onPickLocation();
+              }}
+            >Set where you are by tapping the map
+            </Button>
+          )}
+        </Group>
+      )}
       {(input || query || onClearArea) && (
         <Group gap='xs' flex='0 0 100%'>
           {(input || query) && (
@@ -98,7 +116,7 @@ export function ExploreCreateLink (props) {
   );
 }
 
-export function ExploreResultStatus ({ search, area, page, results, unmapped, onPage }) {
+export function ExploreResultStatus ({ nearest, search, area, page, results, unmapped, onPage }) {
   const plots = results.data?.plots;
   const count = plots?.length ?? 0;
   const start = (page - 1) * EXPLORE_PAGE_SIZE + 1;
@@ -116,7 +134,7 @@ export function ExploreResultStatus ({ search, area, page, results, unmapped, on
             Unable to load gardens. <Button variant='subtle' size='compact-sm' disabled={results.isFetching} onClick={() => results.refetch()}>Try again</Button>
           </Alert>
           )
-        : <Text size='sm' role='status'>{message}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
+        : <Text size='sm' role='status'>{message}{nearest && count > 0 && ' · Nearest first'}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
       {onPage && (
         <Group className={classes.pagination} data-single-page={!(canGoBack || results.data?.hasNext) || undefined} role='group' aria-label='Result pages' gap='xs'>
           <Button

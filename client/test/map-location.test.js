@@ -12,6 +12,7 @@ test('current location on the map', async (t) => {
   const getBounds = MapLibreMap.prototype.getBounds;
   t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
   t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
+  t.mock.method(Api.plots, 'nearby', (params, signal) => Api.plots.index(params, signal));
   mockPhoton(t);
 
   let watchId = 0;
@@ -30,6 +31,60 @@ test('current location on the map', async (t) => {
     assert.ok(Math.abs(diameter() * metresPerPixel - 2 * accuracy) < 0.01, 'accuracy is a radius in metres');
   };
 
+  await t.test('a list fix ranks page one once, retains sorting through navigation and clears it on request', async (t) => {
+    const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.42, stage: 'active' };
+    const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...garden, distanceMetres: 121 }] }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    const view = await mount(t, { initialEntry: '/?q=mural&view=list&page=2', showHome: true });
+    await view.click('Use my location');
+    await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 3 }));
+    assert.equal(watchPosition.mock.calls.at(-1).arguments[2].enableHighAccuracy, false);
+    await reportLocation(37.775111, -122.422277, 20);
+    await waitFor(() => assert.match(view.container.textContent, /120 m away/));
+    assert.equal(view.location.search, '?q=mural&view=list');
+    assert.deepEqual(nearby.mock.calls[0].arguments[0], { latitude: 37.7751, longitude: -122.4223, search: 'mural', pageSize: 25, offset: 0 });
+    await reportLocation(37.777, -122.432, 10);
+    assert.equal(nearby.mock.calls.length, 1);
+    await interact(() => view.container.querySelector('a[data-explore-result]').click());
+    await waitFor(() => view.button('Add an update'));
+    await view.click('Add an update');
+    await waitFor(() => assert.equal(view.path, '/plots/garden/updates/new'));
+    await view.navigate(-2);
+    await waitFor(() => assert.match(view.container.textContent, /120 m away/));
+    await view.click('Clear location');
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /Nearest first|120 m away/));
+    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /37\.7751|122\.422/);
+  });
+
+  for (const viewName of ['list', 'map']) {
+    await t.test(`manual fallback from ${viewName} stays on the map and supersedes GPS and garden creation`, async (t) => {
+      const plot = { id: 'spot', Latitude: 37.775, Longitude: -122.42 };
+      t.mock.method(Api.plots, 'index', async () => ({ data: [plot] }));
+      const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...plot, distanceMetres: 0 }] }));
+      const view = await mount(t, { initialEntry: '/?q=spot&view=' + viewName, showHome: true });
+      await waitFor(() => view.button('Use my location'));
+      await view.click('Use my location');
+      await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 1 }));
+      const fallback = 'Set where you are by tapping the map';
+      await view.click(fallback);
+      await waitFor(() => assert.equal(maps.pinForPlot('spot')?.disabled, true));
+      await view.click('Cancel');
+      assert.equal(maps.pinForPlot('spot').disabled, false);
+      await view.click(fallback);
+      const tap = { lngLat: { lat: 37.775, lng: -122.42 }, originalEvent: { target: map.getCanvas() } };
+      await interact(() => map.fire('dblclick', tap));
+      await interact(() => map.fire('click', tap));
+      await waitFor(() => assert.equal(nearby.mock.calls.length, 1));
+      assert.equal(view.path, '/');
+      assert.equal(view.field('Map').checked, true);
+      assert.equal(dot().getElement().dataset.hasAccuracy, 'false');
+      await reportLocation(37.776, -122.425, 10);
+      assert.deepEqual(dot().getLngLat().toArray(), [-122.42, 37.775]);
+      await interact(() => view.field('List').click());
+      await waitFor(() => assert.match(view.container.textContent, /< 10 m away/));
+    });
+  }
+
   await t.test('tracks the dot and accuracy without interrupting browsing, and cleans up watches', async (t) => {
     const count = watchPosition.mock.calls.length;
     const view = await mount(t, { initialEntry: '/', showHome: true });
@@ -42,6 +97,7 @@ test('current location on the map', async (t) => {
     assert.equal(options.enableHighAccuracy, true);
     await reportLocation(37.775, -122.425, 25);
     assertLocation(37.775, -122.425, 25);
+    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /-122\.425/);
     await waitFor(() => assert.equal(jumpTo.mock.calls.length, 1));
     const originalDot = dot();
     const originalDiameter = diameter();
@@ -284,7 +340,7 @@ test('current location on the map', async (t) => {
     await reportLocation(37.776, -122.424, 10);
     assertLocation(37.776, -122.424, 10);
     await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 2 }));
-    assert.equal(locationLayers().length, 0, 'remove the dot when location updates fail');
+    assertLocation(37.776, -122.424, 10);
     assert.match(view.container.textContent, /Could not use your location/);
   });
 });

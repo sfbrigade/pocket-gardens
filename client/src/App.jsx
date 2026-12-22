@@ -15,6 +15,7 @@ import { createQueryClient } from './query-client';
 
 import AuthContextProvider from './AuthContextProvider';
 import { useStaticContext } from './StaticContext';
+import { ExploreLocationProvider } from 'src/ExploreLocation';
 import AppRoutes from './AppRoutes';
 import AppTheme, { cssVariablesResolver } from './AppTheme';
 import Header from './Header';
@@ -49,7 +50,7 @@ function App () {
                 {opened && <NavigationLinks close={close} mobile />}
               </AppShell.Navbar>
               <AppShell.Main px={0}>
-                <AppRoutes />
+                <ExploreLocationProvider><AppRoutes /></ExploreLocationProvider>
               </AppShell.Main>
             </AppShell>
           </AuthContextProvider>

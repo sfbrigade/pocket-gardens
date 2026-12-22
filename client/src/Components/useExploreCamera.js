@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { LngLat, LngLatBounds } from 'maplibre-gl';
-import { readExploreSnapshot, saveExploreSnapshot } from '../explore';
+import { useExploreLocation } from '../ExploreLocation.jsx';
 import { currentMapView, isMapView } from '../map-view';
 import { SAN_FRANCISCO_BOUNDS } from '../map-location';
 import { bufferedBounds } from '../plots';
@@ -63,6 +63,7 @@ function shrank (before, after) {
 }
 
 export default function useExploreCamera (map, cameraKey, searchPlots) {
+  const { readCamera, saveCamera } = useExploreLocation();
   const applied = useRef(null);
   const locationOverrideKey = useRef(null);
   const searching = searchPlots !== undefined;
@@ -75,7 +76,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
     if (!cameraKey || applied.current?.key !== cameraKey || (searching && !bounds)) return;
     const size = mapSize(map);
     applied.current.size = size;
-    saveExploreSnapshot(cameraKey, { camera: { ...currentMapView(map), size, extent } });
+    saveCamera(cameraKey, { ...currentMapView(map), size, extent });
   });
   const resize = useEffectEvent(() => {
     if (!cameraKey || applied.current?.key !== cameraKey) return;
@@ -105,7 +106,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
       if (applied.current.extent === extent) return;
       if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
     } else if (locationOverrideKey.current !== cameraKey) {
-      const saved = readExploreSnapshot(cameraKey).camera;
+      const saved = readCamera(cameraKey);
       if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
         map.jumpTo(saved);
         if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
@@ -117,7 +118,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
     locationOverrideKey.current = null;
     applied.current = { key: cameraKey, extent };
     persist();
-  }, [map, cameraKey, searchPlots, searching, bounds, extent]);
+  }, [map, cameraKey, searchPlots, searching, bounds, extent, readCamera]);
 
   return () => {
     // A location request can finish while the search is still loading.

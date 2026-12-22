@@ -13,6 +13,7 @@ import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plot
 import { isMapPosition } from '../map-location';
 import { currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
+import { useExploreLocation } from 'src/ExploreLocation';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
 import { gardenPreview } from 'components/garden-preview';
 import GardenIdentity from './GardenIdentity';
@@ -24,7 +25,7 @@ setWorkerUrl(workerUrl);
 const positron = 'https://tiles.openfreemap.org/styles/positron';
 const previewPadding = { top: 8, right: 8, bottom: 64, left: 8 };
 
-const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
+const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen, picking }) {
   const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: classes.marker }));
   const button = useRef(null);
   const name = plotDisplayName(plot);
@@ -44,7 +45,7 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
 
   return createPortal(
     <button
-      ref={button} type='button' className={classes.pin}
+      ref={button} disabled={picking} type='button' className={classes.pin}
       data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
       data-location-confirmed={plot.locationConfirmed}
       title={name} aria-label={unconfirmed ? `${label} · Location unconfirmed` : label}
@@ -213,6 +214,8 @@ function useViewportPlots (map, enabled, openPlot) {
 
 function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, account, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
+  const location = useExploreLocation();
+  const picking = selection.mode !== 'pick' && location.picking;
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
   const toggle = useCallback((plot, trigger) => {
@@ -227,8 +230,8 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
   const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
   const preview = popup && pins.find(({ id }) => id === popup.plot.id);
   useEffect(() => {
-    if (popup && !preview) setPopup(null);
-  }, [popup, preview]);
+    if (popup && (!preview || picking)) setPopup(null);
+  }, [popup, preview, picking]);
 
   const focusedPlotId = useRef(null);
   useEffect(() => {
@@ -248,7 +251,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
   return (
     <>
       {pins.map((plot) => (
-        <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} />
+        <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} picking={picking} />
       ))}
       {preview && (
         <GardenPreview

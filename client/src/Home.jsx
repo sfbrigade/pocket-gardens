@@ -8,6 +8,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import header from './Plots/PlotHeader.module.css';
 import classes from './Home.module.css';
 
+import { useExploreLocation } from 'src/ExploreLocation';
 import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolbar } from './Components/ExploreResults';
 import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
@@ -56,7 +57,15 @@ export default function Home ({ unavailableLink = false }) {
   const showList = showExplore && (view === 'list' || (desktop && !showGardenPanel));
   const showMap = (!showGardenPanel || desktop) && (!showExplore || view === 'map');
   const showResults = showExplore && (showList || (showMap && filtered));
-  const results = useQuery({ ...exploreQueryOptions(currentExplore), enabled: mounted && showResults });
+  const { origin: sortOrigin, readCamera, saveCamera } = useExploreLocation();
+  const previousOrigin = useRef(sortOrigin);
+  const resetPage = !showGardenPanel && page > 1 && previousOrigin.current !== sortOrigin;
+  useLayoutEffect(() => {
+    if (showGardenPanel) return;
+    previousOrigin.current = sortOrigin;
+    if (resetPage) navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true });
+  }, [sortOrigin, showGardenPanel, resetPage, currentExplore, navigate]);
+  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults && !resetPage });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
@@ -73,12 +82,11 @@ export default function Home ({ unavailableLink = false }) {
         if (scrollTop !== undefined) snapshot.scrollTop = scrollTop;
         saveExploreSnapshot(exploreReturn.key, snapshot);
         if (camera) {
-          const previous = readExploreSnapshot(mapSnapshotKey).camera;
-          saveExploreSnapshot(mapSnapshotKey, { camera: { ...previous, ...camera } });
+          saveCamera(mapSnapshotKey, { ...readCamera(mapSnapshotKey), ...camera });
         }
       },
     };
-  }, [showGardenPanel, exploreReturn, mapSnapshotKey]);
+  }, [showGardenPanel, exploreReturn, mapSnapshotKey, readCamera, saveCamera]);
 
   const restoreFocus = useCallback((element) => {
     if (element && (document.activeElement === document.body || document.activeElement === resultsRef.current)) {
@@ -152,7 +160,7 @@ export default function Home ({ unavailableLink = false }) {
     if (!plainLinkClick(event)) return;
     const gardenReturn = { plotId: gardenId, action: event.currentTarget.dataset.gardenAction };
     const map = mapRef.current;
-    if (map) gardenReturn.camera = currentMapView(map);
+    if (map && !sortOrigin) gardenReturn.camera = currentMapView(map);
     saveExploreSnapshot(location.key, { gardenReturn });
   }
   const actionLink = {
@@ -211,6 +219,7 @@ export default function Home ({ unavailableLink = false }) {
             {!showGardenPanel && (
               <ExploreToolbar
                 query={query} view={view}
+                onPickLocation={() => changeExplore({ view: 'map' }, true)}
                 onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
                 onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
                 onClearArea={area ? () => selectArea(undefined) : undefined}
@@ -219,7 +228,7 @@ export default function Home ({ unavailableLink = false }) {
             {!showGardenPanel && createProps && <ExploreCreateLink {...createProps} />}
             {showResults && (
               <ExploreResultStatus
-                search={query} area={area} page={page} results={results} unmapped={view === 'map' && resultPlots ? resultPlots.length - mappable.length : 0}
+                nearest={!!sortOrigin} search={query} area={area} page={page} results={results} unmapped={view === 'map' && resultPlots ? resultPlots.length - mappable.length : 0}
                 onPage={showGardenPanel ? undefined : (value) => changeExplore({ page: value })}
               />
             )}
@@ -232,7 +241,7 @@ export default function Home ({ unavailableLink = false }) {
           <Box className={classes.mapFrame}>
             {showGardenPanel && showResults && !showList && (
               <div className={classes.mapResultStatus}>
-                <ExploreResultStatus search={query} area={area} page={page} results={results} unmapped={resultPlots ? resultPlots.length - mappable.length : 0} />
+                <ExploreResultStatus nearest={!!sortOrigin} search={query} area={area} page={page} results={results} unmapped={resultPlots ? resultPlots.length - mappable.length : 0} />
               </div>
             )}
             <GardenMap

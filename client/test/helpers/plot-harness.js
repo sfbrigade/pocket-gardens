@@ -73,6 +73,7 @@ export async function setupPlotTests (t) {
   const { default: PlotForm } = await vite.ssrLoadModule('/src/Plots/PlotForm.jsx');
   const { default: PlotEditForm } = await vite.ssrLoadModule('/src/Plots/PlotEditForm.jsx');
   const { default: PlotSign } = await vite.ssrLoadModule('/src/Plots/PlotSign.jsx');
+  const { ExploreLocationProvider } = await vite.ssrLoadModule('/src/ExploreLocation.jsx');
   const { default: Home } = await vite.ssrLoadModule('/src/Home.jsx');
   const { default: PhotoInput } = await vite.ssrLoadModule('/src/Components/PhotoInput.jsx');
   const { default: MaintenanceForm } = await vite.ssrLoadModule('/src/Maintenance/MaintenanceForm.jsx');
@@ -135,7 +136,7 @@ export async function setupPlotTests (t) {
           h(ModalsProvider, null, h(UnheadProvider, { value: head },
             h(MemoryRouter, { initialEntries: [initialEntry] },
               h(Location),
-              h(Routes, null,
+              h(ExploreLocationProvider, null, h(Routes, null,
                 h(Route, { path: '/plots/new', element: h(PlotForm) }),
                 h(Route, { path: '/plots/:plotId/edit', element: h(PlotEditForm) }),
                 h(Route, { path: '/plots/:plotId/sign', element: h(PlotSign) }),
@@ -143,7 +144,7 @@ export async function setupPlotTests (t) {
                 h(Route, { path: '/plots/:plotId/updates/:recordId/edit', element: h(MaintenanceForm) }),
                 h(Route, { path: '/photo-input', element: h(PhotoInput, { label: 'Profile photo' }) }),
                 showHome && h(Route, { path: '/plots/:plotId', element: h(Home) }),
-                h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') }))))))))));
+                h(Route, { path: '*', element: showHome ? h(Home) : h('div', null, 'Map or saved garden') })))))))))));
     await render(user);
     const { getByLabelText } = within(dom.window.document.body);
     const field = (label) => getByLabelText((text) => text.replace(/\s*\*$/, '').trim() === label, { selector: 'input, textarea, select' });

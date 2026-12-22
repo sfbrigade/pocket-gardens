@@ -1,6 +1,7 @@
 import { Badge, Center, Flex, Group, Image, Stack, Text, Title } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
+import { formatDistance } from 'src/map-location';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 import classes from './GardenIdentity.module.css';
 
@@ -57,6 +58,7 @@ export default function GardenIdentity ({ plot, preview = false }) {
         <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
           <GardenId component='span'>{plot.id}</GardenId>
           <GardenStageBadge stage={plot.stage} />
+          {!preview && Number.isFinite(plot.distanceMetres) && <Text component='span' size='sm' fw={600}>{formatDistance(plot.distanceMetres)}</Text>}
         </Flex>
         {address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}>{address}</Text>}
         {locator && locator !== address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}><strong>Look for</strong> {locator}</Text>}
