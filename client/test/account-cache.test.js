@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
-import { cacheUpdatedPlot, exploreQueryOptions, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { cacheUpdatedPlot, exploreQueryOptions, invalidatePlotPlants, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -63,12 +63,18 @@ test('care edits refresh one garden including legacy links, identity changes ref
   t.after(() => client.clear());
   const garden = { id: 'garden', stage: 'archived', gardenCareNote: 'New instructions' };
   const legacy = plotPlantQueryOptions('alias', 'plant').queryKey;
+  const missing = plotPlantQueryOptions('missing', 'plant').queryKey;
   const other = plotPlantQueryOptions('other', 'plant').queryKey;
   client.setQueryData(legacy, { garden });
+  client.setQueryData(missing, null);
   client.setQueryData(other, { garden: { id: 'other' } });
   await cacheUpdatedPlot(client, garden, ['gardenCareNote']);
   assert.ok(client.getQueryState(legacy).isInvalidated);
+  assert.equal(client.getQueryState(missing).isInvalidated, false);
   assert.equal(client.getQueryState(other).isInvalidated, false);
-  await cacheUpdatedPlot(client, garden, ['stage']);
+  await invalidatePlotPlants(client, 'other');
   assert.ok(client.getQueryState(other).isInvalidated);
+  assert.equal(client.getQueryState(missing).isInvalidated, false);
+  await cacheUpdatedPlot(client, garden, ['stage']);
+  assert.ok(client.getQueryState(missing).isInvalidated);
 });

@@ -128,8 +128,12 @@ it('expands other garden links without carrying the original garden focus marker
   expect(screen.queryByText('other-8')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Show all 9 gardens' }));
   const link = screen.getByRole('link', { name: /Rose Garden other-8/ });
-  await user.tab();
+  const collapse = screen.getByRole('button', { name: 'Show fewer' });
   expect(document.activeElement).toBe(link);
+  expect(collapse.closest('ul')).toBeNull();
+  await user.tab();
+  expect(document.activeElement).toBe(collapse);
+  link.focus();
   expect(link.getAttribute('href')).toBe('/plots/other-8?tab=plants');
   await user.keyboard('{Enter}');
   await screen.findByText('No planned or current plants recorded.');

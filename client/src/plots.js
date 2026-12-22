@@ -91,6 +91,7 @@ export function isUnavailableGarden (error) {
 export function plotPlantQueryOptions (plotId, plantId) {
   return queryOptions({
     queryKey: ['plot-plant', plotId, plantId.toLowerCase()],
+    meta: { public: true },
     retry: 1,
     queryFn: async ({ signal }) => {
       try {
@@ -121,7 +122,7 @@ function plotPlantQueriesForPlot (id, routeId = id) {
   return {
     queryKey: ['plot-plant'],
     // An initial read through a legacy link may not have a canonical ID yet.
-    predicate: ({ queryKey, state }) => queryKey[1] === id || queryKey[1] === routeId || state.data?.garden.id === id || state.data === undefined,
+    predicate: ({ queryKey, state }) => queryKey[1] === id || queryKey[1] === routeId || state.data?.garden?.id === id || state.data === undefined,
   };
 }
 

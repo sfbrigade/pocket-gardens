@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Alert, Anchor, Badge, Box, Button, Container, Divider, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
@@ -66,6 +66,8 @@ function PlantReference ({ plant, title }) {
   const showCommon = common && common.toLowerCase() !== title.toLowerCase();
   const showLatin = latin && latin.toLowerCase() !== title.toLowerCase();
 
+  const hasDetails = Boolean(plant.photo || showCommon || showLatin || description);
+
   return (
     <Stack component='section' gap='sm'>
       <Group justify='space-between' gap='xs'>
@@ -76,17 +78,19 @@ function PlantReference ({ plant, title }) {
           </Button>
         )}
       </Group>
-      <Group align='flex-start' gap='md'>
-        {plant.photo && <PlantDetailPhoto src={plant.photo.url} alt={`${title} in the Plant Library`} />}
-        <Stack flex='1 1 220px' miw={0} gap='xs'>
-          {showCommon && <Text fw={600}>{common}</Text>}
-          {showLatin && <Text fs='italic' c='dimmed'>{latin}</Text>}
-          {description && <Text className={classes.note}>{description}</Text>}
-          {!plant.photo && !showCommon && !showLatin && !description && !care && (
-            <Text c='dimmed'>Plant reference information is not available yet.</Text>
+      {hasDetails && (
+        <Group align='flex-start' gap='md'>
+          {plant.photo && <PlantDetailPhoto src={plant.photo.url} alt={`${title} in the Plant Library`} />}
+          {(showCommon || showLatin || description) && (
+            <Stack flex='1 1 220px' miw={0} gap='xs'>
+              {showCommon && <Text fw={600}>{common}</Text>}
+              {showLatin && <Text fs='italic' c='dimmed'>{latin}</Text>}
+              {description && <Text className={classes.note}>{description}</Text>}
+            </Stack>
           )}
-        </Stack>
-      </Group>
+        </Group>
+      )}
+      {!hasDetails && !care && <Text c='dimmed'>Plant reference information is not available yet.</Text>}
       {care && (
         <Box>
           <Title order={3} size='md'>General care reference</Title>
@@ -102,14 +106,29 @@ const visibleGardens = 8;
 
 function OtherGardens ({ gardens, linkOptions }) {
   const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const focusRevealed = useRef(false);
+  const firstRevealedRef = useRef(null);
+  useEffect(() => {
+    if (expanded && focusRevealed.current) {
+      focusRevealed.current = false;
+      firstRevealedRef.current?.focus();
+    }
+  }, [expanded]);
   if (!gardens.length) return null;
   return (
     <section>
       <Title order={2} size='h3' mb='xs'>Also recorded at {gardens.length} other {gardens.length === 1 ? 'garden' : 'gardens'}</Title>
-      <Stack component='ul' role='list' gap={0} p={0} m={0} className={classes.gardens}>
+      <Stack component='ul' id={listId} role='list' gap={0} p={0} m={0} className={classes.gardens}>
         {(expanded ? gardens : gardens.slice(0, visibleGardens)).map((garden, index) => (
           <li key={garden.id}>
-            <Anchor component={Link} to={publicPlotPath(garden.id, 'plants')} {...linkOptions} display='block'>
+            <Anchor
+              component={Link}
+              ref={index === visibleGardens ? firstRevealedRef : undefined}
+              to={publicPlotPath(garden.id, 'plants')}
+              {...linkOptions}
+              display='block'
+            >
               <Group wrap='nowrap' gap='sm' mih='var(--garden-tap)' py='xs'>
                 <Box flex={1} miw={0}>
                   <Text component='span' fw={600}>{garden.name?.trim() || 'Pocket garden'}</Text>
@@ -119,14 +138,24 @@ function OtherGardens ({ gardens, linkOptions }) {
                 <ChevronRight size={18} aria-hidden='true' />
               </Group>
             </Anchor>
-            {index + 1 === visibleGardens && gardens.length > visibleGardens && (
-              <Button variant='subtle' color='leaf' aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
-              </Button>
-            )}
           </li>
         ))}
       </Stack>
+      {gardens.length > visibleGardens && (
+        <Button
+          variant='subtle'
+          color='leaf'
+          mt='xs'
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => {
+            if (!expanded) focusRevealed.current = true;
+            setExpanded(!expanded);
+          }}
+        >
+          {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
+        </Button>
+      )}
     </section>
   );
 }
@@ -157,7 +186,7 @@ export default function PlotPlantDetail () {
   return (
     <Container size='xs' pb='xl' className={classes.page}>
       <Button component={Link} {...backLink} variant='subtle' color='leaf' px='xs' ml='-xs' mb='sm' leftSection={<ChevronLeft size={18} aria-hidden='true' />}>
-        {reserved ? 'Back to Explore' : 'Back to plants'}
+        {reserved ? (origin ? 'Back to results' : 'Back to map') : 'Back to plants'}
       </Button>
       {unavailable
         ? <Alert color='red' role='alert'>This plant record is unavailable.</Alert>
@@ -171,7 +200,7 @@ export default function PlotPlantDetail () {
         </Alert>
       )}
       {detail && (
-        <Stack gap='xl' key={`${garden.id}:${plantId}`}>
+        <Stack gap='xl' key={`${garden.id}:${plantId.toLowerCase()}`}>
           <header>
             <Title ff='var(--garden-display-font)' fw={650}>{title}</Title>
             <Text fw={600} mt={4}>{gardenName}</Text>
