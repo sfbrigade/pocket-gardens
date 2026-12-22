@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
 import { isMapPosition, roundCoordinate } from 'src/map-location';
 import { readExploreSnapshot, saveExploreSnapshot } from 'src/explore';
 
@@ -34,7 +33,6 @@ export function useDeviceLocation () {
     stop();
     setFailed(false);
     setLocating(true);
-    setMessage('Finding your location…');
     let first = true;
 
     function start (enableHighAccuracy) {
@@ -85,7 +83,7 @@ export function useDeviceLocation () {
     setUserLocation(point);
   }
 
-  return { userLocation, locating, message, failed, stop, locate, setPoint, setMessage };
+  return { userLocation, locating, message: locating ? 'Finding your location…' : message, failed, stop, locate, setPoint, setMessage };
 }
 
 export function ExploreLocationProvider ({ children }) {
@@ -93,25 +91,25 @@ export function ExploreLocationProvider ({ children }) {
   const { stop } = gps;
   const [origin, setOrigin] = useState(null);
   const [picking, setPicking] = useState(false);
-  const { pathname } = useLocation();
   const cameras = useRef(null);
 
-  useEffect(() => {
-    if (pathname === '/plots/new' || (pathname !== '/' && !/^\/plots\/[^/]+$/.test(pathname))) {
-      stop();
-      setPicking(false);
-    }
-  }, [pathname, stop]);
+  const leaveExplore = useCallback(() => {
+    stop();
+    setPicking(false);
+  }, [stop]);
 
   // A camera centered by GPS would otherwise copy the exact fix to sessionStorage.
   const saveCamera = useCallback((key, camera) => {
-    if (cameras.current) cameras.current.set(key, camera);
-    else saveExploreSnapshot(key, { camera });
+    if (!cameras.current) return saveExploreSnapshot(key, { camera });
+    const views = cameras.current;
+    views.delete(key);
+    views.set(key, camera);
+    if (views.size > 30) views.delete(views.keys().next().value);
   }, []);
   const readCamera = useCallback(key => cameras.current?.get(key) ?? readExploreSnapshot(key).camera, []);
 
   function applyOrigin (point) {
-    cameras.current = new Map();
+    cameras.current ??= new Map();
     setOrigin({ latitude: roundCoordinate(point.latitude), longitude: roundCoordinate(point.longitude) });
     setPicking(false);
   }
@@ -128,7 +126,8 @@ export function ExploreLocationProvider ({ children }) {
     gps.setPoint(null);
     setOrigin(null);
     setPicking(false);
-    cameras.current = null;
+    // Clearing the dot leaves the map centered on the fix until the user pans.
+    cameras.current?.clear();
   }
 
   function pick (point) {
@@ -142,7 +141,7 @@ export function ExploreLocationProvider ({ children }) {
   }
 
   return (
-    <ExploreLocation value={{ ...gps, locate, origin, picking, startPicking, cancelPicking: () => setPicking(false), pick, clear, readCamera, saveCamera }}>
+    <ExploreLocation value={{ ...gps, locate, leaveExplore, origin, picking, startPicking, cancelPicking: () => setPicking(false), pick, clear, readCamera, saveCamera }}>
       {children}
     </ExploreLocation>
   );

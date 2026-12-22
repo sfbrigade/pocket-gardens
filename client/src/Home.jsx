@@ -57,7 +57,8 @@ export default function Home ({ unavailableLink = false }) {
   const showList = showExplore && (view === 'list' || (desktop && !showGardenPanel));
   const showMap = (!showGardenPanel || desktop) && (!showExplore || view === 'map');
   const showResults = showExplore && (showList || (showMap && filtered));
-  const { origin: sortOrigin, readCamera, saveCamera } = useExploreLocation();
+  const { origin: sortOrigin, readCamera, saveCamera, leaveExplore } = useExploreLocation();
+  useLayoutEffect(() => leaveExplore, [leaveExplore]);
   const previousOrigin = useRef(sortOrigin);
   const resetPage = !showGardenPanel && page > 1 && previousOrigin.current !== sortOrigin;
   useLayoutEffect(() => {
@@ -160,7 +161,10 @@ export default function Home ({ unavailableLink = false }) {
     if (!plainLinkClick(event)) return;
     const gardenReturn = { plotId: gardenId, action: event.currentTarget.dataset.gardenAction };
     const map = mapRef.current;
-    if (map && !sortOrigin) gardenReturn.camera = currentMapView(map);
+    if (map) {
+      gardenReturn.cameraKey = `detail:${location.key}`;
+      saveCamera(gardenReturn.cameraKey, currentMapView(map));
+    }
     saveExploreSnapshot(location.key, { gardenReturn });
   }
   const actionLink = {

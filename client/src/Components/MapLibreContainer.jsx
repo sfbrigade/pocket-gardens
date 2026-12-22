@@ -212,8 +212,8 @@ function useViewportPlots (map, enabled, openPlot) {
 
 function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, account, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
-  const location = useExploreLocation();
-  const picking = selection.mode !== 'pick' && location.picking;
+  const { picking: pickingLocation, readCamera } = useExploreLocation();
+  const picking = selection.mode !== 'pick' && pickingLocation;
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
   const toggle = useCallback((plot, trigger) => {
@@ -242,9 +242,10 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
     }
     if (selectedPlot.id === focusedPlotId.current) return;
     focusedPlotId.current = selectedPlot.id;
-    const saved = readGardenReturn(selectedPlot.id, key, state?.gardenReturnKey)?.camera;
+    const previous = readGardenReturn(selectedPlot.id, key, state?.gardenReturnKey);
+    const saved = previous?.cameraKey && readCamera(previous.cameraKey);
     map.jumpTo(isMapView(saved) ? saved : { center: [longitude, latitude], zoom: detailZoom });
-  }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close]);
+  }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close, readCamera]);
 
   return (
     <>

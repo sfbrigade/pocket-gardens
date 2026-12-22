@@ -112,6 +112,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
   const picking = mode !== 'pick' && explore.picking;
   const [nearbyPosition] = useDebouncedValue(position, 800);
   const locationRequested = useRef(false);
+  const lastPlacement = useRef(-Infinity);
   const manualDisabled = disabled || !basemapReady;
 
   function keepCurrentView () {
@@ -129,10 +130,12 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
     const next = pinPosition(lngLat);
     if (!isMapPosition(next)) return;
     if (picking) {
+      lastPlacement.current = performance.now();
       rememberLocation();
       explore.pick(next);
     } else if (mode === 'pick') placePin(next);
-    else onCreatePlot?.(next);
+    // The same gesture can deliver dblclick after the first tap exits placement mode.
+    else if (performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
   });
   const selectionEvent = mode === 'pick' || picking ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {

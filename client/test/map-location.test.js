@@ -72,8 +72,9 @@ test('current location on the map', async (t) => {
       assert.equal(maps.pinForPlot('spot').disabled, false);
       await view.click(fallback);
       const tap = { lngLat: { lat: 37.775, lng: -122.42 }, originalEvent: { target: map.getCanvas() } };
-      await interact(() => map.fire('dblclick', tap));
       await interact(() => map.fire('click', tap));
+      // The browser delivers dblclick after the click that already completed placement.
+      await interact(() => map.fire('dblclick', tap));
       await waitFor(() => assert.equal(nearby.mock.calls.length, 1));
       assert.equal(view.path, '/');
       assert.equal(view.field('Map').checked, true);
@@ -117,6 +118,18 @@ test('current location on the map', async (t) => {
     const activeWatch = watchId;
     await view.unmount();
     assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === activeWatch), 'unmount stops tracking');
+  });
+
+  await t.test('clearing GPS cannot write its map center to session storage on a later zoom', async (t) => {
+    dom.window.sessionStorage.clear();
+    const view = await mount(t, { initialEntry: '/', showHome: true });
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    await reportLocation(37.777777, -122.423456, 15);
+    await view.click('Clear location');
+    assert.equal(locationLayers().length, 0);
+    await interact(() => map.setZoom(15));
+    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /-122\.42345/);
   });
 
   await t.test('waits for the location recenter before listing the map area', async (t) => {
@@ -316,6 +329,16 @@ test('current location on the map', async (t) => {
     assert.deepEqual(readDraft().position, { latitude: 37.78, longitude: -122.42 });
     assert.equal(gardenPin().getLngLat().lat, 37.78);
     assert.equal(jumpTo.mock.calls.length, 0);
+  });
+
+  await t.test('a browser without geolocation offers manual placement from the list', async (t) => {
+    const original = dom.window.navigator.geolocation;
+    Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: undefined });
+    t.after(() => Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: original }));
+    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
+    await view.click('Use my location');
+    assert.match(view.container.textContent, /Location access is unavailable/);
+    assert.ok(view.button('Set where you are by tapping the map'));
   });
 
   await t.test('handles permission errors and out-of-coverage locations, and allows retry', async (t) => {
