@@ -1,7 +1,7 @@
 import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { maintenanceDetailsWhere } from '#lib/maintenance-policy.js';
+import { maintenanceDetailsWhere, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { offsetPagination } from '#lib/offset-pagination.js';
 
 import {
@@ -17,6 +17,7 @@ function asDate (value) {
 
 export default async function (fastify, opts) {
   fastify.get('/', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns a filtered, paginated list of maintenance records. Use X-Next-Offset for the next page.',
       querystring: MaintenanceRecordListQuerySchema,
@@ -26,7 +27,6 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    reply.header('Cache-Control', 'private, no-store');
     const { plotId, volunteerId, from, to } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;

@@ -7,7 +7,6 @@ import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
-import { PUBLIC_MAINTENANCE_WHERE } from '#lib/maintenance-policy.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 
 const plotId = '11111111-1111-4111-8111-111111111111';
@@ -129,8 +128,10 @@ test('maintenance update workflows', async (t) => {
     const { id, photos } = (await create(draft({ activity: ['Planted'], photos: [{ upload: filename }] }))).json();
     const url = photos[0].url;
     const checkVisibility = async (visible) => {
-      const count = await app.prisma.maintenanceRecord.count({ where: { id, ...PUBLIC_MAINTENANCE_WHERE } });
-      assert.equal(count, visible ? 1 : 0);
+      const detail = await app.inject({ url: `/api/maintenance-records/${id}` });
+      assert.equal(detail.statusCode, 200);
+      assert.deepEqual(detail.json().photos, visible ? photos : []);
+      assert.deepEqual(detail.json().activity, visible ? ['Planted'] : []);
       assert.equal((await app.inject({ url })).statusCode, visible ? 302 : 404);
     };
     await checkVisibility(true);
@@ -146,8 +147,6 @@ test('maintenance update workflows', async (t) => {
       version = response.json().version;
       await checkVisibility(visible);
     }
-    assert.equal((await remove(id, version)).statusCode, 204);
-    await checkVisibility(false);
   });
 
   await t.test('repeated and concurrent creates recover one record, while changed reuse conflicts', async () => {

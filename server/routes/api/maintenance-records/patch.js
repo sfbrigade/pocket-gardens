@@ -1,6 +1,9 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, maintenanceDetailsWhere, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import {
+  activities, canViewSensitiveMaintenance, hasSensitiveObservation, maintenanceActorId,
+  maintenanceDetailsWhere, privateMaintenanceResponse, requireMaintenanceManager,
+} from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -15,7 +18,7 @@ const conflict = () => Object.assign(new Error('This update changed since you op
 
 export default async function (fastify) {
   fastify.patch('/:id', {
-    onRequest: requireMaintenanceManager(fastify),
+    onRequest: [privateMaintenanceResponse, requireMaintenanceManager(fastify)],
     schema: {
       description: 'Corrects a visit with optimistic concurrency and recoverable photo removal.',
       params: z.object({ id: z.uuid() }),
@@ -29,11 +32,10 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
     const body = request.body;
     const { id } = request.params;
     const staff = canViewSensitiveMaintenance(request.user);
-    if (!staff && body.observations && isSensitiveObservations(body.observations)) return fastify.requireAdmin(request, reply);
+    if (!staff && hasSensitiveObservation(body.observations)) return fastify.requireAdmin(request, reply);
     const editable = maintenanceDetailsWhere(request.user);
     const fingerprint = maintenanceFingerprint(body);
     const copied = [];
@@ -42,13 +44,12 @@ export default async function (fastify) {
       where: { id, ...editable, lastMutationId: body.mutationId, lastMutationFingerprint: fingerprint },
       select: { id: true },
     });
-    let outcome = await recover() ? StatusCodes.OK : null;
-    if (!outcome) {
+    if (!await recover()) {
       try {
-        outcome = await fastify.prisma.$transaction(async (tx) => {
+        const outcome = await fastify.prisma.$transaction(async (tx) => {
           const existing = await findMaintenanceRecordById(tx, id);
           if (!existing) return StatusCodes.NOT_FOUND;
-          if (!staff && isSensitiveObservations(existing.observations)) return StatusCodes.FORBIDDEN;
+          if (!staff && hasSensitiveObservation(existing.observations)) return StatusCodes.FORBIDDEN;
           if (existing.version !== body.version) throw conflict();
           if (body.activity?.some((value) => !activities.includes(value) && !existing.activity.includes(value))) throw new ValidationError('activity', 'Choose a supported activity');
           if (body.photos?.length > 4 && (body.photos.some(({ upload }) => upload) || body.photos.length > existing.photos.length)) throw new ValidationError('photos', 'Attach up to four photos');
@@ -70,14 +71,13 @@ export default async function (fastify) {
           callbackCompleted = true;
           return StatusCodes.OK;
         }, { timeout: 60000 });
+        if (outcome === StatusCodes.FORBIDDEN) return fastify.requireAdmin(request, reply);
+        if (outcome === StatusCodes.NOT_FOUND) return reply.code(outcome).send();
       } catch (error) {
         await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
         if (!await recover()) throw error;
-        outcome = StatusCodes.OK;
       }
     }
-    if (outcome === StatusCodes.FORBIDDEN) return fastify.requireAdmin(request, reply);
-    if (outcome === StatusCodes.NOT_FOUND) return reply.code(outcome).send();
     await cleanupPhotoObjects((body.photos ?? []).flatMap(({ upload }) => upload ? [`_uploads/${upload}`] : []), request.log);
     // Cleanup failures must not turn an already-committed correction into a 500.
     try { await cleanupMaintenancePhotos(fastify.prisma, request.log, { recordId: id }); } catch (error) { request.log.warn({ err: error }, 'Maintenance cleanup remains pending'); }

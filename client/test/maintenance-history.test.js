@@ -1,7 +1,8 @@
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
+import { maintenanceHistoryOptions } from '../src/Maintenance/maintenance-queries.js';
+import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 
 test('garden history loads on the History tab and preserves the selected garden', async (t) => {
@@ -159,7 +160,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
-    const [page] = view.client.getQueryData(['maintenance', plot.id, `${testAccount}:false`]).pages;
+    const [page] = view.client.getQueryData(maintenanceHistoryOptions(plot.id, testViewerKey).queryKey).pages;
     assert.deepEqual(page, { records: [{ ...record, id: 'newer', notes: 'Newer visit' }], nextOffset: '20' });
     assert.equal(view.container.querySelector('article time').dateTime, record.createdAt);
     await view.click('Load more updates');
@@ -202,7 +203,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => view.button('Cancel'));
 
     index.mock.mockImplementation(() => reload.promise);
-    view.client.removeQueries({ queryKey: ['maintenance', plot.id, `${testAccount}:false`], exact: true });
+    view.client.removeQueries({ queryKey: maintenanceHistoryOptions(plot.id, testViewerKey).queryKey, exact: true });
     await view.click('Cancel');
     assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     await interact(() => reload.resolve(history));

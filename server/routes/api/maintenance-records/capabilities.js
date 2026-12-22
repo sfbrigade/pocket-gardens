@@ -1,9 +1,13 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, allowsAnonymousMaintenance, observations, sensitiveObservations, canCreateMaintenance, canManageMaintenance, canViewSensitiveMaintenance, today } from '#lib/maintenance-policy.js';
+import {
+  activities, allowsAnonymousMaintenance, canCreateMaintenance, canManageMaintenance,
+  canViewSensitiveMaintenance, observations, privateMaintenanceResponse, sensitiveObservations, today,
+} from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.get('/capabilities', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       response: {
         [StatusCodes.OK]: z.object({
@@ -19,7 +23,6 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
     return reply.code(StatusCodes.OK).send({
       canCreate: canCreateMaintenance(request.user),
       canManage: canManageMaintenance(request.user),

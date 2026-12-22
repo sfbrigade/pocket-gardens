@@ -2,6 +2,10 @@ import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-qu
 import Api from '../Api.js';
 import { useAuthContext } from '../AuthContext.js';
 
+export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
+export const maintenanceHistoryKey = plotId => ['maintenance', plotId];
+export const maintenanceRecordKey = id => ['maintenance-record', id];
+
 export function maintenanceCapabilitiesOptions (viewerKey) {
   return queryOptions({
     queryKey: ['maintenance-capabilities', viewerKey],
@@ -12,7 +16,7 @@ export function maintenanceCapabilitiesOptions (viewerKey) {
 export function useMaintenanceCapabilities (enabled = true) {
   const { user, isPending } = useAuthContext();
   const account = user?.id ?? 'anonymous';
-  const viewerKey = user ? `${account}:${Boolean(user.isAdmin)}` : 'anonymous';
+  const viewerKey = maintenanceViewerKey(user);
   const capabilities = useQuery({
     ...maintenanceCapabilitiesOptions(viewerKey),
     enabled: enabled && !isPending,
@@ -23,7 +27,7 @@ export function useMaintenanceCapabilities (enabled = true) {
 
 export function maintenanceRecordOptions (id, viewerKey) {
   return queryOptions({
-    queryKey: ['maintenance-record', id, viewerKey],
+    queryKey: [...maintenanceRecordKey(id), viewerKey],
     queryFn: ({ signal }) => Api.maintenance.get(id, signal).then(({ data }) => data),
     retry: false,
   });
@@ -31,7 +35,7 @@ export function maintenanceRecordOptions (id, viewerKey) {
 
 export function maintenanceHistoryOptions (plotId, viewerKey) {
   return infiniteQueryOptions({
-    queryKey: ['maintenance', plotId, viewerKey],
+    queryKey: [...maintenanceHistoryKey(plotId), viewerKey],
     initialPageParam: 0,
     queryFn: async ({ signal, pageParam }) => {
       const { data, headers } = await Api.maintenance.index({ plotId, offset: pageParam, pageSize: 20 }, signal);

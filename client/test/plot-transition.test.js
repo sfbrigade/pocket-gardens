@@ -2,6 +2,7 @@ import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
+import { maintenanceCapabilitiesOptions, maintenanceViewerKey } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 const garden = { id: 'recGarden', stage: 'potential', 'Pocket Garden Name': 'Corner garden', permissionStatus: 'needed' };
@@ -43,7 +44,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     const member = { ...admin, id: 'contributor', isAdmin: false };
     const contributor = await mountGarden(t, member, [
       ...queryData,
-      [['maintenance-capabilities', `${member.id}:false`], { ...capabilities, canManage: false }],
+      [maintenanceCapabilitiesOptions(maintenanceViewerKey(member)).queryKey, { ...capabilities, canManage: false }],
       [['plot-edit-access', garden.id, member.id], { canEdit: false }],
     ]);
     const { within } = await import('@testing-library/react');
@@ -67,7 +68,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
 
     const visitDraft = JSON.stringify({ ...newMaintenanceDraft('2026-11-15'), notes: 'Follow-up visit draft' });
     dom.window.sessionStorage.setItem(draftKey(admin.id, garden.id), visitDraft);
-    const staff = await mountGarden(t, admin, [...queryData, [['maintenance-capabilities', `${admin.id}:true`], capabilities]]);
+    const staff = await mountGarden(t, admin, [...queryData, [maintenanceCapabilitiesOptions(maintenanceViewerKey(admin)).queryKey, capabilities]]);
     await waitFor(() => staff.button('Edit garden details'));
     await confirmMove(staff);
     await waitFor(() => assert.match(doc.body.textContent, /Garden moved to Preparing/));

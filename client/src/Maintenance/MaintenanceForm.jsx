@@ -14,7 +14,7 @@ import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } 
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
+import { maintenanceHistoryKey, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
@@ -159,7 +159,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id, viewerKey).queryKey, data);
-      client.invalidateQueries({ queryKey: ['maintenance', plotId] });
+      client.invalidateQueries({ queryKey: maintenanceHistoryKey(plotId) });
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });

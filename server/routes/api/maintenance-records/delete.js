@@ -1,10 +1,13 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, maintenanceDetailsWhere, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import {
+  canViewSensitiveMaintenance, hasSensitiveObservation, maintenanceActorId, maintenanceDetailsWhere,
+  privateMaintenanceResponse, requireMaintenanceManager,
+} from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
-    onRequest: requireMaintenanceManager(fastify),
+    onRequest: [privateMaintenanceResponse, requireMaintenanceManager(fastify)],
     schema: {
       description: 'Withdraws an update while retaining its data and attached photos.',
       params: z.object({ id: z.uuid() }),
@@ -18,7 +21,6 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
     const staff = canViewSensitiveMaintenance(request.user);
     const editable = maintenanceDetailsWhere(request.user);
@@ -39,7 +41,7 @@ export default async function (fastify) {
       where: { id },
       select: { deletedAt: true, observations: true },
     });
-    if (!staff && existing && isSensitiveObservations(existing.observations)) return fastify.requireAdmin(request, reply);
+    if (!staff && existing && hasSensitiveObservation(existing.observations)) return fastify.requireAdmin(request, reply);
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
     if (!changed) throw writeError;
     if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();

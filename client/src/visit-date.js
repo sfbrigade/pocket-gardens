@@ -1,4 +1,5 @@
 const absoluteDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
+const relativeDate = new Intl.RelativeTimeFormat('en-US');
 
 function calendarDay (value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -18,9 +19,8 @@ export function formatRelativeDate (date, today) {
   const days = (reference - day) / 86_400_000;
   if (days === 0) return 'Today';
   if (days === 1) return 'Yesterday';
-  if (days < 14) return `${days} days ago`;
-  if (days < 60) return `${Math.round(days / 7)} weeks ago`;
-  if (days < 365) return `${Math.min(11, Math.round(days / 30))} months ago`;
-  const years = Math.floor(days / 365);
-  return years === 1 ? '1 year ago' : `${years} years ago`;
+  if (days < 14) return relativeDate.format(-days, 'day');
+  if (days < 60) return relativeDate.format(-Math.round(days / 7), 'week');
+  if (days < 365) return relativeDate.format(-Math.min(11, Math.round(days / 30)), 'month');
+  return relativeDate.format(-Math.floor(days / 365), 'year');
 }

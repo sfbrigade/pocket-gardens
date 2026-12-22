@@ -9,7 +9,7 @@ export const sensitiveObservations = [...sensitiveSummaries.keys()];
 export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', ...sensitiveObservations, 'Something else'];
 
 // History can show a neutral summary, but a photo or volunteer lookup would reveal the association.
-export const PUBLIC_MAINTENANCE_WHERE = {
+const PUBLIC_MAINTENANCE_WHERE = {
   deletedAt: null,
   NOT: { observations: { hasSome: sensitiveObservations } },
 };
@@ -18,7 +18,7 @@ export function maintenanceDetailsWhere (viewer) {
   return canViewSensitiveMaintenance(viewer) ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
 }
 
-export function isSensitiveObservations (choices) {
+export function hasSensitiveObservation (choices = []) {
   return choices.some(choice => sensitiveSummaries.has(choice));
 }
 
@@ -62,6 +62,10 @@ export function canManageMaintenance (user, env = process.env) {
 // Development can bypass the manager hook, but only active admins receive attribution.
 export function maintenanceActorId (user) {
   return canViewSensitiveMaintenance(user) ? user.id : null;
+}
+
+export async function privateMaintenanceResponse (request, reply) {
+  reply.header('Cache-Control', 'private, no-store');
 }
 
 export function requireMaintenanceCreator (fastify) {

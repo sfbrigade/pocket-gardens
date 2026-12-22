@@ -5,9 +5,11 @@ import { act, createElement as h } from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
+import { maintenanceViewerKey } from '../../src/Maintenance/maintenance-queries.js';
 import { plotDraftKey } from '../../src/Plots/plot-form.js';
 
 export const testAccount = 'maintenance-test-account';
+export const testViewerKey = maintenanceViewerKey({ id: testAccount });
 export const draftStorageKey = plotDraftKey(testAccount);
 
 export async function interact (action) {

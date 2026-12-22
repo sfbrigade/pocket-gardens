@@ -30,6 +30,7 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(capabilities.json().canManage, false);
     const anonymous = await app.inject({ method: 'POST', url: '/api/maintenance-records', payload: validRecord });
     assert.strictEqual(anonymous.statusCode, StatusCodes.UNAUTHORIZED);
+    assert.strictEqual(anonymous.headers['cache-control'], 'private, no-store');
   });
 
   await t.test('verified users can submit updates with private account attribution', async () => {
@@ -192,6 +193,7 @@ test('/api/maintenance-records', async (t) => {
     ]) {
       const response = await app.inject({ url: `/api/maintenance-records?${query}` });
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.strictEqual(response.headers['cache-control'], 'private, no-store');
       assert.ok(JSON.parse(response.payload).errors.length);
     }
   });
