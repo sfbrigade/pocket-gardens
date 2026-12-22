@@ -19,7 +19,7 @@ import {
   plantLibraryHref,
   plantLibrarySearch,
 } from './admin-plants';
-import { PlantThumbnail } from './PlantPhoto';
+import { PlantThumbnail } from 'components/PlantPhoto';
 
 function AdminPlantsList () {
   useHead({ title: 'Plant Library' });

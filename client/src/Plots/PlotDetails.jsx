@@ -1,9 +1,11 @@
 import { Box, Button, Group, Image, List, Paper, Stack, Text, Title } from '@mantine/core';
+import { ChevronRight } from 'lucide-react';
+import { plantDisplayTitle } from 'src/plants';
 import { Link } from 'react-router';
 import classes from './PlotDetails.module.css';
 
-import PocketGardensLinks from '../Components/PocketGardensLinks';
-import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from '../plots.js';
+import PocketGardensLinks from 'components/PocketGardensLinks';
+import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath, publicPlotPlantPath } from 'src/plots';
 import PlotStage from './PlotStage';
 
 function GardenFacts ({ facts }) {
@@ -16,7 +18,7 @@ function GardenFacts ({ facts }) {
   );
 }
 
-export function PlotPlants ({ plot }) {
+export function PlotPlants ({ plot, formLink }) {
   const plants = plot.plants ?? [];
   if (!plants.length) {
     return <section className={classes.detailSection}><Title order={2} fz='1.125rem' mb={10}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
@@ -31,11 +33,26 @@ export function PlotPlants ({ plot }) {
           <ul className={classes.plantList} role='list'>
             {items.map((plant) => (
               <li key={plant.plantId}>
-                <Group justify='space-between' gap='xs'>
-                  <Text fw={600}>{plant.plantName || plant.commonName || plant.latinName || 'Plant name not recorded'}</Text>
-                  <Text c='dimmed' size='sm'>{plant.quantity == null ? 'Quantity not recorded' : `× ${plant.quantity}`}</Text>
+                <Group
+                  component={Link}
+                  to={publicPlotPlantPath(plot.id, plant.plantId)}
+                  {...formLink}
+                  data-garden-action={`plant:${plant.plantId}`}
+                  wrap='nowrap'
+                  gap='xs'
+                  mih='var(--garden-tap)'
+                  py='xs'
+                  className={classes.plantLink}
+                >
+                  <Box flex={1} miw={0}>
+                    <Group justify='space-between' gap='xs'>
+                      <Text fw={600}>{plantDisplayTitle(plant, 'Plant name not recorded')}</Text>
+                      <Text c='dimmed' size='sm'>{plant.quantity == null ? 'Quantity not recorded' : `× ${plant.quantity}`}</Text>
+                    </Group>
+                    {plant.notes && <Text size='sm' c='dimmed'>{plant.notes}</Text>}
+                  </Box>
+                  <ChevronRight size={18} aria-hidden='true' />
                 </Group>
-                {plant.notes && <Text size='sm' c='dimmed'>{plant.notes}</Text>}
               </li>
             ))}
           </ul>

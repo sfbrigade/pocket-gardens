@@ -2,7 +2,7 @@ import { ActionIcon, Button, Group, Paper, Stack, Text, Title } from '@mantine/c
 import { ArrowDown, ArrowUp, Trash2, Upload } from 'lucide-react';
 
 import DropzoneUploader from 'components/DropzoneUploader';
-import { PlantThumbnail } from './PlantPhoto';
+import { PlantThumbnail } from 'components/PlantPhoto';
 
 export default function AdminPlantPhotos ({ form, disabled }) {
   const { photos } = form.values;

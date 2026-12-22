@@ -12,7 +12,7 @@ import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
 import AdminPlantForm from './AdminPlantForm';
 import table from 'src/Admin/AdminTable.module.css';
 import classes from './AdminPlantDetail.module.css';
-import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
+import { PlantDetailPhoto, PlantThumbnail } from 'components/PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false }) {
   const cleaned = cleanPlantValue(value);

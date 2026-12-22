@@ -36,6 +36,17 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   vi.doMock('../src/auth-client', () => ({ authClient: { hydrateSession, useSession: client.useSession } }));
   const { default: Api } = await import('../src/Api');
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
+  vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({
+    data: {
+      garden: { id: 'garden', name: 'Garden' },
+      plant: { plantName: 'Lavender' },
+      planting: { state: 'current' },
+      otherGardens: [],
+      today: '2026-12-21',
+      lastRecordedPlantingDate: '2026-12-20',
+    },
+  });
+  vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
 
@@ -85,6 +96,7 @@ it.each([
   ['/', true, 'Map ready'],
   ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
+  ['/plots/garden/plants/a2222222-2222-4222-8222-222222222222', false, /Yesterday/],
   ['/account', true, 'My Account'],
   ['/register', false, 'Email me a registration link'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {

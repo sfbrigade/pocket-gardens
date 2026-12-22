@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import { Alert, Anchor, Badge, Box, Button, Container, Divider, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
+import { useMounted } from '@mantine/hooks';
+import { useQuery } from '@tanstack/react-query';
+import { useHead } from '@unhead/react';
+import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { validate as isUuid } from 'uuid';
+
+import { PlantDetailPhoto } from 'components/PlantPhoto';
+import { useAuthContext } from 'src/AuthContext';
+import { isActiveAdmin } from 'src/auth-session';
+import { exploreBackLink, exploreLinkOptions, exploreOrigin, gardenReturnOptions } from 'src/explore';
+import { MaintenanceActions } from 'src/Maintenance/MaintenanceHistory';
+import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
+import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
+import { isReservedPlotId, publicPlotPath } from 'src/plots';
+import { formatRecordedPlantingDate } from 'src/visit-date';
+import { isUnavailablePlotPlant, plotPlantQueryOptions } from './plot-plant-queries';
+import classes from './PlotPlantDetail.module.css';
+
+function GardenPlanting ({ detail }) {
+  const { planting, garden, lastRecordedPlantingDate, today } = detail;
+  const planned = planting.state === 'planned';
+  const note = planting.notes?.trim();
+  const gardenNote = garden.gardenCareNote?.trim();
+
+  return (
+    <Paper component='section' bg='var(--garden-tint)' radius='lg' p='md'>
+      <Group justify='space-between' gap='xs'>
+        <Title order={2} size='h3'>At this garden</Title>
+        <Badge color={planned ? 'blue' : 'leaf'} variant='light'>{planned ? 'Planned' : 'Current'}</Badge>
+      </Group>
+      <Stack component='dl' gap='xs' my='md'>
+        <Group justify='space-between' gap={4}>
+          <Text component='dt' c='dimmed'>Quantity</Text>
+          <Text component='dd' m={0} fw={600}>{planting.quantity ?? 'Not recorded'}</Text>
+        </Group>
+        <Group justify='space-between' gap={4}>
+          <Text component='dt' c='dimmed'>Last recorded planting</Text>
+          <Text component='dd' m={0}>
+            {lastRecordedPlantingDate
+              ? <time dateTime={lastRecordedPlantingDate}>{formatRecordedPlantingDate(lastRecordedPlantingDate, today)}</time>
+              : planned ? 'Not planted yet' : 'Planting date not recorded'}
+          </Text>
+        </Group>
+      </Stack>
+      <Divider color='var(--garden-line)' />
+      <Title order={3} size='md' mt='md' mb={4}>Care for this planting</Title>
+      <Text className={classes.note} c={note ? undefined : 'dimmed'}>{note || 'No care note recorded for this planting.'}</Text>
+      {gardenNote && (
+        <Box component='details' mt='xs'>
+          <summary className={classes.summary}>Garden-wide care notes</summary>
+          <Text className={classes.note}>{gardenNote}</Text>
+        </Box>
+      )}
+    </Paper>
+  );
+}
+
+function PlantReference ({ plant, title }) {
+  const { user, isPending } = useAuthContext();
+  const common = cleanPlantValue(plant.commonName);
+  const latin = cleanPlantValue(plant.latinName);
+  const description = cleanPlantValue(plant.characteristics);
+  const care = cleanPlantValue(plant.careInstructions);
+  const showCommon = common && common.toLowerCase() !== title.toLowerCase();
+  const showLatin = latin && latin.toLowerCase() !== title.toLowerCase();
+
+  return (
+    <Stack component='section' gap='sm'>
+      <Group justify='space-between' gap='xs'>
+        <Title order={2} size='h3'>About this plant</Title>
+        {!isPending && isActiveAdmin(user) && (
+          <Button component={Link} to={`/admin/plants/${plant.id}/edit`} variant='subtle' color='leaf' leftSection={<Pencil size={16} aria-hidden='true' />}>
+            Edit in Plant Library
+          </Button>
+        )}
+      </Group>
+      <Group align='flex-start' gap='md'>
+        {plant.photo && <PlantDetailPhoto src={plant.photo.url} alt={`${title} in the Plant Library`} />}
+        <Stack flex='1 1 220px' miw={0} gap='xs'>
+          {showCommon && <Text fw={600}>{common}</Text>}
+          {showLatin && <Text fs='italic' c='dimmed'>{latin}</Text>}
+          {description && <Text className={classes.note}>{description}</Text>}
+          {!plant.photo && !showCommon && !showLatin && !description && !care && (
+            <Text c='dimmed'>Plant reference information is not available yet.</Text>
+          )}
+        </Stack>
+      </Group>
+      {care && (
+        <Box>
+          <Title order={3} size='md'>General care reference</Title>
+          <Text size='sm' c='dimmed' mb='xs'>From the Plant Library. Garden-specific care is listed above.</Text>
+          <Text className={classes.note}>{care}</Text>
+        </Box>
+      )}
+    </Stack>
+  );
+}
+
+function OtherGardens ({ gardens, linkOptions }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!gardens.length) return null;
+  return (
+    <section>
+      <Title order={2} size='h3' mb='xs'>Also recorded at {gardens.length} other {gardens.length === 1 ? 'garden' : 'gardens'}</Title>
+      <Stack component='ul' gap={0} p={0} m={0} className={classes.gardens}>
+        {(expanded ? gardens : gardens.slice(0, 8)).map(garden => (
+          <li key={garden.id}>
+            <Anchor component={Link} to={publicPlotPath(garden.id, 'plants')} {...linkOptions} display='block'>
+              <Group wrap='nowrap' gap='sm' mih='var(--garden-tap)' py='xs'>
+                <Box component='span' flex={1} miw={0}>
+                  <Text component='span' fw={600}>{garden.name?.trim() || 'Pocket garden'}</Text>
+                  {garden.address && <Text component='span' display='block' size='sm' c='dimmed'>{garden.address}</Text>}
+                </Box>
+                <ChevronRight size={18} aria-hidden='true' />
+              </Group>
+            </Anchor>
+          </li>
+        ))}
+      </Stack>
+      {gardens.length > 8 && (
+        <Button variant='subtle' color='leaf' aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
+        </Button>
+      )}
+    </section>
+  );
+}
+
+export default function PlotPlantDetail () {
+  const { plotId, plantId } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const mounted = useMounted();
+  const navigationState = mounted ? state : null;
+  const origin = exploreOrigin(navigationState);
+  const links = exploreLinkOptions(origin);
+  const invalid = isReservedPlotId(plotId) || !isUuid(plantId);
+  const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId), enabled: mounted && !invalid });
+  const unavailable = invalid || isUnavailablePlotPlant(query.error);
+  const detail = unavailable ? null : query.data;
+  const garden = detail?.garden;
+  const { account, capabilities, authPending } = useMaintenanceCapabilities(mounted && !!garden);
+  const title = detail && plantDisplayTitle(detail.plant, 'Plant name not recorded');
+  const gardenName = garden?.name?.trim() || 'Pocket garden';
+  useHead({ title: detail ? `${title} · ${gardenName}` : 'Plant details' });
+  const reserved = isReservedPlotId(plotId);
+  const backLink = reserved
+    ? exploreBackLink(navigate, origin)
+    : { to: publicPlotPath(garden?.id ?? plotId, 'plants'), ...gardenReturnOptions(navigationState) };
+
+  return (
+    <Container size='xs' pb='xl' className={classes.page}>
+      <Button component={Link} {...backLink} variant='subtle' color='leaf' px='xs' ml='-xs' mb='sm' leftSection={<ChevronLeft size={18} aria-hidden='true' />}>
+        {reserved ? 'Back to Explore' : 'Back to plants'}
+      </Button>
+      {unavailable
+        ? <Alert color='red' role='alert'>This plant record is unavailable.</Alert>
+        : query.isPending && !query.isPaused && <Group justify='center'><Loader aria-label='Loading plant details' /></Group>}
+      {!unavailable && (query.isError || query.isPaused) && (
+        <Alert color={detail ? 'yellow' : 'red'} role='alert' mb='md'>
+          <Group justify='space-between'>
+            <Text>{detail ? 'Unable to refresh plant details.' : 'Unable to load plant details.'}{query.isPaused && ' Waiting for a connection.'}</Text>
+            <Button variant='default' size='sm' loading={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
+          </Group>
+        </Alert>
+      )}
+      {detail && (
+        <Stack gap='xl' key={`${garden.id}:${plantId}`}>
+          <header>
+            <Title ff='var(--garden-display-font)' fw={650}>{title}</Title>
+            <Text fw={600} mt={4}>{gardenName}</Text>
+            {garden.address && <Text c='dimmed' size='sm'>{garden.address}</Text>}
+          </header>
+          <GardenPlanting detail={detail} />
+          <PlantReference plant={detail.plant} title={title} />
+          <OtherGardens gardens={detail.otherGardens} linkOptions={links} />
+          <Divider />
+          <Group gap='xs'>
+            <Button component={Link} to={publicPlotPath(garden.id, 'updates')} {...links} variant='light' color='leaf'>View garden history</Button>
+            <MaintenanceActions inline plot={garden} account={account} capabilities={authPending ? undefined : capabilities.data} formLink={links} />
+          </Group>
+        </Stack>
+      )}
+    </Container>
+  );
+}

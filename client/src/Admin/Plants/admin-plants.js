@@ -1,21 +1,11 @@
+import { cleanPlantValue } from '../../plants.js';
 import { formErrors } from '../../api-error.js';
 import { parsePageParam } from '../admin-pagination.js';
 
 export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
 
-export function cleanPlantValue (value) {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed || null;
-}
-
-export function plantDisplayTitle (plant) {
-  return cleanPlantValue(plant?.plantName) ||
-    cleanPlantValue(plant?.commonName) ||
-    cleanPlantValue(plant?.latinName) ||
-    'Unnamed plant';
-}
+export { cleanPlantValue, plantDisplayTitle } from '../../plants.js';
 
 export function normalizePlantSearch (value) {
   const cleaned = (value ?? '').replaceAll('\0', '').trim();
