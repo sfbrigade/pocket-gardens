@@ -69,7 +69,6 @@ it.each([
   );
   const container = document.createElement('div');
   container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));
-  expect(Api.plots.photos).not.toHaveBeenCalled();
   document.body.append(container);
   window.history.replaceState({ usr: { exploreReturn: { key: 'list', path: '/?view=list', backSteps: 1 } } }, '', path);
   const onRecoverableError = vi.fn();
@@ -171,6 +170,7 @@ it('offers a way back to the map when a garden link is unavailable', async () =>
 
   expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');
   expect(Api.plots.get).toHaveBeenCalledTimes(1);
+  expect(Api.plots.photos).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   await user.click(screen.getByRole('link', { name: 'Back to map' }));
   expect(screen.getByText('Explore map')).toBeTruthy();
@@ -189,7 +189,6 @@ it.each([
 
   expect(screen.getByRole('alert').textContent).toContain('This garden link is unavailable.');
   expect(Api.plots.get).not.toHaveBeenCalled();
-  expect(Api.plots.photos).not.toHaveBeenCalled();
   await user.click(screen.getByRole('link', { name: 'Back to map' }));
   expect(screen.queryByRole('alert')).toBeNull();
 });
@@ -321,6 +320,7 @@ it('opens all garden photos from the hero and navigates without loading History'
   expect(image()).toBe('/second.jpg');
   expect(dialog.getByText('Garden reference photo 2')).toBeTruthy();
   fireEvent.error(dialog.getByRole('img'));
+  expect(dialog.getByText('Photo unavailable')).toBeTruthy();
   await user.click(dialog.getByRole('button', { name: 'Try again' }));
   expect(image()).toBe('/second.jpg?retry=1');
   await user.keyboard('{ArrowLeft}');
@@ -344,19 +344,16 @@ it('opens all garden photos from the hero and navigates without loading History'
   expect(Api.maintenance.index).not.toHaveBeenCalled();
 });
 
-it('keeps the visit-only hero as a leaf and retries failed images inside the gallery', async () => {
+it('keeps the visit-only hero as a leaf and opens its only photo without navigation', async () => {
   Api.plots.photos.mockResolvedValue({ data: { visits: [photoVisit] } });
   const user = openGarden();
   const hero = await screen.findByRole('button', { name: 'View photo (1)' });
-  expect(hero.querySelector('img')).toBeNull();
+  expect(within(hero).getByRole('img', { name: 'No garden photo recorded yet' })).toBeTruthy();
   expect(document.querySelector('img[src="/visit.jpg"]')).toBeNull();
   await user.click(hero);
   const dialog = within(await screen.findByRole('dialog'));
   expect(dialog.queryByRole('button', { name: 'Next photo' })).toBeNull();
-  fireEvent.error(dialog.getByRole('img', { name: 'Visit photo 1' }));
-  expect(dialog.getByText('Photo unavailable')).toBeTruthy();
-  await user.click(dialog.getByRole('button', { name: 'Try again' }));
-  expect(dialog.getByRole('img').getAttribute('src')).toBe('/visit.jpg?retry=1');
+  expect(dialog.getByRole('img', { name: 'Visit photo 1' }).getAttribute('src')).toBe('/visit.jpg');
   await user.click(dialog.getByRole('button', { name: 'Close photo gallery' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

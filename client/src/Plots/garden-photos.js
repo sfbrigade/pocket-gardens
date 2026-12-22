@@ -19,11 +19,6 @@ export function buildGardenPhotos (plot, visits = []) {
   ];
 }
 
-export function gardenPhotoBadgeLabel (count) {
-  if (!count) return '';
-  return count === 1 ? 'View photo (1)' : `View photos (${count})`;
-}
-
 export function gardenPhotoCaption (photo) {
   if (photo.kind === 'reference') return `Garden reference photo ${photo.number}`;
   return [formatVisitDate(photo.date), photo.credit].filter(Boolean).join(' · ');

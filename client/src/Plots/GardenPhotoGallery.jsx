@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActionIcon, Box, Button, Center, Group, Image, Modal, Stack, Text } from '@mantine/core';
+import { getHotkeyHandler } from '@mantine/hooks';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { gardenPhotoCaption } from './garden-photos';
 import classes from './GardenPhotoGallery.module.css';
@@ -42,21 +43,17 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
 
   function move (step) {
     const next = photos[index + step];
-    if (next) onSelect(next);
-  }
-
-  function navigate (event) {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-    event.preventDefault();
-    move(event.key === 'ArrowLeft' ? -1 : 1);
+    if (photo && next) onSelect(next);
   }
 
   return (
     <Modal
       opened={!!photo}
       onClose={onClose}
-      onKeyDown={navigate}
+      onKeyDown={getHotkeyHandler([
+        ['ArrowLeft', () => move(-1)],
+        ['ArrowRight', () => move(1)],
+      ])}
       title='Garden photos'
       closeButtonProps={{ 'aria-label': 'Close photo gallery', size: 'var(--garden-tap)' }}
       fullScreen={!desktop}

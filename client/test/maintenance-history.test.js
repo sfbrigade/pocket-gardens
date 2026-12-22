@@ -42,7 +42,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(view.location.hash, '#garden');
   });
 
-  await t.test('shows a placeholder instead of a link for a missing visit photo', async (t) => {
+  await t.test('keeps working History thumbnails accessible when the gallery is offline and recovers on retry', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active' };
     const record = {
       id: 'visit-with-photos',
@@ -62,7 +62,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.ok(view.client.getQueryData(['plot-photos', plot.id])));
-    t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
+    const load = t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
     const missing = await waitFor(() => {
       const image = view.container.querySelector('img[src="/missing.jpg"]');
       assert.ok(image);
@@ -71,12 +71,18 @@ test('garden history loads on the History tab and preserves the selected garden'
     await interact(() => missing.dispatchEvent(new dom.window.Event('error')));
 
     assert.match(view.container.textContent, /Photo unavailable/);
-    assert.equal(view.container.querySelector('a[href="/missing.jpg"]'), null);
+    assert.equal(view.container.querySelectorAll('article button[aria-haspopup="dialog"]').length, 1);
+    assert.equal(view.container.querySelector('article a[target="_blank"]'), null);
     const available = view.container.querySelector('button img[src="/available.jpg"]');
     assert.ok(available);
     await interact(() => available.click());
-    await waitFor(() => assert.equal(view.client.getQueryState(['plot-photos', plot.id]).status, 'error'));
     await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]')));
+    await view.click('Close photo gallery');
+    await waitFor(() => view.button('Retry visit photos'));
+    load.mock.mockImplementation(async () => ({ data: { visits: [record] } }));
+    await view.click('Retry visit photos');
+    await waitFor(() => view.button('View photos (2)'));
+    assert.doesNotMatch(view.container.textContent, /Unable to load visit photos/);
   });
 
   await t.test('a later History page opens the exact photo and tracks its identity across refreshes', async (t) => {
@@ -104,6 +110,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
     const dialog = () => dom.window.document.querySelector('[role="dialog"]');
     await waitFor(() => view.button('Load more updates'));
+    assert.ok(view.button('View photos (3)'));
     await view.click('Load more updates');
     const label = `View visit photo 2, ${formatVisitDate(visit.date)}`;
     await waitFor(() => view.button(label));

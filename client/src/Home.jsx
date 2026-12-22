@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
+import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
 import { useQuery } from '@tanstack/react-query';
@@ -22,34 +22,6 @@ import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGa
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
-
-function useGardenGallery (plot, enabled) {
-  const query = useQuery({ ...plotPhotosOptions(plot?.id), enabled: enabled && !!plot });
-  const [selection, setSelection] = useState(null);
-  const visits = enabled ? query.data?.visits : undefined;
-  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
-  const index = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
-
-  function handleOpenPhoto (photo) {
-    // History can have a newer snapshot than the gallery, especially after reconnecting.
-    const missing = !photos.some(item => item.key === photo.key);
-    setSelection({ plotId: plot.id, key: photo.key, fallback: missing ? photo : null });
-    if (missing && !query.isFetching) query.refetch();
-  }
-
-  const close = () => setSelection(null);
-  if (selection) {
-    if (selection.plotId !== plot?.id || (!enabled && selection.key.startsWith('visit:')) || (index < 0 && !selection.fallback)) close();
-    else if (index >= 0 && selection.fallback) setSelection({ ...selection, fallback: null });
-  }
-
-  const fallback = index < 0 && selection?.fallback;
-  return {
-    photos,
-    handleOpenPhoto,
-    galleryProps: { photos: fallback ? [fallback] : photos, index: fallback ? 0 : index, onSelect: handleOpenPhoto, onClose: close },
-  };
-}
 
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
@@ -155,7 +127,30 @@ export default function Home ({ unavailableLink = false }) {
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
   const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
-  const gallery = useGardenGallery(plot, mounted && !authPending);
+  const photoQuery = useQuery({ ...plotPhotosOptions(gardenId), enabled: mounted && !!gardenId && !authPending });
+  const visits = authPending ? undefined : photoQuery.data?.visits;
+  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
+  const [selection, setSelection] = useState(null);
+  const photoIndex = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
+  const fallback = !authPending && selection?.fallback;
+  if (selection && (selection.gardenId !== gardenId || (photoIndex < 0 && !fallback))) {
+    setSelection(null);
+  } else if (fallback && photoIndex >= 0) {
+    // Once the gallery catches up, removing this photo must also dismiss the viewer.
+    setSelection({ gardenId, key: selection.key });
+  }
+
+  function handleSelectPhoto (photo) {
+    setSelection({ gardenId, key: photo.key });
+  }
+
+  function handleHistoryPhoto (photo) {
+    if (photos.some(item => item.key === photo.key)) return handleSelectPhoto(photo);
+    // A newer History thumbnail should still open if the gallery refresh fails offline.
+    setSelection({ gardenId, key: photo.key, fallback: photo });
+    photoQuery.refetch({ cancelRefetch: false });
+  }
+
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
@@ -212,7 +207,13 @@ export default function Home ({ unavailableLink = false }) {
             )}
             {plot && (
               <>
-                <PlotHeader plot={plot} photoCount={gallery.photos.length} onOpenPhotos={() => gallery.handleOpenPhoto(gallery.photos[0])} />
+                <PlotHeader plot={plot} photoCount={photos.length} onOpenPhotos={() => handleSelectPhoto(photos[0])} />
+                {photoQuery.isError && !authPending && (
+                  <Alert color='red' role='alert' mx={20} mt='xs'>
+                    Unable to load visit photos.
+                    <Button variant='subtle' loading={photoQuery.isFetching} onClick={() => photoQuery.refetch()}>Retry visit photos</Button>
+                  </Alert>
+                )}
                 <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className={classes.detailTabs}>
                   <Tabs.List grow aria-label='Garden details'>
                     <Tabs.Tab value='info'>Info</Tabs.Tab>
@@ -222,10 +223,16 @@ export default function Home ({ unavailableLink = false }) {
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
                   <Tabs.Panel value='updates'>
-                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={gallery.handleOpenPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
+                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={handleHistoryPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
                   </Tabs.Panel>
                 </Tabs>
-                <GardenPhotoGallery {...gallery.galleryProps} desktop={desktop} />
+                <GardenPhotoGallery
+                  photos={fallback ? [fallback] : photos}
+                  index={fallback ? 0 : photoIndex}
+                  onSelect={handleSelectPhoto}
+                  onClose={() => setSelection(null)}
+                  desktop={desktop}
+                />
               </>
             )}
           </div>

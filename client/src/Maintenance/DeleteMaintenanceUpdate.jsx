@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from 'src/api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
 import Api from 'src/Api';
-import { plotDetailQueries, plotPhotosOptions, withoutPhotoVisit } from 'src/plots';
+import { plotDetailQueries, plotPhotosOptions } from 'src/plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();
@@ -15,7 +15,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
     onSuccess: async (_result, { id }) => {
       const photosQuery = plotPhotosOptions(plotId);
       await Promise.all([client.cancelQueries(historyQuery), client.cancelQueries(photosQuery)]);
-      client.setQueryData(photosQuery.queryKey, data => withoutPhotoVisit(data, id));
+      client.setQueryData(photosQuery.queryKey, data => data && { visits: data.visits.filter(visit => visit.id !== id) });
       client.invalidateQueries(photosQuery);
       client.setQueryData(historyQuery.queryKey, history => withoutMaintenanceRecord(history, id));
       client.resetQueries({ queryKey: maintenanceRecordOptions(id).queryKey, exact: true });

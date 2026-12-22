@@ -1,3 +1,4 @@
+import { buildGardenPhotos } from '../src/Plots/garden-photos.js';
 import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -154,4 +155,15 @@ test('visit photos are cleared on account changes while garden details stay publ
   clearAccountQueries(client);
   assert.equal(client.getQueryData(options.queryKey), undefined);
   assert.deepEqual(client.getQueryData(['plot', garden.id]), garden);
+});
+
+test('gallery skips invalid assets and keeps distinct visit attachments with the same URL', () => {
+  const plot = { Photos: ['/cover', '', '/second', '/cover'] };
+  const visits = [
+    { photos: [{ id: 'a', url: '/same' }, { id: 'b', url: '/other' }] },
+    { photos: [{ id: 'c', url: '/same' }, { id: 'd', url: null }] },
+  ];
+  assert.deepEqual(buildGardenPhotos(plot, visits).map(item => item.key), [
+    'ref:/cover', 'ref:/second', 'visit:a', 'visit:b', 'visit:c',
+  ]);
 });

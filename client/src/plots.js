@@ -91,10 +91,6 @@ export function plotPhotosOptions (plotId) {
   });
 }
 
-export function withoutPhotoVisit (data, recordId) {
-  return data && { visits: data.visits.filter(visit => visit.id !== recordId) };
-}
-
 export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }

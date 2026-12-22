@@ -5,7 +5,6 @@ import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from 'src/plots';
 import { formatVisitDate } from 'src/visit-date';
 import { GardenId, GardenPhoto, GardenStageBadge } from 'components/GardenIdentity';
-import { gardenPhotoBadgeLabel } from './garden-photos';
 import classes from './PlotHeader.module.css';
 
 export const PlotToolbarButton = Button.withProps({
@@ -84,7 +83,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
 
 export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
   const name = plotDisplayName(plot);
-  const label = gardenPhotoBadgeLabel(photoCount);
+  const label = photoCount === 1 ? 'View photo (1)' : `View photos (${photoCount})`;
   const hero = <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />;
   return (
     <>
@@ -100,7 +99,7 @@ export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
           </Text>
         )}
       </Box>
-      {label
+      {photoCount > 0
         ? (
           <UnstyledButton display='block' pos='relative' w='100%' aria-label={label} aria-haspopup='dialog' onClick={onOpenPhotos} className={classes.hero}>
             {hero}
