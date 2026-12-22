@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
 import { maintenanceHistoryOptions } from './maintenance-queries';
 import { publicPlotPath } from 'src/plots';
-import { formatVisitDate } from 'src/visit-date';
+import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import classes from './MaintenanceHistory.module.css';
@@ -27,6 +27,35 @@ function HistoryPhoto ({ url, number }) {
         <Image src={url} alt={`Visit photo ${number}`} loading='lazy' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
       </AspectRatio>
     </a>
+  );
+}
+
+const roleLabels = { staff: 'Staff', carer: 'Carer', community: 'Community' };
+
+function VisitDate ({ date, today }) {
+  const relative = formatRelativeDate(date, today);
+  return (
+    <Text component={date ? 'time' : 'p'} dateTime={date ?? undefined} size='sm' c='dimmed'>
+      {relative && <><strong>{relative}</strong> · </>}{formatVisitDate(date)}
+    </Text>
+  );
+}
+
+function HistoryContent ({ record }) {
+  if (record.publicSummary) return <Text>{record.publicSummary}</Text>;
+  return (
+    <>
+      {!!record.activity.length && <Text>{record.activity.join(', ')}</Text>}
+      {!!record.observations.length && <Text>Observed: {record.observations.join(', ')}</Text>}
+      {record.notes && <Text className={classes.notes}>{record.notes}</Text>}
+      {record.planting && <Text size='sm'>{record.planting}</Text>}
+      {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
+      {!!record.photos.length && (
+        <SimpleGrid cols={2} spacing={8}>
+          {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
+        </SimpleGrid>
+      )}
+    </>
   );
 }
 
@@ -72,23 +101,16 @@ export default function MaintenanceHistory ({ plot, account, viewerKey, capabili
       {records.map((record) => (
         <article key={record.id} className={classes.historyEntry}>
           <Stack gap='xs'>
-            <Group justify='space-between'>
-              <Text component={record.date ? 'time' : 'p'} dateTime={record.date ?? undefined} fw={700}>{formatVisitDate(record.date)}</Text>
+            <Group gap='xs'>
+              <Text fw={600}>{record.credit}</Text>
+              <Badge bg='var(--garden-accent-soft)' c='var(--garden-accent-deep)'>{roleLabels[record.authorRole]}</Badge>
               {record.editedAt && <Badge variant='light'>Edited</Badge>}
+              {record.observations.some(choice => capabilities?.sensitiveObservations?.includes(choice)) && <Badge variant='light' color='orange'>Staff only</Badge>}
             </Group>
-            <Text size='sm' c='dimmed'>{record.credit}</Text>
-            {!!record.activity.length && <Text>{record.activity.join(', ')}</Text>}
-            {!!record.observations.length && <Text>Observed: {record.observations.join(', ')}</Text>}
-            {record.notes && <Text className={classes.notes}>{record.notes}</Text>}
-            {record.planting && <Text size='sm'>{record.planting}</Text>}
-            {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
-            {!!record.photos.length && (
-              <SimpleGrid cols={2} spacing={8}>
-                {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
-              </SimpleGrid>
-            )}
-            {capabilities?.canManage && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
-            <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>
+            <VisitDate date={record.date} today={capabilities?.today} />
+            <HistoryContent record={record} />
+            {capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
+            {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>
         </article>
       ))}
