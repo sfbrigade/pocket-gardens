@@ -402,7 +402,13 @@ test('current location on the map', async (t) => {
     await reportLocation(37.776, -122.424, 10);
     assertLocation(37.776, -122.424, 10);
     await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 2 }));
-    assertLocation(37.776, -122.424, 10);
+    assert.equal(locationLayers().length, 0, 'remove the dot when location updates fail');
     assert.match(view.container.textContent, /Could not use your location/);
+    assert.doesNotMatch(view.container.textContent, /Clear location/);
+    const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [] }));
+    await interact(() => view.field('List').click());
+    await waitFor(() => assert.match(view.container.textContent, /No gardens recorded/));
+    assert.equal(nearby.mock.calls.length, 0);
+    assert.ok(view.button('Set where you are by tapping the map'));
   });
 });

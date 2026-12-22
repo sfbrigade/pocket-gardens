@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { distanceMetres } from '../../../../shared/distance.mjs';
+import { distance } from '@turf/distance';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
 import {
@@ -117,10 +117,17 @@ export default async function (fastify) {
     },
   }, async (request, reply) => {
     const origin = request.body;
+    const from = [origin.longitude, origin.latitude];
+    function distanceMetres ({ latitude, longitude }) {
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+      const metres = distance(from, [longitude, latitude], { units: 'meters' });
+      return Number.isFinite(metres) ? metres : undefined;
+    }
+
     const { skip, take, slice } = offsetPagination(origin);
     const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE });
     if (exact) {
-      return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(origin, exact.longitude, exact.latitude) }]);
+      return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(exact) }]);
     }
 
     // Stable distance sorting retains the directory's name and ID order for ties.
@@ -129,9 +136,10 @@ export default async function (fastify) {
       select: { id: true, latitude: true, longitude: true },
       orderBy: byName,
     });
-    const ranked = matches.map(({ id, latitude, longitude }) => ({ id, distance: distanceMetres(origin, longitude, latitude) }));
+    const ranked = matches.map(plot => ({ id: plot.id, distance: distanceMetres(plot) }));
     ranked.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
     const page = slice(ranked.slice(skip, skip + take), reply);
+    if (!page.length) return reply.code(StatusCodes.OK).send([]);
     const rows = await fastify.prisma.plot.findMany({
       where: { id: { in: page.map(row => row.id) } },
       include: PLOT_PHOTOS_INCLUDE,

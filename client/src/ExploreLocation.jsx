@@ -47,6 +47,7 @@ export function useDeviceLocation () {
           start(false);
           return;
         }
+        setUserLocation(null);
         setFailed(true);
         setMessage(`Could not use your location. ${reasons[code] ?? 'Location access is unavailable.'}`);
       }
@@ -91,7 +92,8 @@ export function ExploreLocationProvider ({ children }) {
   const { user } = useAuthContext();
   const gps = useDeviceLocation();
   const { stop } = gps;
-  const [origin, setOrigin] = useState(null);
+  const [sortOrigin, setOrigin] = useState(null);
+  const origin = gps.userLocation && sortOrigin;
   const [picking, setPicking] = useState(false);
   const cameras = useRef(null);
 
