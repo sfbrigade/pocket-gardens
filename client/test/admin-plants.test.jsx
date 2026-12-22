@@ -9,6 +9,7 @@ import { MantineProvider } from '@mantine/core';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
+import { plotPlantQueryOptions } from 'src/plots';
 import Api from '../src/Api';
 import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
@@ -423,7 +424,7 @@ it('does not restore private plant data when a save completes after logout', asy
   await user.clear(await screen.findByLabelText('Characteristics'));
   await user.click(button('Save changes'));
   expect(queryClient.isMutating()).toBe(1);
-  const planting = ['plot-plant', ALPHA_PLOT_ID, POPPY_ID];
+  const planting = plotPlantQueryOptions(ALPHA_PLOT_ID, POPPY_ID).queryKey;
   queryClient.setQueryData(planting, { plant: poppy });
   unmount();
   clearAccountQueries(queryClient);
@@ -461,7 +462,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(screen.queryByRole('link', { name: 'California Poppy' })).toBeNull();
   expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
   const garden = ['plot', 'garden'];
-  const planting = ['plot-plant', 'garden', POPPY_ID];
+  const planting = plotPlantQueryOptions('garden', POPPY_ID).queryKey;
   view.queryClient.setQueryData(garden, {});
   view.queryClient.setQueryData(planting, {});
   await view.user.click(button('Save changes'));

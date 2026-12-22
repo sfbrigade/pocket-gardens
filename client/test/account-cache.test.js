@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
-import { cacheUpdatedPlot, exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -12,7 +12,7 @@ test('identity changes preserve public garden reads while aborting private work'
   const client = createQueryClient();
   t.after(() => client.clear());
   const account = accountSignal(client);
-  const publicKeys = [['plot-plant', 'garden', 'plant'], ['plot', 'garden'], viewport, explore];
+  const publicKeys = [plotPlantQueryOptions('garden', 'plant').queryKey, ['plot', 'garden'], viewport, explore];
   const privateKeys = [
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
@@ -62,8 +62,8 @@ test('care edits refresh one garden including legacy links, identity changes ref
   const client = createQueryClient();
   t.after(() => client.clear());
   const garden = { id: 'garden', stage: 'archived', gardenCareNote: 'New instructions' };
-  const legacy = ['plot-plant', 'alias', 'plant'];
-  const other = ['plot-plant', 'other', 'plant'];
+  const legacy = plotPlantQueryOptions('alias', 'plant').queryKey;
+  const other = plotPlantQueryOptions('other', 'plant').queryKey;
   client.setQueryData(legacy, { garden });
   client.setQueryData(other, { garden: { id: 'other' } });
   await cacheUpdatedPlot(client, garden, ['gardenCareNote']);

@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { validate as isUuid } from 'uuid';
 
+import { GardenId } from 'components/GardenIdentity';
 import { PlantDetailPhoto } from 'components/PlantPhoto';
 import { useAuthContext } from 'src/AuthContext';
 import { isActiveAdmin } from 'src/auth-session';
@@ -97,32 +98,35 @@ function PlantReference ({ plant, title }) {
   );
 }
 
+const visibleGardens = 8;
+
 function OtherGardens ({ gardens, linkOptions }) {
   const [expanded, setExpanded] = useState(false);
   if (!gardens.length) return null;
   return (
     <section>
       <Title order={2} size='h3' mb='xs'>Also recorded at {gardens.length} other {gardens.length === 1 ? 'garden' : 'gardens'}</Title>
-      <Stack component='ul' gap={0} p={0} m={0} className={classes.gardens}>
-        {(expanded ? gardens : gardens.slice(0, 8)).map(garden => (
+      <Stack component='ul' role='list' gap={0} p={0} m={0} className={classes.gardens}>
+        {(expanded ? gardens : gardens.slice(0, visibleGardens)).map((garden, index) => (
           <li key={garden.id}>
             <Anchor component={Link} to={publicPlotPath(garden.id, 'plants')} {...linkOptions} display='block'>
               <Group wrap='nowrap' gap='sm' mih='var(--garden-tap)' py='xs'>
-                <Box component='span' flex={1} miw={0}>
+                <Box flex={1} miw={0}>
                   <Text component='span' fw={600}>{garden.name?.trim() || 'Pocket garden'}</Text>
+                  <GardenId component='div'>{garden.id}</GardenId>
                   {garden.address && <Text component='span' display='block' size='sm' c='dimmed'>{garden.address}</Text>}
                 </Box>
                 <ChevronRight size={18} aria-hidden='true' />
               </Group>
             </Anchor>
+            {index + 1 === visibleGardens && gardens.length > visibleGardens && (
+              <Button variant='subtle' color='leaf' aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
+              </Button>
+            )}
           </li>
         ))}
       </Stack>
-      {gardens.length > 8 && (
-        <Button variant='subtle' color='leaf' aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
-        </Button>
-      )}
     </section>
   );
 }
@@ -161,7 +165,7 @@ export default function PlotPlantDetail () {
         <Alert color={detail ? 'yellow' : 'red'} role='alert' mb='md'>
           <Group justify='space-between'>
             <Text>{detail ? 'Unable to refresh plant details.' : 'Unable to load plant details.'}{query.isPaused && ' Waiting for a connection.'}</Text>
-            <Button variant='default' size='sm' loading={query.isFetching} onClick={() => query.refetch()}>Try again</Button>
+            {!query.isPaused && <Button variant='default' size='sm' loading={query.isFetching} onClick={() => query.refetch()}>Try again</Button>}
           </Group>
         </Alert>
       )}
@@ -170,6 +174,7 @@ export default function PlotPlantDetail () {
           <header>
             <Title ff='var(--garden-display-font)' fw={650}>{title}</Title>
             <Text fw={600} mt={4}>{gardenName}</Text>
+            <GardenId>{garden.id}</GardenId>
             {garden.address && <Text c='dimmed' size='sm'>{garden.address}</Text>}
           </header>
           <GardenPlanting detail={detail} />

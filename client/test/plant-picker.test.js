@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { plotPlantQueryOptions } from '../src/plots.js';
 import { createPlotDraft } from '../src/Plots/plot-form.js';
 import { draftStorageKey, interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
@@ -36,7 +37,7 @@ test('plant picker interactions in the garden form', async (t) => {
     await waitFor(() => assert.ok([...dom.window.document.querySelectorAll('[role=option]')].some((option) => option.textContent === 'Sage')));
     await view.selectPlantOption('Sage');
     assert.equal(readDraft().plants.length, 1);
-    const detailKey = ['plot-plant', 'other', sage.id];
+    const detailKey = plotPlantQueryOptions('other', sage.id).queryKey;
     view.client.setQueryData(detailKey, { garden: { id: 'other' } });
     await view.submit();
     await waitFor(() => assert.equal(view.path, '/plots/pg_with-sage'));

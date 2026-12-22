@@ -120,15 +120,20 @@ it('separates garden care, planting history and the library on a public deep lin
 });
 
 it('expands other garden links without carrying the original garden focus marker', async () => {
-  const otherGardens = Array.from({ length: 9 }, (_, i) => ({ id: 'other-' + i, name: 'Garden ' + i }));
+  const otherGardens = Array.from({ length: 9 }, (_, i) => ({ id: 'other-' + i, name: 'Rose Garden' }));
+  Api.plots.get.mockResolvedValue({ data: { id: 'other-8', 'Pocket Garden Name': 'Rose Garden', plants: [] } });
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, otherGardens } });
   const user = open({ pathname: path, state: { gardenReturnKey: 'old', exploreReturn: { key: 'results', path: '/?view=list', backSteps: 2 } } });
   await screen.findByText('Also recorded at 9 other gardens');
-  expect(screen.queryByText('Garden 8')).toBeNull();
+  expect(screen.queryByText('other-8')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Show all 9 gardens' }));
-  const link = screen.getByRole('link', { name: 'Garden 8' });
+  const link = screen.getByRole('link', { name: /Rose Garden other-8/ });
+  await user.tab();
+  expect(document.activeElement).toBe(link);
   expect(link.getAttribute('href')).toBe('/plots/other-8?tab=plants');
-  await user.click(link);
+  await user.keyboard('{Enter}');
+  await screen.findByText('No planned or current plants recorded.');
+  expect(screen.getByText('Rose Garden')).toBeTruthy();
   expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ exploreReturn: { key: 'results', path: '/?view=list', backSteps: 3 } });
 });
 
@@ -167,24 +172,20 @@ it.each(['/plots/recAlias/plants/nope', `/plots/new/plants/${plantId}`, `/plots/
 });
 
 it('hides cached details after a definitive not-found response', async () => {
-  Api.plots.getPlant.mockResolvedValueOnce({ data: detail }).mockRejectedValue(new ApiError('Gone', { status: 404 }));
-  const user = open();
-  await screen.findByText('At this garden');
-  await user.click(screen.getByRole('link', { name: 'Back to plants' }));
-  await user.click(await screen.findByRole('link', { name: /Lavender/ }));
+  const key = plotPlantQueryOptions(id, plantId).queryKey;
+  client.setQueryData(key, detail);
+  Api.plots.getPlant.mockRejectedValue(new ApiError('Gone', { status: 404 }));
+  open();
   await screen.findByText('This plant record is unavailable.');
   expect(screen.queryByText('At this garden')).toBeNull();
-  expect(Api.plots.getPlant).toHaveBeenCalledTimes(2);
-  expect(client.getQueryData(plotPlantQueryOptions(id, plantId).queryKey)).toBeNull();
+  expect(Api.plots.getPlant).toHaveBeenCalledTimes(1);
+  expect(client.getQueryData(key)).toBeNull();
 });
 
 it('retains cached details offline and refreshes after reconnect', async () => {
-  const user = open();
-  await screen.findByText('At this garden');
-  await user.click(screen.getByRole('link', { name: 'Back to plants' }));
-  const row = await screen.findByRole('link', { name: /Lavender/ });
-  await act(() => onlineManager.setOnline(false));
-  await user.click(row);
+  client.setQueryData(plotPlantQueryOptions(id, plantId).queryKey, detail);
+  onlineManager.setOnline(false);
+  open();
   await screen.findByText(/Waiting for a connection/);
   expect(screen.getByText('At this garden')).toBeTruthy();
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, planting: { ...planting, quantity: 42 } } });
@@ -193,11 +194,9 @@ it('retains cached details offline and refreshes after reconnect', async () => {
 });
 
 it('keeps the last successful details available when refresh fails and lets the visitor retry', async () => {
-  const user = open();
-  await screen.findByText('At this garden');
-  await user.click(screen.getByRole('link', { name: 'Back to plants' }));
+  client.setQueryData(plotPlantQueryOptions(id, plantId).queryKey, detail);
   Api.plots.getPlant.mockRejectedValue(new ApiError('Unavailable', { status: 503 }));
-  await user.click(await screen.findByRole('link', { name: /Lavender/ }));
+  const user = open();
   await screen.findByText('Unable to refresh plant details.');
   expect(screen.getByText('Water at the base')).toBeTruthy();
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, planting: { ...planting, notes: 'Updated instructions' } } });

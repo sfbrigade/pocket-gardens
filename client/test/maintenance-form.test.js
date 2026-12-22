@@ -1,5 +1,6 @@
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
+import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 import { draftFromRecord, draftKey as accountDraftKey, editMaintenancePayload } from '../src/Maintenance/maintenance-draft.js';
@@ -67,7 +68,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active', 'Pocket Garden Name': 'Alpha' };
     const responses = [];
     const storedAttempts = [];
-    const detailKey = ['plot-plant', 'legacy', 'plant'];
+    const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
       responses.push(payload);
       storedAttempts.push(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id)))?.attempt);

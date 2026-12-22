@@ -30,10 +30,6 @@ export function publicPlotPath (id, detailTab) {
   return tab === 'info' ? path : `${path}?tab=${tab}`;
 }
 
-export function publicPlotPlantPath (plotId, plantId) {
-  return `${publicPlotPath(plotId)}/plants/${encodeURIComponent(plantId)}`;
-}
-
 export function publicPlotUrl (id) {
   if (id && typeof window !== 'undefined') return `${window.location.origin}${publicPlotPath(id)}`;
 }

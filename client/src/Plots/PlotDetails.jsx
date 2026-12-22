@@ -5,7 +5,7 @@ import { Link } from 'react-router';
 import classes from './PlotDetails.module.css';
 
 import PocketGardensLinks from 'components/PocketGardensLinks';
-import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath, publicPlotPlantPath } from 'src/plots';
+import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import PlotStage from './PlotStage';
 
 function GardenFacts ({ facts }) {
@@ -35,7 +35,7 @@ export function PlotPlants ({ plot, formLink }) {
               <li key={plant.plantId}>
                 <Group
                   component={Link}
-                  to={publicPlotPlantPath(plot.id, plant.plantId)}
+                  to={`${publicPlotPath(plot.id)}/plants/${encodeURIComponent(plant.plantId)}`}
                   {...formLink}
                   data-garden-action={`plant:${plant.plantId}`}
                   wrap='nowrap'

@@ -1,5 +1,6 @@
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
+import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
 import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
@@ -262,7 +263,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     assert.equal(getPlot.mock.calls.length, 0);
-    const detailKey = ['plot-plant', 'legacy', 'plant'];
+    const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;
     view.client.setQueryData(detailKey, { garden: plot });
     await interact(() => deleting.resolve());
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
