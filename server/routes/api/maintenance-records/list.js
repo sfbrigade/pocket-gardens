@@ -5,6 +5,7 @@ import { offsetPagination } from '#lib/offset-pagination.js';
 
 import {
   formatMaintenanceRecord,
+  maintenanceHistoryOrder,
   MAINTENANCE_RECORD_SELECT,
   MaintenanceRecordListQuerySchema,
   MaintenanceRecordSchema,
@@ -43,10 +44,7 @@ export default async function (fastify, opts) {
     const records = await fastify.prisma.maintenanceRecord.findMany({
       where,
       select: MAINTENANCE_RECORD_SELECT,
-      orderBy: [
-        { date: { sort: 'desc', nulls: 'last' } },
-        { id: 'asc' },
-      ],
+      orderBy: maintenanceHistoryOrder,
       skip,
       take,
     });

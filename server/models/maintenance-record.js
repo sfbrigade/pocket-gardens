@@ -105,14 +105,32 @@ export const MaintenanceRecordListQuerySchema = z.strictObject({
   path: ['from'],
 });
 
-export const MAINTENANCE_RECORD_SELECT = {
+export const PlotPhotosResponseSchema = z.strictObject({
+  visits: z.array(MaintenanceRecordSchema.pick({ id: true, date: true, credit: true, photos: true })),
+});
+
+export const maintenanceHistoryOrder = [
+  { date: { sort: 'desc', nulls: 'last' } },
+  { id: 'asc' },
+];
+
+const photoVisitSelect = {
   id: true,
-  observations: true,
   creditKind: true,
-  version: true,
-  editedAt: true,
   volunteer: { select: { firstName: true, lastName: true } },
   date: true,
+  photos: {
+    where: { pendingRemovalAt: null },
+    orderBy: { position: 'asc' },
+    select: { id: true, file: true },
+  },
+};
+
+export const MAINTENANCE_RECORD_SELECT = {
+  ...photoVisitSelect,
+  observations: true,
+  version: true,
+  editedAt: true,
   activity: true,
   notes: true,
   planting: true,
@@ -127,11 +145,6 @@ export const MAINTENANCE_RECORD_SELECT = {
   volunteerId: true,
   createdAt: true,
   updatedAt: true,
-  photos: {
-    where: { pendingRemovalAt: null },
-    orderBy: { position: 'asc' },
-    select: { id: true, file: true },
-  },
   plants: {
     orderBy: { slot: 'asc' },
     select: { id: true, plantId: true, quantity: true, plant: { select: { plantName: true, commonName: true, latinName: true } } },
@@ -153,15 +166,40 @@ function maintenanceCredit ({ creditKind, volunteer }) {
   return derivePersonDisplayName(volunteer, 'Contributor');
 }
 
+function formatPhotoVisit (record) {
+  return {
+    id: record.id,
+    date: formatDate(record.date),
+    credit: maintenanceCredit(record),
+    photos: record.photos.flatMap((row) => {
+      const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
+      return url ? [{ id: row.id, url }] : [];
+    }),
+  };
+}
+
+export async function findPlotPhotoVisits (prisma, plotId, user) {
+  const sensitive = ['Plants taken or damaged by someone', 'Vandalism'];
+  const records = await prisma.maintenanceRecord.findMany({
+    where: {
+      plotId,
+      deletedAt: null,
+      ...(!(user?.isActive && user.isAdmin) && { NOT: { observations: { hasSome: sensitive } } }),
+      photos: { some: { pendingRemovalAt: null, file: { not: null } } },
+    },
+    select: photoVisitSelect,
+    orderBy: maintenanceHistoryOrder,
+  });
+  return records.map(formatPhotoVisit).filter(visit => visit.photos.length);
+}
+
 export function formatMaintenanceRecord (record) {
   if (!record) return record;
   return {
-    id: record.id,
+    ...formatPhotoVisit(record),
     observations: record.observations,
-    credit: maintenanceCredit(record),
     version: record.version,
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
-    date: formatDate(record.date),
     activity: record.activity,
     notes: record.notes,
     planting: record.planting,
@@ -171,10 +209,6 @@ export function formatMaintenanceRecord (record) {
     plotStreetAddress: record.plot?.streetAddress ?? null,
     volunteerId: record.volunteerId,
     plants: record.plants.map(({ id, plantId, quantity, plant }) => ({ id, plantId, quantity, name: plant?.plantName || plant?.commonName || plant?.latinName || null })),
-    photos: record.photos.flatMap((row) => {
-      const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
-      return url ? [{ id: row.id, url }] : [];
-    }),
     createdAt: formatTimestamp(record.createdAt),
     updatedAt: formatTimestamp(record.updatedAt),
   };
