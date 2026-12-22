@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
@@ -12,14 +12,44 @@ import { ExploreCreateLink, ExploreGardenList, ExploreResultStatus, ExploreToolb
 import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
 import PlotHeader, { PlotHeaderActions, PlotToolbarButton } from './Plots/PlotHeader';
+import GardenPhotoGallery from 'src/Plots/GardenPhotoGallery';
+import { buildGardenPhotos } from 'src/Plots/garden-photos';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from './Maintenance/maintenance-queries';
-import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
+
+function useGardenGallery (plot, enabled) {
+  const query = useQuery({ ...plotPhotosOptions(plot?.id), enabled: enabled && !!plot });
+  const [selection, setSelection] = useState(null);
+  const visits = enabled ? query.data?.visits : undefined;
+  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
+  const index = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
+
+  function handleOpenPhoto (photo) {
+    // History can have a newer snapshot than the gallery, especially after reconnecting.
+    const missing = !photos.some(item => item.key === photo.key);
+    setSelection({ plotId: plot.id, key: photo.key, fallback: missing ? photo : null });
+    if (missing && !query.isFetching) query.refetch();
+  }
+
+  const close = () => setSelection(null);
+  if (selection) {
+    if (selection.plotId !== plot?.id || (!enabled && selection.key.startsWith('visit:')) || (index < 0 && !selection.fallback)) close();
+    else if (index >= 0 && selection.fallback) setSelection({ ...selection, fallback: null });
+  }
+
+  const fallback = index < 0 && selection?.fallback;
+  return {
+    photos,
+    handleOpenPhoto,
+    galleryProps: { photos: fallback ? [fallback] : photos, index: fallback ? 0 : index, onSelect: handleOpenPhoto, onClose: close },
+  };
+}
 
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
@@ -125,6 +155,7 @@ export default function Home ({ unavailableLink = false }) {
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
   const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
+  const gallery = useGardenGallery(plot, mounted && !authPending);
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
@@ -181,7 +212,7 @@ export default function Home ({ unavailableLink = false }) {
             )}
             {plot && (
               <>
-                <PlotHeader plot={plot} />
+                <PlotHeader plot={plot} photoCount={gallery.photos.length} onOpenPhotos={() => gallery.handleOpenPhoto(gallery.photos[0])} />
                 <Tabs keepMounted={false} value={activeTab} onChange={selectTab} className={classes.detailTabs}>
                   <Tabs.List grow aria-label='Garden details'>
                     <Tabs.Tab value='info'>Info</Tabs.Tab>
@@ -190,8 +221,9 @@ export default function Home ({ unavailableLink = false }) {
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
-                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} /></Tabs.Panel>
+                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} onOpenPhoto={gallery.handleOpenPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} /></Tabs.Panel>
                 </Tabs>
+                <GardenPhotoGallery {...gallery.galleryProps} desktop={desktop} />
               </>
             )}
           </div>

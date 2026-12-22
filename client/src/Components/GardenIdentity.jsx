@@ -25,6 +25,7 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
   const size = compact ? 44 : 56;
   return (
     <Center
+      component='span'
       data-garden-photo
       w={hero ? '100%' : size}
       h={hero ? 190 : size}

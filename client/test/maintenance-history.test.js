@@ -69,7 +69,10 @@ test('garden history loads on the History tab and preserves the selected garden'
 
     assert.match(view.container.textContent, /Photo unavailable/);
     assert.equal(view.container.querySelector('a[href="/missing.jpg"]'), null);
-    assert.ok(view.container.querySelector('a[href="/available.jpg"] img'));
+    const available = view.container.querySelector('button img[src="/available.jpg"]');
+    assert.ok(available);
+    await interact(() => available.click());
+    await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]')));
   });
 
   await t.test('retrying a failed next page appends older updates', async (t) => {
