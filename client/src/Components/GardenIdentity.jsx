@@ -38,7 +38,7 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
       {showPhoto
         ? <Image src={photo} alt={alt} w='100%' h='100%' fit='cover' loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
         : hero
-          ? <Leaf size={30} opacity={0.7} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No garden photo recorded yet'} />
+          ? <Leaf size={30} opacity={0.7} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No reference photo recorded yet'} />
           : <Leaf size={20} aria-hidden='true' />}
     </Center>
   );

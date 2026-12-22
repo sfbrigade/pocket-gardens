@@ -185,13 +185,16 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).attempt, attempt);
   });
 
-  await t.test('a save that finishes after leaving refreshes history and clears the submitted draft', async (t) => {
+  await t.test('a save that finishes after leaving refreshes History and in-flight photos and clears the draft', async (t) => {
     const plot = { id: 'recPlotLateSave', stage: 'active', plants: [] };
     const internalId = '11111111-1111-4111-8111-111111111111';
     const capabilities = (await Api.maintenance.capabilities()).data;
     const pending = Promise.withResolvers();
     const create = t.mock.method(Api.maintenance, 'create', () => pending.promise);
     let records = [];
+    const initialPhotos = Promise.withResolvers();
+    t.after(() => initialPhotos.resolve({ data: { visits: [] } }));
+    const gallery = t.mock.method(Api.plots, 'photos', async () => records.length ? { data: { visits: records } } : initialPhotos.promise);
     t.mock.method(Api.maintenance, 'index', async () => ({ data: records, headers: {} }));
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, {
@@ -206,16 +209,18 @@ test('maintenance composer recovers interrupted saves', async (t) => {
 
     await view.navigate(`/plots/${plot.id}?tab=updates`);
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    assert.equal(gallery.mock.calls.length, 1);
     assert.equal(view.button('Resume update draft').getAttribute('href'), `/plots/${plot.id}/updates/new`);
     assert.ok(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).attempt);
     assert.equal(view.button('Photo update').getAttribute('href'), `/plots/${plot.id}/updates/new?quick=photo`);
     await interact(() => {
       const [payload] = create.mock.calls[0].arguments;
-      const saved = { ...payload, id: 'saved-late', credit: 'Community contributor', createdAt: '2026-11-15T12:00:00Z' };
+      const saved = { ...payload, id: 'saved-late', photos: [{ id: 'new', url: '/new.jpg' }], credit: 'Community contributor', createdAt: '2026-11-15T12:00:00Z' };
       records = [saved];
       pending.resolve({ data: saved });
     });
     await waitFor(() => assert.match(view.container.textContent, /Watered before leaving/));
+    await waitFor(() => view.button('View photo (1)'));
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
     assert.equal(view.button('Add an update').getAttribute('href'), `/plots/${plot.id}/updates/new`);
     assert.doesNotMatch(view.container.textContent, /Edit update|Delete update/);
@@ -724,13 +729,11 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await view.submit();
     await waitFor(() => assert.equal(create.mock.calls.length, 1));
     await interact(() => clearAccountQueries(view.client));
-    view.client.setQueryData(['plot-photos', plot.id], { visits: [] });
     view.client.setQueryData(['maintenance', plot.id], { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
     assert.equal(getPlot.mock.calls.length, 0);
     await interact(() => saving.resolve());
     await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id]).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
-    assert.equal(view.client.getQueryState(['plot-photos', plot.id]).isInvalidated, true);
     assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change']), undefined);
   });
 });

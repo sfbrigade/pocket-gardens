@@ -110,7 +110,7 @@ it('opens a signed-out garden deep link in the full-height details panel', async
   const garden = within(await screen.findByRole('complementary', { name: 'Garden details' }));
 
   expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
-  expect(garden.getByRole('img', { name: 'No garden photo recorded yet' })).toBeTruthy();
+  expect(garden.getByRole('img', { name: 'No reference photo recorded yet' })).toBeTruthy();
   expect(garden.queryByRole('button', { name: /View photo/ })).toBeNull();
   expect(garden.getByText(plot['Street Address'])).toBeTruthy();
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
@@ -348,7 +348,7 @@ it('keeps the visit-only hero as a leaf and opens its only photo without navigat
   Api.plots.photos.mockResolvedValue({ data: { visits: [photoVisit] } });
   const user = openGarden();
   const hero = await screen.findByRole('button', { name: 'View photo (1)' });
-  expect(within(hero).getByRole('img', { name: 'No garden photo recorded yet' })).toBeTruthy();
+  expect(within(hero).getByRole('img', { name: 'No reference photo recorded yet' })).toBeTruthy();
   expect(document.querySelector('img[src="/visit.jpg"]')).toBeNull();
   await user.click(hero);
   const dialog = within(await screen.findByRole('dialog'));

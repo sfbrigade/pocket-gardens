@@ -158,7 +158,8 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
-      client.invalidateQueries(plotPhotosOptions(plotId));
+      // Invalidation alone can reuse an initial request started before the save.
+      client.resetQueries(plotPhotosOptions(plotId));
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });

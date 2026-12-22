@@ -115,11 +115,12 @@ test('/api/plots', async (t) => {
       { file: 'removed.jpg', pendingRemovalAt: new Date() },
     ]);
     const middle = Array.from({ length: 20 }, () => crypto.randomUUID()).sort();
+    const insertionOrder = middle.toReversed();
     await prisma.maintenanceRecord.createMany({
-      data: middle.map(id => ({ id, airtableId: id, plotId: plot.id, activity: [], date: new Date('2026-01-01') })),
+      data: insertionOrder.map(id => ({ id, airtableId: id, plotId: plot.id, activity: [], date: new Date('2026-01-01') })),
     });
     await prisma.maintenanceRecordPhoto.createMany({
-      data: middle.map(maintenanceRecordId => ({ maintenanceRecordId, file: 'visit.jpg' })),
+      data: insertionOrder.map(maintenanceRecordId => ({ maintenanceRecordId, file: 'visit.jpg' })),
     });
     await visit('no-photos', {}, []);
     const oldest = await visit('undated');

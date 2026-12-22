@@ -103,20 +103,26 @@ test('garden history loads on the History tab and preserves the selected garden'
       ? { data: [newer], headers: { 'x-next-offset': '20' } }
       : { data: [visit], headers: {} });
     const photoKey = ['plot-photos', plot.id];
+    const refresh = Promise.withResolvers();
+    t.mock.method(Api.plots, 'photos', () => refresh.promise);
+    const earlierVisit = { ...visit, photos: [visit.photos[0]] };
     const view = await mount(t, {
       initialEntry: '/plots/recGallery?tab=updates',
       showHome: true,
-      queryData: [[['plot', plot.id], plot], [['plot', other.id], other], [photoKey, { visits: [visit] }]],
+      queryData: [[['plot', plot.id], plot], [['plot', other.id], other], [photoKey, { visits: [earlierVisit] }]],
     });
     const dialog = () => dom.window.document.querySelector('[role="dialog"]');
     await waitFor(() => view.button('Load more updates'));
-    assert.ok(view.button('View photos (3)'));
+    assert.ok(view.button('View photos (2)'));
     await view.click('Load more updates');
     const label = `View visit photo 2, ${formatVisitDate(visit.date)}`;
     await waitFor(() => view.button(label));
     await view.click(label);
     await waitFor(() => assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg'));
-    assert.match(dialog().textContent, /3 of 3/);
+    assert.match(dialog().textContent, /1 of 1/);
+    await interact(() => refresh.resolve({ data: { visits: [visit] } }));
+    await waitFor(() => assert.match(dialog().textContent, /3 of 3/));
+    assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg');
     assert.ok(dialog().textContent.includes(`${formatVisitDate(visit.date)} · Lee`));
     await interact(() => view.client.setQueryData(photoKey, { visits: [{ ...visit, photos: [visit.photos[1]] }] }));
     await waitFor(() => assert.match(dialog().textContent, /2 of 2/));
