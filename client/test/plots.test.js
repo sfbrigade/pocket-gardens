@@ -2,7 +2,8 @@ import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { hasCoordinates, plotsQueryOptions } from '../src/plots.js';
+import { clearAccountQueries } from '../src/auth-session.js';
+import { hasCoordinates, plotPhotosOptions, plotsQueryOptions } from '../src/plots.js';
 import { QueryObserver } from '@tanstack/react-query';
 
 const requests = [];
@@ -137,4 +138,20 @@ test('viewport plot queries', async (t) => {
     assert.equal(observer.getCurrentResult().data[0].id, 'new-area');
     assert.equal(client.getQueryData(['plots', 'viewport', bounds]), undefined);
   });
+});
+
+test('visit photos are cleared on account changes while garden details stay public', async (t) => {
+  const client = createQueryClient({ queries: { retry: false } });
+  t.after(() => client.clear());
+  const options = plotPhotosOptions(garden.id);
+  const data = { visits: [{ id: 'private' }] };
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    assert.equal(url, '/api/plots/garden/photos');
+    return Response.json(data);
+  });
+  client.setQueryData(['plot', garden.id], garden);
+  assert.deepEqual(await client.fetchQuery(options), data);
+  clearAccountQueries(client);
+  assert.equal(client.getQueryData(options.queryKey), undefined);
+  assert.deepEqual(client.getQueryData(['plot', garden.id]), garden);
 });

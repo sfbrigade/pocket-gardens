@@ -97,6 +97,9 @@ const Api = {
     },
   },
   plots: {
+    photos (id, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/photos`, { signal });
+    },
     carers (params, signal) {
       return request('/api/plots/carers', { params, signal });
     },

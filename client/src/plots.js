@@ -84,6 +84,17 @@ export function plotQueryOptions (id) {
   });
 }
 
+export function plotPhotosOptions (plotId) {
+  return queryOptions({
+    queryKey: ['plot-photos', plotId],
+    queryFn: ({ signal }) => Api.plots.photos(plotId, signal).then(({ data }) => data),
+  });
+}
+
+export function withoutPhotoVisit (data, recordId) {
+  return data && { visits: data.visits.filter(visit => visit.id !== recordId) };
+}
+
 export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }

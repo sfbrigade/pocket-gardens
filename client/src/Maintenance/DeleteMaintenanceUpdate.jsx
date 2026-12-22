@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from 'src/api-error';
 import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
 import Api from 'src/Api';
-import { plotDetailQueries } from 'src/plots';
+import { plotDetailQueries, plotPhotosOptions, withoutPhotoVisit } from 'src/plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();
@@ -13,7 +13,10 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const mutation = useMutation({
     mutationFn: ({ id, version }) => Api.maintenance.remove(id, version),
     onSuccess: async (_result, { id }) => {
-      await client.cancelQueries(historyQuery);
+      const photosQuery = plotPhotosOptions(plotId);
+      await Promise.all([client.cancelQueries(historyQuery), client.cancelQueries(photosQuery)]);
+      client.setQueryData(photosQuery.queryKey, data => withoutPhotoVisit(data, id));
+      client.invalidateQueries(photosQuery);
       client.setQueryData(historyQuery.queryKey, history => withoutMaintenanceRecord(history, id));
       client.resetQueries({ queryKey: maintenanceRecordOptions(id).queryKey, exact: true });
       client.invalidateQueries(historyQuery);

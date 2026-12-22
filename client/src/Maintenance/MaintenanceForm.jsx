@@ -10,7 +10,7 @@ import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
-import { plotDetailQueries, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { plotDetailQueries, plotDisplayName, plotPhotosOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
@@ -158,6 +158,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
+      client.invalidateQueries(plotPhotosOptions(plotId));
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });
