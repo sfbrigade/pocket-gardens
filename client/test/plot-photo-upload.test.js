@@ -331,14 +331,14 @@ test('garden photos upload on selection', async (t) => {
       t.mock.method(Api.assets, 'create', async () => response(replacement));
       const create = t.mock.method(Api.plots, 'create', async () => { throw new ApiError('Missing', { status: 422, issues: [{ path: 'Photos', message: 'Photo missing' }] }); });
       let view = await mount(t);
-      await waitFor(() => assert.equal(view.field('Address or cross street').value, address));
+      await waitFor(() => assert.equal(view.field('Address').value, address));
       await view.submit();
       await waitFor(() => assert.match(view.container.textContent, /Reattach your photo/));
-      assert.equal(view.field('Address or cross street').value, address);
+      assert.equal(view.field('Address').value, address);
       assert.equal(view.field('Garden title').value, sent['Pocket Garden Name']);
       await view.unmount();
       view = await mount(t);
-      await waitFor(() => assert.equal(view.field('Address or cross street').value, address));
+      await waitFor(() => assert.equal(view.field('Address').value, address));
       if (choice === 'reattach') {
         await view.upload();
         await waitFor(() => assert.equal(readDraft().photo, replacement));

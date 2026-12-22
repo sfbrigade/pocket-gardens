@@ -56,6 +56,7 @@ export default function AdminPlantForm ({ plant }) {
         { queryKey: adminPlantOptions(data.id).queryKey },
         { queryKey: ['plant-directory'] },
       ];
+      if (plant) queries.push({ queryKey: ['plots', 'explore'] });
       // Invalidation alone can reuse an in-flight first read from before the save.
       await Promise.all(queries.map(query => client.cancelQueries(query)));
       if (account.aborted) return;

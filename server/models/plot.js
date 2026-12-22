@@ -22,6 +22,8 @@ export const PlotSchema = z.strictObject({
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
   stage: PlotStageSchema.optional().nullable(),
+  permissionStatus: PermissionStatusSchema.nullable(),
+  locationConfirmed: z.boolean(),
   'Bed Type': z.string().optional().nullable(),
   'Pocket Garden Name': z.string().optional().nullable(),
   'Street Address': z.string().optional().nullable(),
@@ -36,7 +38,6 @@ export const PlotDetailSchema = PlotSchema.extend({
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
   'Est. Area (Sq. Ft)': z.number().optional(),
-  permissionStatus: PermissionStatusSchema.nullable(),
   permissionAdditionalNote: z.string().nullable(),
   gardenCareNote: z.string().nullable(),
   sunExposure: SunExposureSchema.nullable(),
@@ -58,6 +59,7 @@ export const PlotFieldsSchema = z.strictObject({
   Latitude: z.number().min(-90).max(90).optional(),
   Longitude: z.number().min(-180).max(180).optional(),
   stage: PlotStageSchema.optional(),
+  locationConfirmed: z.boolean().optional(),
   permissionStatus: PermissionStatusSchema.optional(),
   permissionAdditionalNote: z.string().trim().optional(),
   staffPermissionNotes: z.string().trim().optional(),
@@ -134,6 +136,8 @@ export function formatPlotSummary (plot) {
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
     stage: plot.stage ?? null,
+    permissionStatus: plot.permissionStatus ?? null,
+    locationConfirmed: plot.locationConfirmed ?? false,
     'Bed Type': plot.bedType ?? undefined,
     'Pocket Garden Name': plot.name ?? undefined,
     'Street Address': plot.streetAddress ?? undefined,
@@ -153,7 +157,6 @@ export function formatPlot (plot) {
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
     'Est. Area (Sq. Ft)': plot.estAreaSqFt ?? undefined,
-    permissionStatus: plot.permissionStatus ?? null,
     permissionAdditionalNote: plot.permissionAdditionalNote ?? null,
     gardenCareNote: plot.gardenCareNote ?? null,
     sunExposure: plot.sunExposure ?? null,
@@ -246,6 +249,7 @@ export async function findPlotByPublicId (prisma, id, { select, include } = {}) 
  */
 export function plotFieldsFromBody (body = {}, existing) {
   const data = {};
+  if (body.locationConfirmed !== undefined) data.locationConfirmed = body.locationConfirmed;
   if (body.stage !== undefined) data.stage = body.stage;
   if (body.permissionStatus !== undefined) data.permissionStatus = body.permissionStatus;
   if (body.permissionAdditionalNote !== undefined) data.permissionAdditionalNote = body.permissionAdditionalNote;

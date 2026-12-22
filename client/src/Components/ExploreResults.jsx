@@ -27,7 +27,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         }}
       >
         <TextInput
-          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, or Garden ID'
+          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, plant, neighborhood, or ID'
           type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
           classNames={{ input: classes.searchInput }}
           rightSectionWidth='var(--garden-tap-compact)'

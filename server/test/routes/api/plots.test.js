@@ -149,6 +149,42 @@ test('/api/plots', async (t) => {
     assert.strictEqual(data.id, alphaId);
   });
 
+  await t.test('search includes landmarks, neighborhoods and inventory but excludes historical plantings', async () => {
+    const plot = await prisma.plot.create({
+      data: {
+        locationDescription: 'North of Cabrillo at the mural',
+        plants: {
+          create: ['planned', 'current'].map((state, index) => ({
+            state, plant: { connect: { airtableId: index ? 'recPlantAlpha' : 'recPlantBeta' } },
+          }))
+        },
+        neighborhoods: { create: { neighborhood: { create: { airtableId: 'recRichmond', name: 'Inner Richmond' } } } },
+      },
+    });
+    for (const search of ['CABRILLO', 'the mural', 'inner richmond', 'California Poppy', 'Eschscholzia', 'English Lavender', 'a']) {
+      const response = await app.inject({ url: '/api/plots', query: { search } });
+      const matches = response.json().map(row => row.id);
+      if (search === 'a') assert.equal(matches.filter(id => id === plot.id).length, 1);
+      else assert.deepEqual(matches, [plot.id], search);
+    }
+  });
+
+  await t.test('only staff can override pin confirmation', async () => {
+    const { headers } = await verifiedUser(app);
+    const admin = await authenticate(app, 'admin.user@test.com');
+    const create = (headers, fields) => app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...fields } });
+    assert.equal((await create(headers, { locationConfirmed: false })).statusCode, 403);
+    const plot = (await create(headers)).json();
+    assert.equal(plot.locationConfirmed, true);
+    assert.equal((await create(admin, { locationConfirmed: false })).json().locationConfirmed, false);
+    const patch = headers => app.inject({ method: 'PATCH', url: '/api/plots/' + plot.id, headers, payload: { locationConfirmed: false } });
+    assert.equal((await patch(headers)).statusCode, 403);
+    assert.equal((await patch(admin)).json().locationConfirmed, false);
+    const [summary] = (await app.inject({ url: '/api/plots', query: { search: alphaId } })).json();
+    assert.equal(summary.locationConfirmed, false);
+    assert.equal(summary.permissionStatus, null);
+  });
+
   await t.test('GET / searches the public directory before applying pagination', async (t) => {
     const sharedName = 'Explore Fixture Garden';
     const gardens = Array.from({ length: 26 }, (_, index) => ({

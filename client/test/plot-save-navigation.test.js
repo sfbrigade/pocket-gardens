@@ -80,7 +80,7 @@ test('garden saves respect navigation and newer drafts', async (t) => {
     const refreshed = await mount(t);
     assert.notEqual(refreshed.client, first.client);
     await waitFor(() => assert.equal(refreshed.field('Garden title').value, title));
-    assert.equal(refreshed.field('Address or cross street').value, address);
+    assert.equal(refreshed.field('Address').value, address);
     assert.equal(refreshed.client.getQueryData(addressKey), undefined);
     assert.equal(readDraft().submissionId, draft.submissionId);
     await refreshed.submit();

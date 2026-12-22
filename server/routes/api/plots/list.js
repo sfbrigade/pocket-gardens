@@ -42,17 +42,23 @@ const ListQuerySchema = z.strictObject({
 
 function searchWhere (search) {
   const contains = search.replace(/[\\%_]/g, '\\$&');
+  const match = { contains, mode: 'insensitive' };
   return {
-    OR: ['name', 'streetAddress', 'streetCityAddress'].map((field) => ({
-      [field]: { contains, mode: 'insensitive' },
-    })),
+    OR: [
+      { name: match },
+      { streetAddress: match },
+      { streetCityAddress: match },
+      { locationDescription: match },
+      { plants: { some: { plant: { OR: [{ plantName: match }, { commonName: match }, { latinName: match }] } } } },
+      { neighborhoods: { some: { neighborhood: { name: match } } } },
+    ],
   };
 }
 
 export default async function (fastify) {
   fastify.get('/', {
     schema: {
-      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, or ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
+      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, or ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
       querystring: ListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(PlotSchema),
