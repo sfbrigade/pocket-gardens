@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, canViewSensitiveMaintenance, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager, sensitivePublicSummary } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -47,7 +47,7 @@ export default async function (fastify) {
         outcome = await fastify.prisma.$transaction(async (tx) => {
           const existing = await findMaintenanceRecordById(tx, id);
           if (!existing) return StatusCodes.NOT_FOUND;
-          if (!staff && sensitivePublicSummary(existing.observations)) return StatusCodes.FORBIDDEN;
+          if (!staff && isSensitiveObservations(existing.observations)) return StatusCodes.FORBIDDEN;
           if (existing.version !== body.version) throw conflict();
           if (body.activity?.some((value) => !activities.includes(value) && !existing.activity.includes(value))) throw new ValidationError('activity', 'Choose a supported activity');
           if (body.photos?.length > 4 && (body.photos.some(({ upload }) => upload) || body.photos.length > existing.photos.length)) throw new ValidationError('photos', 'Attach up to four photos');

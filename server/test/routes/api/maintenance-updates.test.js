@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
+import { PUBLIC_MAINTENANCE_WHERE } from '#lib/maintenance-policy.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 
 const plotId = '11111111-1111-4111-8111-111111111111';
@@ -120,6 +121,33 @@ test('maintenance update workflows', async (t) => {
     assert.doesNotMatch(replay.body, /Staff correction|Vandalism/);
     await edit(id, { version: 3, mutationId: crypto.randomUUID(), observations: [], notes: 'Public correction' });
     assert.equal((await submit()).json().notes, 'Public correction');
+  });
+
+  await t.test('public queries and photo links follow changes to a visit’s visibility', async () => {
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const { id, photos } = (await create(draft({ activity: ['Planted'], photos: [{ upload: filename }] }))).json();
+    const url = photos[0].url;
+    const checkVisibility = async (visible) => {
+      const count = await app.prisma.maintenanceRecord.count({ where: { id, ...PUBLIC_MAINTENANCE_WHERE } });
+      assert.equal(count, visible ? 1 : 0);
+      assert.equal((await app.inject({ url })).statusCode, visible ? 302 : 404);
+    };
+    await checkVisibility(true);
+    const changes = [
+      [['Plants look dry', 'Vandalism'], false],
+      [['Plants taken or damaged by someone'], false],
+      [['Gaps, or plants missing', 'Something broken'], true],
+    ];
+    let version = 1;
+    for (const [observations, visible] of changes) {
+      const response = await edit(id, { version, mutationId: crypto.randomUUID(), observations });
+      assert.equal(response.statusCode, 200, response.payload);
+      version = response.json().version;
+      await checkVisibility(visible);
+    }
+    assert.equal((await remove(id, version)).statusCode, 204);
+    await checkVisibility(false);
   });
 
   await t.test('repeated and concurrent creates recover one record, while changed reuse conflicts', async () => {

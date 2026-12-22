@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { canViewSensitiveMaintenance, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager, sensitivePublicSummary } from '#lib/maintenance-policy.js';
+import { canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
@@ -39,7 +39,7 @@ export default async function (fastify) {
       where: { id },
       select: { deletedAt: true, observations: true },
     });
-    if (!staff && existing && sensitivePublicSummary(existing.observations)) return fastify.requireAdmin(request, reply);
+    if (!staff && existing && isSensitiveObservations(existing.observations)) return fastify.requireAdmin(request, reply);
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
     if (!changed) throw writeError;
     if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();

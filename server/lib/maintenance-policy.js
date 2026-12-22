@@ -15,6 +15,10 @@ export const PUBLIC_MAINTENANCE_WHERE = {
   NOT: { observations: { hasSome: sensitiveObservations } },
 };
 
+export function isSensitiveObservations (choices) {
+  return choices.some(choice => sensitiveSummaries.has(choice));
+}
+
 export function sensitivePublicSummary (choices) {
   for (const [choice, summary] of sensitiveSummaries) {
     if (choices.includes(choice)) return summary;
