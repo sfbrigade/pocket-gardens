@@ -120,6 +120,21 @@ test('current location on the map', async (t) => {
     assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === activeWatch), 'unmount stops tracking');
   });
 
+  await t.test('switching accounts drops the previous location and ignores late fixes', async (t) => {
+    const view = await mount(t, { initialEntry: '/', showHome: true });
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.425, 25);
+    assertLocation(37.775, -122.425, 25);
+    const activeWatch = watchId;
+    await view.switchAccount('another-user');
+    await reportLocation(37.776, -122.424, 10);
+    assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === activeWatch));
+    assert.equal(locationLayers().length, 0);
+    assert.doesNotMatch(view.container.textContent, /Clear location|Location found/);
+    assert.notEqual(map.getZoom(), 16);
+  });
+
   await t.test('clearing GPS cannot write its map center to session storage on a later zoom', async (t) => {
     dom.window.sessionStorage.clear();
     const view = await mount(t, { initialEntry: '/', showHome: true });
@@ -141,13 +156,15 @@ test('current location on the map', async (t) => {
     assert.equal(areaButton.disabled, true);
     await interact(() => map.zoomIn());
     await waitFor(() => assert.ok(map.isZooming()));
-    await reportLocation(37.775, -122.498, 25);
+    await reportLocation(37.775017, -122.498032, 25);
+    assertLocation(37.775017, -122.498032, 25);
     await waitFor(() => assert.equal(areaButton.disabled, false));
     assert.equal(map.getZoom(), 16);
     assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
     await view.click('List this map area');
     const [, , east, west] = new URLSearchParams(view.location.search).get('area').split(',').map(Number);
-    assert.ok(west <= -122.498 && east >= -122.498);
+    assert.ok(west <= -122.498032 && east >= -122.498032);
+    assert.ok(Math.abs((east + west) / 2 + 122.498) < 1e-8, 'area bounds must not reveal the exact GPS center');
   });
 
   await t.test('preserves an explicit location recenter when pending search results arrive', async (t) => {

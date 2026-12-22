@@ -249,7 +249,7 @@ export default function Home ({ unavailableLink = false }) {
               </div>
             )}
             <GardenMap
-              ref={mapRef}
+              key={account} ref={mapRef}
               account={account} plotUpdateLink={maintenanceAccess?.canCreate ? plotUpdateLink : undefined}
               selectedPlot={plot} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}

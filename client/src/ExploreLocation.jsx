@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { isMapPosition, roundCoordinate } from 'src/map-location';
+import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { useAuthContext } from 'src/AuthContext';
+import { isMapPosition } from 'src/map-location';
 import { readExploreSnapshot, saveExploreSnapshot } from 'src/explore';
 
 const ExploreLocation = createContext(null);
@@ -87,6 +88,7 @@ export function useDeviceLocation () {
 }
 
 export function ExploreLocationProvider ({ children }) {
+  const { user } = useAuthContext();
   const gps = useDeviceLocation();
   const { stop } = gps;
   const [origin, setOrigin] = useState(null);
@@ -110,15 +112,18 @@ export function ExploreLocationProvider ({ children }) {
 
   function applyOrigin (point) {
     cameras.current ??= new Map();
-    setOrigin({ latitude: roundCoordinate(point.latitude), longitude: roundCoordinate(point.longitude) });
+    const rounded = { latitude: Number(point.latitude.toFixed(4)), longitude: Number(point.longitude.toFixed(4)) };
+    setOrigin(rounded);
     setPicking(false);
+    return rounded;
   }
 
   function locate (onFix) {
     setPicking(false);
     gps.locate(point => {
-      applyOrigin(point);
-      onFix?.(point);
+      // The center can be inferred from viewport requests and shared area URLs.
+      const rounded = applyOrigin(point);
+      onFix?.(rounded);
     });
   }
 
@@ -130,8 +135,11 @@ export function ExploreLocationProvider ({ children }) {
     cameras.current?.clear();
   }
 
+  const clearForAccount = useEffectEvent(clear);
+  useLayoutEffect(() => { clearForAccount(); }, [user?.id]);
+
   function pick (point) {
-    gps.setPoint({ ...point, manual: true, accuracy: null });
+    gps.setPoint(point);
     applyOrigin(point);
   }
 

@@ -10,6 +10,7 @@ import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from '../src/Api';
+import { exploreQueryOptions } from '../src/plots';
 import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
 import detailClasses from '../src/Admin/Plants/AdminPlantDetail.module.css';
@@ -452,7 +453,8 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   await view.user.clear(field('Common name'));
   await view.user.type(field('General care instructions'), '{End}{Enter}Little water');
   await view.user.clear(field(/Plant name/));
-  view.queryClient.setQueryData(['plots', 'explore', 'poppy', 1], { plots: [] });
+  const searchKey = exploreQueryOptions({ query: 'poppy', page: 1 }).queryKey;
+  view.queryClient.setQueryData(searchKey, { plots: [] });
   await view.user.type(field(/Plant name/), 'Golden poppy');
   await screen.findByText('Similar plants in the library');
   expect(index).toHaveBeenCalledWith({ search: 'Golden poppy', pageSize: 4 }, expect.any(AbortSignal));
@@ -460,7 +462,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
   await view.user.click(button('Save changes'));
   await screen.findByText('Plant updated.');
-  expect(view.queryClient.getQueryState(['plots', 'explore', 'poppy', 1]).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(searchKey).isInvalidated).toBe(true);
   expect(update).toHaveBeenCalledExactlyOnceWith(POPPY_ID, {
     plantName: saved.plantName,
     commonName: null,

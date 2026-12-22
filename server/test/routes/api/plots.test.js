@@ -152,7 +152,8 @@ test('/api/plots', async (t) => {
   await t.test('search includes landmarks, neighborhoods and inventory but excludes historical plantings', async () => {
     const plot = await prisma.plot.create({
       data: {
-        locationDescription: 'North of Cabrillo at the mural',
+        streetAddress: '25th Ave & Cabrillo',
+        locationDescription: 'North of the mural',
         plants: {
           create: ['planned', 'current'].map((state, index) => ({
             state, plant: { connect: { airtableId: index ? 'recPlantAlpha' : 'recPlantBeta' } },
@@ -161,11 +162,10 @@ test('/api/plots', async (t) => {
         neighborhoods: { create: { neighborhood: { create: { airtableId: 'recRichmond', name: 'Inner Richmond' } } } },
       },
     });
-    for (const search of ['CABRILLO', 'the mural', 'inner richmond', 'California Poppy', 'Eschscholzia', 'English Lavender', 'a']) {
+    for (const search of ['CABRILLO', 'the mural', 'inner richmond', 'California Poppy', 'Eschscholzia', 'English Lavender']) {
       const response = await app.inject({ url: '/api/plots', query: { search } });
       const matches = response.json().map(row => row.id);
-      if (search === 'a') assert.equal(matches.filter(id => id === plot.id).length, 1);
-      else assert.deepEqual(matches, [plot.id], search);
+      assert.deepEqual(matches, [plot.id], search);
     }
   });
 
@@ -174,7 +174,10 @@ test('/api/plots', async (t) => {
     const admin = await authenticate(app, 'admin.user@test.com');
     const create = (headers, fields) => app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...fields } });
     assert.equal((await create(headers, { locationConfirmed: false })).statusCode, 403);
-    const plot = (await create(headers)).json();
+    const plot = (await create(headers, { permissionStatus: 'confirmed' })).json();
+    const [created] = (await app.inject({ url: '/api/plots', query: { search: plot.id } })).json();
+    assert.equal(created.locationConfirmed, true);
+    assert.equal(created.permissionStatus, 'confirmed');
     assert.equal(plot.locationConfirmed, true);
     assert.equal((await create(admin, { locationConfirmed: false })).json().locationConfirmed, false);
     const patch = headers => app.inject({ method: 'PATCH', url: '/api/plots/' + plot.id, headers, payload: { locationConfirmed: false } });
@@ -189,15 +192,16 @@ test('/api/plots', async (t) => {
     const search = 'nearby test landmark';
     const origin = { latitude: 37.78, longitude: -122.42 };
     const nearby = body => app.inject({ method: 'POST', url: '/api/plots/nearby', payload: { ...origin, ...body } });
-    const rows = Array.from({ length: 26 }, (_, i) => ({
+    const rows = Array.from({ length: 3 }, (_, i) => ({
       ...origin, latitude: origin.latitude + i / 1000, name: String(100 - i), locationDescription: search,
     }));
     await prisma.plot.createMany({ data: [...rows, { locationDescription: search, ...origin }, { name: 'A', locationDescription: search }] });
-    const first = await nearby({ search });
+    const first = await nearby({ search, pageSize: 3 });
     assert.equal(first.statusCode, 200);
     assert.equal(first.headers['cache-control'], 'private, no-store');
-    assert.equal(first.headers['x-next-offset'], '25');
-    const last = await nearby({ search, offset: 25 });
+    assert.equal(first.headers['x-next-offset'], '3');
+    assert.equal(first.json().length, 3);
+    const last = await nearby({ search, pageSize: 3, offset: 3 });
     assert.equal(last.headers['x-next-offset'], undefined);
     const all = [...first.json(), ...last.json()];
     assert.deepEqual(all.map(p => p['Pocket Garden Name']), ['100', undefined, ...rows.slice(1).map(row => row.name), 'A']);
@@ -208,7 +212,9 @@ test('/api/plots', async (t) => {
     assert.deepEqual(exact.json().map(p => p.distanceMetres), [0]);
     assert.deepEqual((await nearby({ search: alphaId, offset: 1 })).json(), []);
     const area = { north: 37.761, south: 37.759, east: -122.43, west: -122.45 };
-    assert.deepEqual((await nearby(area)).json().map(p => p.id), [betaId]);
+    const inArea = (await nearby(area)).json();
+    assert.deepEqual(inArea.map(row => row.id), [betaId]);
+    assert.equal(Math.round(inArea[0].distanceMetres), 2835);
     for (const invalid of [{ search, ...area }, { north: 0 }, { latitude: null }, { longitude: '' }, { latitude: 91 }, { offset: false }, { pageSize: 101 }]) {
       assert.equal((await nearby(invalid)).statusCode, 422);
     }

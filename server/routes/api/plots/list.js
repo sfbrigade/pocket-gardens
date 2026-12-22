@@ -1,5 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { distanceMetres } from '../../../../shared/distance.mjs';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
 import {
@@ -14,6 +15,7 @@ const VIEWPORT_KEYS = ['north', 'south', 'east', 'west'];
 
 function filters (number) {
   return {
+    ...offsetPaginationFields({ number }),
     search: z.string().trim().max(200).refine((value) => !value.includes('\0'), 'Invalid search text').optional(),
     north: number.min(-90).max(90).optional(),
     south: number.min(-90).max(90).optional(),
@@ -43,7 +45,6 @@ function validateArea (data, ctx) {
 }
 
 const ListQuerySchema = z.strictObject({
-  ...offsetPaginationFields(),
   ...filters(z.coerce.number()),
   sort: z.literal('name').optional(),
 }).superRefine(validateArea);
@@ -52,8 +53,6 @@ const NearbySchema = z.strictObject({
   ...filters(z.number()),
   latitude: z.number().min(-90).max(90),
   longitude: z.number().min(-180).max(180),
-  offset: z.number().int().nonnegative().optional(),
-  pageSize: z.number().int().min(1).max(100).optional(),
 }).superRefine(validateArea);
 
 const NearbyPlotSchema = PlotSchema.extend({ distanceMetres: z.number().nonnegative().optional() });
@@ -76,16 +75,6 @@ function plotFilter (params) {
   };
 }
 
-function distanceMetres (position, { latitude, longitude }) {
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
-  const radians = Math.PI / 180;
-  const dLat = (latitude - position.latitude) * radians;
-  const dLng = (longitude - position.longitude) * radians;
-  const a = Math.sin(dLat / 2) ** 2 +
-    Math.cos(position.latitude * radians) * Math.cos(latitude * radians) * Math.sin(dLng / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
-}
-
 export default async function (fastify) {
   fastify.get('/', {
     schema: {
@@ -101,7 +90,7 @@ export default async function (fastify) {
     const { skip, take, slice } = offsetPagination(request.query);
     if (search) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE });
-      if (exact) return reply.send(skip ? [] : [formatPlotSummary(exact)]);
+      if (exact) return reply.code(StatusCodes.OK).send(skip ? [] : [formatPlotSummary(exact)]);
     }
     const records = await fastify.prisma.plot.findMany({
       where: plotFilter(request.query),
@@ -111,7 +100,7 @@ export default async function (fastify) {
       take,
     });
 
-    return reply.send(slice(records, reply).map(formatPlotSummary));
+    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatPlotSummary));
   });
 
   fastify.post('/nearby', {
@@ -131,7 +120,7 @@ export default async function (fastify) {
     const { skip, take, slice } = offsetPagination(origin);
     const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE });
     if (exact) {
-      return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(origin, exact) }]);
+      return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(origin, exact.longitude, exact.latitude) }]);
     }
 
     // Stable distance sorting retains the directory's name and ID order for ties.
@@ -140,7 +129,7 @@ export default async function (fastify) {
       select: { id: true, latitude: true, longitude: true },
       orderBy: byName,
     });
-    const ranked = matches.map(plot => ({ id: plot.id, distance: distanceMetres(origin, plot) }));
+    const ranked = matches.map(({ id, latitude, longitude }) => ({ id, distance: distanceMetres(origin, longitude, latitude) }));
     ranked.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
     const page = slice(ranked.slice(skip, skip + take), reply);
     const rows = await fastify.prisma.plot.findMany({

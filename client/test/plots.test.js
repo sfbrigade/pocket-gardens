@@ -2,7 +2,7 @@ import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { formatDistance, roundCoordinate } from '../src/map-location.js';
+import { formatDistance } from '../src/map-location.js';
 import { cacheUpdatedPlot, exploreQueryOptions, hasCoordinates, plotsQueryOptions } from '../src/plots.js';
 import { QueryObserver } from '@tanstack/react-query';
 
@@ -140,8 +140,7 @@ test('viewport plot queries', async (t) => {
   });
 });
 
-test('Explore rounds location and formats distances only for mapped results', () => {
-  assert.equal(roundCoordinate(-122.432167), -122.4322);
+test('Explore formats distances only for mapped results', () => {
   assert.deepEqual([undefined, null, 0, 121, 949, 950, 1400, 9500].map(formatDistance), [
     undefined, undefined, '< 10 m away', '120 m away', '950 m away', '1.0 km away', '1.4 km away', '10 km away',
   ]);
