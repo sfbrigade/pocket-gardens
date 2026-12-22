@@ -704,7 +704,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
 
   await t.test('deleted edits are private to their original administrator', async (t) => {
     const plot = { id: 'recPlotPrivateDraft', stage: 'active' };
-    const record = { id: 'private-edit', plotId: plot.id, version: 1, activity: [], observations: [], photos: [], plants: [] };
+    const record = { id: 'private-edit', plotId: plot.id, version: 1, activity: [], observations: ['Vandalism'], photos: [], plants: [] };
     const key = draftKey(plot.id, record.id);
     const draft = { ...draftFromRecord(record), notes: 'Unpublished correction' };
     dom.window.sessionStorage.setItem(key, JSON.stringify(draft));
@@ -720,6 +720,14 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.equal(lookup.mock.calls.length, 0);
     assert.doesNotMatch(signedOut.container.textContent, /Unpublished correction|Discard local draft/);
     await signedOut.unmount();
+    const { data } = await Api.maintenance.capabilities();
+    const demoted = await mount(t, {
+      ...options,
+      queryData: [...options.queryData, [capabilityKey, { ...data, allowAnonymous: true, canManageSensitive: false }]],
+    });
+    await waitFor(() => assert.match(demoted.container.textContent, /no longer available/));
+    assert.doesNotMatch(demoted.container.textContent, /Unpublished correction|Vandalism|Discard local draft/);
+    await demoted.unmount();
     const otherAdmin = await mount(t, { ...options, account: 'another-admin' });
     await waitFor(() => assert.match(otherAdmin.container.textContent, /no longer available/));
     assert.doesNotMatch(otherAdmin.container.textContent, /Unpublished correction|Discard local draft/);

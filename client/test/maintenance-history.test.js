@@ -23,46 +23,51 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(capabilities.mock.calls.length, 1);
   });
 
-  await t.test('shows roles and occurrence dates, with staff details or a neutral summary per response', async (t) => {
+  const incident = {
+    id: 'restricted',
+    date: '2026-11-12',
+    credit: 'Community contributor',
+    authorRole: 'carer',
+    createdAt: '2026-11-15T18:00:00Z',
+    observations: ['Vandalism'],
+    activity: [],
+    plants: [],
+    photos: [{ id: 'photo', url: '/private.jpg' }],
+    notes: 'Staff evidence',
+    publicSummary: null,
+  };
+
+  await t.test('shows role labels beside credits and uses the visit date for staff History', async (t) => {
+    const { within } = await import('@testing-library/react');
     const plot = { id: 'recHistory', stage: 'active' };
-    const visit = {
-      date: '2026-11-12',
-      credit: 'Community contributor',
-      authorRole: 'carer',
-      createdAt: '2026-11-15T18:00:00Z',
-      observations: ['Vandalism'],
-      activity: [],
-      plants: [],
-      photos: [{ id: 'photo', url: '/private.jpg' }],
-      notes: 'Private evidence',
-      publicSummary: null,
-    };
-    const summary = 'Garden damage reported. Attention needed.';
     t.mock.method(Api.maintenance, 'index', async () => ({
       data: [
-        { ...visit, id: 'restricted', authorRole: 'community', publicSummary: summary, observations: [] },
-        { ...visit, id: 'full' },
-        { ...visit, id: 'admin', credit: 'Pocket Gardens team', authorRole: 'staff', observations: [], photos: [], notes: 'Watered' },
+        { ...incident, id: 'ordinary', authorRole: 'community', observations: [], photos: [], notes: 'Weeded' },
+        incident,
+        { ...incident, id: 'admin', credit: 'Pocket Gardens team', authorRole: 'staff', observations: [], photos: [], notes: 'Watered' },
       ],
       headers: {},
     }));
-    const view = await mount(t, { initialEntry: '/plots/recHistory?tab=updates', showHome: true, queryData: [[['plot', plot.id], plot]] });
+    const view = await mount(t, {
+      initialEntry: '/plots/recHistory?tab=updates', user: { id: testAccount, isAdmin: true }, showHome: true, queryData: [[['plot', plot.id], plot]],
+    });
     await waitFor(() => assert.match(view.container.textContent, /3 days ago · Nov 12, 2026/));
-    const [restricted, full, admin] = view.container.querySelectorAll('article');
-    assert.match(restricted.textContent, /Community contributorCommunity/);
-    assert.ok(restricted.textContent.includes(summary));
-    assert.doesNotMatch(restricted.textContent, /Private evidence|Edit update|Delete update|Staff only/);
-    assert.equal(restricted.querySelector('img'), null);
-    assert.equal(full.querySelector('time').dateTime, visit.date);
-    assert.match(full.textContent, /Community contributorCarerStaff only.*Vandalism.*Private evidence/s);
+    const [ordinary, full, admin] = view.container.querySelectorAll('article');
+    assert.ok(within(ordinary).getByText('Community'));
+    assert.ok(within(ordinary).getByText('Community contributor'));
+    assert.equal(within(ordinary).queryByText('Staff only'), null);
+    assert.equal(full.querySelector('time').dateTime, incident.date);
+    assert.ok(within(full).getByText('Carer'));
+    assert.ok(within(full).getByText('Staff only'));
+    assert.match(full.textContent, /Vandalism.*Staff evidence/s);
     assert.ok(full.querySelector('img[src="/private.jpg"]'));
-    assert.match(admin.textContent, /Pocket Gardens teamStaff/);
+    assert.ok(within(admin).getByText('Staff'));
+    assert.ok(within(admin).getByText('Pocket Gardens team'));
   });
 
   await t.test('staff data disappears immediately on demotion or logout before fresh History arrives', async (t) => {
     const plot = { id: 'recPrivate', stage: 'active' };
-    const record = { id: 'restricted', date: null, credit: 'Contributor', activity: [], observations: [], notes: 'Staff evidence', photos: [], plants: [], createdAt: '2026-10-16T18:00:00Z' };
-    const index = t.mock.method(Api.maintenance, 'index', async () => ({ data: [record], headers: {} }));
+    const index = t.mock.method(Api.maintenance, 'index', async () => ({ data: [incident], headers: {} }));
     for (const next of [testAccount, null]) {
       const refresh = Promise.withResolvers();
       const view = await mount(t, {
@@ -74,11 +79,15 @@ test('garden history loads on the History tab and preserves the selected garden'
       await waitFor(() => assert.match(view.container.textContent, /Staff evidence/));
       index.mock.mockImplementationOnce(() => refresh.promise);
       await view.switchAccount(next);
-      assert.doesNotMatch(view.container.textContent, /Staff evidence/);
+      assert.equal(view.container.querySelector('article'), null);
       const summary = 'Garden damage reported. Attention needed.';
-      await interact(() => refresh.resolve({ data: [{ ...record, notes: null, publicSummary: summary }], headers: {} }));
+      const redacted = { ...incident, observations: [], notes: null, photos: [], publicSummary: summary };
+      await interact(() => refresh.resolve({ data: [redacted], headers: {} }));
       await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
-      assert.doesNotMatch(view.container.textContent, /Staff evidence/);
+      const entry = view.getByRole('article');
+      assert.match(entry.textContent, /Community contributor.*Carer.*3 days ago · Nov 12, 2026/s);
+      assert.doesNotMatch(entry.textContent, /Staff evidence|Vandalism|Staff only|Edit update|Delete update/);
+      assert.equal(entry.querySelector('img'), null);
       await view.unmount();
     }
   });

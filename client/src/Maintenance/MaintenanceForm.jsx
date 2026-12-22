@@ -34,7 +34,7 @@ export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
   useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
-  const { account, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
+  const { account, editAccount, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
     ...maintenanceRecordOptions(recordId, viewerKey),
@@ -50,8 +50,9 @@ export default function MaintenanceForm () {
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
 
-  const storageKey = draftKey(account, gardenId, recordId);
-  const previousKey = plotId !== gardenId ? draftKey(account, plotId, recordId) : null;
+  const draftAccount = recordId ? editAccount : account;
+  const storageKey = draftKey(draftAccount, gardenId, recordId);
+  const previousKey = plotId !== gardenId ? draftKey(draftAccount, plotId, recordId) : null;
   const recordUnavailable = !!(recordId && record.isError && record.error.status === 404);
   if (recordId && !record.data) {
     if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;
@@ -200,7 +201,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     const attempted = { ...draft, attempt: payload, uploadsPending: false };
     const firstEditAttempt = editing && !draft.attempt;
     const removesPhotos = firstEditAttempt && payload.photos && draft.baseline.photos.some(({ id }) => !payload.photos.some(photo => photo.id === id));
-    const publishesDetails = firstEditAttempt && isSensitive(draft.baseline.observations) && !isSensitive(payload.observations ?? draft.baseline.observations);
+    const publishesDetails = firstEditAttempt && payload.observations && isSensitive(draft.baseline.observations) && !isSensitive(payload.observations);
     if (removesPhotos || publishesDetails) {
       modals.openConfirmModal({
         modalId: draftModalId,

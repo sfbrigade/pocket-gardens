@@ -76,12 +76,12 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot, account, viewerKey, capabilities, formLink }) {
+export default function MaintenanceHistory ({ plot, editAccount, viewerKey, capabilities, formLink }) {
   const mounted = useMounted();
   const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id, viewerKey));
   const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
-  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(account, plot.id) : [];
+  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(editAccount, plot.id) : [];
   return (
     <Stack gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (

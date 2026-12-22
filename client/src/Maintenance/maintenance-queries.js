@@ -22,7 +22,9 @@ export function useMaintenanceCapabilities (enabled = true) {
     enabled: enabled && !isPending,
     select: (data) => !user && !data.allowAnonymous ? { ...data, canCreate: false, canManage: false } : data,
   });
-  return { account, viewerKey, authPending: isPending, capabilities };
+  // The development bypass permits draft recovery even after an admin is demoted.
+  const editAccount = capabilities.data?.canManageSensitive ? account : viewerKey;
+  return { account, editAccount, viewerKey, authPending: isPending, capabilities };
 }
 
 export function maintenanceRecordOptions (id, viewerKey) {
