@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { activities, canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, maintenanceDetailsWhere, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -33,7 +33,8 @@ export default async function (fastify) {
     const body = request.body;
     const { id } = request.params;
     const staff = canViewSensitiveMaintenance(request.user);
-    const editable = staff ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
+    if (!staff && body.observations && isSensitiveObservations(body.observations)) return fastify.requireAdmin(request, reply);
+    const editable = maintenanceDetailsWhere(request.user);
     const fingerprint = maintenanceFingerprint(body);
     const copied = [];
     let callbackCompleted = false;
@@ -91,6 +92,6 @@ export default async function (fastify) {
     });
     if (!current) return reply.code(StatusCodes.NOT_FOUND).send();
     if (current.lastMutationId !== body.mutationId || current.lastMutationFingerprint !== fingerprint) throw conflict();
-    return reply.send({ ...formatMaintenanceRecord(current, request.user), cleanupPending: current._count.photos > 0 });
+    return reply.code(StatusCodes.OK).send({ ...formatMaintenanceRecord(current, request.user), cleanupPending: current._count.photos > 0 });
   });
 }

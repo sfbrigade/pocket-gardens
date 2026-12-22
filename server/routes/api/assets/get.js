@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { assetKey } from '#lib/assets.js';
-import { canViewSensitiveMaintenance, PUBLIC_MAINTENANCE_WHERE } from '#lib/maintenance-policy.js';
+import { maintenanceDetailsWhere } from '#lib/maintenance-policy.js';
 import s3 from '#lib/s3.js';
 
 export default async function (fastify, opts) {
@@ -33,7 +33,7 @@ export default async function (fastify, opts) {
           owner = await fastify.prisma.plantPhoto.findUnique({ where: { id, file }, select: { id: true } });
         } else {
           owner = await fastify.prisma.maintenanceRecordPhoto.findFirst({
-            where: { id, file, pendingRemovalAt: null, maintenanceRecord: canViewSensitiveMaintenance(request.user) ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE },
+            where: { id, file, pendingRemovalAt: null, maintenanceRecord: maintenanceDetailsWhere(request.user) },
             select: { id: true },
           });
         }

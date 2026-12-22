@@ -22,6 +22,6 @@ export default async function (fastify, opts) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findMaintenanceRecordById(fastify.prisma, request.params.id);
     if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
-    return reply.send(formatMaintenanceRecord(record, request.user));
+    return reply.code(StatusCodes.OK).send(formatMaintenanceRecord(record, request.user));
   });
 }

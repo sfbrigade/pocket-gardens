@@ -96,6 +96,22 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(data[3].plotId, null);
   });
 
+  await t.test('a restricted imported visit retains credit without a public volunteer link', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const url = `/api/maintenance-records/${RECORD_ALPHA_ID}`;
+    const byVolunteer = `/api/maintenance-records?volunteerId=${PERSON_ALPHA_ID}`;
+    const payload = { observations: ['Vandalism'], mutationId: crypto.randomUUID(), version: 1 };
+    const edit = await app.inject({ method: 'PATCH', url, headers, payload });
+    assert.strictEqual(edit.statusCode, StatusCodes.OK, edit.body);
+    const visit = (await app.inject({ url })).json();
+    assert.strictEqual(visit.credit, 'Alex Gardener');
+    assert.strictEqual(visit.volunteerId, null);
+    assert.deepStrictEqual((await app.inject({ url: byVolunteer })).json(), []);
+    const [staffVisit] = (await app.inject({ url: byVolunteer, headers })).json();
+    assert.strictEqual(staffVisit.id, RECORD_ALPHA_ID);
+    assert.strictEqual(staffVisit.volunteerId, PERSON_ALPHA_ID);
+  });
+
   await t.test('GET / returns plot address when plot name is missing', async () => {
     const plot = await prisma.plot.create({
       data: {

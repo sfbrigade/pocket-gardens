@@ -84,7 +84,18 @@ export async function setupPlotTests (t) {
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
   });
   t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: false } }));
-  t.mock.method(Api.maintenance, 'capabilities', async () => ({ data: { canCreate: true, canManage: true, today: '2026-11-15', activities: ['Watered', 'Planted'], observations: ['Nothing stood out', 'Plants look dry', 'Plants taken or damaged by someone', 'Vandalism'], sensitiveObservations: ['Plants taken or damaged by someone', 'Vandalism'] } }));
+  const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
+  t.mock.method(Api.maintenance, 'capabilities', async () => ({
+    data: {
+      canCreate: true,
+      canManage: true,
+      canManageSensitive: true,
+      today: '2026-11-15',
+      activities: ['Watered', 'Planted'],
+      observations: ['Nothing stood out', 'Plants look dry', ...sensitiveObservations],
+      sensitiveObservations,
+    },
+  }));
   t.mock.method(Api.plots, 'capabilities', async () => ({ data: { canCreatePlot: true, canAssignCarers: true } }));
   // Keep real modal portals so the plant form is outside the garden form in
   // the DOM. Disable animations, which are outside these interaction checks.

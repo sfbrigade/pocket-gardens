@@ -473,12 +473,16 @@ test('maintenance update workflows', async (t) => {
       }
     });
     Object.assign(process.env, overrides);
+    const capabilities = await app.inject({ url: '/api/maintenance-records/capabilities' });
+    assert.equal(capabilities.json().canManageSensitive, false);
     const sensitive = await app.inject({ method: 'POST', url: '/api/maintenance-records', payload: draft({ observations: ['Vandalism'] }) });
     assert.equal(sensitive.json().authorRole, 'community');
     assert.equal(sensitive.json().notes, null);
     const restricted = '/api/maintenance-records/' + sensitive.json().id;
     const member = await authenticate(app, 'regular.user@test.com');
     for (const [viewer, status] of [[undefined, 401], [member, 403]]) {
+      const classify = { ...update(2), observations: ['Vandalism'] };
+      assert.equal((await app.inject({ method: 'PATCH', url, headers: viewer, payload: classify })).statusCode, status);
       const options = { url: restricted, headers: viewer };
       assert.equal((await app.inject({ ...options, method: 'PATCH', payload: { ...update(1), observations: [], photos: [] } })).statusCode, status);
       assert.equal((await app.inject({ ...options, method: 'DELETE', payload: { version: 1 } })).statusCode, status);

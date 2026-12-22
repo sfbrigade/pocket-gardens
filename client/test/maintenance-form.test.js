@@ -44,17 +44,23 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('a redacted record never opens in the editor even with development management enabled', async (t) => {
     const plot = { id: 'recRestricted', stage: 'active' };
     const record = { id: 'restricted', plotId: plot.id, publicSummary: 'Garden damage reported. Attention needed.' };
+    const { data } = await Api.maintenance.capabilities();
+    const capabilities = { ...data, canManageSensitive: false, allowAnonymous: true };
+    const key = ['maintenance-record', record.id, `${testAccount}:false`];
     const view = await mount(t, {
       initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`,
-      queryData: [[['plot', plot.id], plot], [['maintenance-record', record.id, `${testAccount}:false`], record]],
+      queryData: [[['plot', plot.id], plot], [capabilityKey, capabilities], [key, record]],
     });
     await waitFor(() => assert.match(view.container.textContent, /Only administrators can edit/));
     assert.equal(view.container.querySelector('form'), null);
+    await interact(() => view.client.setQueryData(key, { ...record, version: 2, publicSummary: null, observations: [], activity: [], photos: [], plants: [] }));
+    await waitFor(() => view.getByRole('checkbox', { name: 'Plants look dry' }));
+    assert.doesNotMatch(view.container.textContent, /Vandalism|Plants taken/);
   });
 
   await t.test('publishing remaining content and erasing photos require one combined confirmation', async (t) => {
     const plot = { id: 'recPublish', stage: 'active' };
-    const record = { id: 'incident', plotId: plot.id, version: 1, date: '2026-09-02', notes: 'Checked', activity: [], observations: ['Vandalism'], photos: [{ id: 'photo', url: '/photo.jpg' }], plants: [] };
+    const record = { id: 'incident', plotId: plot.id, planting: 'Legacy planting details', estNextVisit: '2026-12-10', version: 1, date: '2026-09-02', notes: 'Checked', activity: [], observations: ['Vandalism'], photos: [{ id: 'photo', url: '/photo.jpg' }], plants: [] };
     const update = t.mock.method(Api.maintenance, 'update', async (id, payload) => ({ data: { ...record, ...payload, version: 2 } }));
     const view = await mount(t, {
       initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`,
@@ -70,6 +76,8 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await waitFor(() => view.button('Publish and erase photos'));
     const dialog = dom.window.document.querySelector('[role="dialog"]');
     assert.match(dialog.textContent, /remaining details and photos public/);
+    assert.match(dialog.textContent, /Legacy planting details/);
+    assert.match(dialog.textContent, /2026-12-10/);
     assert.match(dialog.textContent, /permanently erase the removed photos/);
     assert.equal(update.mock.calls.length, 0);
     await view.click('Publish and erase photos');
@@ -784,6 +792,6 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await interact(() => saving.resolve());
     await waitFor(() => assert.equal(view.client.getQueryState(['maintenance', plot.id, 'anonymous']).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
-    assert.equal(view.client.getQueryData(['maintenance-record', 'saved-after-auth-change', `${testAccount}:false`]), undefined);
+    assert.deepEqual(view.client.getQueriesData({ queryKey: ['maintenance-record', 'saved-after-auth-change'] }), []);
   });
 });

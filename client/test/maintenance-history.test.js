@@ -61,10 +61,9 @@ test('garden history loads on the History tab and preserves the selected garden'
   await t.test('staff data disappears immediately on demotion or logout before fresh History arrives', async (t) => {
     const plot = { id: 'recPrivate', stage: 'active' };
     const record = { id: 'restricted', date: null, credit: 'Contributor', activity: [], observations: [], notes: 'Staff evidence', photos: [], plants: [], createdAt: '2026-10-16T18:00:00Z' };
-    const refresh = Promise.withResolvers();
-    t.after(() => refresh.resolve({ data: [], headers: {} }));
     const index = t.mock.method(Api.maintenance, 'index', async () => ({ data: [record], headers: {} }));
     for (const next of [testAccount, null]) {
+      const refresh = Promise.withResolvers();
       const view = await mount(t, {
         initialEntry: `/plots/${plot.id}?tab=updates`,
         user: { id: testAccount, isAdmin: true },
@@ -74,6 +73,10 @@ test('garden history loads on the History tab and preserves the selected garden'
       await waitFor(() => assert.match(view.container.textContent, /Staff evidence/));
       index.mock.mockImplementationOnce(() => refresh.promise);
       await view.switchAccount(next);
+      assert.doesNotMatch(view.container.textContent, /Staff evidence/);
+      const summary = 'Garden damage reported. Attention needed.';
+      await interact(() => refresh.resolve({ data: [{ ...record, notes: null, publicSummary: summary }], headers: {} }));
+      await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
       assert.doesNotMatch(view.container.textContent, /Staff evidence/);
       await view.unmount();
     }
@@ -315,8 +318,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('Delete this update');
     await waitFor(() => assert.equal(remove.mock.calls.length, 1));
     await interact(() => clearAccountQueries(view.client));
-    await view.click('Info');
-    await view.click('History');
+    await view.switchAccount(null);
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     assert.equal(getPlot.mock.calls.length, 0);
     await interact(() => deleting.resolve());

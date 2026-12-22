@@ -169,7 +169,7 @@ export function formatMaintenanceRecord (record, viewer = null) {
     plotId: record.plotId,
     plotName: record.plot?.name ?? null,
     plotStreetAddress: record.plot?.streetAddress ?? null,
-    volunteerId: record.volunteerId,
+    volunteerId: publicSummary ? null : record.volunteerId,
     createdAt: formatTimestamp(record.createdAt),
     updatedAt: formatTimestamp(record.updatedAt),
   };

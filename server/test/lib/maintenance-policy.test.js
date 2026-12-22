@@ -50,5 +50,6 @@ test('public status distinguishes plant loss from other damage regardless of obs
   assert.equal(sensitivePublicSummary(['Gaps, or plants missing', 'Something broken']), null);
   assert.equal(sensitivePublicSummary(['Vandalism', 'Plants look dry']), 'Garden damage reported. Attention needed.');
   assert.equal(sensitivePublicSummary([taken]), 'Plants lost here. Replanting needed.');
+  assert.equal(sensitivePublicSummary([taken, 'Vandalism']), 'Plants lost here. Replanting needed.');
   assert.equal(sensitivePublicSummary(['Vandalism', taken]), 'Plants lost here. Replanting needed.');
 });

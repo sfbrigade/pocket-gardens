@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
 import { cacheUpdatedPlot, exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions } from '../src/Maintenance/maintenance-queries.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -16,15 +17,21 @@ test('identity changes preserve public garden reads while aborting private work'
   const privateKeys = [
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
-    ['maintenance', 'garden', 'old:true'], ['maintenance-capabilities', 'old:true'],
-    ['maintenance-record', 'record', 'old:true'], ['people', 'person'], ['unknown'],
+    ['people', 'person'], ['unknown'],
   ];
   const pending = Promise.withResolvers();
-  const requests = [...publicKeys, ...privateKeys].map(queryKey => {
+  const queries = [
+    ...[...publicKeys, ...privateKeys].map(queryKey => ({ queryKey })),
+    maintenanceHistoryOptions('garden', 'old:true'),
+    maintenanceCapabilitiesOptions('old:true'),
+    maintenanceRecordOptions('record', 'old:true'),
+  ];
+  const requests = queries.map(options => {
+    const { queryKey } = options;
     client.setQueryData(queryKey, 'cached');
     let requestSignal;
     const result = client.fetchQuery({
-      queryKey,
+      ...options,
       queryFn: ({ signal }) => {
         requestSignal = signal;
         return pending.promise;

@@ -1,6 +1,6 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, PUBLIC_MAINTENANCE_WHERE, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import { canViewSensitiveMaintenance, isSensitiveObservations, maintenanceActorId, maintenanceDetailsWhere, requireMaintenanceManager } from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
@@ -21,7 +21,7 @@ export default async function (fastify) {
     reply.header('Cache-Control', 'private, no-store');
     const { id } = request.params;
     const staff = canViewSensitiveMaintenance(request.user);
-    const editable = staff ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
+    const editable = maintenanceDetailsWhere(request.user);
     let changed;
     let writeError;
     try {

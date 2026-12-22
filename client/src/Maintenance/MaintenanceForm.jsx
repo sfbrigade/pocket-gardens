@@ -107,7 +107,8 @@ function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, previousKey, c
 function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey, previousKey }) {
   const editing = !!recordId;
   const initialRecord = editing ? record.data : null;
-  const { today, sensitiveObservations } = capabilities.data;
+  const { today, sensitiveObservations, observations, canManageSensitive } = capabilities.data;
+  const choices = editing && !canManageSensitive ? observations.filter(choice => !sensitiveObservations.includes(choice)) : observations;
   const isSensitive = observations => observations.some(choice => sensitiveObservations.includes(choice));
   const draftModalId = useId();
   const navigate = useNavigate();
@@ -207,6 +208,8 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
         children: (
           <Stack gap='sm'>
             {publishesDetails && <Text>Removing the last staff-only observation will make all remaining details and photos public. Check them before publishing.</Text>}
+            {publishesDetails && initialRecord.planting && <Text>Planting notes: {initialRecord.planting}</Text>}
+            {publishesDetails && initialRecord.estNextVisit && <Text>Next visit: {initialRecord.estNextVisit}</Text>}
             {removesPhotos && <Text>Saving will permanently erase the removed photos.</Text>}
           </Stack>
         ),
@@ -366,7 +369,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           {!quick && (
             <Checkbox.Group label='What did you see?' value={draft.observations} disabled={locked} onChange={(observations) => setFieldValue('observations', (previous) => selectObservations(previous, observations))}>
               <div className={classes.choiceGrid}>
-                {capabilities.data.observations.map((observation) => <ChoiceCard key={observation} value={observation} disabled={locked} />)}
+                {choices.map((observation) => <ChoiceCard key={observation} value={observation} disabled={locked} />)}
               </div>
             </Checkbox.Group>
           )}

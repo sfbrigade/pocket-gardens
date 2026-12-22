@@ -1,6 +1,7 @@
 import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { maintenanceDetailsWhere } from '#lib/maintenance-policy.js';
 import { offsetPagination } from '#lib/offset-pagination.js';
 
 import {
@@ -29,11 +30,11 @@ export default async function (fastify, opts) {
     const { plotId, volunteerId, from, to } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
-    if (plotId && !plot) return reply.send([]);
+    if (plotId && !plot) return reply.code(StatusCodes.OK).send([]);
     const where = {
       deletedAt: null,
       ...(plotId && { plotId: plot.id }),
-      ...(volunteerId && { volunteerId }),
+      ...(volunteerId && { volunteerId, ...maintenanceDetailsWhere(request.user) }),
       ...((from || to) && {
         date: {
           ...(from && { gte: asDate(from) }),
@@ -51,6 +52,6 @@ export default async function (fastify, opts) {
       skip,
       take,
     });
-    return reply.send(slice(records, reply).map(record => formatMaintenanceRecord(record, request.user)));
+    return reply.code(StatusCodes.OK).send(slice(records, reply).map(record => formatMaintenanceRecord(record, request.user)));
   });
 }

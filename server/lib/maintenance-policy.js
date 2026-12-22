@@ -8,12 +8,15 @@ const sensitiveSummaries = new Map([
 export const sensitiveObservations = [...sensitiveSummaries.keys()];
 export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', ...sensitiveObservations, 'Something else'];
 
-// Public galleries and planting summaries must exclude the whole visit.
-// History itself retains the credit and date with a neutral summary.
+// History can show a neutral summary, but a photo or volunteer lookup would reveal the association.
 export const PUBLIC_MAINTENANCE_WHERE = {
   deletedAt: null,
   NOT: { observations: { hasSome: sensitiveObservations } },
 };
+
+export function maintenanceDetailsWhere (viewer) {
+  return canViewSensitiveMaintenance(viewer) ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
+}
 
 export function isSensitiveObservations (choices) {
   return choices.some(choice => sensitiveSummaries.has(choice));
