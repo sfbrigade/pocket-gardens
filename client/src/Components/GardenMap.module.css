@@ -21,6 +21,16 @@
   container-type: size;
 }
 
+.previewContent {
+  max-height: max(4rem, calc(100cqh - 130px));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.previewBody[data-secondary='true'] {
+  max-height: max(3rem, calc(100cqh - 234px));
+}
+
 .previewBody {
   /* Reserve space for the pin, details link and map attribution. */
   max-height: max(3rem, calc(100cqh - 190px));
@@ -33,6 +43,7 @@
 }
 
 .pin {
+  position: relative;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -88,6 +99,29 @@
 [data-stage='archived'] > .pinDot { background: var(--garden-stage-archived); border-radius: 3px; transform: rotate(45deg) scale(.78); }
 [data-stage='preparing'] > .pinDot { background: #fff; border-color: var(--garden-stage-preparing); }
 [data-stage='potential'] > .pinDot { background: #fff; border: 2px dashed var(--garden-stage-potential); }
+
+.pin[data-location-confirmed='false']::before, .unconfirmedKey {
+  border: 2px dashed var(--garden-location-unconfirmed);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.pin[data-location-confirmed='false']::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+}
+
+.pin[data-location-confirmed='false'][data-selected='true']::before {
+  inset: -5px;
+}
+
+.unconfirmedKey {
+  width: 14px;
+  height: 14px;
+  background: white;
+}
 
 .pin[data-selected='true'] .pinDot {
   outline: 2px solid var(--garden-ink);

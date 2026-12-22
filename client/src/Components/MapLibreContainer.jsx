@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Button, NativeSelect } from '@mantine/core';
+import { Button, NativeSelect, Text } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useLocation } from 'react-router';
@@ -13,6 +13,8 @@ import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plot
 import { isMapPosition } from '../map-location';
 import { currentMapView, isMapView } from '../map-view';
 import { readGardenReturn } from '../explore';
+import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
+import { gardenPreview } from 'components/garden-preview';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
 import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZoom, viewportBounds } from './useExploreCamera';
@@ -26,6 +28,7 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: classes.marker }));
   const button = useRef(null);
   const name = plotDisplayName(plot);
+  const unconfirmed = plot.locationConfirmed === false;
   const label = `${name} · ${plotStageLabel(plot.stage)}`;
 
   useLayoutEffect(() => {
@@ -43,7 +46,8 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
     <button
       ref={button} type='button' className={classes.pin}
       data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
-      title={name} aria-label={label}
+      data-location-confirmed={plot.locationConfirmed}
+      title={name} aria-label={unconfirmed ? `${label} · Location unconfirmed` : label}
       onClick={(event) => onOpen(plot, event.currentTarget)}
     >
       <span className={classes.pinDot} />
@@ -53,10 +57,13 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   );
 });
 
-function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose }) {
+function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, trigger, onSelect, onClose }) {
   const [content] = useState(() => document.createElement('div'));
   const popupElement = useRef(null);
   const detailsLink = plotLink?.(plot.id);
+  const hasDraft = plotUpdateLink && readMaintenanceDraft(draftKey(account, plot.id));
+  const { notice, action } = gardenPreview(plot, !!plotUpdateLink, hasDraft);
+  const updateLink = action && plotUpdateLink(plot.id);
   // Zooming cannot separate gardens that have exactly the same coordinates.
   const colocated = pins.filter((pin) => pin.Longitude === plot.Longitude && pin.Latitude === plot.Latitude);
   // Padding guides anchor choice, but on small screens no anchor may fit.
@@ -102,11 +109,11 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
   useLayoutEffect(() => {
     keepVisible();
-  }, [plot.id, trigger, plot.Latitude, plot.Longitude]);
+  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, action]);
 
   return createPortal(
-    <>
-      <div className={classes.previewBody}>
+    <div className={classes.previewContent}>
+      <div className={classes.previewBody} data-secondary={!!action}>
         {colocated.length > 1 && (
           <NativeSelect
             label={`${colocated.length} gardens at this location`} mb='xs' value={plot.id}
@@ -119,6 +126,8 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
           </NativeSelect>
         )}
         <GardenIdentity plot={plot} preview />
+        {plot.locationConfirmed === false && <Text size='sm' fw={600} mt='xs'>Location unconfirmed</Text>}
+        {notice && <Text size='sm' mt='xs'>{notice}</Text>}
       </div>
       {detailsLink && (
         <Button
@@ -131,7 +140,15 @@ function GardenPreview ({ map, plot, pins, plotLink, trigger, onSelect, onClose 
           View garden details
         </Button>
       )}
-    </>, content
+      {updateLink && (
+        <Button
+          component={Link} {...updateLink} variant='default' size='sm' fullWidth mt='xs'
+          onClick={event => updateLink.onClick?.(event, { camera: { ...currentMapView(map), size: mapSize(map) } })}
+        >
+          {action}
+        </Button>
+      )}
+    </div>, content
   );
 }
 
@@ -194,7 +211,7 @@ function useViewportPlots (map, enabled, openPlot) {
   return { visible, status };
 }
 
-function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, focusId, restoreFocus, ...selection }) {
+function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, account, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
@@ -236,7 +253,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
       {preview && (
         <GardenPreview
           map={map} plot={preview} pins={pins} trigger={popup.trigger}
-          plotLink={plotLink} onSelect={select} onClose={close}
+          plotLink={plotLink} plotUpdateLink={plotUpdateLink} account={account} onSelect={select} onClose={close}
         />
       )}
       {basemapReady && browsing && status && <div role='status' aria-live='polite' className={classes.mapStatus}>{status}</div>}

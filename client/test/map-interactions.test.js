@@ -1,3 +1,4 @@
+import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
@@ -187,6 +188,39 @@ test('map viewport interactions', async (t) => {
     assert.equal(dom.window.document.activeElement, pin);
     await interact(() => pin.click());
     assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
+  });
+
+  await t.test('map previews follow the chosen garden, confirmation, draft and access', async (t) => {
+    const active = { id: 'west', stage: 'active', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
+    const paused = { ...active, id: 'east', stage: 'paused', locationConfirmed: false };
+    const key = draftKey(testAccount, active.id);
+    dom.window.sessionStorage.setItem(key, JSON.stringify(newMaintenanceDraft('2026-11-15')));
+    t.after(() => dom.window.sessionStorage.removeItem(key));
+    t.mock.method(Api.plots, 'index', async () => ({ data: [active, paused], headers: {} }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: paused }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(active.id)));
+    const pin = maps.pinForPlot(paused.id);
+    assert.equal(pin.dataset.locationConfirmed, 'false');
+    assert.match(pin.getAttribute('aria-label'), /Location unconfirmed/);
+    assert.match(view.container.querySelector('[data-map-legend]').textContent, /Location unconfirmed/);
+    await interact(() => maps.pinForPlot(active.id).click());
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('href'), '/plots/west/updates/new'));
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.doesNotMatch(popup.textContent, /Location unconfirmed/);
+    const picker = popup.querySelector('select');
+    await interact(() => {
+      picker.value = paused.id;
+      picker.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    assert.match(popup.textContent, /Location unconfirmed/);
+    assert.match(popup.textContent, /work is on hold/);
+    await view.click('Record an observation');
+    await waitFor(() => assert.equal(view.path, '/plots/east/updates/new'));
+    assert.equal(view.location.state.exploreReturn.path, '/?q=Garden');
+    await waitFor(() => assert.match(view.container.textContent, /This garden is paused/));
+    await view.navigate(-1);
+    await waitFor(() => assert.equal(dom.window.document.activeElement.dataset.exploreResult, paused.id));
   });
 
   await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {

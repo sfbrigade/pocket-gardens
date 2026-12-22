@@ -124,8 +124,15 @@ export default function Home ({ unavailableLink = false }) {
   const plot = unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
-  const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
+  const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(mounted && (!!plot || showMap));
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
+  function plotUpdateLink (id) {
+    return {
+      to: `${publicPlotPath(id)}/updates/new`,
+      ...createOptions,
+      onClick: plotLink(id).onClick,
+    };
+  }
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
 
@@ -230,6 +237,7 @@ export default function Home ({ unavailableLink = false }) {
             )}
             <GardenMap
               ref={mapRef}
+              account={account} plotUpdateLink={maintenanceAccess?.canCreate ? plotUpdateLink : undefined}
               selectedPlot={plot} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}

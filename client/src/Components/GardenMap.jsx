@@ -37,6 +37,7 @@ export default function GardenMap ({ ref, ...props }) {
               <li key={stage} data-stage={stage}><span className={classes.pinDot} aria-hidden='true' />{label}</li>
             ))}
             <li><span className={classes.pinDot} aria-hidden='true' />{plotStageLabel(null)}</li>
+            <li><span className={classes.unconfirmedKey} aria-hidden='true' />Location unconfirmed</li>
           </ul>
         </div>
       )}
