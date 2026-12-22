@@ -25,6 +25,61 @@ test('plant patches identify retained rows and omit their unchanged quantities',
 
 test('maintenance composer recovers interrupted saves', async (t) => {
   const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
+  await t.test('sensitive submissions explain privacy and show only the returned public status', async (t) => {
+    const plot = { id: 'recPrivate', stage: 'active' };
+    const summary = 'Garden damage reported. Attention needed.';
+    const create = t.mock.method(Api.maintenance, 'create', async () => ({ data: { id: 'private', publicSummary: summary, photos: [] } }));
+    const view = await mount(t, { initialEntry: `/plots/${plot.id}/updates/new`, queryData: [[['plot', plot.id], plot]] });
+    const choice = await waitFor(() => view.getByRole('checkbox', { name: 'Vandalism' }));
+    await interact(() => choice.click());
+    assert.match(view.container.textContent, /Only Pocket Gardens staff/);
+    await view.change('Anything to add?', 'Private evidence');
+    await view.submit();
+    await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
+    assert.doesNotMatch(view.container.textContent, /Private evidence|Vandalism|0 photos attached/);
+    assert.deepEqual(create.mock.calls[0].arguments[0].observations, ['Vandalism']);
+    assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
+  });
+
+  await t.test('a redacted record never opens in the editor even with development management enabled', async (t) => {
+    const plot = { id: 'recRestricted', stage: 'active' };
+    const record = { id: 'restricted', plotId: plot.id, publicSummary: 'Garden damage reported. Attention needed.' };
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`,
+      queryData: [[['plot', plot.id], plot], [['maintenance-record', record.id, `${testAccount}:false`], record]],
+    });
+    await waitFor(() => assert.match(view.container.textContent, /Only administrators can edit/));
+    assert.equal(view.container.querySelector('form'), null);
+  });
+
+  await t.test('publishing remaining content and erasing photos require one combined confirmation', async (t) => {
+    const plot = { id: 'recPublish', stage: 'active' };
+    const record = { id: 'incident', plotId: plot.id, version: 1, date: '2026-09-02', notes: 'Checked', activity: [], observations: ['Vandalism'], photos: [{ id: 'photo', url: '/photo.jpg' }], plants: [] };
+    const update = t.mock.method(Api.maintenance, 'update', async (id, payload) => ({ data: { ...record, ...payload, version: 2 } }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`,
+      queryData: [[['plot', plot.id], plot], [['maintenance-record', record.id, `${testAccount}:false`], record]],
+    });
+    const choice = await waitFor(() => view.getByRole('checkbox', { name: 'Vandalism' }));
+    await interact(() => choice.click());
+    await view.submit();
+    await view.click('Keep editing');
+    assert.equal(update.mock.calls.length, 0);
+    await view.click('Remove attached photo 1');
+    await view.submit();
+    await waitFor(() => view.button('Publish and erase photos'));
+    const dialog = dom.window.document.querySelector('[role="dialog"]');
+    assert.match(dialog.textContent, /remaining details and photos public/);
+    assert.match(dialog.textContent, /permanently erase the removed photos/);
+    assert.equal(update.mock.calls.length, 0);
+    await view.click('Publish and erase photos');
+    await waitFor(() => assert.match(view.container.textContent, /Update corrected/));
+    assert.equal(update.mock.calls.length, 1);
+    const payload = update.mock.calls[0].arguments[1];
+    assert.deepEqual(payload.photos, []);
+    assert.deepEqual(payload.observations, []);
+  });
+
   await t.test('observations remain exclusive and another update starts with a fresh draft', async (t) => {
     const plot = { id: 'recPlotObservations', stage: 'active' };
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { ...payload, id: 'saved-observations' } }));

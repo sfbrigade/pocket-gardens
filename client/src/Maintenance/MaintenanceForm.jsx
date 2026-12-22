@@ -46,7 +46,7 @@ export default function MaintenanceForm () {
 
   const gardenId = garden.data.id;
   const updatesLink = { to: publicPlotPath(gardenId, 'updates'), ...gardenReturnOptions(state) };
-  const allowed = recordId ? capabilities.data.canManage : capabilities.data.canCreate;
+  const allowed = recordId ? capabilities.data.canManage && !record.data?.publicSummary : capabilities.data.canCreate;
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
 
@@ -107,7 +107,8 @@ function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, previousKey, c
 function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey, previousKey }) {
   const editing = !!recordId;
   const initialRecord = editing ? record.data : null;
-  const { today } = capabilities.data;
+  const { today, sensitiveObservations } = capabilities.data;
+  const isSensitive = observations => observations.some(choice => sensitiveObservations.includes(choice));
   const draftModalId = useId();
   const navigate = useNavigate();
   const location = useLocation();
@@ -196,11 +197,20 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     const payload = draft.attempt || (editing ? editMaintenancePayload(draft) : maintenancePayload(draft, plotId));
     if (editing && Object.keys(payload).length === 2) { setFormError('Make at least one change before saving.'); return; }
     const attempted = { ...draft, attempt: payload, uploadsPending: false };
-    if (editing && !draft.attempt && payload.photos && draft.baseline.photos.some(({ id }) => !payload.photos.some((photo) => photo.id === id))) {
+    const firstEditAttempt = editing && !draft.attempt;
+    const removesPhotos = firstEditAttempt && payload.photos && draft.baseline.photos.some(({ id }) => !payload.photos.some(photo => photo.id === id));
+    const publishesDetails = firstEditAttempt && isSensitive(draft.baseline.observations) && !isSensitive(payload.observations ?? draft.baseline.observations);
+    if (removesPhotos || publishesDetails) {
       modals.openConfirmModal({
         modalId: draftModalId,
-        title: 'Permanently erase the removed photos when this edit saves?',
-        labels: { confirm: 'Save and erase photos', cancel: 'Keep editing' },
+        title: 'Save these changes?',
+        children: (
+          <Stack gap='sm'>
+            {publishesDetails && <Text>Removing the last staff-only observation will make all remaining details and photos public. Check them before publishing.</Text>}
+            {removesPhotos && <Text>Saving will permanently erase the removed photos.</Text>}
+          </Stack>
+        ),
+        labels: { confirm: publishesDetails ? (removesPhotos ? 'Publish and erase photos' : 'Publish update') : 'Save and erase photos', cancel: 'Keep editing' },
         confirmProps: { color: 'red' },
         onConfirm: () => saveAttempt(attempted),
       });
@@ -284,11 +294,22 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           <Title order={2}>{editing ? 'Update corrected' : 'Update saved'}</Title>
           <Text>Saved to this garden’s history.</Text>
           {saved.cleanupPending && <Alert color='yellow'>The edit is saved. Permanent photo erasure is pending and will be retried.</Alert>}
-          <Text>{saved.activity.join(', ')}</Text>
-          <Text>{saved.observations.join(', ')}</Text>
-          <Text className={classes.notes}>{saved.notes}</Text>
-          <Text>{saved.photos?.length || 0} photos attached to this update.</Text>
-          {saved.plants?.map((plant) => <Text key={plant.id || plant.plantId}>{plant.name}{plant.quantity == null ? '' : ` × ${plant.quantity}`}</Text>)}
+          {saved.publicSummary
+            ? (
+              <Alert title='Details shared with Pocket Gardens staff'>
+                <Text>Everyone else will see this status in History.</Text>
+                <Text fw={600}>{saved.publicSummary}</Text>
+              </Alert>
+              )
+            : (
+              <>
+                {!!saved.activity.length && <Text>{saved.activity.join(', ')}</Text>}
+                {!!saved.observations.length && <Text>{saved.observations.join(', ')}</Text>}
+                {saved.notes && <Text className={classes.notes}>{saved.notes}</Text>}
+                <Text>{saved.photos?.length || 0} photos attached to this update.</Text>
+                {saved.plants?.map((plant) => <Text key={plant.id || plant.plantId}>{plant.name}{plant.quantity == null ? '' : ` × ${plant.quantity}`}</Text>)}
+              </>
+              )}
           <Button component={Link} {...updatesLink}>Back to updates</Button>
           <Button
             variant='light' onClick={() => {
@@ -348,6 +369,12 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
                 {capabilities.data.observations.map((observation) => <ChoiceCard key={observation} value={observation} disabled={locked} />)}
               </div>
             </Checkbox.Group>
+          )}
+          {isSensitive(draft.observations) && (
+            <Alert title='Staff only'>
+              Only Pocket Gardens staff can see the details and photos in this update. Everyone else will see a brief garden status.
+              {draft.plants.some(plant => plant.newPlant) && ' New plant names will still appear in the public plant library.'}
+            </Alert>
           )}
           {draft.uploadsPending && <Alert color='yellow'>A previous photo upload was interrupted. Reattach unfinished photos or continue without them.</Alert>}
           <MaintenancePhotos key={draft.submissionId} photos={draft.photos} disabled={locked} onUploadStateChange={setUploadState} onChange={(photos) => setFieldValue('photos', photos)} />
