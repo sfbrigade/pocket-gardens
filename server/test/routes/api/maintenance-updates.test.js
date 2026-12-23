@@ -487,6 +487,8 @@ test('maintenance update workflows', async (t) => {
       assert.equal((await app.inject({ ...options, method: 'DELETE', payload: { version: 1 } })).statusCode, status);
     }
     assert.equal((await app.inject({ url: restricted, headers })).json().version, 1);
+    assert.equal((await remove(sensitive.json().id, 1)).statusCode, 204);
+    assert.equal((await app.inject({ method: 'DELETE', url: restricted, payload: { version: 1 } })).statusCode, 204);
     assert.equal((await app.inject({ method: 'PATCH', url, payload: update(2) })).statusCode, 200);
     assert.equal(await actor(), null);
     assert.equal((await edit(saved.id, update(3))).statusCode, 200);

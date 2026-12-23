@@ -41,8 +41,8 @@ export default async function (fastify) {
       where: { id },
       select: { deletedAt: true, observations: true },
     });
-    if (!staff && existing && hasSensitiveObservation(existing.observations)) return fastify.requireAdmin(request, reply);
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
+    if (!staff && existing && hasSensitiveObservation(existing.observations)) return fastify.requireAdmin(request, reply);
     if (!changed) throw writeError;
     if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.code(StatusCodes.CONFLICT).send({ message: 'This update changed since you opened it. Refresh the history and review it before deleting.' });

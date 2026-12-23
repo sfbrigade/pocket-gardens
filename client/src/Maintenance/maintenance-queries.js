@@ -20,7 +20,7 @@ export function useMaintenanceCapabilities (enabled = true) {
   const capabilities = useQuery({
     ...maintenanceCapabilitiesOptions(viewerKey),
     enabled: enabled && !isPending,
-    select: (data) => !user && !data.allowAnonymous ? { ...data, canCreate: false, canManage: false } : data,
+    select: (data) => !user ? { ...data, canManageSensitive: false, ...(!data.allowAnonymous && { canCreate: false, canManage: false }) } : data,
   });
   // The development bypass permits draft recovery even after an admin is demoted.
   const editAccount = capabilities.data?.canManageSensitive ? account : viewerKey;

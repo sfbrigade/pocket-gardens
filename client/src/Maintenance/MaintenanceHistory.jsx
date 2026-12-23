@@ -103,7 +103,7 @@ export default function MaintenanceHistory ({ plot, editAccount, viewerKey, capa
           <Stack gap='xs'>
             <Group gap='xs'>
               <Text fw={600}>{record.credit}</Text>
-              <Badge bg='var(--garden-accent-soft)' c='var(--garden-accent-deep)'>{roleLabels[record.authorRole]}</Badge>
+              {roleLabels[record.authorRole] && <Badge bg='var(--garden-accent-soft)' c='var(--garden-accent-deep)'>{roleLabels[record.authorRole]}</Badge>}
               {record.editedAt && <Badge variant='light'>Edited</Badge>}
               {record.observations.some(choice => capabilities?.sensitiveObservations?.includes(choice)) && <Badge variant='light' color='orange'>Staff only</Badge>}
             </Group>
