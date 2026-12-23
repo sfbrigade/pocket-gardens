@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { validate as isUuid } from 'uuid';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
@@ -90,8 +91,7 @@ export function isUnavailableGarden (error) {
 
 export function plotPlantQueryOptions (plotId, plantId) {
   return queryOptions({
-    queryKey: ['plot-plant', plotId, plantId.toLowerCase()],
-    meta: { public: true },
+    queryKey: ['plot-plant', plantId.toLowerCase(), isUuid(plotId) ? plotId.toLowerCase() : plotId],
     retry: 1,
     queryFn: async ({ signal }) => {
       try {
@@ -121,8 +121,11 @@ export function plotDetailQueries (id, routeId = id) {
 function plotPlantQueriesForPlot (id, routeId = id) {
   return {
     queryKey: ['plot-plant'],
-    // An initial read through a legacy link may not have a canonical ID yet.
-    predicate: ({ queryKey, state }) => queryKey[1] === id || queryKey[1] === routeId || state.data?.garden?.id === id || state.data === undefined,
+    predicate: ({ queryKey: [, , plotId], state }) => {
+      // Only unresolved legacy links can still belong to a different garden ID.
+      return plotId === id || plotId === routeId || state.data?.garden?.id === id ||
+        (state.data === undefined && !isUuid(plotId));
+    },
   };
 }
 

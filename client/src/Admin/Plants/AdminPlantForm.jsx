@@ -54,7 +54,7 @@ export default function AdminPlantForm ({ plant }) {
       // Public queries survive sign-out, including saves that finish after an account change.
       const publicQueries = [];
       if (plant) {
-        publicQueries.push({ queryKey: ['plot-plant'], predicate: ({ queryKey }) => queryKey[2] === data.id });
+        publicQueries.push({ queryKey: ['plot-plant', data.id] });
         if (['plantName', 'commonName', 'latinName'].some(key => plant[key] !== data[key])) publicQueries.push({ queryKey: ['plot'] });
       }
       const privateQueries = account.aborted

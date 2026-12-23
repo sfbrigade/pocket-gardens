@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { Alert, Anchor, Badge, Box, Button, Container, Divider, Group, Loader, Paper, Stack, Text, Title } from '@mantine/core';
-import { useMounted } from '@mantine/hooks';
+import { useDisclosure, useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
@@ -105,15 +105,11 @@ function PlantReference ({ plant, title }) {
 const visibleGardens = 8;
 
 function OtherGardens ({ gardens, linkOptions }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, { toggle }] = useDisclosure();
   const listId = useId();
-  const focusRevealed = useRef(false);
   const firstRevealedRef = useRef(null);
   useEffect(() => {
-    if (expanded && focusRevealed.current) {
-      focusRevealed.current = false;
-      firstRevealedRef.current?.focus();
-    }
+    if (expanded) firstRevealedRef.current?.focus();
   }, [expanded]);
   if (!gardens.length) return null;
   return (
@@ -148,10 +144,7 @@ function OtherGardens ({ gardens, linkOptions }) {
           mt='xs'
           aria-expanded={expanded}
           aria-controls={listId}
-          onClick={() => {
-            if (!expanded) focusRevealed.current = true;
-            setExpanded(!expanded);
-          }}
+          onClick={toggle}
         >
           {expanded ? 'Show fewer' : `Show all ${gardens.length} gardens`}
         </Button>
@@ -200,7 +193,7 @@ export default function PlotPlantDetail () {
         </Alert>
       )}
       {detail && (
-        <Stack gap='xl' key={`${garden.id}:${plantId.toLowerCase()}`}>
+        <Stack gap='xl' key={`${garden.id}:${detail.plant.id}`}>
           <header>
             <Title ff='var(--garden-display-font)' fw={650}>{title}</Title>
             <Text fw={600} mt={4}>{gardenName}</Text>

@@ -78,3 +78,17 @@ test('care edits refresh one garden including legacy links, identity changes ref
   await cacheUpdatedPlot(client, garden, ['stage']);
   assert.ok(client.getQueryState(missing).isInvalidated);
 });
+
+test('a maintenance save cancels a possible legacy read but leaves other gardens loading', async t => {
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  const legacy = plotPlantQueryOptions('recAlias', 'plant').queryKey;
+  const other = plotPlantQueryOptions('22222222-2222-4222-8222-222222222222', 'plant').queryKey;
+  const pending = Promise.withResolvers();
+  const reads = [legacy, other].map(queryKey => client.prefetchQuery({ queryKey, queryFn: () => pending.promise }));
+  await invalidatePlotPlants(client, '11111111-1111-4111-8111-111111111111');
+  pending.resolve('result');
+  await Promise.all(reads);
+  assert.equal(client.getQueryData(legacy), undefined);
+  assert.equal(client.getQueryData(other), 'result');
+});

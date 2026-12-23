@@ -91,10 +91,10 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
   const returned = await screen.findByRole('link', { name: /Lavender/ });
   await waitFor(() => expect(document.activeElement).toBe(returned));
   expect(screen.getByRole('link', { name: 'Back to results' }).getAttribute('href')).toBe('/?view=list');
-  Api.plots.getPlant.mockResolvedValue({ data: { ...detail, plant: { id: plannedId, commonName: 'Sage' }, planting: { state: 'planned', quantity: 0 }, lastRecordedPlantingDate: null } });
+  Api.plots.getPlant.mockResolvedValue({ data: { ...detail, plant: { id: plannedId, commonName: 'Sage' }, planting: { plantId: plannedId, state: 'planned', quantity: 0 } } });
   await user.click(screen.getByRole('link', { name: /Sage/ }));
   await screen.findByRole('heading', { name: 'Sage' });
-  for (const text of ['Planned', '0', 'Planting date not recorded', 'No care note recorded for this planting.', 'Plant reference information is not available yet.']) {
+  for (const text of ['Planned', '0', 'Jul 1, 2026 · 3 months ago', 'No care note recorded for this planting.', 'Plant reference information is not available yet.']) {
     expect(screen.getByText(text)).toBeTruthy();
   }
 });
@@ -145,6 +145,7 @@ it('keeps planting dates separate from status and supports a single related gard
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, lastRecordedPlantingDate: null, garden: { ...garden, gardenCareNote: null }, otherGardens: [{ id: 'one', name: 'Rose Garden' }] } });
   open();
   await screen.findByText('Planting date not recorded');
+  expect(screen.getByText('Current')).toBeTruthy();
   expect(screen.getByText('Also recorded at 1 other garden')).toBeTruthy();
   expect(screen.queryByText('Garden-wide care notes')).toBeNull();
 });

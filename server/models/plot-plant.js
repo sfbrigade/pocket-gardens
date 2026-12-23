@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema, PlantPhotoSchema } from '#models/plant.js';
 
 const PlotPlantInputSchema = plantEntrySchema({
@@ -23,7 +24,7 @@ const GardenSchema = z.strictObject({
   id: z.uuid(),
   name: z.string().nullable(),
   address: z.string().nullable(),
-  stage: z.string().nullable(),
+  stage: z.enum(PLOT_STAGES).nullable(),
 });
 
 export const PlotPlantDetailSchema = z.strictObject({
