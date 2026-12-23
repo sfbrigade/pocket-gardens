@@ -137,7 +137,7 @@ export default async function (fastify) {
       orderBy: byName,
     });
     const ranked = matches.map(plot => ({ id: plot.id, distance: distanceMetres(plot) }));
-    ranked.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
+    ranked.sort((a, b) => (a.distance === b.distance ? 0 : (a.distance ?? Infinity) - (b.distance ?? Infinity)));
     const page = slice(ranked.slice(skip, skip + take), reply);
     if (!page.length) return reply.code(StatusCodes.OK).send([]);
     const rows = await fastify.prisma.plot.findMany({

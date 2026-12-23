@@ -48,6 +48,7 @@ export default function GardenIdentity ({ plot, preview = false, notice }) {
   const name = plotDisplayName(plot);
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
+  const distance = !preview ? formatDistance(plot.distanceMetres) : undefined;
   return (
     <Group align='flex-start' wrap='nowrap' gap={12} miw={0}>
       <GardenPhoto photo={plot.Photos?.[0]} compact={preview} />
@@ -59,7 +60,7 @@ export default function GardenIdentity ({ plot, preview = false, notice }) {
           {!preview && <GardenId component='span'>{plot.id}</GardenId>}
           <GardenStageBadge stage={plot.stage} />
           {preview && plot.locationConfirmed === false && <Text component='span' fz='0.8125rem' fw={600}>Location unconfirmed</Text>}
-          {!preview && Number.isFinite(plot.distanceMetres) && <Text component='span' size='sm' fw={600}>{formatDistance(plot.distanceMetres)}</Text>}
+          {distance && <Text component='span' size='sm' fw={600}>{distance}</Text>}
         </Flex>
         {notice && <Text size='sm'>{notice}</Text>}
         {preview && <GardenId component='span'>{plot.id}</GardenId>}

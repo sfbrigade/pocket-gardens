@@ -204,6 +204,20 @@ test('current location on the map', async (t) => {
     assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
   });
 
+  await t.test('preserves an explicit location recenter when resetting filtered map results to page one', async (t) => {
+    const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
+    const west = { id: 'west', Latitude: 37.775, Longitude: -122.49 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [east], headers: {} }));
+    t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...west, distanceMetres: 700 }], headers: {} }));
+    const view = await mount(t, { initialEntry: '/?q=Garden&page=2', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot('east')));
+    await view.click('Use my location');
+    await reportLocation(37.775, -122.498, 25);
+    await waitFor(() => assert.equal(view.location.search, '?q=Garden'));
+    await waitFor(() => assert.ok(maps.pinForPlot('west')));
+    assert.ok(Math.abs(map.getCenter().lng + 122.498) < 0.001);
+  });
+
   await t.test('keeps a newer pan after locating and fits the next search', async (t) => {
     const first = Promise.withResolvers();
     const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };

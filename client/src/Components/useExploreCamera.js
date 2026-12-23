@@ -102,10 +102,12 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
 
   useEffect(() => {
     if (!cameraKey || searchPlots === null) return;
-    if (applied.current?.key === cameraKey) {
+    if (locationOverrideKey.current === cameraKey) {
+      // Keep the camera where an explicit location action just centered it.
+    } else if (applied.current?.key === cameraKey) {
       if (applied.current.extent === extent) return;
       if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
-    } else if (locationOverrideKey.current !== cameraKey) {
+    } else {
       const saved = readCamera(cameraKey);
       if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
         map.jumpTo(saved);
@@ -121,7 +123,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
   }, [map, cameraKey, searchPlots, searching, bounds, extent, readCamera]);
 
   return () => {
-    // A location request can finish while the search is still loading.
-    if (cameraKey && applied.current?.key !== cameraKey) locationOverrideKey.current = cameraKey;
+    // A location request can finish while search or nearby results are still loading.
+    if (cameraKey) locationOverrideKey.current = cameraKey;
   };
 }

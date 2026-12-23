@@ -9,6 +9,7 @@ export function submissionFingerprint (body, fields) {
     'Map Coordinates': fields.mapCoordinates,
     stage: fields.stage,
     permissionStatus: fields.permissionStatus,
+    locationConfirmed: fields.locationConfirmed,
   };
   delete normalized.submissionId;
   if (body.carerUserIds?.length) normalized.carerUserIds = [...body.carerUserIds].sort();

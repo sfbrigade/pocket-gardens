@@ -64,7 +64,7 @@ export default function Home ({ unavailableLink = false }) {
   useLayoutEffect(() => {
     if (!sortChanged) return;
     if (page > 1) {
-      navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true });
+      navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true, state: { exploreEntry: entryKey } });
       return;
     }
     saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });

@@ -106,13 +106,13 @@
 .pin[data-location-confirmed='false']::before, .unconfirmedKey {
   border: 2px dashed var(--garden-location-unconfirmed);
   border-radius: 50%;
-  background: transparent;
 }
 
 .pin[data-location-confirmed='false']::before {
   content: '';
   position: absolute;
   inset: -1px;
+  background: transparent;
   pointer-events: none;
 }
 
@@ -121,6 +121,7 @@
 }
 
 .unconfirmedKey {
+  flex-shrink: 0;
   width: 14px;
   height: 14px;
   background: white;
