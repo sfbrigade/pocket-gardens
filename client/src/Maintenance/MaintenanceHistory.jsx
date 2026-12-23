@@ -24,8 +24,8 @@ function HistoryPhoto ({ photo, onOpenPhoto }) {
     );
   }
   return (
-    <UnstyledButton aria-label={`View visit photo ${number}, ${formatVisitDate(date)}`} aria-haspopup='dialog' onClick={() => onOpenPhoto(photo)}>
-      <AspectRatio component='span' ratio={4 / 3}>
+    <UnstyledButton display='block' w='100%' aria-label={`View visit photo ${number}, ${formatVisitDate(date)}`} aria-haspopup='dialog' onClick={() => onOpenPhoto(photo)}>
+      <AspectRatio component='span' display='block' ratio={4 / 3}>
         <Image src={url} alt={`Visit photo ${number}`} loading='lazy' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
       </AspectRatio>
     </UnstyledButton>

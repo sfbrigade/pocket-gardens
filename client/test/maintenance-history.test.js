@@ -77,8 +77,9 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.ok(available);
     await interact(() => available.click());
     await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]')));
-    await view.click('Close photo gallery');
     await waitFor(() => view.button('Retry visit photos'));
+    assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]'));
+    await view.click('Close photo gallery');
     load.mock.mockImplementation(async () => ({ data: { visits: [record] } }));
     await view.click('Retry visit photos');
     await waitFor(() => view.button('View photos (2)'));

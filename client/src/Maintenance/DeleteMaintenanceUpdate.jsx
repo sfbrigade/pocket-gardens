@@ -13,7 +13,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const mutation = useMutation({
     mutationFn: ({ id, version }) => Api.maintenance.remove(id, version),
     onSuccess: async (_result, { id }) => {
-      const photosQuery = plotPhotosOptions(plotId);
+      const photosQuery = { queryKey: plotPhotosOptions(plotId).queryKey, exact: true };
       await Promise.all([client.cancelQueries(historyQuery), client.cancelQueries(photosQuery)]);
       client.setQueryData(photosQuery.queryKey, data => data && { visits: data.visits.filter(visit => visit.id !== id) });
       client.invalidateQueries(photosQuery);

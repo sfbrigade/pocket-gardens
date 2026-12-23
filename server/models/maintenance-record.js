@@ -213,10 +213,12 @@ export function formatMaintenanceRecord (record) {
 }
 
 export function maintenanceReadSelect (user) {
+  const record = visiblePhotoVisits(user);
+  if (!record.NOT) return MAINTENANCE_RECORD_SELECT;
   const { photos } = MAINTENANCE_RECORD_SELECT;
   return {
     ...MAINTENANCE_RECORD_SELECT,
-    photos: { ...photos, where: { ...photos.where, maintenanceRecord: visiblePhotoVisits(user) } },
+    photos: { ...photos, where: { ...photos.where, maintenanceRecord: record } },
   };
 }
 

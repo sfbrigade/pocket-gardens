@@ -153,13 +153,15 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
     onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
-    onSuccess: ({ data }, { submissionId }, account) => {
+    onSuccess: async ({ data }, { submissionId }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
+      const photosQuery = { queryKey: plotPhotosOptions(plotId).queryKey, exact: true };
+      // Cancel an initial photo read started before the save without clearing cached photos.
+      await client.cancelQueries(photosQuery);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
-      // Invalidation alone can reuse an initial request started before the save.
-      client.resetQueries(plotPhotosOptions(plotId));
+      client.invalidateQueries(photosQuery);
       client.invalidateQueries(plotDetailQueries(plotId));
     },
   });
