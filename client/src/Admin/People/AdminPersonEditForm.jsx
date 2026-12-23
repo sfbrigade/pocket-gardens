@@ -1,11 +1,12 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { matchQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { formErrors } from 'src/api-error';
+import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { personQueryOptions } from './people-queries';
 
@@ -71,28 +72,18 @@ function PersonEditor ({ id, person, peopleListState }) {
 
   const onSubmitMutation = useMutation({
     mutationFn: (values) => Api.people.update(id, values),
-    onMutate: () => {
-      return queryClient.getQueryCache().find({
-        queryKey: ['people', id],
-        exact: true,
-      });
-    },
-    onSuccess: async (response, values, originalQuery) => {
-      const queryKey = ['people', id];
-      const queryCache = queryClient.getQueryCache();
+    onMutate: () => accountSignal(queryClient),
+    onSuccess: async (response, _values, account) => {
+      if (account.aborted) return;
 
+      const detailKey = personQueryOptions(id).queryKey;
       await queryClient.cancelQueries({ queryKey: ['people'] });
+      if (account.aborted) return;
 
-      const detailUpdated = originalQuery &&
-        queryCache.find({ queryKey, exact: true }) === originalQuery;
-
-      if (detailUpdated) {
-        queryClient.setQueryData(queryKey, response.data);
-      }
-
+      queryClient.setQueryData(detailKey, response.data);
       queryClient.invalidateQueries({
         queryKey: ['people'],
-        predicate: ({ queryKey }) => !detailUpdated || queryKey.length !== 2 || queryKey[1] !== id,
+        predicate: query => !matchQuery({ queryKey: detailKey, exact: true }, query),
       });
     },
   });
@@ -113,9 +104,18 @@ function PersonEditor ({ id, person, peopleListState }) {
     }
 
     onSubmitMutation.mutate(data, {
-      onSuccess: () => navigate(`/admin/people/${id}`, { state: peopleListState }),
-      onError: error => form.setErrors(formErrors(error)),
-      onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
+      onSuccess: (_response, _values, account) => {
+        if (account.aborted) return;
+        navigate(`/admin/people/${id}`, { state: peopleListState });
+      },
+      onError: (error, _values, account) => {
+        if (account.aborted) return;
+        form.setErrors(formErrors(error));
+      },
+      onSettled: (_data, _error, _values, account) => {
+        if (account.aborted) return;
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      },
     });
   }
 

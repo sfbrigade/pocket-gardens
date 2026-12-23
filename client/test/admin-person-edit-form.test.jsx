@@ -12,6 +12,7 @@ import { setSession } from './mock-auth-client';
 import { StaticContext } from '../src/StaticContext';
 import AuthContextProvider from '../src/AuthContextProvider';
 import AdminPersonEditForm from '../src/Admin/People/AdminPersonEditForm';
+import { personQueryOptions } from '../src/Admin/People/people-queries';
 import { RequireAuth, RequireAdmin } from '../src/RouteGuards';
 
 vi.mock('../src/Api', () => ({
@@ -488,16 +489,14 @@ describe('admin Person editing', () => {
 });
 
 describe('leaving a session during Person editing', () => {
-  it.each([false, true])('refreshes Person information after switching admin accounts during a save (pending read: %s)', async (pendingRead) => {
+  it.each([false, true])('ignores an old Person save after switching admin accounts during a save (pending read: %s)', async (pendingRead) => {
     const current = { ...profile, id: 'current', isAdmin: true };
     const save = Promise.withResolvers();
-    const oldRead = Promise.withResolvers();
-    const read = Promise.withResolvers();
-    let oldReadSignal;
-    const queryKey = ['people', person.id];
+    const currentRead = Promise.withResolvers();
+    let currentReadSignal;
+    const queryKey = personQueryOptions(person.id).queryKey;
     const updated = { ...person, email: 'john.updated@example.com' };
     const currentPerson = { ...person, email: 'john.current@example.com' };
-    const refreshedPerson = { ...currentPerson, email: updated.email, phone: '555-333-3333' };
 
     Api.people.update.mockReturnValueOnce(save.promise);
 
@@ -510,11 +509,6 @@ describe('leaving a session during Person editing', () => {
 
     await waitFor(() => expect(Api.people.update).toHaveBeenCalledTimes(1));
 
-    const originalQuery = queryClient.getQueryCache().find({
-      queryKey,
-      exact: true,
-    });
-
     Api.people.get.mockResolvedValue({
       status: 200,
       data: currentPerson,
@@ -522,8 +516,8 @@ describe('leaving a session during Person editing', () => {
 
     if (pendingRead) {
       Api.people.get.mockImplementationOnce((_id, signal) => {
-        oldReadSignal = signal;
-        return oldRead.promise;
+        currentReadSignal = signal;
+        return currentRead.promise;
       });
     }
 
@@ -532,17 +526,9 @@ describe('leaving a session during Person editing', () => {
     });
 
     await waitFor(() => {
-      const currentQuery = queryClient.getQueryCache().find({
-        queryKey,
-        exact: true,
-      });
-
-      expect(currentQuery).toBeDefined();
-      expect(currentQuery).not.toBe(originalQuery);
-
       if (pendingRead) {
         expect(queryClient.getQueryData(queryKey)).toBeUndefined();
-        expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('fetching');
+        expect(queryClient.getQueryState(queryKey)?.fetchStatus).toBe('fetching');
       } else {
         expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
       }
@@ -550,46 +536,96 @@ describe('leaving a session during Person editing', () => {
 
     const listQueryKey = ['people', 1, ''];
     queryClient.setQueryData(listQueryKey, [currentPerson]);
-
     expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(false);
 
     Api.people.get.mockClear();
-    Api.people.get.mockReturnValueOnce(read.promise);
 
     await act(async () => {
       save.resolve({ status: 200, data: updated });
     });
 
-    await waitFor(() => {
-      expect(Api.people.get.mock.calls[0][0]).toBe(person.id);
-      expect(Api.people.get.mock.calls[0][1]).toHaveProperty('aborted', false);
-    });
-    if (pendingRead) expect(oldReadSignal.aborted).toBe(true);
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
 
+    expect(Api.people.get).not.toHaveBeenCalled();
+    if (pendingRead) expect(currentReadSignal.aborted).toBe(false);
     expect(queryClient.getQueryData(queryKey)).toEqual(pendingRead ? undefined : currentPerson);
-    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(true);
-
-    await act(async () => {
-      read.resolve({ status: 200, data: refreshedPerson });
-    });
-
-    await waitFor(() => {
-      expect(queryClient.getQueryData(queryKey)).toEqual(refreshedPerson);
-      expect(queryClient.isMutating()).toBe(0);
-    });
+    expect(queryClient.getQueryState(queryKey).isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(false);
 
     if (pendingRead) {
       await act(async () => {
-        oldRead.resolve({ status: 200, data: currentPerson });
-        await oldRead.promise;
+        currentRead.resolve({ status: 200, data: currentPerson });
+        await currentRead.promise;
       });
 
       await waitFor(() => {
-        expect(queryClient.getQueryData(queryKey)).toEqual(refreshedPerson);
+        expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
         expect(queryClient.getQueryState(queryKey).fetchStatus).toBe('idle');
       });
+      expect(queryClient.getQueryState(queryKey).isInvalidated).toBe(false);
     }
 
+    expect(screen.queryByText('Person detail destination')).toBeNull();
+    expect(screen.getByTestId('location').textContent).toBe(editPath);
+  });
+
+  it('ignores an old Person save if the account switches while canceling queries', async () => {
+    const current = { ...profile, id: 'current', isAdmin: true };
+    const save = Promise.withResolvers();
+    const cancel = Promise.withResolvers();
+    const queryKey = personQueryOptions(person.id).queryKey;
+    const listQueryKey = ['people', 1, ''];
+    const updated = { ...person, email: 'john.updated@example.com' };
+    const currentPerson = { ...person, email: 'john.current@example.com' };
+
+    Api.people.update.mockReturnValueOnce(save.promise);
+
+    const { user, queryClient } = renderPersonEditor();
+    const email = await screen.findByLabelText('Email');
+
+    const cancelQueries = vi.spyOn(queryClient, 'cancelQueries').mockReturnValueOnce(cancel.promise);
+
+    await user.clear(email);
+    await user.type(email, updated.email);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(Api.people.update).toHaveBeenCalledTimes(1));
+
+    await act(async () => {
+      save.resolve({ status: 200, data: updated });
+    });
+
+    await waitFor(() => expect(cancelQueries).toHaveBeenCalledWith({ queryKey: ['people'] }));
+
+    Api.people.get.mockResolvedValue({
+      status: 200,
+      data: currentPerson,
+    });
+
+    await act(async () => {
+      setSession(current);
+    });
+
+    await waitFor(() => {
+      expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
+    });
+
+    queryClient.setQueryData(listQueryKey, [currentPerson]);
+    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(false);
+
+    Api.people.get.mockClear();
+
+    await act(async () => {
+      cancel.resolve();
+      await cancel.promise;
+    });
+
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+    expect(Api.people.get).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(queryKey)).toEqual(currentPerson);
+    expect(queryClient.getQueryState(queryKey).isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(listQueryKey).isInvalidated).toBe(false);
     expect(screen.queryByText('Person detail destination')).toBeNull();
     expect(screen.getByTestId('location').textContent).toBe(editPath);
   });
@@ -597,6 +633,7 @@ describe('leaving a session during Person editing', () => {
   for (const switchAccount of [false, true]) {
     it(`ignores an old Person save after ${switchAccount ? 'switching accounts' : 'logging out'}`, async () => {
       const current = { ...profile, id: 'current', isAdmin: false };
+      const queryKey = personQueryOptions(person.id).queryKey;
 
       const save = Promise.withResolvers();
       Api.people.update.mockReturnValueOnce(save.promise);
@@ -617,7 +654,7 @@ describe('leaving a session during Person editing', () => {
       await screen.findByText(switchAccount ? 'Home destination' : 'Login destination');
 
       await waitFor(() => {
-        expect(queryClient.getQueryData(['people', person.id])).toBeUndefined();
+        expect(queryClient.getQueryData(queryKey)).toBeUndefined();
       });
 
       await act(async () => {
@@ -628,7 +665,9 @@ describe('leaving a session during Person editing', () => {
         await save.promise;
       });
 
-      expect(queryClient.getQueryData(['people', person.id])).toBeUndefined();
+      await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+
+      expect(queryClient.getQueryData(queryKey)).toBeUndefined();
       expect(screen.queryByText('Person detail destination')).toBeNull();
     });
   }
