@@ -29,6 +29,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     credit: 'Community contributor',
     authorRole: 'carer',
     createdAt: '2026-11-15T18:00:00Z',
+    staffOnly: true,
     observations: ['Vandalism'],
     activity: [],
     plants: [],
@@ -37,21 +38,22 @@ test('garden history loads on the History tab and preserves the selected garden'
     publicSummary: null,
   };
 
-  await t.test('shows role labels beside credits and uses the visit date for staff History', async (t) => {
+  await t.test('shows role and privacy labels even when the garden calendar is unavailable', async (t) => {
     const { within } = await import('@testing-library/react');
     const plot = { id: 'recHistory', stage: 'active' };
+    t.mock.method(Api.maintenance, 'capabilities', async () => { throw new Error('Calendar unavailable'); });
     t.mock.method(Api.maintenance, 'index', async () => ({
       data: [
-        { ...incident, id: 'ordinary', authorRole: 'community', observations: [], photos: [], notes: 'Weeded' },
+        { ...incident, id: 'ordinary', staffOnly: false, authorRole: 'community', observations: [], photos: [], notes: 'Weeded' },
         incident,
-        { ...incident, id: 'admin', credit: 'Pocket Gardens team', authorRole: 'staff', observations: [], photos: [], notes: 'Watered' },
+        { ...incident, id: 'admin', staffOnly: false, credit: 'Pocket Gardens team', authorRole: 'staff', observations: [], photos: [], notes: 'Watered' },
       ],
       headers: {},
     }));
     const view = await mount(t, {
       initialEntry: '/plots/recHistory?tab=updates', user: { id: testAccount, isAdmin: true }, showHome: true, queryData: [[['plot', plot.id], plot]],
     });
-    await waitFor(() => assert.match(view.container.textContent, /3 days ago · Nov 12, 2026/));
+    await waitFor(() => assert.match(view.container.textContent, /Nov 12, 2026/));
     const [ordinary, full, admin] = view.container.querySelectorAll('article');
     assert.ok(within(ordinary).getByText('Community'));
     assert.ok(within(ordinary).getByText('Community contributor'));
@@ -81,13 +83,14 @@ test('garden history loads on the History tab and preserves the selected garden'
       await view.switchAccount(next);
       assert.equal(view.container.querySelector('article'), null);
       const summary = 'Garden damage reported. Attention needed.';
-      const redacted = { ...incident, observations: [], notes: null, photos: [], publicSummary: summary };
+      const redacted = { ...incident, staffOnly: undefined, observations: [], notes: null, photos: [], createdAt: '2026-11-15', publicSummary: summary };
       await interact(() => refresh.resolve({ data: [redacted], headers: {} }));
       await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
       const entry = view.getByRole('article');
       assert.match(entry.textContent, /Community contributor.*Carer.*3 days ago · Nov 12, 2026/s);
       assert.doesNotMatch(entry.textContent, /Staff evidence|Vandalism|Staff only|Edit update|Delete update/);
       assert.equal(entry.querySelector('img'), null);
+      assert.match(entry.textContent, /Recorded Nov 15, 2026/);
       await view.unmount();
     }
   });

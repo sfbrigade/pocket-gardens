@@ -21,6 +21,13 @@ test('relative labels change units at the History thresholds', () => {
   }
 });
 
+test('leap days do not advance the year label before the anniversary', () => {
+  assert.equal(formatRelativeDate('2023-03-01', '2024-02-29'), '11 months ago');
+  assert.equal(formatRelativeDate('2023-03-01', '2024-03-01'), '1 year ago');
+  assert.equal(formatRelativeDate('2023-03-01', '2025-02-28'), '1 year ago');
+  assert.equal(formatRelativeDate('2023-03-01', '2025-03-01'), '2 years ago');
+});
+
 test('missing, malformed and future dates never produce misleading relative labels', () => {
   for (const invalid of [null, undefined, '', '2026-02-31', '2026-13-01', '2026-1-1']) {
     assert.equal(formatVisitDate(invalid), 'Date not recorded');

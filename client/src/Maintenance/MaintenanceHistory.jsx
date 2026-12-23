@@ -105,12 +105,12 @@ export default function MaintenanceHistory ({ plot, editAccount, viewerKey, capa
               <Text fw={600}>{record.credit}</Text>
               {roleLabels[record.authorRole] && <Badge bg='var(--garden-accent-soft)' c='var(--garden-accent-deep)'>{roleLabels[record.authorRole]}</Badge>}
               {record.editedAt && <Badge variant='light'>Edited</Badge>}
-              {record.observations.some(choice => capabilities?.sensitiveObservations?.includes(choice)) && <Badge variant='light' color='orange'>Staff only</Badge>}
+              {record.staffOnly && <Badge variant='light' color='orange'>Staff only</Badge>}
             </Group>
             <VisitDate date={record.date} today={capabilities?.today} />
             <HistoryContent record={record} />
             {capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
-            {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
+            {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{record.publicSummary ? formatVisitDate(record.createdAt) : new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>
         </article>
       ))}

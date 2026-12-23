@@ -30,16 +30,28 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('sensitive submissions explain privacy and show only the returned public status', async (t) => {
     const plot = { id: 'recPrivate', stage: 'active' };
     const summary = 'Garden damage reported. Attention needed.';
-    const create = t.mock.method(Api.maintenance, 'create', async () => ({ data: { id: 'private', publicSummary: summary, photos: [] } }));
-    const view = await mount(t, { initialEntry: `/plots/${plot.id}/updates/new`, queryData: [[['plot', plot.id], plot]] });
+    const { data } = await Api.maintenance.capabilities();
+    const filename = '55555555-aaaa-4555-8555-555555555555.jpg';
+    t.mock.method(Api.assets, 'create', async () => ({ data: { filename, url: '/upload', headers: {} } }));
+    t.mock.method(Api.assets, 'upload', async () => ({}));
+    const create = t.mock.method(Api.maintenance, 'create', async () => ({ data: { id: 'private', publicSummary: summary, photos: [], activity: [], observations: [], notes: null, plants: [] } }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/new`,
+      queryData: [[['plot', plot.id], plot], [capabilityKey, { ...data, canManage: false, canManageSensitive: false }]],
+    });
     const choice = await waitFor(() => view.getByRole('checkbox', { name: 'Vandalism' }));
     await interact(() => choice.click());
     assert.match(view.container.textContent, /Only Pocket Gardens staff/);
     await view.change('Anything to add?', 'Private evidence');
+    await view.upload();
+    await waitFor(() => assert.match(view.container.textContent, /Ready to save/));
     await view.submit();
     await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
-    assert.doesNotMatch(view.container.textContent, /Private evidence|Vandalism|0 photos attached/);
-    assert.deepEqual(create.mock.calls[0].arguments[0].observations, ['Vandalism']);
+    assert.doesNotMatch(view.container.textContent, /Private evidence|Vandalism|photos attached/);
+    const payload = create.mock.calls[0].arguments[0];
+    assert.deepEqual(payload.observations, ['Vandalism']);
+    assert.equal(payload.notes, 'Private evidence');
+    assert.deepEqual(payload.photos, [{ upload: filename }]);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
   });
 

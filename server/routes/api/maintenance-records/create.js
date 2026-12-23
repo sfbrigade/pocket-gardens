@@ -62,7 +62,7 @@ export default async function (fastify) {
         // eligibility check and the commit, without locking during copies.
         const [currentPlot] = await tx.$queryRaw`SELECT "stage" FROM "Plot" WHERE id = ${plot.id}::uuid FOR SHARE`;
         validateNewVisit(currentPlot, body);
-        const saved = await findMaintenanceRecordById(tx, created.id);
+        const saved = await findMaintenanceRecordById(tx, created.id, request.user);
         callbackCompleted = true;
         return saved;
       }, { timeout: 60000 });
