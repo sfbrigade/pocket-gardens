@@ -104,18 +104,9 @@ function PersonEditor ({ id, person, peopleListState }) {
     }
 
     onSubmitMutation.mutate(data, {
-      onSuccess: (_response, _values, account) => {
-        if (account.aborted) return;
-        navigate(`/admin/people/${id}`, { state: peopleListState });
-      },
-      onError: (error, _values, account) => {
-        if (account.aborted) return;
-        form.setErrors(formErrors(error));
-      },
-      onSettled: (_data, _error, _values, account) => {
-        if (account.aborted) return;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      },
+      onSuccess: () => navigate(`/admin/people/${id}`, { state: peopleListState }),
+      onError: error => form.setErrors(formErrors(error)),
+      onSettled: () => window.scrollTo({ top: 0, behavior: 'smooth' }),
     });
   }
 
