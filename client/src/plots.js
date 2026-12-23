@@ -129,8 +129,8 @@ function plotPlantQueriesForPlot (id, routeId = id) {
   };
 }
 
-export async function invalidatePlotPlants (client, plotId) {
-  const queries = plotId ? plotPlantQueriesForPlot(plotId) : { queryKey: ['plot-plant'] };
+export async function invalidatePlotPlants (client, { plotId, plantId }) {
+  const queries = plantId ? { queryKey: ['plot-plant', plantId] } : plotPlantQueriesForPlot(plotId);
   await client.cancelQueries(queries);
   client.invalidateQueries(queries);
 }

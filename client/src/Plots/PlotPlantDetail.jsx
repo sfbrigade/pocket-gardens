@@ -63,10 +63,8 @@ function PlantReference ({ plant, title }) {
   const latin = cleanPlantValue(plant.latinName);
   const description = cleanPlantValue(plant.characteristics);
   const care = cleanPlantValue(plant.careInstructions);
-  const showCommon = common && common.toLowerCase() !== title.toLowerCase();
-  const showLatin = latin && latin.toLowerCase() !== title.toLowerCase();
-
-  const hasDetails = Boolean(plant.photo || showCommon || showLatin || description);
+  const showCommon = common && common.toLowerCase() !== title.toLowerCase() && common.toLowerCase() !== latin?.toLowerCase();
+  const hasText = showCommon || latin || description;
 
   return (
     <Stack component='section' gap='sm'>
@@ -78,19 +76,19 @@ function PlantReference ({ plant, title }) {
           </Button>
         )}
       </Group>
-      {hasDetails && (
+      {(plant.photo || hasText) && (
         <Group align='flex-start' gap='md'>
           {plant.photo && <PlantDetailPhoto src={plant.photo.url} alt={`${title} in the Plant Library`} />}
-          {(showCommon || showLatin || description) && (
+          {hasText && (
             <Stack flex='1 1 220px' miw={0} gap='xs'>
               {showCommon && <Text fw={600}>{common}</Text>}
-              {showLatin && <Text fs='italic' c='dimmed'>{latin}</Text>}
+              {latin && <Text c='dimmed'>Scientific name · <i>{latin}</i></Text>}
               {description && <Text className={classes.note}>{description}</Text>}
             </Stack>
           )}
         </Group>
       )}
-      {!hasDetails && !care && <Text c='dimmed'>Plant reference information is not available yet.</Text>}
+      {!plant.photo && !hasText && !care && <Text c='dimmed'>Plant reference information is not available yet.</Text>}
       {care && (
         <Box>
           <Title order={3} size='md'>General care reference</Title>

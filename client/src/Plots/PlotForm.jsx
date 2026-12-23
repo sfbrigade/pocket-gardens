@@ -123,9 +123,8 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
     onSuccess: async ({ data }) => {
       queryClient.setQueryData(plotQueryOptions(data.id).queryKey, data);
       queryClient.invalidateQueries({ queryKey: ['plots'] });
-      if (data.plants?.some(plant => plant.state === 'current' && plant.quantity !== 0)) {
-        await invalidatePlotPlants(queryClient);
-      }
+      const current = (data.plants ?? []).filter(plant => plant.state === 'current' && plant.quantity !== 0);
+      await Promise.all(current.map(({ plantId }) => invalidatePlotPlants(queryClient, { plantId })));
     },
   });
   const previousAttempt = matchingPlotSubmission(form.values);

@@ -18,7 +18,7 @@ export default function DeleteMaintenanceUpdate ({ record, plotId }) {
       client.resetQueries({ queryKey: maintenanceRecordOptions(id).queryKey, exact: true });
       client.invalidateQueries(historyQuery);
       client.invalidateQueries(plotDetailQueries(plotId));
-      await invalidatePlotPlants(client, plotId);
+      await invalidatePlotPlants(client, { plotId });
     },
   });
   const saving = mutation.isPending;

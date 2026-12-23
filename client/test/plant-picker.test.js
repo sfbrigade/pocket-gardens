@@ -38,10 +38,13 @@ test('plant picker interactions in the garden form', async (t) => {
     await view.selectPlantOption('Sage');
     assert.equal(readDraft().plants.length, 1);
     const detailKey = plotPlantQueryOptions('other', sage.id).queryKey;
+    const unrelated = plotPlantQueryOptions('other', firstPage[0].id).queryKey;
     view.client.setQueryData(detailKey, { garden: { id: 'other' } });
+    view.client.setQueryData(unrelated, { garden: { id: 'other' } });
     await view.submit();
     await waitFor(() => assert.equal(view.path, '/plots/pg_with-sage'));
     assert.equal(view.client.getQueryState(detailKey).isInvalidated, true);
+    assert.equal(view.client.getQueryState(unrelated).isInvalidated, false);
     assert.deepEqual(create.mock.calls[0].arguments[0].plants.map(({ plantId }) => plantId), [sage.id]);
   });
 

@@ -159,7 +159,7 @@ function MaintenanceComposer ({ plotId, updatesLink, garden, capabilities, recor
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id).queryKey, data);
       client.invalidateQueries({ queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true });
       client.invalidateQueries(plotDetailQueries(plotId));
-      await invalidatePlotPlants(client, plotId);
+      await invalidatePlotPlants(client, { plotId });
     },
   });
   const saves = useMutationState({ filters: saveFilter });

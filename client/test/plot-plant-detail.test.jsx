@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -142,10 +142,20 @@ it('expands other garden links without carrying the original garden focus marker
 });
 
 it('keeps planting dates separate from status and supports a single related garden', async () => {
-  Api.plots.getPlant.mockResolvedValue({ data: { ...detail, lastRecordedPlantingDate: null, garden: { ...garden, gardenCareNote: null }, otherGardens: [{ id: 'one', name: 'Rose Garden' }] } });
+  Api.plots.getPlant.mockResolvedValue({
+    data: {
+      ...detail,
+      plant: { id: plantId, latinName: 'Lavandula angustifolia' },
+      lastRecordedPlantingDate: null,
+      garden: { ...garden, gardenCareNote: null },
+      otherGardens: [{ id: 'one', name: 'Rose Garden' }],
+    },
+  });
   open();
   await screen.findByText('Planting date not recorded');
   expect(screen.getByText('Current')).toBeTruthy();
+  const reference = screen.getByRole('heading', { name: 'About this plant' }).closest('section');
+  expect(within(reference).getByText('Lavandula angustifolia')).toBeTruthy();
   expect(screen.getByText('Also recorded at 1 other garden')).toBeTruthy();
   expect(screen.queryByText('Garden-wide care notes')).toBeNull();
 });
