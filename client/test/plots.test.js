@@ -143,7 +143,7 @@ test('viewport plot queries', async (t) => {
 test('visit photos are cleared on account changes while garden details stay public', async (t) => {
   const client = createQueryClient({ queries: { retry: false } });
   t.after(() => client.clear());
-  const options = plotPhotosOptions(garden.id);
+  const options = plotPhotosOptions(garden.id, 'staff:true');
   const data = { visits: [{ id: 'private' }] };
   t.mock.method(globalThis, 'fetch', async (url) => {
     assert.equal(url, '/api/plots/garden/photos');

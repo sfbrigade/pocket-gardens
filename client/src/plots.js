@@ -84,9 +84,11 @@ export function plotQueryOptions (id) {
   });
 }
 
-export function plotPhotosOptions (plotId) {
+export const plotPhotosKey = plotId => ['plot-photos', plotId];
+
+export function plotPhotosOptions (plotId, viewerKey) {
   return queryOptions({
-    queryKey: ['plot-photos', plotId],
+    queryKey: [...plotPhotosKey(plotId), viewerKey],
     queryFn: ({ signal }) => Api.plots.photos(plotId, signal).then(({ data }) => data),
   });
 }

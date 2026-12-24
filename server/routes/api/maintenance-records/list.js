@@ -1,12 +1,13 @@
 import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
+import { maintenanceDetailsWhere, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { offsetPagination } from '#lib/offset-pagination.js';
 
 import {
   formatMaintenanceRecord,
   maintenanceHistoryOrder,
-  maintenanceReadSelect,
+  maintenanceRecordSelect,
   MaintenanceRecordListQuerySchema,
   MaintenanceRecordSchema,
 } from '#models/maintenance-record.js';
@@ -17,6 +18,7 @@ function asDate (value) {
 
 export default async function (fastify, opts) {
   fastify.get('/', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns a filtered, paginated list of maintenance records. Use X-Next-Offset for the next page.',
       querystring: MaintenanceRecordListQuerySchema,
@@ -26,7 +28,6 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    reply.header('Cache-Control', 'private, no-store');
     const { plotId, volunteerId, from, to } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
@@ -34,7 +35,7 @@ export default async function (fastify, opts) {
     const where = {
       deletedAt: null,
       ...(plotId && { plotId: plot.id }),
-      ...(volunteerId && { volunteerId }),
+      ...(volunteerId && { volunteerId, ...maintenanceDetailsWhere(request.user) }),
       ...((from || to) && {
         date: {
           ...(from && { gte: asDate(from) }),
@@ -44,11 +45,11 @@ export default async function (fastify, opts) {
     };
     const records = await fastify.prisma.maintenanceRecord.findMany({
       where,
-      select: maintenanceReadSelect(request.user),
+      select: maintenanceRecordSelect(request.user),
       orderBy: maintenanceHistoryOrder,
       skip,
       take,
     });
-    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatMaintenanceRecord));
+    return reply.code(StatusCodes.OK).send(slice(records, reply).map(record => formatMaintenanceRecord(record, request.user)));
   });
 }

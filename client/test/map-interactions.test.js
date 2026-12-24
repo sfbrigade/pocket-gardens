@@ -4,7 +4,8 @@ import { setupMapTests } from './helpers/map-harness.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
+import { maintenanceCapabilitiesOptions } from '../src/Maintenance/maintenance-queries.js';
+import { interact, setupPlotTests, testViewerKey, waitFor } from './helpers/plot-harness.js';
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mockDesktop, mount, readDraft } = await setupPlotTests(t);
@@ -592,7 +593,7 @@ test('map viewport interactions', async (t) => {
   });
 
   const { data: capabilities } = await Api.maintenance.capabilities();
-  const visitAccess = [['maintenance-capabilities', testAccount], capabilities];
+  const visitAccess = [maintenanceCapabilitiesOptions(testViewerKey).queryKey, capabilities];
   for (const [tab, routeId, action, returnAction = 'Cancel'] of [
     ['History', 'recGarden', 'Add an update'],
     ['History', '11111111-1111-4111-8111-111111111111', 'Add an update'],

@@ -126,13 +126,13 @@ export default function Home ({ unavailableLink = false }) {
   const plot = unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
-  const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
-  const photoQuery = useQuery({ ...plotPhotosOptions(gardenId), enabled: mounted && !!gardenId && !authPending });
+  const { account, viewerKey, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
+  const photoQuery = useQuery({ ...plotPhotosOptions(gardenId, viewerKey), enabled: mounted && !!gardenId && !authPending });
   const visits = authPending ? undefined : photoQuery.data?.visits;
   const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
   const [selection, setSelection] = useState(null);
   const photoIndex = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
-  const fallback = !authPending && selection?.fallback;
+  const fallback = !authPending && selection?.viewerKey === viewerKey && selection?.fallback;
   if (selection && (selection.gardenId !== gardenId || (photoIndex < 0 && !fallback))) {
     setSelection(null);
   } else if (fallback && photoIndex >= 0) {
@@ -147,7 +147,7 @@ export default function Home ({ unavailableLink = false }) {
   function handleHistoryPhoto (photo) {
     if (photos.some(item => item.key === photo.key)) return handleSelectPhoto(photo);
     // A newer History thumbnail should still open if the gallery refresh fails offline.
-    setSelection({ gardenId, key: photo.key, fallback: photo });
+    setSelection({ gardenId, key: photo.key, viewerKey, fallback: photo });
     photoQuery.refetch({ cancelRefetch: false });
   }
 
@@ -223,7 +223,7 @@ export default function Home ({ unavailableLink = false }) {
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
                   <Tabs.Panel value='updates'>
-                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={handleHistoryPhoto} account={account} capabilities={maintenanceAccess} formLink={actionLink} />}
+                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={handleHistoryPhoto} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
                   </Tabs.Panel>
                 </Tabs>
                 <GardenPhotoGallery

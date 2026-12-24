@@ -2,6 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { findPlotByPublicId, formatPlot, PlotDetailSchema, PlotEditorSchema } from '#models/plot.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { findPlotPhotoVisits, PlotPhotosResponseSchema } from '#models/maintenance-record.js';
 import { editablePlotFields, plotAuthorshipSelect } from '#lib/plot-editing.js';
 import { findSubmission } from '#lib/plot-submission.js';
@@ -45,6 +46,7 @@ export default async function (fastify, opts) {
   });
 
   fastify.get('/:id/photos', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns visible visit photos in garden history order. Reference photos are included in the plot details.',
       params,
@@ -54,7 +56,6 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    reply.header('Cache-Control', 'private, no-store');
     const plot = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true } });
     if (!plot) return reply.code(StatusCodes.NOT_FOUND).send();
     const visits = await findPlotPhotoVisits(fastify.prisma, plot.id, request.user);

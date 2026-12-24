@@ -2,9 +2,13 @@ import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-qu
 import Api from '../Api.js';
 import { useAuthContext } from '../AuthContext.js';
 
-export function maintenanceCapabilitiesOptions (account) {
+export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
+export const maintenanceHistoryKey = plotId => ['maintenance', plotId];
+export const maintenanceRecordKey = id => ['maintenance-record', id];
+
+export function maintenanceCapabilitiesOptions (viewerKey) {
   return queryOptions({
-    queryKey: ['maintenance-capabilities', account],
+    queryKey: ['maintenance-capabilities', viewerKey],
     queryFn: ({ signal }) => Api.maintenance.capabilities(signal).then(({ data }) => data),
   });
 }
@@ -12,25 +16,30 @@ export function maintenanceCapabilitiesOptions (account) {
 export function useMaintenanceCapabilities (enabled = true) {
   const { user, isPending } = useAuthContext();
   const account = user?.id ?? 'anonymous';
+  const viewerKey = maintenanceViewerKey(user);
   const capabilities = useQuery({
-    ...maintenanceCapabilitiesOptions(account),
+    ...maintenanceCapabilitiesOptions(viewerKey),
     enabled: enabled && !isPending,
-    select: (data) => !user && !data.allowAnonymous ? { ...data, canCreate: false, canManage: false } : data,
+    select: (data) => {
+      if (user) return data;
+      if (data.allowAnonymous) return { ...data, canManageSensitive: false };
+      return { ...data, canCreate: false, canManage: false, canManageSensitive: false };
+    },
   });
-  return { account, authPending: isPending, capabilities };
+  return { account, viewerKey, authPending: isPending, capabilities };
 }
 
-export function maintenanceRecordOptions (id) {
+export function maintenanceRecordOptions (id, viewerKey) {
   return queryOptions({
-    queryKey: ['maintenance-record', id],
+    queryKey: [...maintenanceRecordKey(id), viewerKey],
     queryFn: ({ signal }) => Api.maintenance.get(id, signal).then(({ data }) => data),
     retry: false,
   });
 }
 
-export function maintenanceHistoryOptions (plotId) {
+export function maintenanceHistoryOptions (plotId, viewerKey) {
   return infiniteQueryOptions({
-    queryKey: ['maintenance', plotId],
+    queryKey: [...maintenanceHistoryKey(plotId), viewerKey],
     initialPageParam: 0,
     queryFn: async ({ signal, pageParam }) => {
       const { data, headers } = await Api.maintenance.index({ plotId, offset: pageParam, pageSize: 20 }, signal);
