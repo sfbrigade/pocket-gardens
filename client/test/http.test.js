@@ -31,6 +31,21 @@ test('bodyless actions and paginated reads send only the required options', asyn
   ]);
 });
 
+test('Person updates encode the ID and forward PATCH data and cancellation signal', async t => {
+  const data = { firstName: 'Avery' };
+  const { signal } = new AbortController();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: 'person' }));
+
+  await Api.people.update('a/b', data, signal);
+
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, '/api/people/a%2Fb');
+  assert.equal(options.method, 'PATCH');
+  assert.equal(options.signal, signal);
+  assert.deepEqual(options.headers, { Accept: 'application/json', 'Content-Type': 'application/json' });
+  assert.equal(options.body, JSON.stringify(data));
+});
+
 test('non-JSON failures retain status, malformed successes reject, cancellation survives', async t => {
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('<html>', { status: 502, statusText: 'Bad Gateway' }));
   await assert.rejects(Api.users.get('member'), error => {
