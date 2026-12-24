@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from 'src/api-error';
-import { maintenanceHistoryOptions, maintenanceRecordOptions, withoutMaintenanceRecord } from './maintenance-queries';
+import { maintenanceHistoryKey, maintenanceRecordKey, withoutMaintenanceRecord } from './maintenance-queries';
 import Api from 'src/Api';
 import { plotDetailQueries } from 'src/plots';
 
 export default function DeleteMaintenanceUpdate ({ record, plotId }) {
   const client = useQueryClient();
   const [version, setVersion] = useState(null);
-  const historyQuery = { queryKey: maintenanceHistoryOptions(plotId).queryKey, exact: true };
+  const historyQuery = { queryKey: maintenanceHistoryKey(plotId) };
   const mutation = useMutation({
     mutationFn: ({ id, version }) => Api.maintenance.remove(id, version),
     onSuccess: async (_result, { id }) => {
       await client.cancelQueries(historyQuery);
-      client.setQueryData(historyQuery.queryKey, history => withoutMaintenanceRecord(history, id));
-      client.resetQueries({ queryKey: maintenanceRecordOptions(id).queryKey, exact: true });
+      client.setQueriesData(historyQuery, history => withoutMaintenanceRecord(history, id));
+      client.resetQueries({ queryKey: maintenanceRecordKey(id) });
       client.invalidateQueries(historyQuery);
       client.invalidateQueries(plotDetailQueries(plotId));
     },

@@ -5,6 +5,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
+import { findMaintenanceRecordById } from '#models/maintenance-record.js';
+import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 
@@ -26,6 +28,132 @@ test('maintenance update workflows', async (t) => {
       const saved = response.json();
       assert.equal(saved.credit, 'Pocket Gardens team');
       assert.equal(saved.createdById, undefined);
+    }
+  });
+
+  await t.test('credits the original role on this garden, even after reassignment and correction', async () => {
+    const users = await app.prisma.user.findMany({ where: { email: { in: ['admin.user@test.com', 'regular.user@test.com'] } } });
+    await createPlotCarers(app.prisma, plotId, users.map(user => user.id));
+    assert.equal((await create(draft())).json().authorRole, 'staff');
+
+    const contributor = await authenticate(app, 'regular.user@test.com');
+    const post = payload => app.inject({ method: 'POST', url: '/api/maintenance-records', headers: contributor, payload });
+    assert.equal((await post(draft({ plotId: 'recPlotBeta' }))).json().authorRole, 'community');
+    const payload = draft();
+    const saved = (await post(payload)).json();
+    assert.equal(saved.authorRole, 'carer');
+    assert.equal(saved.credit, 'Community contributor');
+    assert.equal(saved.volunteerId, null);
+    assert.equal(saved.createdById, undefined);
+    await app.prisma.plotAssignedVolunteer.deleteMany({ where: { plotId } });
+    await app.prisma.user.update({ where: { email: 'regular.user@test.com' }, data: { role: 'admin' } });
+    assert.equal((await edit(saved.id, { version: 1, mutationId: crypto.randomUUID(), notes: 'Corrected' })).json().authorRole, 'carer');
+    assert.equal((await post(payload)).json().authorRole, 'carer');
+  });
+
+  await t.test('only active staff see sensitive details, even on concurrent retries and direct photo reads', async () => {
+    const url = '/api/maintenance-records';
+    const author = await authenticate(app, 'regular.user@test.com');
+    const capabilities = await app.inject({ url: url + '/capabilities' });
+    const taken = 'Plants taken or damaged by someone';
+    assert.deepEqual(capabilities.json().sensitiveObservations, [taken, 'Vandalism']);
+    assert.ok(capabilities.json().observations.includes(taken));
+    assert.equal(capabilities.headers['cache-control'], 'private, no-store');
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const payload = draft({
+      observations: [taken, 'Plants look dry'],
+      activity: ['Planted'],
+      notes: 'Private report',
+      planting: 'Private details',
+      estNextVisit: '2026-10-14',
+      photos: [{ upload: filename }],
+      plants: [{ newPlant: { plantName: 'Private visit plant' }, quantity: 2 }],
+    });
+    const submit = () => app.inject({ method: 'POST', url, payload, headers: author });
+    const submissions = await Promise.all([submit(), submit()]);
+    assert.deepEqual(submissions.map(r => r.statusCode).sort(), [200, 201]);
+    const { id } = submissions[0].json();
+    const detail = url + '/' + id;
+    function checkPublic (response) {
+      assert.equal(response.headers['cache-control'], 'private, no-store');
+      assert.ok(!response.body.includes(filename));
+      assert.doesNotMatch(response.body, /Private|taken or damaged|Plants look dry/);
+      const data = response.json();
+      const record = Array.isArray(data) ? data.find(r => r.id === id) : data;
+      assert.equal(record.publicSummary, 'Plants lost here. Replanting needed.');
+      assert.equal(record.date, payload.date);
+      assert.equal(record.staffOnly, undefined);
+      assert.equal(record.credit, 'Community contributor');
+      assert.equal(record.authorRole, 'community');
+      for (const key of ['activity', 'observations', 'photos', 'plants']) assert.deepEqual(record[key], []);
+      for (const key of ['notes', 'planting', 'estNextVisit']) assert.equal(record[key], null);
+    }
+    submissions.forEach(checkPublic);
+    const staff = (await app.inject({ url: detail, headers })).json();
+    assert.equal(staff.publicSummary, null);
+    assert.deepEqual(staff.observations, payload.observations);
+    assert.equal(staff.notes, payload.notes);
+    assert.equal(staff.plants.length, 1);
+    const directory = (await app.inject({ url: '/api/plants/' + staff.plants[0].plantId })).json();
+    assert.equal(directory.plantName, 'Private visit plant');
+    assert.equal(staff.staffOnly, true);
+    const publicRead = await findMaintenanceRecordById(app.prisma, id);
+    assert.deepEqual(publicRead.photos, []);
+    assert.deepEqual(publicRead.plants, []);
+    const photo = staff.photos[0].url;
+    assert.equal((await app.inject({ url: photo, headers })).statusCode, 302);
+    const list = (await app.inject({ url, headers })).json();
+    assert.equal(list.find(r => r.id === id).notes, payload.notes);
+    await app.prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { banned: true } });
+    for (const viewer of [undefined, author, headers]) {
+      checkPublic(await app.inject({ url, headers: viewer }));
+      checkPublic(await app.inject({ url: detail, headers: viewer }));
+      assert.equal((await app.inject({ url: photo, headers: viewer })).statusCode, 404);
+    }
+  });
+
+  await t.test('replays use current visibility and partial edits keep the restriction until staff remove it', async () => {
+    const author = await authenticate(app, 'regular.user@test.com');
+    const payload = draft();
+    const submit = () => app.inject({ method: 'POST', url: '/api/maintenance-records', payload, headers: author });
+    const { id } = (await submit()).json();
+    const restricted = await edit(id, { version: 1, mutationId: crypto.randomUUID(), observations: ['Vandalism'] });
+    assert.equal(restricted.headers['cache-control'], 'private, no-store');
+    assert.deepEqual(restricted.json().observations, ['Vandalism']);
+    const corrected = await edit(id, { version: 2, mutationId: crypto.randomUUID(), notes: 'Staff correction' });
+    assert.equal(corrected.json().notes, 'Staff correction');
+    const replay = await submit();
+    assert.equal(replay.json().publicSummary, 'Garden damage reported. Attention needed.');
+    assert.doesNotMatch(replay.body, /Staff correction|Vandalism/);
+    await edit(id, { version: 3, mutationId: crypto.randomUUID(), observations: [], notes: 'Public correction' });
+    assert.equal((await submit()).json().notes, 'Public correction');
+  });
+
+  await t.test('public queries and photo links follow changes to a visit’s visibility', async () => {
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const { id, photos } = (await create(draft({ activity: ['Planted'], photos: [{ upload: filename }] }))).json();
+    const url = photos[0].url;
+    const checkVisibility = async (visible) => {
+      const detail = await app.inject({ url: `/api/maintenance-records/${id}` });
+      assert.equal(detail.statusCode, 200);
+      assert.deepEqual(detail.json().photos, visible ? photos : []);
+      assert.deepEqual(detail.json().activity, visible ? ['Planted'] : []);
+      assert.equal((await app.inject({ url })).statusCode, visible ? 302 : 404);
+    };
+    await checkVisibility(true);
+    const changes = [
+      [['Plants look dry', 'Vandalism'], false],
+      [['Plants taken or damaged by someone'], false],
+      [['Gaps, or plants missing', 'Something broken'], true],
+    ];
+    let version = 1;
+    for (const [observations, visible] of changes) {
+      const response = await edit(id, { version, mutationId: crypto.randomUUID(), observations });
+      assert.equal(response.statusCode, 200, response.payload);
+      version = response.json().version;
+      await checkVisibility(visible);
     }
   });
 
@@ -52,6 +180,7 @@ test('maintenance update workflows', async (t) => {
 
   await t.test('validates quiet observation exclusivity, blank notes, future dates and untrusted identity', async () => {
     for (const changes of [
+      { authorRole: 'staff' }, { creditKind: 'admin' },
       { observations: ['Nothing stood out', 'Plants look dry'] },
       { notes: '   ' }, { date: '2999-01-01' }, { volunteerId: 'b1111111-1111-4111-8111-111111111111' },
     ]) assert.equal((await create(draft(changes))).statusCode, 422);
@@ -351,6 +480,23 @@ test('maintenance update workflows', async (t) => {
       }
     });
     Object.assign(process.env, overrides);
+    const capabilities = await app.inject({ url: '/api/maintenance-records/capabilities' });
+    assert.equal(capabilities.json().canManageSensitive, false);
+    const sensitive = await app.inject({ method: 'POST', url: '/api/maintenance-records', payload: draft({ observations: ['Vandalism'] }) });
+    assert.equal(sensitive.json().authorRole, 'community');
+    assert.equal(sensitive.json().notes, null);
+    const restricted = '/api/maintenance-records/' + sensitive.json().id;
+    const member = await authenticate(app, 'regular.user@test.com');
+    for (const [viewer, status] of [[undefined, 401], [member, 403]]) {
+      const classify = { ...update(2), observations: ['Vandalism'] };
+      assert.equal((await app.inject({ method: 'PATCH', url, headers: viewer, payload: classify })).statusCode, status);
+      const options = { url: restricted, headers: viewer };
+      assert.equal((await app.inject({ ...options, method: 'PATCH', payload: { ...update(1), observations: [], photos: [] } })).statusCode, status);
+      assert.equal((await app.inject({ ...options, method: 'DELETE', payload: { version: 1 } })).statusCode, status);
+    }
+    assert.equal((await app.inject({ url: restricted, headers })).json().version, 1);
+    assert.equal((await remove(sensitive.json().id, 1)).statusCode, 204);
+    assert.equal((await app.inject({ method: 'DELETE', url: restricted, payload: { version: 1 } })).statusCode, 204);
     assert.equal((await app.inject({ method: 'PATCH', url, payload: update(2) })).statusCode, 200);
     assert.equal(await actor(), null);
     assert.equal((await edit(saved.id, update(3))).statusCode, 200);

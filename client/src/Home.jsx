@@ -136,7 +136,7 @@ export default function Home ({ unavailableLink = false }) {
   const plot = unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
-  const { account, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(mounted && (!!plot || showMap));
+  const { account, viewerKey, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(mounted && (!!plot || showMap));
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
   function plotUpdateLink (id) {
     return {
@@ -212,7 +212,9 @@ export default function Home ({ unavailableLink = false }) {
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
-                  <Tabs.Panel value='updates'><MaintenanceHistory plot={plot} account={account} capabilities={maintenanceAccess} formLink={actionLink} /></Tabs.Panel>
+                  <Tabs.Panel value='updates'>
+                    {!authPending && <MaintenanceHistory plot={plot} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
+                  </Tabs.Panel>
                 </Tabs>
               </>
             )}
