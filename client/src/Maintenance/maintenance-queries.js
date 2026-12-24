@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import Api from '../Api.js';
+import { plotDetailQueries, plotPhotosKey } from '../plots.js';
 import { useAuthContext } from '../AuthContext.js';
 
 export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
@@ -49,12 +50,31 @@ export function maintenanceHistoryOptions (plotId, viewerKey) {
   });
 }
 
-export function withoutMaintenanceRecord (history, id) {
-  return history && {
-    ...history,
-    pages: history.pages.map(page => ({
-      ...page,
-      records: page.records.filter(record => record.id !== id),
-    })),
-  };
+export async function refreshMaintenance (client, plotId, { deletedId, editedVisit } = {}) {
+  const history = { queryKey: maintenanceHistoryKey(plotId) };
+  const gallery = { queryKey: plotPhotosKey(plotId) };
+  // Invalidation alone can reuse an initial request started before the write.
+  await Promise.all([client.cancelQueries(history), client.cancelQueries(gallery)]);
+
+  if (deletedId || editedVisit) {
+    // A refresh may fail offline. Remove withdrawn photos without copying private data between viewers.
+    function prune (records) {
+      if (deletedId) return records.filter(record => record.id !== deletedId);
+      return records.map(record => {
+        if (record.id !== editedVisit.id) return record;
+        const photos = record.photos.filter(photo => editedVisit.photos.some(saved => saved.id === photo.id));
+        return { ...record, photos };
+      });
+    }
+    client.setQueriesData(history, data => data && {
+      ...data,
+      pages: data.pages.map(page => ({ ...page, records: prune(page.records) })),
+    });
+    client.setQueriesData(gallery, data => data && {
+      visits: prune(data.visits).filter(visit => visit.photos.length),
+    });
+  }
+  client.invalidateQueries(history);
+  client.invalidateQueries(gallery);
+  client.invalidateQueries(plotDetailQueries(plotId));
 }

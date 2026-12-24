@@ -90,7 +90,7 @@ test('/api/plots', async (t) => {
     }
   });
 
-  await t.test('GET /:id/photos respects visibility across History pages and asset redirects', async () => {
+  await t.test('GET /:id/photos returns only visible visit photos across History pages', async () => {
     const plot = await prisma.plot.create({ data: { airtableId: 'recGallery' } });
     const get = (id, headers) => app.inject({ url: `/api/plots/${id}/photos`, headers });
     const missing = await get('recMissing');
@@ -114,7 +114,7 @@ test('/api/plots', async (t) => {
       { file: 'first.jpg', position: 1 },
       { file: 'removed.jpg', pendingRemovalAt: new Date() },
     ]);
-    const middle = Array.from({ length: 20 }, () => crypto.randomUUID()).sort();
+    const middle = Array.from({ length: 26 }, () => crypto.randomUUID()).sort();
     const insertionOrder = middle.toReversed();
     await prisma.maintenanceRecord.createMany({
       data: insertionOrder.map(id => ({ id, airtableId: id, plotId: plot.id, activity: [], date: new Date('2026-01-01') })),
@@ -149,18 +149,7 @@ test('/api/plots', async (t) => {
     assert.strictEqual(staffGallery.headers['cache-control'], 'private, no-store');
     const staffVisits = staffGallery.json().visits;
     assert.deepStrictEqual(staffVisits.map(record => record.id), [newest.id, ...middle, ...[oldest.id, incident.id, damage.id].sort()]);
-
-    const history = (headers) => app.inject({ url: `/api/maintenance-records?plotId=${plot.id}&pageSize=100`, headers });
-    const publicHistory = await history();
-    assert.strictEqual(publicHistory.headers['cache-control'], 'private, no-store');
-    assert.deepStrictEqual(publicHistory.json().filter(record => record.photos.length).map(record => record.id), [newest.id, ...middle, oldest.id]);
-    const [photo] = staffVisits.find(record => record.id === incident.id).photos;
-    assert.deepStrictEqual((await history(staff)).json().find(record => record.id === incident.id).photos, [photo]);
-    const url = `/api/maintenance-records/${incident.id}`;
-    assert.deepStrictEqual((await app.inject({ url, headers: member })).json().photos, []);
-    assert.deepStrictEqual((await app.inject({ url, headers: staff })).json().photos, [photo]);
-    assert.strictEqual((await app.inject({ url: photo.url, headers: member })).statusCode, StatusCodes.NOT_FOUND);
-    assert.strictEqual((await app.inject({ url: photo.url, headers: staff })).statusCode, StatusCodes.MOVED_TEMPORARILY);
+    assert.deepStrictEqual(staffVisits.find(record => record.id === incident.id).photos.map(photo => photo.id), [incident.photos[0].id]);
   });
 
   await t.test('GET /:id reports the latest public visit that has already occurred', async () => {

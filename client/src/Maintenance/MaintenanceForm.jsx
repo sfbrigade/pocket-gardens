@@ -10,13 +10,13 @@ import Api from 'src/Api';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
-import { plotDetailQueries, plotDisplayName, plotPhotosKey, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import SavedMaintenanceUpdate from './SavedMaintenanceUpdate';
 import UnavailableMaintenanceUpdate from './UnavailableMaintenanceUpdate';
 import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { maintenanceHistoryKey, maintenanceRecordOptions, useMaintenanceCapabilities } from './maintenance-queries';
+import { maintenanceRecordOptions, refreshMaintenance, useMaintenanceCapabilities } from './maintenance-queries';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
@@ -114,16 +114,11 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     onMutate: () => accountSignal(client),
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
-    onSuccess: async ({ data }, { submissionId }, account) => {
+    onSuccess: ({ data }, { submissionId, payload }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
       clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id, viewerKey).queryKey, data);
-      const photosQuery = { queryKey: plotPhotosKey(plotId) };
-      // Cancel an initial photo read started before the save without clearing cached photos.
-      await client.cancelQueries(photosQuery);
-      client.invalidateQueries({ queryKey: maintenanceHistoryKey(plotId) });
-      client.invalidateQueries(photosQuery);
-      client.invalidateQueries(plotDetailQueries(plotId));
+      return refreshMaintenance(client, plotId, { editedVisit: editing && payload.photos ? data : undefined });
     },
   });
   const saves = useMutationState({ filters: saveFilter });

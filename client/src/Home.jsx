@@ -132,10 +132,11 @@ export default function Home ({ unavailableLink = false }) {
   const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
   const [selection, setSelection] = useState(null);
   const photoIndex = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
-  const fallback = !authPending && selection?.viewerKey === viewerKey && selection?.fallback;
+  const refreshing = photoQuery.fetchStatus !== 'idle';
+  const fallback = !authPending && selection?.viewerKey === viewerKey && (refreshing || photoQuery.isError) && selection.fallback;
   if (selection && (selection.gardenId !== gardenId || (photoIndex < 0 && !fallback))) {
     setSelection(null);
-  } else if (fallback && photoIndex >= 0) {
+  } else if (selection?.fallback && photoIndex >= 0) {
     // Once the gallery catches up, removing this photo must also dismiss the viewer.
     setSelection({ gardenId, key: selection.key });
   }

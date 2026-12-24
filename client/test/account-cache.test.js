@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
-import { cacheUpdatedPlot, exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotPhotosOptions, plotsQueryOptions } from '../src/plots.js';
 import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions } from '../src/Maintenance/maintenance-queries.js';
 import { createQueryClient } from '../src/query-client.js';
 
@@ -22,6 +22,7 @@ test('identity changes preserve public garden reads while aborting private work'
   const pending = Promise.withResolvers();
   const queries = [
     ...[...publicKeys, ...privateKeys].map(queryKey => ({ queryKey })),
+    plotPhotosOptions('garden', 'old:true'),
     maintenanceHistoryOptions('garden', 'old:true'),
     maintenanceCapabilitiesOptions('old:true'),
     maintenanceRecordOptions('record', 'old:true'),

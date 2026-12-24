@@ -1,3 +1,4 @@
+import { plotPhotosOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -592,7 +593,17 @@ test('maintenance composer recovers interrupted saves', async (t) => {
       }
       return { data: { ...record, photos: payload.photos, version: 2, cleanupPending: true } };
     });
-    const view = await mount(t, { initialEntry: '/plots/recPlotRemove/updates/remove-photo/edit', queryData: [[['plot', plot.id], plot], [recordKey(record.id), record]] });
+    const photosKey = plotPhotosOptions(plot.id, testViewerKey).queryKey;
+    const historyKey = maintenanceHistoryOptions(plot.id, testViewerKey).queryKey;
+    const other = { id: 'other', photos: [{ id: 'keep', url: '/keep.jpg' }] };
+    const view = await mount(t, {
+      initialEntry: '/plots/recPlotRemove/updates/remove-photo/edit',
+      queryData: [
+        [['plot', plot.id], plot], [recordKey(record.id), record],
+        [photosKey, { visits: [record, other] }],
+        [historyKey, { pages: [{ records: [record] }], pageParams: [0] }],
+      ],
+    });
     await waitFor(() => assert.match(view.container.textContent, /Remove attached photo 1/));
     await view.click('Remove attached photo 1');
     await view.submit();
@@ -608,8 +619,11 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.deepEqual(attempted.photos, []);
     assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id, record.id))).attempt, attempted);
 
+    assert.deepEqual(view.client.getQueryData(photosKey).visits, [record, other]);
     await view.click('Try again');
     await waitFor(() => assert.match(view.container.textContent, /Permanent photo erasure is pending/));
+    assert.deepEqual(view.client.getQueryData(photosKey).visits, [other]);
+    assert.deepEqual(view.client.getQueryData(historyKey).pages[0].records[0].photos, []);
     assert.deepEqual(update.mock.calls[1].arguments[1], attempted);
   });
 

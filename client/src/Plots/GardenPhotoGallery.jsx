@@ -45,6 +45,8 @@ function GalleryImage ({ photo }) {
 
 export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, desktop }) {
   const photo = photos[index];
+  const first = index === 0;
+  const last = index === photos.length - 1;
 
   function move (step) {
     const next = photos[index + step];
@@ -73,7 +75,7 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
           </Center>
           <Group justify='center' wrap='nowrap' gap='xs'>
             {photos.length > 1 && (
-              <ActionIcon ref={retainDialogFocus} aria-label='Previous photo' variant='default' size='var(--garden-tap)' aria-disabled={index === 0} onClick={() => move(-1)}>
+              <ActionIcon ref={retainDialogFocus} aria-label='Previous photo' variant='default' size='var(--garden-tap)' aria-disabled={first} data-disabled={first || undefined} onClick={() => move(-1)}>
                 <ChevronLeft aria-hidden='true' />
               </ActionIcon>
             )}
@@ -82,7 +84,7 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
               <Text size='sm' className={classes.caption}>{gardenPhotoCaption(photo)}</Text>
             </Box>
             {photos.length > 1 && (
-              <ActionIcon ref={retainDialogFocus} aria-label='Next photo' variant='default' size='var(--garden-tap)' aria-disabled={index === photos.length - 1} onClick={() => move(1)}>
+              <ActionIcon ref={retainDialogFocus} aria-label='Next photo' variant='default' size='var(--garden-tap)' aria-disabled={last} data-disabled={last || undefined} onClick={() => move(1)}>
                 <ChevronRight aria-hidden='true' />
               </ActionIcon>
             )}
