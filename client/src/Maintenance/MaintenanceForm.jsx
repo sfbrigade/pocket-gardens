@@ -203,6 +203,9 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     const removesPhotos = firstEditAttempt && payload.photos && draft.baseline.photos.some(({ id }) => !payload.photos.some(photo => photo.id === id));
     const publishesDetails = firstEditAttempt && payload.observations && isSensitive(draft.baseline.observations) && !isSensitive(payload.observations);
     if (removesPhotos || publishesDetails) {
+      let confirmLabel = 'Save and erase photos';
+      if (publishesDetails && removesPhotos) confirmLabel = 'Publish and erase photos';
+      else if (publishesDetails) confirmLabel = 'Publish update';
       modals.openConfirmModal({
         modalId: draftModalId,
         title: 'Save these changes?',
@@ -214,7 +217,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
             {removesPhotos && <Text>Saving will permanently erase the removed photos.</Text>}
           </Stack>
         ),
-        labels: { confirm: publishesDetails ? (removesPhotos ? 'Publish and erase photos' : 'Publish update') : 'Save and erase photos', cancel: 'Keep editing' },
+        labels: { confirm: confirmLabel, cancel: 'Keep editing' },
         confirmProps: { color: 'red' },
         onConfirm: () => saveAttempt(attempted),
       });

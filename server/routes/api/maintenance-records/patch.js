@@ -10,7 +10,7 @@ import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
 import { changeMaintenancePhotos, cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 import {
   findMaintenanceRecordById, formatMaintenanceRecord, hasMaintenanceContent,
-  maintenanceRecordFieldsFromBody, MAINTENANCE_RECORD_SELECT, MaintenanceRecordSchema, MaintenanceRecordUpdateSchema,
+  maintenanceRecordFieldsFromBody, maintenanceRecordSelect, MaintenanceRecordSchema, MaintenanceRecordUpdateSchema,
   syncMaintenanceRecordPlants,
 } from '#models/maintenance-record.js';
 
@@ -47,7 +47,7 @@ export default async function (fastify) {
     if (!await recover()) {
       try {
         const outcome = await fastify.prisma.$transaction(async (tx) => {
-          const existing = await findMaintenanceRecordById(tx, id);
+          const existing = await findMaintenanceRecordById(tx, id, request.user);
           if (!existing) return StatusCodes.NOT_FOUND;
           if (!staff && hasSensitiveObservation(existing.observations)) return StatusCodes.FORBIDDEN;
           if (existing.version !== body.version) throw conflict();
@@ -84,7 +84,7 @@ export default async function (fastify) {
     const current = await fastify.prisma.maintenanceRecord.findFirst({
       where: { id, deletedAt: null },
       select: {
-        ...MAINTENANCE_RECORD_SELECT,
+        ...maintenanceRecordSelect(request.user),
         lastMutationId: true,
         lastMutationFingerprint: true,
         _count: { select: { photos: { where: { pendingRemovalAt: { not: null } } } } },

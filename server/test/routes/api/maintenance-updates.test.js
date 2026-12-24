@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
+import { findMaintenanceRecordById } from '#models/maintenance-record.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
@@ -97,6 +98,9 @@ test('maintenance update workflows', async (t) => {
     const directory = (await app.inject({ url: '/api/plants/' + staff.plants[0].plantId })).json();
     assert.equal(directory.plantName, 'Private visit plant');
     assert.equal(staff.staffOnly, true);
+    const publicRead = await findMaintenanceRecordById(app.prisma, id);
+    assert.deepEqual(publicRead.photos, []);
+    assert.deepEqual(publicRead.plants, []);
     const photo = staff.photos[0].url;
     assert.equal((await app.inject({ url: photo, headers })).statusCode, 302);
     const list = (await app.inject({ url, headers })).json();

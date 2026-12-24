@@ -20,7 +20,11 @@ export function useMaintenanceCapabilities (enabled = true) {
   const capabilities = useQuery({
     ...maintenanceCapabilitiesOptions(viewerKey),
     enabled: enabled && !isPending,
-    select: (data) => !user ? { ...data, canManageSensitive: false, ...(!data.allowAnonymous && { canCreate: false, canManage: false }) } : data,
+    select: (data) => {
+      if (user) return data;
+      if (data.allowAnonymous) return { ...data, canManageSensitive: false };
+      return { ...data, canCreate: false, canManage: false, canManageSensitive: false };
+    },
   });
   return { account, viewerKey, authPending: isPending, capabilities };
 }
