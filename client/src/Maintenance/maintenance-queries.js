@@ -38,10 +38,13 @@ export function maintenanceRecordOptions (id, viewerKey) {
   });
 }
 
+const historyRecords = data => data.pages.flatMap(page => page.records);
+
 export function maintenanceHistoryOptions (plotId, viewerKey) {
   return infiniteQueryOptions({
     queryKey: [...maintenanceHistoryKey(plotId), viewerKey],
     initialPageParam: 0,
+    select: historyRecords,
     queryFn: async ({ signal, pageParam }) => {
       const { data, headers } = await Api.maintenance.index({ plotId, offset: pageParam, pageSize: 20 }, signal);
       return { records: data, nextOffset: headers?.['x-next-offset'] };

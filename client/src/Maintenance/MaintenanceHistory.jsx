@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
-import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
-import { maintenanceHistoryOptions } from './maintenance-queries';
-import { visitPhoto } from 'src/Plots/garden-photos';
+import { useIsMutating } from '@tanstack/react-query';
+import { visitPhotos } from 'src/Plots/garden-photos';
 import { publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
@@ -54,7 +53,7 @@ function HistoryContent ({ record, onOpenPhoto }) {
       {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
       {!!record.photos.length && (
         <SimpleGrid cols={2} spacing={8}>
-          {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} photo={visitPhoto(record, photo, index)} onOpenPhoto={onOpenPhoto} />)}
+          {visitPhotos(record).map(photo => <HistoryPhoto key={photo.key} photo={photo} onOpenPhoto={onOpenPhoto} />)}
         </SimpleGrid>
       )}
     </>
@@ -78,11 +77,10 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot, viewerKey, capabilities, formLink, onOpenPhoto }) {
+export default function MaintenanceHistory ({ plot, query, viewerKey, capabilities, formLink, onOpenPhoto }) {
   const mounted = useMounted();
-  const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id, viewerKey));
-  const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
+  const records = query.data ?? [];
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(viewerKey, plot.id) : [];
   return (
     <Stack gap={0}>

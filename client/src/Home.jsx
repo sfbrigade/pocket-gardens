@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import header from './Plots/PlotHeader.module.css';
@@ -13,11 +13,11 @@ import GardenMap from './Components/GardenMap';
 import PlotDetails, { PlotPlants } from './Plots/PlotDetails';
 import PlotHeader, { PlotHeaderActions, PlotToolbarButton } from './Plots/PlotHeader';
 import GardenPhotoGallery from 'src/Plots/GardenPhotoGallery';
-import { buildGardenPhotos } from 'src/Plots/garden-photos';
+import { buildGardenPhotos, visitPhotos } from 'src/Plots/garden-photos';
 import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
-import { useMaintenanceCapabilities } from './Maintenance/maintenance-queries';
+import { maintenanceHistoryOptions, useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
@@ -127,16 +127,19 @@ export default function Home ({ unavailableLink = false }) {
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(gardenId);
   const { account, viewerKey, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(!!plot);
-  const photoQuery = useQuery({ ...plotPhotosOptions(gardenId, viewerKey), enabled: mounted && !!gardenId && !authPending });
+  const viewerReady = mounted && !!gardenId && !authPending;
+  const photoQuery = useQuery({ ...plotPhotosOptions(gardenId, viewerKey), enabled: viewerReady });
+  const history = useInfiniteQuery({ ...maintenanceHistoryOptions(gardenId, viewerKey), enabled: viewerReady && activeTab === 'updates' });
   const visits = authPending ? undefined : photoQuery.data?.visits;
-  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits) : [], [plot, visits]);
+  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits, history.data ?? []) : [], [plot, visits, history.data]);
   const [selection, setSelection] = useState(null);
   const photoIndex = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
-  const refreshing = photoQuery.fetchStatus !== 'idle';
-  const fallback = !authPending && selection?.viewerKey === viewerKey && (refreshing || photoQuery.isError) && selection.fallback;
+  const fallback = viewerReady && selection?.fromHistory && (photoQuery.fetchStatus !== 'idle' || photoQuery.isError)
+    ? history.data?.flatMap(visitPhotos).find(photo => photo.key === selection.key)
+    : null;
   if (selection && (selection.gardenId !== gardenId || (photoIndex < 0 && !fallback))) {
     setSelection(null);
-  } else if (selection?.fallback && photoIndex >= 0) {
+  } else if (selection?.fromHistory && photoIndex >= 0) {
     // Once the gallery catches up, removing this photo must also dismiss the viewer.
     setSelection({ gardenId, key: selection.key });
   }
@@ -148,7 +151,7 @@ export default function Home ({ unavailableLink = false }) {
   function handleHistoryPhoto (photo) {
     if (photos.some(item => item.key === photo.key)) return handleSelectPhoto(photo);
     // A newer History thumbnail should still open if the gallery refresh fails offline.
-    setSelection({ gardenId, key: photo.key, viewerKey, fallback: photo });
+    setSelection({ gardenId, key: photo.key, fromHistory: true });
     photoQuery.refetch({ cancelRefetch: false });
   }
 
@@ -224,7 +227,7 @@ export default function Home ({ unavailableLink = false }) {
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
                   <Tabs.Panel value='updates'>
-                    {!authPending && <MaintenanceHistory plot={plot} onOpenPhoto={handleHistoryPhoto} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
+                    {!authPending && <MaintenanceHistory plot={plot} query={history} onOpenPhoto={handleHistoryPhoto} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
                   </Tabs.Panel>
                 </Tabs>
                 <GardenPhotoGallery

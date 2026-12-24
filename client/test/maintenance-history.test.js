@@ -158,6 +158,28 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.doesNotMatch(view.container.textContent, /Unable to load visit photos/);
   });
 
+  await t.test('a redacted History entry withdraws its cached gallery photos even if the photo request fails', async (t) => {
+    const plot = { id: 'recRedacted' };
+    const visit = { ...incident, observations: [], staffOnly: false };
+    const summary = 'Garden damage reported. Attention needed.';
+    const history = Promise.withResolvers();
+    t.mock.method(Api.maintenance, 'index', () => history.promise);
+    t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
+    const view = await mount(t, {
+      initialEntry: '/plots/recRedacted?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [plotPhotosOptions(plot.id, testViewerKey).queryKey, { visits: [visit] }]],
+    });
+    await interact(() => view.client.invalidateQueries({ queryKey: plotPhotosOptions(plot.id, testViewerKey).queryKey }));
+    await waitFor(() => view.button('Retry visit photos'));
+    await view.click('View photo (1)');
+    await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/private.jpg"]')));
+    await interact(() => history.resolve({ data: [{ ...visit, notes: null, photos: [], publicSummary: summary }] }));
+    await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
+    assert.doesNotMatch(view.container.textContent, /View photo/);
+    await waitFor(() => assert.ok(!dom.window.document.querySelector('[role="dialog"]')));
+  });
+
   await t.test('a later History page opens the exact photo and tracks its identity across refreshes', async (t) => {
     const plot = { id: 'recGallery', Photos: ['/cover.jpg'] };
     const other = { id: 'recOther', Photos: ['/cover.jpg'] };
