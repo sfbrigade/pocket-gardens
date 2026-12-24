@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
-import { activities, observations, today, visiblePhotoVisits } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitivePhotos, observations, today, visiblePhotoVisits } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -213,12 +213,11 @@ export function formatMaintenanceRecord (record) {
 }
 
 export function maintenanceReadSelect (user) {
-  const record = visiblePhotoVisits(user);
-  if (!record.NOT) return MAINTENANCE_RECORD_SELECT;
+  if (canViewSensitivePhotos(user)) return MAINTENANCE_RECORD_SELECT;
   const { photos } = MAINTENANCE_RECORD_SELECT;
   return {
     ...MAINTENANCE_RECORD_SELECT,
-    photos: { ...photos, where: { ...photos.where, maintenanceRecord: record } },
+    photos: { ...photos, where: { ...photos.where, maintenanceRecord: visiblePhotoVisits(user) } },
   };
 }
 

@@ -3,8 +3,12 @@ import { ValidationError } from '#lib/validation-error.js';
 export const activities = ['Watered', 'Weeded', 'Planted', 'Mulched', 'Cleared litter', 'Just had a look', 'Something else'];
 export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
 
+export function canViewSensitivePhotos (user) {
+  return !!(user?.isActive && user.isAdmin);
+}
+
 export function visiblePhotoVisits (user) {
-  if (user?.isActive && user.isAdmin) return { deletedAt: null };
+  if (canViewSensitivePhotos(user)) return { deletedAt: null };
   return {
     deletedAt: null,
     NOT: { observations: { hasSome: ['Plants taken or damaged by someone', 'Vandalism'] } },

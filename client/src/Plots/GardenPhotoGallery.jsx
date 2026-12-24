@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { ActionIcon, Box, Button, Center, Group, Image, Modal, Stack, Text } from '@mantine/core';
 import { getHotkeyHandler } from '@mantine/hooks';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { gardenPhotoCaption } from './garden-photos';
+import { formatVisitDate } from 'src/visit-date';
 import classes from './GardenPhotoGallery.module.css';
+
+function gardenPhotoCaption (photo) {
+  if (photo.kind === 'reference') return `Garden reference photo ${photo.number}`;
+  return [formatVisitDate(photo.date), photo.credit].filter(Boolean).join(' · ');
+}
 
 // Retry and navigation buttons can disappear while focused. Keep arrow keys in the dialog.
 function retainDialogFocus (button) {

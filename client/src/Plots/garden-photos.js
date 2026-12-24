@@ -1,5 +1,3 @@
-import { formatVisitDate } from '../visit-date.js';
-
 export function visitPhoto (visit, photo, index) {
   return {
     key: `visit:${photo.id}`,
@@ -12,14 +10,8 @@ export function visitPhoto (visit, photo, index) {
 }
 
 export function buildGardenPhotos (plot, visits = []) {
-  const references = [...new Set(plot.Photos?.filter(Boolean))];
   return [
-    ...references.map((url, index) => ({ key: `ref:${url}`, url, kind: 'reference', number: index + 1 })),
-    ...visits.flatMap(visit => visit.photos.map((photo, index) => visitPhoto(visit, photo, index)).filter(photo => photo.url)),
+    ...(plot.Photos ?? []).map((url, index) => ({ key: `ref:${url}`, url, kind: 'reference', number: index + 1 })),
+    ...visits.flatMap(visit => visit.photos.map((photo, index) => visitPhoto(visit, photo, index))),
   ];
-}
-
-export function gardenPhotoCaption (photo) {
-  if (photo.kind === 'reference') return `Garden reference photo ${photo.number}`;
-  return [formatVisitDate(photo.date), photo.credit].filter(Boolean).join(' · ');
 }
