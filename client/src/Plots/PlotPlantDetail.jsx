@@ -14,8 +14,9 @@ import { isActiveAdmin } from 'src/auth-session';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, gardenReturnOptions } from 'src/explore';
 import { MaintenanceActions } from 'src/Maintenance/MaintenanceHistory';
 import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
-import { cleanPlantValue, formatRecordedPlantingDate, plantDisplayTitle } from 'src/plants';
+import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import { isReservedPlotId, plotPlantQueryOptions, publicPlotPath } from 'src/plots';
+import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
 import classes from './PlotPlantDetail.module.css';
 
 function GardenPlanting ({ detail, today }) {
@@ -23,6 +24,10 @@ function GardenPlanting ({ detail, today }) {
   const planned = planting.state === 'planned';
   const note = planting.notes?.trim();
   const gardenNote = garden.gardenCareNote?.trim();
+
+  const plantingDate = lastRecordedPlantingDate
+    ? [formatVisitDate(lastRecordedPlantingDate), formatRelativeDate(lastRecordedPlantingDate, today ?? todayInPacific())].filter(Boolean).join(' · ')
+    : null;
 
   return (
     <Paper component='section' bg='var(--garden-tint)' radius='lg' p='md'>
@@ -38,8 +43,8 @@ function GardenPlanting ({ detail, today }) {
         <Group justify='space-between' gap={4}>
           <Text component='dt' c='dimmed'>Last recorded planting</Text>
           <Text component='dd' m={0}>
-            {lastRecordedPlantingDate
-              ? <time dateTime={lastRecordedPlantingDate}>{formatRecordedPlantingDate(lastRecordedPlantingDate, today)}</time>
+            {plantingDate
+              ? <time dateTime={lastRecordedPlantingDate}>{plantingDate}</time>
               : 'Planting date not recorded'}
           </Text>
         </Group>

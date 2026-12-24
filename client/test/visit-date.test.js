@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { formatRelativeDate, formatVisitDate } from '../src/visit-date.js';
+import { formatRelativeDate, formatVisitDate, todayInPacific } from '../src/visit-date.js';
 
 test('History uses the supplied calendar date across daylight saving changes', () => {
   assert.equal(formatVisitDate('2026-10-13'), 'Oct 13, 2026');
@@ -35,4 +35,9 @@ test('missing, malformed and future dates never produce misleading relative labe
     assert.equal(formatRelativeDate('2026-10-16', invalid), null);
   }
   assert.equal(formatRelativeDate('2026-10-17', '2026-10-16'), null);
+});
+
+test('Pacific calendar fallback respects daylight saving and the new year', () => {
+  assert.equal(todayInPacific(new Date('2026-01-01T07:59:00Z')), '2025-12-31');
+  assert.equal(todayInPacific(new Date('2026-07-01T07:00:00Z')), '2026-07-01');
 });
