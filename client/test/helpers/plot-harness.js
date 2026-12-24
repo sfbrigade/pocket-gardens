@@ -5,9 +5,11 @@ import { act, createElement as h } from 'react';
 import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
 
+import { maintenanceViewerKey } from '../../src/Maintenance/maintenance-queries.js';
 import { plotDraftKey } from '../../src/Plots/plot-form.js';
 
 export const testAccount = 'maintenance-test-account';
+export const testViewerKey = maintenanceViewerKey({ id: testAccount });
 export const draftStorageKey = plotDraftKey(testAccount);
 
 export async function interact (action) {
@@ -84,7 +86,18 @@ export async function setupPlotTests (t) {
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
   });
   t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: false } }));
-  t.mock.method(Api.maintenance, 'capabilities', async () => ({ data: { canCreate: true, canManage: true, today: '2026-11-15', activities: ['Watered', 'Planted'], observations: ['Nothing stood out', 'Plants look dry'] } }));
+  const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
+  t.mock.method(Api.maintenance, 'capabilities', async () => ({
+    data: {
+      canCreate: true,
+      canManage: true,
+      canManageSensitive: true,
+      today: '2026-11-15',
+      activities: ['Watered', 'Planted'],
+      observations: ['Nothing stood out', 'Plants look dry', ...sensitiveObservations],
+      sensitiveObservations,
+    },
+  }));
   t.mock.method(Api.plots, 'capabilities', async () => ({ data: { canCreatePlot: true, canAssignCarers: true } }));
   // Keep real modal portals so the plant form is outside the garden form in
   // the DOM. Disable animations, which are outside these interaction checks.
@@ -159,7 +172,7 @@ export async function setupPlotTests (t) {
       button,
       getByRole: within(container).getByRole,
       unmount,
-      switchAccount: id => render({ id }),
+      switchAccount: id => render(id ? { id } : null),
       get path () { return path; },
       get location () { return location; },
       navigate: (path, options) => interact(() => navigate(path, options)),

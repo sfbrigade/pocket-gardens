@@ -30,6 +30,7 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(capabilities.json().canManage, false);
     const anonymous = await app.inject({ method: 'POST', url: '/api/maintenance-records', payload: validRecord });
     assert.strictEqual(anonymous.statusCode, StatusCodes.UNAUTHORIZED);
+    assert.strictEqual(anonymous.headers['cache-control'], 'private, no-store');
   });
 
   await t.test('verified users can submit updates with private account attribution', async () => {
@@ -84,6 +85,8 @@ test('/api/maintenance-records', async (t) => {
     ]);
     assert.deepStrictEqual(data[0].photos, []);
     assert.strictEqual(data[0].cleanupPending, undefined);
+    assert.strictEqual(data[0].authorRole, 'community');
+    assert.strictEqual(data[0].credit, 'Alex Gardener');
     assert.strictEqual(data[0].date, '2026-08-20');
     assert.strictEqual(data[0].plotName, 'Alpha Garden');
     assert.strictEqual(data[0].plotStreetAddress, '100 Test St');
@@ -92,6 +95,22 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(data[0].airtableId, undefined);
     assert.strictEqual(data[3].date, null);
     assert.strictEqual(data[3].plotId, null);
+  });
+
+  await t.test('a restricted imported visit retains credit without a public volunteer link', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const url = `/api/maintenance-records/${RECORD_ALPHA_ID}`;
+    const byVolunteer = `/api/maintenance-records?volunteerId=${PERSON_ALPHA_ID}`;
+    const payload = { observations: ['Vandalism'], mutationId: crypto.randomUUID(), version: 1 };
+    const edit = await app.inject({ method: 'PATCH', url, headers, payload });
+    assert.strictEqual(edit.statusCode, StatusCodes.OK, edit.body);
+    const visit = (await app.inject({ url })).json();
+    assert.strictEqual(visit.credit, 'Alex Gardener');
+    assert.strictEqual(visit.volunteerId, null);
+    assert.deepStrictEqual((await app.inject({ url: byVolunteer })).json(), []);
+    const [staffVisit] = (await app.inject({ url: byVolunteer, headers })).json();
+    assert.strictEqual(staffVisit.id, RECORD_ALPHA_ID);
+    assert.strictEqual(staffVisit.volunteerId, PERSON_ALPHA_ID);
   });
 
   await t.test('GET / returns plot address when plot name is missing', async () => {
@@ -174,6 +193,7 @@ test('/api/maintenance-records', async (t) => {
     ]) {
       const response = await app.inject({ url: `/api/maintenance-records?${query}` });
       assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.strictEqual(response.headers['cache-control'], 'private, no-store');
       assert.ok(JSON.parse(response.payload).errors.length);
     }
   });

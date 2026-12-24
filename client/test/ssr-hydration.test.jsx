@@ -98,6 +98,21 @@ it.each([
   }
 });
 
+it('shows absolute dates after anonymous hydration until the garden calendar arrives', async () => {
+  const { default: Api } = await import('src/Api');
+  const calendar = Promise.withResolvers();
+  vi.spyOn(Api.plots, 'get').mockResolvedValue({ data: { id: 'recPlot', stage: 'active' } });
+  vi.spyOn(Api.maintenance, 'capabilities').mockReturnValue(calendar.promise);
+  const record = { id: 'visit', date: '2026-10-13', createdAt: '2026-10-15T23:00:00Z', credit: 'Contributor', authorRole: 'community', observations: [], activity: [], photos: [], plants: [] };
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [record], headers: {} });
+  await loadPage('/plots/recPlot?tab=updates');
+  const visitDate = (await screen.findByRole('article')).querySelector('time');
+  expect(visitDate.textContent).toBe('Oct 13, 2026');
+  await act(async () => calendar.resolve({ data: { today: '2026-10-16' } }));
+  await waitFor(() => expect(visitDate.textContent).toBe('3 days ago · Oct 13, 2026'));
+  expect(console.error).not.toHaveBeenCalled();
+});
+
 it('sets the admin title when the lazy routes mount after hydration', async () => {
   await loadPage('/admin/users', { signedIn: true });
   await screen.findByText('Manage Users');
