@@ -21,7 +21,7 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const record = await findMaintenanceRecordById(fastify.prisma, request.params.id, request.user);
+    const record = await findMaintenanceRecordById(fastify.prisma, request.params.id);
     if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.code(StatusCodes.OK).send(formatMaintenanceRecord(record, request.user));
   });

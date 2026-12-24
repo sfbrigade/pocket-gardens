@@ -41,12 +41,8 @@ const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
 });
 
 export function today () {
-  return gardenDate(new Date());
-}
-
-export function gardenDate (date) {
   // Visit validation compares ISO dates lexically, even if ICU falls back to a different locale.
-  const parts = maintenanceDateFormatter.formatToParts(date);
+  const parts = maintenanceDateFormatter.formatToParts(new Date());
   const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return `${year}-${month}-${day}`;
 }

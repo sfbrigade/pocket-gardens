@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
-import { activities, canViewSensitiveMaintenance, gardenDate, maintenanceDetailsWhere, observations, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, observations, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -10,7 +10,6 @@ import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema 
 import { derivePersonDisplayName } from '#models/person.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
-const RecordedAtSchema = z.union([z.iso.datetime(), DateSchema]);
 const PlantQuantitySchema = z.number().int().positive().max(2147483647);
 const distinctOptions = (schema) => z.array(schema).refine(
   (values) => new Set(values).size === values.length,
@@ -48,7 +47,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   staffOnly: z.boolean().optional(),
   authorRole: z.enum(['staff', 'carer', 'community']),
   version: z.number().int(),
-  editedAt: RecordedAtSchema.nullable(),
+  editedAt: z.iso.datetime().nullable(),
   date: DateSchema.nullable(),
   activity: z.array(z.string()),
   notes: z.string().nullable(),
@@ -60,8 +59,8 @@ export const MaintenanceRecordSchema = z.strictObject({
   volunteerId: z.uuid().nullable(),
   plants: z.array(MaintenanceRecordPlantSchema),
   photos: z.array(MaintenanceRecordPhotoSchema),
-  createdAt: RecordedAtSchema,
-  updatedAt: RecordedAtSchema,
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 });
 
 export const MaintenanceRecordCreateSchema = z.strictObject({
@@ -109,7 +108,7 @@ export const MaintenanceRecordListQuerySchema = z.strictObject({
   path: ['from'],
 });
 
-const recordFields = {
+export const MAINTENANCE_RECORD_SELECT = {
   id: true,
   observations: true,
   creditKind: true,
@@ -131,25 +130,16 @@ const recordFields = {
   volunteerId: true,
   createdAt: true,
   updatedAt: true,
+  photos: {
+    where: { pendingRemovalAt: null },
+    orderBy: { position: 'asc' },
+    select: { id: true, file: true },
+  },
+  plants: {
+    orderBy: { slot: 'asc' },
+    select: { id: true, plantId: true, quantity: true, plant: { select: { plantName: true, commonName: true, latinName: true } } },
+  },
 };
-
-// Prisma loads relations separately. A staff edit may restrict the visit between reads.
-export function maintenanceRecordSelect (viewer) {
-  const visible = canViewSensitiveMaintenance(viewer) ? {} : { maintenanceRecord: maintenanceDetailsWhere(viewer) };
-  return {
-    ...recordFields,
-    photos: {
-      where: { ...visible, pendingRemovalAt: null },
-      orderBy: { position: 'asc' },
-      select: { id: true, file: true },
-    },
-    plants: {
-      where: visible,
-      orderBy: { slot: 'asc' },
-      select: { id: true, plantId: true, quantity: true, plant: { select: { plantName: true, commonName: true, latinName: true } } },
-    },
-  };
-}
 
 function formatDate (date) {
   return date ? new Date(date).toISOString().slice(0, 10) : null;
@@ -172,22 +162,20 @@ export function formatMaintenanceRecord (record, viewer = null) {
   const staff = canViewSensitiveMaintenance(viewer);
   const summary = sensitivePublicSummary(record.observations);
   const publicSummary = staff ? null : summary;
-  // Precise timestamps can link a restricted visit to newly created public directory plants.
-  const timestamp = publicSummary ? gardenDate : formatTimestamp;
   const metadata = {
     id: record.id,
     ...maintenanceCredit(record),
     publicSummary,
     ...(staff && { staffOnly: summary !== null }),
     version: record.version,
-    editedAt: record.editedAt ? timestamp(record.editedAt) : null,
+    editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
     date: formatDate(record.date),
     plotId: record.plotId,
     plotName: record.plot?.name ?? null,
     plotStreetAddress: record.plot?.streetAddress ?? null,
     volunteerId: publicSummary ? null : record.volunteerId,
-    createdAt: timestamp(record.createdAt),
-    updatedAt: timestamp(record.updatedAt),
+    createdAt: formatTimestamp(record.createdAt),
+    updatedAt: formatTimestamp(record.updatedAt),
   };
   if (publicSummary) {
     return { ...metadata, observations: [], activity: [], notes: null, planting: null, estNextVisit: null, plants: [], photos: [] };
@@ -207,10 +195,10 @@ export function formatMaintenanceRecord (record, viewer = null) {
   };
 }
 
-export function findMaintenanceRecordById (prisma, id, viewer) {
+export function findMaintenanceRecordById (prisma, id) {
   return prisma.maintenanceRecord.findFirst({
     where: { id, deletedAt: null },
-    select: maintenanceRecordSelect(viewer),
+    select: MAINTENANCE_RECORD_SELECT,
   });
 }
 

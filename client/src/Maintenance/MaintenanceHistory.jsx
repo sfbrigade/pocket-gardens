@@ -76,12 +76,12 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot, editAccount, viewerKey, capabilities, formLink }) {
+export default function MaintenanceHistory ({ plot, viewerKey, capabilities, formLink }) {
   const mounted = useMounted();
   const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id, viewerKey));
   const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
-  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(editAccount, plot.id) : [];
+  const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(viewerKey, plot.id) : [];
   return (
     <Stack gap={0}>
       {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
@@ -110,7 +110,7 @@ export default function MaintenanceHistory ({ plot, editAccount, viewerKey, capa
             <VisitDate date={record.date} today={capabilities?.today} />
             <HistoryContent record={record} />
             {capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
-            {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{record.publicSummary ? formatVisitDate(record.createdAt) : new Date(record.createdAt).toLocaleString()}</time></Text>}
+            {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>
         </article>
       ))}

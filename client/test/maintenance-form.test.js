@@ -1,11 +1,11 @@
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordKey, maintenanceRecordOptions } from '../src/Maintenance/maintenance-queries.js';
+import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordKey, maintenanceRecordOptions, maintenanceViewerKey } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
 import { draftFromRecord, draftKey as accountDraftKey, editMaintenancePayload } from '../src/Maintenance/maintenance-draft.js';
 
-const draftKey = (plotId, recordId) => accountDraftKey(testAccount, plotId, recordId);
+const draftKey = (plotId, recordId) => accountDraftKey(recordId ? testViewerKey : testAccount, plotId, recordId);
 const recordKey = id => maintenanceRecordOptions(id, testViewerKey).queryKey;
 const capabilityKey = maintenanceCapabilitiesOptions(testViewerKey).queryKey;
 
@@ -717,7 +717,8 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   await t.test('deleted edits are private to their original administrator', async (t) => {
     const plot = { id: 'recPlotPrivateDraft', stage: 'active' };
     const record = { id: 'private-edit', plotId: plot.id, version: 1, activity: [], observations: ['Vandalism'], photos: [], plants: [] };
-    const key = draftKey(plot.id, record.id);
+    const admin = { id: testAccount, isAdmin: true };
+    const key = accountDraftKey(maintenanceViewerKey(admin), plot.id, record.id);
     const draft = { ...draftFromRecord(record), notes: 'Unpublished correction' };
     dom.window.sessionStorage.setItem(key, JSON.stringify(draft));
     const lookup = t.mock.method(Api.maintenance, 'get', async () => {
@@ -740,12 +741,12 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await waitFor(() => assert.match(demoted.container.textContent, /no longer available/));
     assert.doesNotMatch(demoted.container.textContent, /Unpublished correction|Vandalism|Discard local draft/);
     await demoted.unmount();
-    const otherAdmin = await mount(t, { ...options, account: 'another-admin' });
+    const otherAdmin = await mount(t, { ...options, user: { id: 'another-admin', isAdmin: true } });
     await waitFor(() => assert.match(otherAdmin.container.textContent, /no longer available/));
     assert.doesNotMatch(otherAdmin.container.textContent, /Unpublished correction|Discard local draft/);
     assert.equal(JSON.parse(dom.window.sessionStorage.getItem(key)).notes, draft.notes);
     await otherAdmin.unmount();
-    const owner = await mount(t, options);
+    const owner = await mount(t, { ...options, user: admin });
     await waitFor(() => assert.match(owner.container.textContent, /Unpublished correction/));
   });
 

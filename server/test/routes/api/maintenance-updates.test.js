@@ -5,7 +5,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
-import { findMaintenanceRecordById } from '#models/maintenance-record.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import s3 from '#lib/s3.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
@@ -84,8 +83,6 @@ test('maintenance update workflows', async (t) => {
       assert.equal(record.publicSummary, 'Plants lost here. Replanting needed.');
       assert.equal(record.date, payload.date);
       assert.equal(record.staffOnly, undefined);
-      assert.match(record.createdAt, /^\d{4}-\d{2}-\d{2}$/);
-      assert.match(record.updatedAt, /^\d{4}-\d{2}-\d{2}$/);
       assert.equal(record.credit, 'Community contributor');
       assert.equal(record.authorRole, 'community');
       for (const key of ['activity', 'observations', 'photos', 'plants']) assert.deepEqual(record[key], []);
@@ -100,10 +97,6 @@ test('maintenance update workflows', async (t) => {
     const directory = (await app.inject({ url: '/api/plants/' + staff.plants[0].plantId })).json();
     assert.equal(directory.plantName, 'Private visit plant');
     assert.equal(staff.staffOnly, true);
-    assert.match(staff.createdAt, /T/);
-    const publicRead = await findMaintenanceRecordById(app.prisma, id);
-    assert.deepEqual(publicRead.photos, []);
-    assert.deepEqual(publicRead.plants, []);
     const photo = staff.photos[0].url;
     assert.equal((await app.inject({ url: photo, headers })).statusCode, 302);
     const list = (await app.inject({ url, headers })).json();
@@ -128,7 +121,6 @@ test('maintenance update workflows', async (t) => {
     assert.equal(corrected.json().notes, 'Staff correction');
     const replay = await submit();
     assert.equal(replay.json().publicSummary, 'Garden damage reported. Attention needed.');
-    assert.match(replay.json().editedAt, /^\d{4}-\d{2}-\d{2}$/);
     assert.doesNotMatch(replay.body, /Staff correction|Vandalism/);
     await edit(id, { version: 3, mutationId: crypto.randomUUID(), observations: [], notes: 'Public correction' });
     assert.equal((await submit()).json().notes, 'Public correction');

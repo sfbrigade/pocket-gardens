@@ -34,7 +34,7 @@ export default function MaintenanceForm () {
   const { plotId, recordId } = useParams();
   useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
-  const { account, editAccount, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
+  const { account, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
   const garden = useQuery(plotQueryOptions(plotId));
   const record = useQuery({
     ...maintenanceRecordOptions(recordId, viewerKey),
@@ -50,7 +50,7 @@ export default function MaintenanceForm () {
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
   if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
 
-  const draftAccount = recordId ? editAccount : account;
+  const draftAccount = recordId ? viewerKey : account;
   const storageKey = draftKey(draftAccount, gardenId, recordId);
   const previousKey = plotId !== gardenId ? draftKey(draftAccount, plotId, recordId) : null;
   const recordUnavailable = !!(recordId && record.isError && record.error.status === 404);

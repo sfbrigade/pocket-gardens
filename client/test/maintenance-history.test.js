@@ -83,14 +83,13 @@ test('garden history loads on the History tab and preserves the selected garden'
       await view.switchAccount(next);
       assert.equal(view.container.querySelector('article'), null);
       const summary = 'Garden damage reported. Attention needed.';
-      const redacted = { ...incident, staffOnly: undefined, observations: [], notes: null, photos: [], createdAt: '2026-11-15', publicSummary: summary };
+      const redacted = { ...incident, staffOnly: undefined, observations: [], notes: null, photos: [], publicSummary: summary };
       await interact(() => refresh.resolve({ data: [redacted], headers: {} }));
       await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
       const entry = view.getByRole('article');
       assert.match(entry.textContent, /Community contributor.*Carer.*3 days ago · Nov 12, 2026/s);
       assert.doesNotMatch(entry.textContent, /Staff evidence|Vandalism|Staff only|Edit update|Delete update/);
       assert.equal(entry.querySelector('img'), null);
-      assert.match(entry.textContent, /Recorded Nov 15, 2026/);
       await view.unmount();
     }
   });

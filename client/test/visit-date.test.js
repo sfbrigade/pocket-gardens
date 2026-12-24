@@ -3,7 +3,6 @@ import { test } from 'node:test';
 import { formatRelativeDate, formatVisitDate } from '../src/visit-date.js';
 
 test('History uses the supplied calendar date across daylight saving changes', () => {
-  assert.equal(formatVisitDate('2026-10-13'), 'Oct 13, 2026');
   assert.equal(formatRelativeDate('2026-10-13', '2026-10-16'), '3 days ago');
   assert.equal(formatRelativeDate('2026-03-08', '2026-03-09'), 'Yesterday');
   assert.equal(formatRelativeDate('2026-11-01', '2026-11-02'), 'Yesterday');
