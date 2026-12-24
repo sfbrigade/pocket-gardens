@@ -1,5 +1,5 @@
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { Anchor, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
+import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
@@ -42,7 +42,12 @@ function AdminPersonDetail () {
   return (
     <Container>
       <Anchor component={Link} to={backToPeople}>Back to People</Anchor>
-      <Title mb='md'>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
+      <Group justify='space-between' mb='md'>
+        <Title>{[person.firstName?.trim(), person.lastName?.trim()].filter(Boolean).join(' ') || 'Unnamed Person'}</Title>
+        <Button component={Link} to='edit' state={peopleListState}>
+          Edit Person
+        </Button>
+      </Group>
       {locationState?.personSaved && (
         <Text role='status' mb='md'>Person saved.</Text>
       )}

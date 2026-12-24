@@ -1,35 +1,52 @@
-FROM node:24.14.1-trixie
+# syntax=docker/dockerfile:1
 
-# Support for multi-architecture builds
-ARG TARGETARCH
+FROM node:24.14.1-trixie-slim AS base
 
-# Set an env variable for the location of the app files
 ENV APP_HOME=/opt/node/app
+ENV PATH="$APP_HOME/node_modules/.bin:$PATH"
 
-# Install postgres dependencies
-RUN apt update -y && \
-    apt install -y curl ca-certificates && \
-    install -d /usr/share/postgresql-common/pgdg && \
-    curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc && \
-    sh -c 'echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list' && \
-    apt update -y && \
-    apt install -y postgresql-client-18 && \
-    apt clean
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    echo 'export PATH="./node_modules/.bin:$PATH"' >> /root/.bashrc
 
-# update path to include any installed node module executables
-RUN echo "export PATH=./node_modules/.bin:\$PATH\n" >> /root/.bashrc
+# Retain psql for ad-hoc admin database access without pulling curl into the image.
+ADD --chmod=0644 https://www.postgresql.org/media/keys/ACCC4CF8.asc /usr/share/keyrings/postgresql.asc
+RUN echo "deb [signed-by=/usr/share/keyrings/postgresql.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends postgresql-client-18 && \
+    rm -rf /var/lib/apt/lists/*
 
-# Create a directory for the server app to run from
-RUN mkdir -p $APP_HOME
-
-# Add the project files into the app directory and set as working directory
-ADD . $APP_HOME
 WORKDIR $APP_HOME
 
-# Install dependencies, build client app, generate server prisma client
-RUN npm install && \
-    npm run build -w client && \
+FROM base AS builder
+
+COPY package.json package-lock.json ./
+COPY client/package.json client/
+COPY server/package.json server/
+
+RUN --mount=type=cache,target=/root/.npm npm ci
+
+COPY client/ client/
+COPY server/prisma/ server/prisma/
+COPY server/prisma.config.js server/config.js server/tsconfig.json server/
+
+RUN npm run build -w client && \
     DATABASE_URL=placeholder npm run prisma:generate -w server
 
-# Set up default command
+FROM base AS runtime
+
+COPY package.json package-lock.json ./
+COPY client/package.json client/
+COPY server/package.json server/
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev && \
+    rm -rf /root/.cache /tmp/*
+
+COPY app.json Procfile ./
+COPY --from=builder $APP_HOME/client/dist ./client/dist
+COPY --exclude=tsconfig.json server/ ./server/
+COPY --from=builder $APP_HOME/server/prisma/generated ./server/prisma/generated
+
 CMD ["./node_modules/.bin/pm2-runtime", "npm", "--", "start", "-w", "server"]

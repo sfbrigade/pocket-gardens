@@ -95,6 +95,9 @@ const Api = {
     get (id, signal) {
       return request(`/api/people/${encodeURIComponent(id)}`, { signal });
     },
+    update (id, data, signal) {
+      return request(`/api/people/${encodeURIComponent(id)}`, { method: 'PATCH', data, signal });
+    },
   },
   plots: {
     carers (params, signal) {
