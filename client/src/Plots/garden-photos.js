@@ -10,7 +10,7 @@ export function visitPhotos (visit) {
   }));
 }
 
-export function buildGardenPhotos (plot, visits = [], records) {
+export function buildGardenPhotos (plot, visits = [], records = []) {
   // History can receive a redaction while the gallery still has an older response.
   const hidden = new Set(records.filter(record => record.publicSummary).map(record => record.id));
   return [

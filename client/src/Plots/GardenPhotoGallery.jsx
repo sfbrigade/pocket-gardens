@@ -66,7 +66,7 @@ export default function GardenPhotoGallery ({ photos, index, onSelect, onClose, 
       fullScreen={!desktop}
       centered
       size='xl'
-      classNames={classes}
+      classNames={{ content: classes.content, body: classes.body }}
     >
       {photo && (
         <>

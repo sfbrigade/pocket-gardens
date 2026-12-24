@@ -131,7 +131,7 @@ export default function Home ({ unavailableLink = false }) {
   const photoQuery = useQuery({ ...plotPhotosOptions(gardenId, viewerKey), enabled: viewerReady });
   const history = useInfiniteQuery({ ...maintenanceHistoryOptions(gardenId, viewerKey), enabled: viewerReady && activeTab === 'updates' });
   const visits = authPending ? undefined : photoQuery.data?.visits;
-  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits, history.data ?? []) : [], [plot, visits, history.data]);
+  const photos = useMemo(() => plot ? buildGardenPhotos(plot, visits, history.data) : [], [plot, visits, history.data]);
   const [selection, setSelection] = useState(null);
   const photoIndex = selection ? photos.findIndex(photo => photo.key === selection.key) : -1;
   const fallback = viewerReady && selection?.fromHistory && (photoQuery.fetchStatus !== 'idle' || photoQuery.isError)
