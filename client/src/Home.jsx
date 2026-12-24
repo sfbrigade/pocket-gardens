@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
@@ -61,15 +61,14 @@ export default function Home ({ unavailableLink = false }) {
   useLayoutEffect(() => leaveExplore, [leaveExplore]);
   const [previousOrigin, setPreviousOrigin] = useState(sortOrigin);
   const sortChanged = !showGardenPanel && previousOrigin !== sortOrigin;
-  useLayoutEffect(() => {
-    if (!sortChanged) return;
-    if (page > 1) {
-      navigate(explorePath({ ...currentExplore, page: 1 }), { replace: true, state: { exploreEntry: entryKey } });
-      return;
-    }
+  const resetSort = useEffectEvent(() => {
+    if (page > 1) return changeExplore({ page: 1 }, true);
     saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });
     setPreviousOrigin(sortOrigin);
-  }, [sortChanged, sortOrigin, page, currentExplore, entryKey, navigate]);
+  });
+  useLayoutEffect(() => {
+    if (sortChanged) resetSort();
+  }, [sortChanged, page]);
   const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults && !sortChanged });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);

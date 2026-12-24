@@ -103,27 +103,74 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
   return null;
 }
 
-export default function MapSelection ({ map, position, onPositionChange, onCreatePlot, mode, disabled = false, basemapReady = true, controls, onListArea, rememberLocation }) {
+function PickerSelection ({ map, position, onPositionChange, disabled = false, basemapReady = true, controls }) {
   const { key: routeKey } = useLocation();
-  const picker = useDeviceLocation();
-  const explore = useExploreLocation();
-  const gps = mode === 'pick' ? picker : explore;
-  const { userLocation, locating, message, setMessage } = gps;
-  const picking = mode !== 'pick' && explore.picking;
+  const { userLocation, locating, message, locate: locateDevice, setMessage } = useDeviceLocation();
   const [nearbyPosition] = useDebouncedValue(position, 800);
+  const locationRequested = useRef(false);
+  const manualDisabled = disabled || !basemapReady;
+
+  useLayoutEffect(() => () => { locationRequested.current = false; }, [routeKey]);
+
+  function placePin (next) {
+    locationRequested.current = false;
+    onPositionChange(next);
+  }
+
+  const selectPoint = useEffectEvent(({ lngLat, originalEvent }) => {
+    if (originalEvent?.target?.closest?.('.maplibregl-marker')) return;
+    const next = pinPosition(lngLat);
+    if (isMapPosition(next)) placePin(next);
+  });
+  useEffect(() => {
+    if (manualDisabled) return;
+    map.on('click', selectPoint);
+    return () => { map.off('click', selectPoint); };
+  }, [map, manualDisabled]);
+
+  function locate () {
+    locationRequested.current = true;
+    locateDevice(fix => {
+      if (!locationRequested.current || disabled) return;
+      locationRequested.current = false;
+      onPositionChange(fix);
+      // PlacementPin already centers the map when its coordinates change.
+      if (sameCoordinates(position, fix)) {
+        map.jumpTo({ center: [fix.longitude, fix.latitude], zoom: detailZoom });
+      }
+    });
+  }
+
+  return (
+    <>
+      {controls && createPortal(
+        <Paper p='xs' shadow='sm'>
+          <Stack gap='xs'>
+            <Button classNames={pickerButtonClasses} size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
+            <Button classNames={pickerButtonClasses} size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
+            <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
+            {message && <Text size='sm' role='status'>{message}</Text>}
+            {position && (sameCoordinates(nearbyPosition, position)
+              ? <NearbyGardens position={nearbyPosition} />
+              : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
+          </Stack>
+        </Paper>, controls
+      )}
+      {userLocation && <LocationDot map={map} position={userLocation} />}
+      {position && <PlacementPin map={map} position={position} disabled={manualDisabled} placePin={placePin} onInvalid={() => setMessage('Keep the pin within this map’s coverage.')} />}
+    </>
+  );
+}
+
+function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady = true, controls, onListArea, rememberLocation }) {
+  const { key: routeKey } = useLocation();
+  const explore = useExploreLocation();
+  const { userLocation, locating, message, picking } = explore;
   const locationRequested = useRef(false);
   const lastPlacement = useRef(-Infinity);
   const manualDisabled = disabled || !basemapReady;
 
-  function keepCurrentView () {
-    locationRequested.current = false;
-  }
-  useLayoutEffect(() => keepCurrentView, [routeKey]);
-
-  function placePin (next) {
-    keepCurrentView();
-    onPositionChange(next);
-  }
+  useLayoutEffect(() => () => { locationRequested.current = false; }, [routeKey]);
 
   const selectPoint = useEffectEvent(({ lngLat, originalEvent }) => {
     if (!picking && originalEvent?.target?.closest?.('.maplibregl-marker')) return;
@@ -133,11 +180,10 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
       lastPlacement.current = performance.now();
       rememberLocation();
       explore.pick(next);
-    } else if (mode === 'pick') placePin(next);
     // The same gesture can deliver dblclick after the first tap exits placement mode.
-    else if (performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
+    } else if (performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
   });
-  const selectionEvent = mode === 'pick' || picking ? 'click' : onCreatePlot ? 'dblclick' : null;
+  const selectionEvent = picking ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {
     if (manualDisabled || !selectionEvent) return;
     if (selectionEvent === 'dblclick') map.doubleClickZoom.disable();
@@ -150,34 +196,17 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
 
   function locate () {
     locationRequested.current = true;
-    gps.locate(fix => {
+    explore.locate(fix => {
       if (!locationRequested.current || disabled) return;
       locationRequested.current = false;
-      if (mode === 'pick') {
-        onPositionChange(fix);
-        // PlacementPin already centers the map when its coordinates change.
-        if (!sameCoordinates(position, fix)) return;
-      } else rememberLocation();
+      rememberLocation();
       map.jumpTo({ center: [fix.longitude, fix.latitude], zoom: detailZoom });
     });
   }
-  const locationStatus = message && <Text size='sm' role='status'>{message}</Text>;
+
   return (
     <>
-      {controls && mode === 'pick' && createPortal(
-        <Paper p='xs' shadow='sm'>
-          <Stack gap='xs'>
-            <Button classNames={pickerButtonClasses} size='sm' disabled={disabled} loading={locating} variant='default' onClick={locate}>Use my location</Button>
-            <Button classNames={pickerButtonClasses} size='compact-md' disabled={manualDisabled} variant='default' onClick={() => placePin(pinPosition(map.getCenter()))}>Place pin at map center</Button>
-            <Text size='sm'>Tap the map to place a pin. Drag the pin to adjust it.</Text>
-            {locationStatus}
-            {position && (sameCoordinates(nearbyPosition, position)
-              ? <NearbyGardens position={nearbyPosition} />
-              : <Text size='sm' role='status'>Checking nearby gardens…</Text>)}
-          </Stack>
-        </Paper>, controls
-      )}
-      {controls && mode !== 'pick' && createPortal(
+      {controls && createPortal(
         <>
           <ActionIcon
             className={classes.mapLocate} aria-label='Use my location' title='Use my location'
@@ -185,7 +214,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
           ><LocateFixed size={20} aria-hidden='true' />
           </ActionIcon>
           <div className={classes.mapActions}>
-            {(locationStatus || picking || explore.origin) && (
+            {(message || picking || explore.origin) && (
               <div className={classes.locationStatus}>
                 {picking
                   ? (
@@ -196,7 +225,7 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
                     )
                   : (
                     <>
-                      {locationStatus}
+                      {message && <Text size='sm' role='status'>{message}</Text>}
                       {explore.failed && (
                         <Button classNames={pickerButtonClasses} size='sm' variant='light' disabled={manualDisabled} onClick={() => explore.startPicking()}>
                           Set where you are by tapping the map
@@ -222,7 +251,10 @@ export default function MapSelection ({ map, position, onPositionChange, onCreat
         </>, controls
       )}
       {userLocation && <LocationDot map={map} position={userLocation} />}
-      {position && <PlacementPin map={map} position={position} disabled={manualDisabled} placePin={placePin} onInvalid={() => setMessage('Keep the pin within this map’s coverage.')} />}
     </>
   );
+}
+
+export default function MapSelection ({ mode, ...props }) {
+  return mode === 'pick' ? <PickerSelection {...props} /> : <ExploreSelection {...props} />;
 }

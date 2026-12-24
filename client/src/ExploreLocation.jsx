@@ -91,9 +91,9 @@ export function useDeviceLocation () {
 export function ExploreLocationProvider ({ children }) {
   const { user } = useAuthContext();
   const gps = useDeviceLocation();
-  const { stop } = gps;
+  const { userLocation, locating, message, failed, stop } = gps;
   const [sortOrigin, setOrigin] = useState(null);
-  const origin = gps.userLocation && sortOrigin;
+  const origin = userLocation && sortOrigin;
   const [picking, setPicking] = useState(false);
   const cameras = useRef(null);
 
@@ -151,7 +151,24 @@ export function ExploreLocationProvider ({ children }) {
   }
 
   return (
-    <ExploreLocation value={{ ...gps, locate, leaveExplore, origin, picking, startPicking, cancelPicking: () => setPicking(false), pick, clear, readCamera, saveCamera }}>
+    <ExploreLocation
+      value={{
+        userLocation,
+        locating,
+        message,
+        failed,
+        origin,
+        picking,
+        locate,
+        pick,
+        clear,
+        startPicking,
+        cancelPicking: () => setPicking(false),
+        leaveExplore,
+        readCamera,
+        saveCamera,
+      }}
+    >
       {children}
     </ExploreLocation>
   );

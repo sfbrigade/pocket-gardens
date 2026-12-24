@@ -102,20 +102,20 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
 
   useEffect(() => {
     if (!cameraKey || searchPlots === null) return;
-    if (locationOverrideKey.current === cameraKey) {
-      // Keep the camera where an explicit location action just centered it.
-    } else if (applied.current?.key === cameraKey) {
-      if (applied.current.extent === extent) return;
-      if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
-    } else {
-      const saved = readCamera(cameraKey);
-      if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
-        map.jumpTo(saved);
-        if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
-          fitSearch(map, bounds, { onlyIfClipped: true });
-        }
-      } else if (bounds) fitSearch(map, bounds);
-      else if (!searching) map.jumpTo(defaultCamera);
+    if (locationOverrideKey.current !== cameraKey) {
+      if (applied.current?.key === cameraKey) {
+        if (applied.current.extent === extent) return;
+        if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
+      } else {
+        const saved = readCamera(cameraKey);
+        if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
+          map.jumpTo(saved);
+          if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
+            fitSearch(map, bounds, { onlyIfClipped: true });
+          }
+        } else if (bounds) fitSearch(map, bounds);
+        else if (!searching) map.jumpTo(defaultCamera);
+      }
     }
     locationOverrideKey.current = null;
     applied.current = { key: cameraKey, extent };

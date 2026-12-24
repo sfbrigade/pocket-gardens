@@ -168,7 +168,7 @@ export function plotsQueryOptions (bounds) {
 
 export function exploreQueryOptions ({ query, area, page }, origin) {
   return queryOptions({
-    queryKey: ['plots', 'explore', query, page, area ?? null, origin ? [origin.latitude, origin.longitude] : null],
+    queryKey: ['plots', 'explore', query, page, area ?? null, origin ?? null],
     meta: { public: !origin },
     ...(origin && { gcTime: 0 }),
     staleTime: 30_000,
