@@ -69,10 +69,6 @@
   border: 3px solid white;
 }
 
-.pin:disabled, .marker:has(.pin:disabled) {
-  pointer-events: none;
-}
-
 .locationDot[data-has-accuracy='true']::before {
   content: '';
   position: absolute;

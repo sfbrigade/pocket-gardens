@@ -1,7 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, startTransition, useContext, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useAuthContext } from 'src/AuthContext';
+import { clearExploreSnapshots } from 'src/explore';
 import { isMapPosition } from 'src/map-location';
-import { readExploreSnapshot, saveExploreSnapshot } from 'src/explore';
 
 const ExploreLocation = createContext(null);
 
@@ -9,172 +9,116 @@ export function useExploreLocation () {
   return useContext(ExploreLocation);
 }
 
-const reasons = {
+export const LOCATION_ERROR_REASONS = {
   1: 'Location access was denied.',
   2: 'Your position is unavailable.',
   3: 'The request timed out.',
 };
 
-// Each picker owns its watch. Only Explore shares a fix between screens.
-export function useDeviceLocation () {
+function roundOrigin ({ latitude, longitude }) {
+  return { latitude: Number(latitude.toFixed(4)), longitude: Number(longitude.toFixed(4)) };
+}
+
+export function ExploreLocationProvider ({ children }) {
+  const { user } = useAuthContext();
   const [userLocation, setUserLocation] = useState(null);
+  const [origin, setOrigin] = useState(null);
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
-  const watch = useRef(null);
+  const requestId = useRef(0);
 
-  const stop = useCallback(() => {
-    if (watch.current?.id != null) navigator.geolocation.clearWatch(watch.current.id);
-    watch.current = null;
+  function updateOrigin (nextOrigin, onOriginChange) {
+    // Batch origin and React Router's page-1 reset into one transition.
+    startTransition(() => {
+      setOrigin(nextOrigin);
+      onOriginChange?.();
+    });
+  }
+
+  function clear (onOriginChange) {
+    requestId.current += 1;
     setLocating(false);
-  }, []);
-  useEffect(() => stop, [stop]);
+    setFailed(false);
+    setUserLocation(null);
+    setMessage('');
+    updateOrigin(null, onOriginChange);
+  }
 
-  function locate (onFirstFix) {
-    stop();
+  const lastUser = useRef(user?.id);
+  const resetForAccount = useEffectEvent(() => {
+    clear();
+    clearExploreSnapshots();
+  });
+  useLayoutEffect(() => {
+    if (lastUser.current === user?.id) return;
+    lastUser.current = user?.id;
+    resetForAccount();
+  }, [user?.id]);
+
+  function locate ({ onFix, onOriginChange } = {}) {
+    const id = ++requestId.current;
+    const hadOrigin = Boolean(origin);
     setFailed(false);
     setLocating(true);
-    let first = true;
+    setMessage('Finding your location…');
+
+    function fail (text) {
+      setLocating(false);
+      setUserLocation(null);
+      setFailed(true);
+      setMessage(text);
+      updateOrigin(null, hadOrigin ? onOriginChange : undefined);
+    }
 
     function start (enableHighAccuracy) {
-      const request = {};
-      watch.current = request;
-      function error ({ code } = {}) {
-        if (watch.current !== request) return;
-        stop();
-        if (first && code === 3 && enableHighAccuracy) {
-          setLocating(true);
-          start(false);
-          return;
-        }
-        setUserLocation(null);
-        setFailed(true);
-        setMessage(`Could not use your location. ${reasons[code] ?? 'Location access is unavailable.'}`);
+      function onError ({ code } = {}) {
+        if (requestId.current !== id) return;
+        if (code === 3 && enableHighAccuracy) return start(false);
+        fail(`Could not use your location. ${LOCATION_ERROR_REASONS[code] ?? 'Location access is unavailable.'}`);
       }
 
-      function success ({ coords: { latitude, longitude, accuracy } }) {
-        if (watch.current !== request) return;
-        setLocating(false);
+      function onSuccess ({ coords: { latitude, longitude, accuracy } }) {
+        if (requestId.current !== id) return;
         const fix = { latitude, longitude, accuracy };
         if (!isMapPosition(fix)) {
-          first = true;
-          setUserLocation(null);
-          setFailed(true);
-          setMessage('Your location is outside this map. Choose a point on the map instead.');
+          fail('Your location is outside this map. Pan the map to where you are instead.');
           return;
         }
+        const rounded = roundOrigin(fix);
+        setLocating(false);
         setFailed(false);
         setUserLocation(fix);
         setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
-        if (first) onFirstFix(fix);
-        first = false;
+        updateOrigin(rounded, onOriginChange);
+        onFix?.(rounded);
       }
 
       try {
-        request.id = navigator.geolocation.watchPosition(success, error, { enableHighAccuracy, timeout: 10000 });
+        navigator.geolocation.getCurrentPosition(onSuccess, onError, { enableHighAccuracy, timeout: 10000 });
       } catch {
-        error();
+        onError();
       }
     }
     start(true);
   }
 
-  function setPoint (point) {
-    stop();
-    setFailed(false);
-    setMessage(point ? 'Set by hand.' : '');
-    setUserLocation(point);
-  }
-
-  return { userLocation, locating, message: locating ? 'Finding your location…' : message, failed, stop, locate, setPoint, setMessage };
-}
-
-export function ExploreLocationProvider ({ children }) {
-  const { user } = useAuthContext();
-  const gps = useDeviceLocation();
-  const { userLocation, locating, message, failed, stop } = gps;
-  const [sortOrigin, setOrigin] = useState(null);
-  const origin = userLocation && sortOrigin;
-  const [pickPrompt, setPickPrompt] = useState('');
-  const cameras = useRef(null);
-
-  const leaveExplore = useCallback(() => {
-    stop();
-    setPickPrompt('');
-  }, [stop]);
-
-  // GPS-centered views would otherwise save the sorting origin to sessionStorage.
-  const saveCamera = useCallback((key, camera) => {
-    if (!cameras.current) return saveExploreSnapshot(key, { camera });
-    const views = cameras.current;
-    views.delete(key);
-    views.set(key, camera);
-    if (views.size > 30) views.delete(views.keys().next().value);
-  }, []);
-  const readCamera = useCallback(key => cameras.current?.get(key) ?? readExploreSnapshot(key).camera, []);
-
-  function applyOrigin (point) {
-    cameras.current ??= new Map();
-    const rounded = { latitude: Number(point.latitude.toFixed(4)), longitude: Number(point.longitude.toFixed(4)) };
-    setOrigin(rounded);
-    setPickPrompt('');
-    return rounded;
-  }
-
-  function locate (onFix) {
-    setPickPrompt('');
-    gps.locate(point => {
-      // The center can be inferred from viewport requests and shared area URLs.
-      const rounded = applyOrigin(point);
-      onFix?.(rounded);
-    });
-  }
-
-  function clear () {
-    gps.setPoint(null);
-    setOrigin(null);
-    setPickPrompt('');
-    // Clearing the dot leaves the map centered on the fix until the user pans.
-    cameras.current?.clear();
-  }
-
-  const clearForAccount = useEffectEvent(clear);
-  useLayoutEffect(() => { clearForAccount(); }, [user?.id]);
-
-  function pick (point) {
+  function setManualLocation (point, onOriginChange) {
     if (!isMapPosition(point)) {
-      setPickPrompt('That point is outside the supported area. Tap a spot in San Francisco.');
+      setMessage('Move the map into San Francisco to use its center.');
       return false;
     }
-    gps.setPoint(point);
-    applyOrigin(point);
+    requestId.current += 1;
+    setLocating(false);
+    setFailed(false);
+    setUserLocation(point);
+    setMessage('Using map center.');
+    updateOrigin(roundOrigin(point), onOriginChange);
     return true;
   }
 
-  function startPicking () {
-    stop();
-    setPickPrompt('Tap where you are.');
-  }
-
   return (
-    <ExploreLocation
-      value={{
-        userLocation,
-        locating,
-        message: pickPrompt || message,
-        failed,
-        origin,
-        picking: !!pickPrompt,
-        locate,
-        pick,
-        clear,
-        startPicking,
-        cancelPicking: () => setPickPrompt(''),
-        leaveExplore,
-        readCamera,
-        saveCamera,
-      }}
-    >
+    <ExploreLocation value={{ userLocation, origin, locating, message, failed, locate, setManualLocation, clear }}>
       {children}
     </ExploreLocation>
   );

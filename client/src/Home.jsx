@@ -1,4 +1,4 @@
-import { useCallback, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
 import { useHead } from '@unhead/react';
@@ -50,6 +50,7 @@ export default function Home ({ unavailableLink = false }) {
     return { key: entryKey, path: exploreUrl, backSteps: 1 };
   }, [showGardenPanel, origin, entryKey, exploreUrl]);
   const resultsRef = useRef(null);
+  const listRef = useRef(null);
   const detailsRef = useRef(null);
   const mapRef = useRef(null);
   const { focusId, source = view } = useMemo(
@@ -59,19 +60,8 @@ export default function Home ({ unavailableLink = false }) {
   const showList = showExplore && (view === 'list' || (desktop && !showGardenPanel));
   const showMap = (!showGardenPanel || desktop) && (!showExplore || view === 'map');
   const showResults = showExplore && (showList || (showMap && filtered));
-  const { origin: sortOrigin, readCamera, saveCamera, leaveExplore } = useExploreLocation();
-  useLayoutEffect(() => leaveExplore, [leaveExplore]);
-  const [previousOrigin, setPreviousOrigin] = useState(sortOrigin);
-  const sortChanged = !showGardenPanel && previousOrigin !== sortOrigin;
-  const resetSort = useEffectEvent(() => {
-    if (page > 1) return changeExplore({ page: 1 }, true);
-    saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });
-    setPreviousOrigin(sortOrigin);
-  });
-  useLayoutEffect(() => {
-    if (sortChanged) resetSort();
-  }, [sortChanged, page]);
-  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults && !sortChanged });
+  const { origin: sortOrigin } = useExploreLocation();
+  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults });
   const resultPlots = results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
@@ -88,11 +78,11 @@ export default function Home ({ unavailableLink = false }) {
         if (scrollTop !== undefined) snapshot.scrollTop = scrollTop;
         saveExploreSnapshot(exploreReturn.key, snapshot);
         if (camera) {
-          saveCamera(mapSnapshotKey, { ...readCamera(mapSnapshotKey), ...camera });
+          saveExploreSnapshot(mapSnapshotKey, { camera: { ...readExploreSnapshot(mapSnapshotKey).camera, ...camera } });
         }
       },
     };
-  }, [showGardenPanel, exploreReturn, mapSnapshotKey, readCamera, saveCamera]);
+  }, [showGardenPanel, exploreReturn, mapSnapshotKey]);
 
   const restoreFocus = useCallback((element) => {
     if (element && (document.activeElement === document.body || document.activeElement === resultsRef.current)) {
@@ -113,6 +103,13 @@ export default function Home ({ unavailableLink = false }) {
     const path = explorePath({ ...currentExplore, ...patch });
     if (path === `${location.pathname}${location.search}`) return;
     navigate(path, replace ? { replace, state: { exploreEntry: entryKey } } : undefined);
+  }
+
+  function resetExploreSort () {
+    if (showGardenPanel) return;
+    listRef.current?.resetScroll();
+    saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });
+    if (page > 1) changeExplore({ page: 1 }, true);
   }
 
   function selectArea (area) {
@@ -196,7 +193,7 @@ export default function Home ({ unavailableLink = false }) {
     const map = mapRef.current;
     if (map) {
       gardenReturn.cameraKey = `detail:${location.key}`;
-      saveCamera(gardenReturn.cameraKey, currentMapView(map));
+      saveExploreSnapshot(gardenReturn.cameraKey, { camera: currentMapView(map) });
     }
     saveExploreSnapshot(location.key, { gardenReturn });
   }
@@ -274,6 +271,7 @@ export default function Home ({ unavailableLink = false }) {
                 onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
                 onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
                 onClearArea={area ? () => selectArea(undefined) : undefined}
+                onLocationChange={resetExploreSort}
               />
             )}
             {!showGardenPanel && createProps && <ExploreCreateLink {...createProps} />}
@@ -284,7 +282,7 @@ export default function Home ({ unavailableLink = false }) {
               />
             )}
             {showList && (
-              <ExploreGardenList plots={resultPlots} entryKey={entryKey} active={!showGardenPanel && !sortChanged} plotLink={plotLink} focusId={source === 'map' ? undefined : focusId} restoreFocus={restoreFocus} />
+              <ExploreGardenList ref={listRef} plots={resultPlots} entryKey={entryKey} active={!showGardenPanel} plotLink={plotLink} focusId={source === 'map' ? undefined : focusId} restoreFocus={restoreFocus} />
             )}
           </Box>
         )}
@@ -302,6 +300,7 @@ export default function Home ({ unavailableLink = false }) {
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}
               onListArea={!showGardenPanel && !query ? selectArea : undefined}
+              onLocationChange={resetExploreSort}
               onCreatePlot={capabilities?.canCreatePlot ? (position) => navigate('/plots/new', { ...createOptions, state: { ...createOptions.state, mapPosition: position } }) : undefined}
             />
           </Box>

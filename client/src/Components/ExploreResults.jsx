@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { ActionIcon, Alert, Box, Button, Group, SegmentedControl, Stack, Text, TextInput, ThemeIcon, UnstyledButton } from '@mantine/core';
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
@@ -9,7 +9,7 @@ import GardenIdentity from './GardenIdentity';
 import formButton from 'src/GardenFormButton.module.css';
 import classes from './ExploreResults.module.css';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, onLocationChange }) {
   const location = useExploreLocation();
   const [input, setInput] = useState(query);
   const inputRef = useRef(null);
@@ -44,7 +44,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         />
       </Box>
       <SegmentedControl
-        aria-label='Explore view' value={view} onChange={next => { location.cancelPicking(); onView(next); }}
+        aria-label='Explore view' value={view} onChange={onView}
         data={[{ label: 'Map', value: 'map' }, { label: 'List', value: 'list' }]}
         size='sm' radius='md' p={3} bd='1px solid var(--garden-line)' bg='var(--garden-tint)'
         color='var(--garden-surface)' withItemsBorders={false}
@@ -52,16 +52,12 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
       />
       {view === 'list' && (
         <Group gap='xs' flex='0 0 100%'>
-          <Button variant='default' size='sm' loading={location.locating} onClick={() => location.locate()}>Use my location</Button>
-          {location.origin && <Button variant='subtle' size='sm' onClick={() => location.clear()}>Clear location</Button>}
+          <Button variant='default' size='sm' loading={location.locating} onClick={() => location.locate({ onOriginChange: onLocationChange })}>Use my location</Button>
+          {location.origin && <Button variant='subtle' size='sm' onClick={() => location.clear(onLocationChange)}>Clear location</Button>}
           {location.message && <Text size='sm' role='status'>{location.message}</Text>}
           {location.failed && (
-            <Button
-              size='sm' variant='light' classNames={formButton} onClick={() => {
-                location.startPicking();
-                onView('map');
-              }}
-            >Set where you are by tapping the map
+            <Button size='sm' variant='light' classNames={formButton} onClick={() => onView('map')}>
+              Choose location on map
             </Button>
           )}
         </Group>
@@ -159,7 +155,7 @@ export function ExploreResultStatus ({ nearest, search, area, page, results, unm
 
 const SCROLL_SAVE_DELAY_MS = 150;
 
-export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId, restoreFocus }) {
+export function ExploreGardenList ({ ref, plots, entryKey, active, plotLink, focusId, restoreFocus }) {
   const list = useRef(null);
   const pendingScroll = useRef(null);
   const ready = Boolean(plots);
@@ -171,6 +167,13 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
     pendingScroll.current = null;
     return pending;
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    resetScroll () {
+      cancelPendingScroll();
+      if (list.current) list.current.scrollTop = 0;
+    },
+  }), [cancelPendingScroll]);
 
   const flushPendingScroll = useCallback(() => {
     const pending = cancelPendingScroll();

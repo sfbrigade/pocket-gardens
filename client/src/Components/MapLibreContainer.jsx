@@ -12,8 +12,7 @@ import classes from './GardenMap.module.css';
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition } from '../map-location';
 import { currentMapView, isMapView } from '../map-view';
-import { readGardenReturn } from '../explore';
-import { useExploreLocation } from 'src/ExploreLocation';
+import { readExploreSnapshot, readGardenReturn } from '../explore';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
@@ -29,7 +28,7 @@ const updateLabels = {
 };
 const previewPadding = { top: 8, right: 8, bottom: 40, left: 8 };
 
-const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen, picking }) {
+const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus, onOpen }) {
   const [marker] = useState(() => new Marker({ element: document.createElement('div'), className: classes.marker }));
   const button = useRef(null);
   const name = plotDisplayName(plot);
@@ -49,7 +48,7 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
 
   return createPortal(
     <button
-      ref={button} disabled={picking} type='button' className={classes.pin}
+      ref={button} type='button' className={classes.pin}
       data-explore-result={plot.id} data-stage={plot.stage} data-selected={selected}
       data-location-confirmed={plot.locationConfirmed}
       title={name} aria-label={unconfirmed ? `${label} · Location unconfirmed` : label}
@@ -229,8 +228,6 @@ function useViewportPlots (map, enabled, openPlot) {
 
 function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, account, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
-  const { picking: pickingLocation, readCamera } = useExploreLocation();
-  const picking = selection.mode !== 'pick' && pickingLocation;
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
   const toggle = useCallback((plot, trigger) => {
@@ -245,8 +242,8 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
   const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
   const preview = popup && pins.find(({ id }) => id === popup.plot.id);
   useEffect(() => {
-    if (popup && (!preview || picking)) setPopup(null);
-  }, [popup, preview, picking]);
+    if (popup && !preview) setPopup(null);
+  }, [popup, preview]);
 
   const focusedPlotId = useRef(null);
   useEffect(() => {
@@ -260,14 +257,14 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
     if (selectedPlot.id === focusedPlotId.current) return;
     focusedPlotId.current = selectedPlot.id;
     const previous = readGardenReturn(selectedPlot.id, key, state?.gardenReturnKey);
-    const saved = previous?.cameraKey && readCamera(previous.cameraKey);
+    const saved = previous?.cameraKey && readExploreSnapshot(previous.cameraKey).camera;
     map.jumpTo(isMapView(saved) ? saved : { center: [longitude, latitude], zoom: detailZoom });
-  }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close, readCamera]);
+  }, [map, selectedPlot?.id, selectedPlot?.Latitude, selectedPlot?.Longitude, key, state?.gardenReturnKey, close]);
 
   return (
     <>
       {pins.map((plot) => (
-        <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} picking={picking} />
+        <PlotMarker key={plot.id} map={map} plot={plot} selected={plot.id === selectedPlot?.id} restoreFocus={plot.id === focusId ? restoreFocus : undefined} onOpen={toggle} />
       ))}
       {preview && (
         <GardenPreview

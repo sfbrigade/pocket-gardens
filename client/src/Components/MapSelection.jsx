@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ActionIcon, Button, Paper, Stack, Text } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
-import { useDeviceLocation, useExploreLocation } from 'src/ExploreLocation';
+import { LOCATION_ERROR_REASONS, useExploreLocation } from 'src/ExploreLocation';
 import { useLocation } from 'react-router';
 import { LocateFixed } from 'lucide-react';
 import { LngLat, LngLatBounds, Marker } from 'maplibre-gl';
@@ -105,15 +105,24 @@ function PlacementPin ({ map, position, disabled, placePin, onInvalid }) {
 
 function PickerSelection ({ map, position, onPositionChange, disabled = false, basemapReady = true, controls }) {
   const { key: routeKey } = useLocation();
-  const { userLocation, locating, message, locate: locateDevice, setMessage } = useDeviceLocation();
+  const [message, setMessage] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [userLocation, setUserLocation] = useState(null);
   const [nearbyPosition] = useDebouncedValue(position, 800);
+  const watch = useRef(null);
   const locationRequested = useRef(false);
   const manualDisabled = disabled || !basemapReady;
 
-  useLayoutEffect(() => () => { locationRequested.current = false; }, [routeKey]);
+  function keepCurrentView () {
+    if (!locationRequested.current) return;
+    locationRequested.current = false;
+    setLocating(false);
+    setMessage('');
+  }
+  useLayoutEffect(keepCurrentView, [routeKey]);
 
   function placePin (next) {
-    locationRequested.current = false;
+    keepCurrentView();
     onPositionChange(next);
   }
 
@@ -128,17 +137,63 @@ function PickerSelection ({ map, position, onPositionChange, disabled = false, b
     return () => { map.off('click', selectPoint); };
   }, [map, manualDisabled]);
 
+  function stopWatching () {
+    if (watch.current?.id != null) navigator.geolocation.clearWatch(watch.current.id);
+    watch.current = null;
+  }
+  useEffect(() => stopWatching, []);
+
+  const reportLocation = useEffectEvent(({ coords: { latitude, longitude, accuracy } }) => {
+    const requested = locationRequested.current;
+    locationRequested.current = false;
+    setLocating(false);
+    const fix = { latitude, longitude, accuracy };
+    if (!isMapPosition(fix)) {
+      setUserLocation(null);
+      setMessage('Your location is outside this map. Choose a point on the map instead.');
+      return;
+    }
+    setUserLocation(fix);
+    setMessage(`Location found, accurate to about ${Math.round(accuracy)} metres.`);
+    if (!requested || disabled) return;
+    onPositionChange(fix);
+    // PlacementPin already centers the map when its coordinates change.
+    if (sameCoordinates(position, fix)) {
+      map.jumpTo({ center: [longitude, latitude], zoom: detailZoom });
+    }
+  });
+
   function locate () {
+    stopWatching();
     locationRequested.current = true;
-    locateDevice(fix => {
-      if (!locationRequested.current || disabled) return;
-      locationRequested.current = false;
-      onPositionChange(fix);
-      // PlacementPin already centers the map when its coordinates change.
-      if (sameCoordinates(position, fix)) {
-        map.jumpTo({ center: [fix.longitude, fix.latitude], zoom: detailZoom });
+    setLocating(true);
+    setMessage('Finding your location…');
+    let first = true;
+
+    function start (enableHighAccuracy) {
+      const request = {};
+      watch.current = request;
+      function onError ({ code } = {}) {
+        if (watch.current !== request) return;
+        stopWatching();
+        if (first && code === 3 && enableHighAccuracy) return start(false);
+        locationRequested.current = false;
+        setLocating(false);
+        setUserLocation(null);
+        setMessage(`Could not use your location. ${LOCATION_ERROR_REASONS[code] ?? 'Location access is unavailable.'}`);
       }
-    });
+      function onSuccess (fix) {
+        if (watch.current !== request) return;
+        first = false;
+        reportLocation(fix);
+      }
+      try {
+        request.id = navigator.geolocation.watchPosition(onSuccess, onError, { enableHighAccuracy, timeout: 10000 });
+      } catch {
+        onError();
+      }
+    }
+    start(true);
   }
 
   return (
@@ -162,47 +217,47 @@ function PickerSelection ({ map, position, onPositionChange, disabled = false, b
   );
 }
 
-function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady = true, controls, onListArea, rememberLocation }) {
+function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady = true, controls, onListArea, rememberLocation, onLocationChange }) {
   const { key: routeKey } = useLocation();
   const explore = useExploreLocation();
-  const { userLocation, locating, message, picking } = explore;
+  const { userLocation, locating, message } = explore;
   const locationRequested = useRef(false);
-  const lastPlacement = useRef(-Infinity);
   const manualDisabled = disabled || !basemapReady;
 
   useLayoutEffect(() => () => { locationRequested.current = false; }, [routeKey]);
 
-  const selectPoint = useEffectEvent(({ lngLat, originalEvent }) => {
-    if (!picking && originalEvent?.target?.closest?.('.maplibregl-marker')) return;
+  const createPlotAtPoint = useEffectEvent(({ lngLat, originalEvent }) => {
+    if (originalEvent?.target?.closest?.('.maplibregl-marker')) return;
     const next = pinPosition(lngLat);
-    if (picking) {
-      if (!explore.pick(next)) return;
-      lastPlacement.current = performance.now();
-      rememberLocation();
-      return;
-    }
-    // The same gesture can deliver dblclick after the first tap exits placement mode.
-    if (isMapPosition(next) && performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
+    if (isMapPosition(next)) onCreatePlot?.(next);
   });
-  const selectionEvent = picking ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {
-    if (manualDisabled || !selectionEvent) return;
-    if (selectionEvent === 'dblclick') map.doubleClickZoom.disable();
-    map.on(selectionEvent, selectPoint);
+    if (manualDisabled || !onCreatePlot) return;
+    map.doubleClickZoom.disable();
+    map.on('dblclick', createPlotAtPoint);
     return () => {
-      map.off(selectionEvent, selectPoint);
-      if (selectionEvent === 'dblclick') map.doubleClickZoom.enable();
+      map.off('dblclick', createPlotAtPoint);
+      map.doubleClickZoom.enable();
     };
-  }, [map, selectionEvent, manualDisabled]);
+  }, [map, onCreatePlot, manualDisabled]);
 
   function locate () {
     locationRequested.current = true;
-    explore.locate(fix => {
-      if (!locationRequested.current || disabled) return;
-      locationRequested.current = false;
-      rememberLocation();
-      map.jumpTo({ center: [fix.longitude, fix.latitude], zoom: detailZoom });
+    explore.locate({
+      onOriginChange: onLocationChange,
+      onFix: fix => {
+        if (!locationRequested.current || disabled) return;
+        locationRequested.current = false;
+        rememberLocation();
+        map.jumpTo({ center: [fix.longitude, fix.latitude], zoom: detailZoom });
+      },
     });
+  }
+
+  function useMapCenter () {
+    if (explore.setManualLocation(pinPosition(map.getCenter()), onLocationChange)) {
+      rememberLocation();
+    }
   }
 
   return (
@@ -218,21 +273,15 @@ function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady =
             {(message || explore.origin) && (
               <div className={classes.locationStatus}>
                 {message && <Text size='sm' role='status'>{message}</Text>}
-                {picking
-                  ? <Button size='sm' variant='default' onClick={() => explore.cancelPicking()}>Cancel</Button>
-                  : (
-                    <>
-                      {explore.failed && (
-                        <Button classNames={pickerButtonClasses} size='sm' variant='light' disabled={manualDisabled} onClick={() => explore.startPicking()}>
-                          Set where you are by tapping the map
-                        </Button>
-                      )}
-                      {explore.origin && <Button size='compact-md' variant='subtle' onClick={() => explore.clear()}>Clear location</Button>}
-                    </>
-                    )}
+                {explore.failed && (
+                  <Button classNames={pickerButtonClasses} size='sm' variant='light' disabled={manualDisabled} onClick={useMapCenter}>
+                    Use map center
+                  </Button>
+                )}
+                {explore.origin && <Button size='compact-md' variant='subtle' onClick={() => explore.clear(onLocationChange)}>Clear location</Button>}
               </div>
             )}
-            {onListArea && !picking && (
+            {onListArea && (
               <Button
                 size='sm' data-map-area className={classes.mapArea} variant='default' disabled={locating} onClick={() => {
                   map.resize();
