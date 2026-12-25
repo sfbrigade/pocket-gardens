@@ -85,6 +85,15 @@ export function plotQueryOptions (id) {
   });
 }
 
+export const plotPhotosKey = plotId => ['plot-photos', plotId];
+
+export function plotPhotosOptions (plotId, viewerKey) {
+  return queryOptions({
+    queryKey: [...plotPhotosKey(plotId), viewerKey],
+    queryFn: ({ signal }) => Api.plots.photos(plotId, signal).then(({ data }) => data),
+  });
+}
+
 export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }

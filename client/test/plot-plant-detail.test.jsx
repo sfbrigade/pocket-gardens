@@ -11,7 +11,7 @@ import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
 import { StaticContext } from 'src/StaticContext';
 import * as queryClient from 'src/query-client';
-import { maintenanceCapabilitiesOptions } from 'src/Maintenance/maintenance-queries';
+import { maintenanceCapabilitiesOptions, maintenanceViewerKey } from 'src/Maintenance/maintenance-queries';
 import { plotPlantQueryOptions } from 'src/plots';
 import { draftKey } from 'src/Maintenance/maintenance-draft';
 
@@ -57,6 +57,7 @@ beforeEach(() => {
   vi.spyOn(queryClient, 'createQueryClient').mockReturnValue(client);
   setSession(null);
   vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({ data: detail });
+  vi.spyOn(Api.plots, 'photos').mockResolvedValue({ data: { visits: [] } });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
   vi.spyOn(Api.plots, 'get').mockResolvedValue({
@@ -100,7 +101,7 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
 });
 
 it('separates garden care, planting history and the library on a public deep link', async () => {
-  client.setQueryData(maintenanceCapabilitiesOptions('anonymous').queryKey, { canCreate: true });
+  client.setQueryData(maintenanceCapabilitiesOptions(maintenanceViewerKey(null)).queryKey, { canCreate: true });
   const user = open(`/plots/recAlias/plants/${plantId}`);
   await screen.findByRole('heading', { name: 'Lavender' });
   expect(document.title).toContain('Lavender · Oak Garden');
@@ -165,8 +166,9 @@ it.each([
   ['paused', false, true, 'Resume update draft'],
   ['archived', false, false, null],
 ])('respects update and library permissions for %s gardens', async (stage, isAdmin, resume, label) => {
-  setSession({ ...contributor, isAdmin });
-  client.setQueryData(maintenanceCapabilitiesOptions(contributor.id).queryKey, { canCreate: true });
+  const user = { ...contributor, isAdmin };
+  setSession(user);
+  client.setQueryData(maintenanceCapabilitiesOptions(maintenanceViewerKey(user)).queryKey, { canCreate: true });
   if (resume) window.sessionStorage.setItem(draftKey(contributor.id, id), JSON.stringify({ submissionId: 'draft' }));
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, garden: { ...garden, stage } } });
   open();

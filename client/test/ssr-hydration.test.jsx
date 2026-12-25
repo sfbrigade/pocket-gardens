@@ -36,17 +36,6 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   vi.doMock('../src/auth-client', () => ({ authClient: { hydrateSession, useSession: client.useSession } }));
   const { default: Api } = await import('../src/Api');
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
-  vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({
-    data: {
-      garden: { id: 'garden', name: 'Garden' },
-      plant: { plantName: 'Lavender' },
-      planting: { state: 'current' },
-      otherGardens: [],
-      today: '2026-12-21',
-      lastRecordedPlantingDate: '2026-12-20',
-    },
-  });
-  vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
   vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
 
@@ -96,7 +85,6 @@ it.each([
   ['/', true, 'Map ready'],
   ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
-  ['/plots/garden/plants/a2222222-2222-4222-8222-222222222222', false, /Yesterday/],
   ['/account', true, 'My Account'],
   ['/register', false, 'Email me a registration link'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
@@ -108,6 +96,38 @@ it.each([
   } finally {
     requests.mockRestore();
   }
+});
+
+it('hydrates public plant details with the planting calendar date', async () => {
+  const { default: Api } = await import('src/Api');
+  vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({
+    data: {
+      garden: { id: 'garden', name: 'Garden' },
+      plant: { id: 'a2222222-2222-4222-8222-222222222222', plantName: 'Lavender' },
+      planting: { state: 'current' },
+      otherGardens: [],
+      today: '2026-12-21',
+      lastRecordedPlantingDate: '2026-12-20',
+    },
+  });
+  vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({ data: {} });
+  await loadPage('/plots/garden/plants/a2222222-2222-4222-8222-222222222222');
+  expect(await screen.findByText('Dec 20, 2026 · Yesterday')).toBeTruthy();
+});
+
+it('shows absolute dates after anonymous hydration until the garden calendar arrives', async () => {
+  const { default: Api } = await import('src/Api');
+  const calendar = Promise.withResolvers();
+  vi.spyOn(Api.plots, 'get').mockResolvedValue({ data: { id: 'recPlot', stage: 'active' } });
+  vi.spyOn(Api.maintenance, 'capabilities').mockReturnValue(calendar.promise);
+  const record = { id: 'visit', date: '2026-10-13', createdAt: '2026-10-15T23:00:00Z', credit: 'Contributor', authorRole: 'community', observations: [], activity: [], photos: [], plants: [] };
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [record], headers: {} });
+  await loadPage('/plots/recPlot?tab=updates');
+  const visitDate = (await screen.findByRole('article')).querySelector('time');
+  expect(visitDate.textContent).toBe('Oct 13, 2026');
+  await act(async () => calendar.resolve({ data: { today: '2026-10-16' } }));
+  await waitFor(() => expect(visitDate.textContent).toBe('3 days ago · Oct 13, 2026'));
+  expect(console.error).not.toHaveBeenCalled();
 });
 
 it('sets the admin title when the lazy routes mount after hydration', async () => {

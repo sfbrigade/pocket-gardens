@@ -1,4 +1,4 @@
-import { Box, Button, Group, Image, List, Paper, Stack, Text, Title } from '@mantine/core';
+import { Box, Button, Group, List, Paper, Text, Title } from '@mantine/core';
 import { ChevronRight } from 'lucide-react';
 import { plantDisplayTitle } from 'src/plants';
 import { Link } from 'react-router';
@@ -104,14 +104,6 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
       <section className={classes.detailSection}>
         <Title order={2} fz='1.125rem' mb={10}>Garden information</Title>
         <GardenFacts facts={facts} />
-        {plot.Photos?.length > 1 && (
-          <Box component='details' mt={12}>
-            <summary>More reference photos</summary>
-            <Stack mt='sm'>
-              {plot.Photos.slice(1).map((url, index) => <Image key={url} src={url} alt={`Garden reference photo ${index + 2}`} radius='md' mah={260} fit='contain' loading='lazy' />)}
-            </Stack>
-          </Box>
-        )}
       </section>
       <Group className={classes.detailSection} gap='md'><PocketGardensLinks size='sm' /></Group>
     </>

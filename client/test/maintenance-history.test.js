@@ -1,12 +1,15 @@
+import { plotPhotosOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
-import { interact, setupPlotTests, testAccount, waitFor } from './helpers/plot-harness.js';
+import { maintenanceHistoryOptions } from '../src/Maintenance/maintenance-queries.js';
+import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 
 test('garden history loads on the History tab and preserves the selected garden', async (t) => {
   const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
+  const { within } = await import('@testing-library/react');
   await t.test('uses one capabilities request when switching garden tabs', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active' };
     t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
@@ -21,6 +24,76 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('History');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
     assert.equal(capabilities.mock.calls.length, 1);
+  });
+
+  const incident = {
+    id: 'restricted',
+    date: '2026-11-12',
+    credit: 'Community contributor',
+    authorRole: 'carer',
+    createdAt: '2026-11-15T18:00:00Z',
+    staffOnly: true,
+    observations: ['Vandalism'],
+    activity: [],
+    plants: [],
+    photos: [{ id: 'photo', url: '/private.jpg' }],
+    notes: 'Staff evidence',
+    publicSummary: null,
+  };
+
+  await t.test('shows role and privacy labels even when the garden calendar is unavailable', async (t) => {
+    const plot = { id: 'recHistory', stage: 'active' };
+    t.mock.method(Api.maintenance, 'capabilities', async () => { throw new Error('Calendar unavailable'); });
+    t.mock.method(Api.maintenance, 'index', async () => ({
+      data: [
+        { ...incident, id: 'ordinary', staffOnly: false, authorRole: 'community', observations: [], photos: [], notes: 'Weeded' },
+        incident,
+        { ...incident, id: 'admin', staffOnly: false, credit: 'Pocket Gardens team', authorRole: 'staff', observations: [], photos: [], notes: 'Watered' },
+      ],
+      headers: {},
+    }));
+    const view = await mount(t, {
+      initialEntry: '/plots/recHistory?tab=updates', user: { id: testAccount, isAdmin: true }, showHome: true, queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => assert.match(view.container.textContent, /Nov 12, 2026/));
+    const [ordinary, full, admin] = view.container.querySelectorAll('article');
+    assert.ok(within(ordinary).getByText('Community'));
+    assert.ok(within(ordinary).getByText('Community contributor'));
+    assert.equal(within(ordinary).queryByText('Staff only'), null);
+    assert.equal(full.querySelector('time').dateTime, incident.date);
+    assert.ok(within(full).getByText('Carer'));
+    assert.ok(within(full).getByText('Staff only'));
+    assert.match(full.textContent, /Vandalism.*Staff evidence/s);
+    assert.ok(full.querySelector('img[src="/private.jpg"]'));
+    assert.ok(within(admin).getByText('Staff'));
+    assert.ok(within(admin).getByText('Pocket Gardens team'));
+  });
+
+  await t.test('staff data disappears immediately on demotion or logout before fresh History arrives', async (t) => {
+    const plot = { id: 'recPrivate', stage: 'active' };
+    const index = t.mock.method(Api.maintenance, 'index', async () => ({ data: [incident], headers: {} }));
+    for (const next of [testAccount, null]) {
+      const refresh = Promise.withResolvers();
+      const view = await mount(t, {
+        initialEntry: `/plots/${plot.id}?tab=updates`,
+        user: { id: testAccount, isAdmin: true },
+        showHome: true,
+        queryData: [[['plot', plot.id], plot]],
+      });
+      await waitFor(() => assert.match(view.container.textContent, /Staff evidence/));
+      index.mock.mockImplementationOnce(() => refresh.promise);
+      await view.switchAccount(next);
+      assert.equal(view.container.querySelector('article'), null);
+      const summary = 'Garden damage reported. Attention needed.';
+      const redacted = { ...incident, staffOnly: undefined, observations: [], notes: null, photos: [], publicSummary: summary };
+      await interact(() => refresh.resolve({ data: [redacted], headers: {} }));
+      await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
+      const entry = view.getByRole('article');
+      assert.match(entry.textContent, /Community contributor.*Carer.*3 days ago · Nov 12, 2026/s);
+      assert.doesNotMatch(entry.textContent, /Staff evidence|Vandalism|Staff only|Edit update|Delete update/);
+      assert.equal(entry.querySelector('img'), null);
+      await view.unmount();
+    }
   });
 
   await t.test('tabs', async (t) => {
@@ -42,7 +115,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.equal(view.location.hash, '#garden');
   });
 
-  await t.test('shows a placeholder instead of a link for a missing visit photo', async (t) => {
+  await t.test('keeps working History thumbnails accessible when the gallery is offline and recovers on retry', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active' };
     const record = {
       id: 'visit-with-photos',
@@ -61,6 +134,8 @@ test('garden history loads on the History tab and preserves the selected garden'
       queryData: [[['plot', plot.id], plot]],
     });
 
+    await waitFor(() => assert.ok(view.client.getQueryData(plotPhotosOptions(plot.id, testViewerKey).queryKey)));
+    const load = t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
     const missing = await waitFor(() => {
       const image = view.container.querySelector('img[src="/missing.jpg"]');
       assert.ok(image);
@@ -69,8 +144,100 @@ test('garden history loads on the History tab and preserves the selected garden'
     await interact(() => missing.dispatchEvent(new dom.window.Event('error')));
 
     assert.match(view.container.textContent, /Photo unavailable/);
-    assert.equal(view.container.querySelector('a[href="/missing.jpg"]'), null);
-    assert.ok(view.container.querySelector('a[href="/available.jpg"] img'));
+    assert.equal(view.container.querySelectorAll('article button[aria-haspopup="dialog"]').length, 1);
+    assert.equal(view.container.querySelector('article a[target="_blank"]'), null);
+    const available = view.container.querySelector('button img[src="/available.jpg"]');
+    assert.ok(available);
+    await interact(() => available.click());
+    await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]')));
+    await waitFor(() => view.button('Retry visit photos'));
+    assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/available.jpg"]'));
+    await view.click('Close photo gallery');
+    load.mock.mockImplementation(async () => ({ data: { visits: [record] } }));
+    await view.click('Retry visit photos');
+    await waitFor(() => view.button('View photos (2)'));
+    assert.doesNotMatch(view.container.textContent, /Unable to load visit photos/);
+  });
+
+  await t.test('a redacted History entry withdraws its cached gallery photos even if the photo request fails', async (t) => {
+    const plot = { id: 'recRedacted' };
+    const visit = { ...incident, observations: [], staffOnly: false };
+    const summary = 'Garden damage reported. Attention needed.';
+    const history = Promise.withResolvers();
+    t.mock.method(Api.maintenance, 'index', () => history.promise);
+    t.mock.method(Api.plots, 'photos', async () => { throw new Error('Offline'); });
+    const view = await mount(t, {
+      initialEntry: '/plots/recRedacted?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [plotPhotosOptions(plot.id, testViewerKey).queryKey, { visits: [visit] }]],
+    });
+    await interact(() => view.client.invalidateQueries({ queryKey: plotPhotosOptions(plot.id, testViewerKey).queryKey }));
+    await waitFor(() => view.button('Retry visit photos'));
+    await view.click('View photo (1)');
+    await waitFor(() => assert.ok(dom.window.document.querySelector('[role="dialog"] img[src="/private.jpg"]')));
+    await interact(() => history.resolve({ data: [{ ...visit, notes: null, photos: [], publicSummary: summary }] }));
+    await waitFor(() => assert.ok(view.container.textContent.includes(summary)));
+    assert.doesNotMatch(view.container.textContent, /View photo/);
+    await waitFor(() => assert.ok(!dom.window.document.querySelector('[role="dialog"]')));
+  });
+
+  await t.test('a later History page opens the exact photo and tracks its identity across refreshes', async (t) => {
+    const plot = { id: 'recGallery', Photos: ['/cover.jpg'] };
+    const other = { id: 'recOther', Photos: ['/cover.jpg'] };
+    const visit = {
+      id: 'older',
+      date: '2026-08-12',
+      credit: 'Lee',
+      activity: [],
+      observations: [],
+      plants: [],
+      photos: [{ id: 'a', url: '/a.jpg' }, { id: 'b', url: '/b.jpg' }],
+      createdAt: '2026-09-02T12:00:00Z',
+    };
+    const newer = { ...visit, id: 'newer', photos: [], date: '2026-08-13' };
+    t.mock.method(Api.maintenance, 'index', async ({ offset }) => Number(offset) === 0
+      ? { data: [newer], headers: { 'x-next-offset': '20' } }
+      : { data: [visit], headers: {} });
+    const photoKey = plotPhotosOptions(plot.id, testViewerKey).queryKey;
+    const refresh = Promise.withResolvers();
+    const load = t.mock.method(Api.plots, 'photos', () => refresh.promise);
+    const earlierVisit = { ...visit, photos: [visit.photos[0]] };
+    const view = await mount(t, {
+      initialEntry: '/plots/recGallery?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [['plot', other.id], other], [photoKey, { visits: [earlierVisit] }]],
+    });
+    const dialog = () => dom.window.document.querySelector('[role="dialog"]');
+    await waitFor(() => view.button('Load more updates'));
+    assert.ok(view.button('View photos (2)'));
+    await view.click('Load more updates');
+    const label = 'View visit photo 2, Aug 12, 2026';
+    await waitFor(() => view.button(label));
+    await view.click(label);
+    await waitFor(() => assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg'));
+    assert.match(dialog().textContent, /1 of 1/);
+    await interact(() => refresh.resolve({ data: { visits: [visit] } }));
+    await waitFor(() => assert.match(dialog().textContent, /3 of 3/));
+    assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg');
+    assert.match(dialog().textContent, /Aug 12, 2026 · Lee/);
+    await interact(() => view.client.setQueryData(photoKey, { visits: [{ ...visit, photos: [visit.photos[1]] }] }));
+    await waitFor(() => assert.match(dialog().textContent, /2 of 2/));
+    assert.equal(dialog().querySelector('img').getAttribute('src'), '/b.jpg');
+    await interact(() => view.client.setQueryData(photoKey, { visits: [] }));
+    await waitFor(() => assert.ok(!dialog()));
+    assert.equal(view.location.search, '?tab=updates');
+
+    const removed = Promise.withResolvers();
+    load.mock.mockImplementationOnce(() => removed.promise);
+    await view.click(label);
+    await waitFor(() => assert.ok(dialog()?.querySelector('img[src="/b.jpg"]')));
+    await interact(() => removed.resolve({ data: { visits: [] } }));
+    await waitFor(() => assert.ok(!dialog()));
+
+    await view.click('View photo (1)');
+    await waitFor(() => assert.ok(dialog()));
+    await view.navigate('/plots/recOther');
+    await waitFor(() => assert.ok(!dialog()));
   });
 
   await t.test('retrying a failed next page appends older updates', async (t) => {
@@ -100,7 +267,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     });
 
     await waitFor(() => assert.match(view.container.textContent, /Newer visit/));
-    const [page] = view.client.getQueryData(['maintenance', plot.id]).pages;
+    const [page] = view.client.getQueryData(maintenanceHistoryOptions(plot.id, testViewerKey).queryKey).pages;
     assert.deepEqual(page, { records: [{ ...record, id: 'newer', notes: 'Newer visit' }], nextOffset: '20' });
     assert.equal(view.container.querySelector('article time').dateTime, record.createdAt);
     await view.click('Load more updates');
@@ -143,7 +310,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => view.button('Cancel'));
 
     index.mock.mockImplementation(() => reload.promise);
-    view.client.removeQueries({ queryKey: ['maintenance', plot.id], exact: true });
+    view.client.removeQueries({ queryKey: maintenanceHistoryOptions(plot.id, testViewerKey).queryKey, exact: true });
     await view.click('Cancel');
     assert.equal(dom.window.document.activeElement, view.container.querySelector('aside'));
     await interact(() => reload.resolve(history));
@@ -182,11 +349,19 @@ test('garden history loads on the History tab and preserves the selected garden'
 
   await t.test('soft deletion needs confirmation and refreshes the active history', async (t) => {
     const plot = { id: 'recPlotDelete', stage: 'active', plants: [] };
-    const record = { id: 'record-delete', version: 3, date: '2026-09-02', credit: 'Pocket Gardens team', activity: [], observations: [], notes: 'A visit to remove', plants: [], photos: [], createdAt: '2026-09-02T12:00:00Z' };
+    const record = { id: 'record-delete', version: 3, date: '2026-09-02', credit: 'Pocket Gardens team', activity: [], observations: [], notes: 'A visit to remove', plants: [], photos: [{ id: 'removed', url: '/removed.jpg' }], createdAt: '2026-09-02T12:00:00Z' };
     let deleted = false;
     t.mock.method(Api.maintenance, 'index', async () => ({ data: deleted ? [] : [record], headers: {} }));
     const remove = t.mock.method(Api.maintenance, 'remove', async () => { deleted = true; return {}; });
-    const view = await mount(t, { initialEntry: '/plots/recPlotDelete?tab=updates', showHome: true, queryData: [[['plot', plot.id], plot]] });
+    const refresh = Promise.withResolvers();
+    t.after(() => refresh.resolve({ data: { visits: [] } }));
+    const gallery = t.mock.method(Api.plots, 'photos', () => refresh.promise);
+    const view = await mount(t, {
+      initialEntry: '/plots/recPlotDelete?tab=updates',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], [plotPhotosOptions(plot.id, testViewerKey).queryKey, { visits: [record] }]],
+    });
+    assert.ok(view.button('View photo (1)'));
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     await view.click('Delete update');
     await view.click('Keep update');
@@ -195,6 +370,8 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('Delete this update');
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
     assert.deepEqual(remove.mock.calls[0].arguments, [record.id, 3]);
+    await waitFor(() => assert.equal(gallery.mock.calls.length, 1));
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /View photo/));
   });
 
   await t.test('conflict refresh and successful deletion preserve previously loaded pages', async (t) => {
@@ -203,13 +380,15 @@ test('garden history loads on the History tab and preserves the selected garden'
     const later = { ...record, id: 'later', notes: 'Later visit' };
     const earlier = { ...record, id: 'earlier', notes: 'Earlier visit' };
     const removed = { ...record, id: 'remove', notes: 'Remove this visit' };
+    const original = { ...removed, photos: [{ id: 'old', url: '/old.jpg' }] };
     const refresh = Promise.withResolvers();
     let conflicted = false;
     let deleted = false;
+    t.mock.method(Api.plots, 'photos', async () => ({ data: { visits: conflicted ? [] : [original] } }));
     const load = t.mock.method(Api.maintenance, 'index', async ({ offset }) => {
       if (deleted) await refresh.promise;
       if (Number(offset) === 0) return { data: [later], headers: { 'x-next-offset': '20' } };
-      return { data: deleted ? [earlier] : [earlier, { ...removed, version: conflicted ? 2 : 1 }], headers: {} };
+      return { data: deleted ? [earlier] : [earlier, conflicted ? { ...removed, version: 2 } : original], headers: {} };
     });
     const remove = t.mock.method(Api.maintenance, 'remove', async (_id, version) => {
       if (version === 1) {
@@ -224,16 +403,17 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => assert.ok(view.button('Load more updates')));
     await view.click('Load more updates');
     await waitFor(() => assert.match(view.container.textContent, /Remove this visit/));
-    const openDelete = () => interact(() => (
-      [...view.container.querySelectorAll('article')]
-        .find((card) => card.textContent.includes('Remove this visit'))
-        .querySelector('button').click()
-    ));
+    assert.ok(view.button('View photo (1)'));
+    const openDelete = () => interact(() => {
+      const entry = within(view.container).getByText('Remove this visit').closest('article');
+      within(entry).getByRole('button', { name: 'Delete update' }).click();
+    });
     await openDelete();
     await view.click('Delete this update');
     await waitFor(() => assert.ok(view.button('Refresh history to review')));
     await view.click('Refresh history to review');
     await waitFor(() => assert.equal(load.mock.calls.length, 4));
+    await waitFor(() => assert.doesNotMatch(view.container.textContent, /View photo/));
     assert.match(view.container.textContent, /Later visit.*Earlier visit.*Remove this visit/s);
     await openDelete();
     await view.click('Delete this update');
@@ -259,8 +439,7 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.click('Delete this update');
     await waitFor(() => assert.equal(remove.mock.calls.length, 1));
     await interact(() => clearAccountQueries(view.client));
-    await view.click('Info');
-    await view.click('History');
+    await view.switchAccount(null);
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     assert.equal(getPlot.mock.calls.length, 0);
     const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;

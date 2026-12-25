@@ -1,15 +1,37 @@
 import { ValidationError } from '#lib/validation-error.js';
 
 export const activities = ['Watered', 'Weeded', 'Planted', 'Mulched', 'Cleared litter', 'Just had a look', 'Something else'];
+const sensitiveSummaries = new Map([
+  ['Plants taken or damaged by someone', 'Plants lost here. Replanting needed.'],
+  ['Vandalism', 'Garden damage reported. Attention needed.'],
+]);
+export const sensitiveObservations = [...sensitiveSummaries.keys()];
+export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', ...sensitiveObservations, 'Something else'];
 
-// Keep sensitive visits out of public summaries even when a visit also records ordinary work.
-export const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
-export const PUBLIC_MAINTENANCE_WHERE = {
+// History can show a neutral summary, but a photo or volunteer lookup would reveal the association.
+const PUBLIC_MAINTENANCE_WHERE = {
   deletedAt: null,
   NOT: { observations: { hasSome: sensitiveObservations } },
 };
 
-export const observations = ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Weeds taking over', 'Litter or dog waste', 'Something broken', 'Something else'];
+export function maintenanceDetailsWhere (viewer) {
+  return canViewSensitiveMaintenance(viewer) ? { deletedAt: null } : PUBLIC_MAINTENANCE_WHERE;
+}
+
+export function hasSensitiveObservation (choices = []) {
+  return choices.some(choice => sensitiveSummaries.has(choice));
+}
+
+export function sensitivePublicSummary (choices) {
+  for (const [choice, summary] of sensitiveSummaries) {
+    if (choices.includes(choice)) return summary;
+  }
+  return null;
+}
+
+export function canViewSensitiveMaintenance (user) {
+  return Boolean(user?.isActive && user.isAdmin);
+}
 
 const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Los_Angeles',
@@ -34,12 +56,16 @@ export function canCreateMaintenance (user, env = process.env) {
 }
 
 export function canManageMaintenance (user, env = process.env) {
-  return allowsAnonymousMaintenance(env) || !!(user?.isActive && user?.isAdmin);
+  return allowsAnonymousMaintenance(env) || canViewSensitiveMaintenance(user);
 }
 
 // Development can bypass the manager hook, but only active admins receive attribution.
 export function maintenanceActorId (user) {
-  return user?.isActive && user.isAdmin ? user.id : null;
+  return canViewSensitiveMaintenance(user) ? user.id : null;
+}
+
+export async function privateMaintenanceResponse (request, reply) {
+  reply.header('Cache-Control', 'private, no-store');
 }
 
 export function requireMaintenanceCreator (fastify) {

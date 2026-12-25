@@ -1,10 +1,13 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { maintenanceActorId, requireMaintenanceManager } from '#lib/maintenance-policy.js';
+import {
+  canViewSensitiveMaintenance, hasSensitiveObservation, maintenanceActorId, maintenanceDetailsWhere,
+  privateMaintenanceResponse, requireMaintenanceManager,
+} from '#lib/maintenance-policy.js';
 
 export default async function (fastify) {
   fastify.delete('/:id', {
-    onRequest: requireMaintenanceManager(fastify),
+    onRequest: [privateMaintenanceResponse, requireMaintenanceManager(fastify)],
     schema: {
       description: 'Withdraws an update while retaining its data and attached photos.',
       params: z.object({ id: z.uuid() }),
@@ -19,11 +22,13 @@ export default async function (fastify) {
     },
   }, async (request, reply) => {
     const { id } = request.params;
+    const staff = canViewSensitiveMaintenance(request.user);
+    const editable = maintenanceDetailsWhere(request.user);
     let changed;
     let writeError;
     try {
       changed = await fastify.prisma.maintenanceRecord.updateMany({
-        where: { id, version: request.body.version, deletedAt: null },
+        where: { id, version: request.body.version, ...editable },
         data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: maintenanceActorId(request.user) },
       });
     } catch (error) {
@@ -34,9 +39,10 @@ export default async function (fastify) {
     // A write error may mean the update committed and its acknowledgment was lost.
     const existing = await fastify.prisma.maintenanceRecord.findUnique({
       where: { id },
-      select: { deletedAt: true },
+      select: { deletedAt: true, observations: true },
     });
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();
+    if (!staff && existing && hasSensitiveObservation(existing.observations)) return fastify.requireAdmin(request, reply);
     if (!changed) throw writeError;
     if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.code(StatusCodes.CONFLICT).send({ message: 'This update changed since you opened it. Refresh the history and review it before deleting.' });

@@ -36,3 +36,7 @@
     padding-inline: 4px;
   }
 }
+
+.hero:focus-visible {
+  outline-offset: -3px;
+}

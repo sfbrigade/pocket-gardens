@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { requireMaintenanceCreator, validateNewVisit } from '#lib/maintenance-policy.js';
+import { requireMaintenanceCreator, validateNewVisit, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { maintenanceFingerprint, replayMaintenanceCreate } from '#lib/maintenance-save.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
@@ -14,7 +14,7 @@ import {
 
 export default async function (fastify) {
   fastify.post('/', {
-    onRequest: requireMaintenanceCreator(fastify),
+    onRequest: [privateMaintenanceResponse, requireMaintenanceCreator(fastify)],
     schema: {
       description: 'Creates a visit, safely replaying the same submitted draft.',
       body: MaintenanceRecordCreateSchema,
@@ -28,16 +28,23 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    if (await replayMaintenanceCreate(fastify.prisma, request.body, reply)) return reply;
+    if (await replayMaintenanceCreate(fastify.prisma, request, reply)) return reply;
     const contributor = request.user?.canContribute ? request.user : null;
     const copied = [];
     let callbackCompleted = false;
     try {
       const record = await fastify.prisma.$transaction(async (tx) => {
         const { plotId, ...body } = request.body;
-        const plot = await findPlotByPublicId(tx, plotId, { select: { id: true, stage: true } });
+        const select = { id: true, stage: true };
+        if (contributor && !contributor.isAdmin) {
+          select._count = { select: { assignedVolunteers: { where: { person: { userId: contributor.id } } } } };
+        }
+        const plot = await findPlotByPublicId(tx, plotId, { select });
         if (!plot) throw new ValidationError('plotId', 'Garden not found');
         validateNewVisit(plot, body);
+        let creditKind = 'anonymous';
+        if (contributor?.isAdmin) creditKind = 'admin';
+        else if (contributor) creditKind = plot._count.assignedVolunteers ? 'carer' : 'community';
         const created = await tx.maintenanceRecord.create({
           data: {
             airtableId: `pg_${crypto.randomUUID()}`,
@@ -45,7 +52,7 @@ export default async function (fastify) {
             plotId: plot.id,
             submissionId: body.submissionId,
             submissionFingerprint: maintenanceFingerprint(request.body),
-            creditKind: contributor ? (contributor.isAdmin ? 'admin' : 'community') : 'anonymous',
+            creditKind,
             createdById: contributor?.id ?? null,
           },
         });
@@ -55,15 +62,15 @@ export default async function (fastify) {
         // eligibility check and the commit, without locking during copies.
         const [currentPlot] = await tx.$queryRaw`SELECT "stage" FROM "Plot" WHERE id = ${plot.id}::uuid FOR SHARE`;
         validateNewVisit(currentPlot, body);
-        const saved = await findMaintenanceRecordById(tx, created.id);
+        const saved = await findMaintenanceRecordById(tx, created.id, request.user);
         callbackCompleted = true;
         return saved;
       }, { timeout: 60000 });
       await cleanupPhotoObjects((request.body.photos ?? []).map(({ upload }) => `_uploads/${upload}`), request.log);
-      return reply.code(StatusCodes.CREATED).send(formatMaintenanceRecord(record));
+      return reply.code(StatusCodes.CREATED).send(formatMaintenanceRecord(record, request.user));
     } catch (error) {
       await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
-      if (await replayMaintenanceCreate(fastify.prisma, request.body, reply)) return reply;
+      if (await replayMaintenanceCreate(fastify.prisma, request, reply)) return reply;
       throw error;
     }
   });

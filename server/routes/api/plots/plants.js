@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { PUBLIC_MAINTENANCE_WHERE, today } from '#lib/maintenance-policy.js';
+import { maintenanceDetailsWhere, today } from '#lib/maintenance-policy.js';
 import { formatPlantPhotos, PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import { formatPlantGarden, PlotPlantDetailSchema } from '#models/plot-plant.js';
@@ -49,7 +49,7 @@ export default async function (fastify) {
         // This page is shared across sessions, even when viewed by staff.
         maintenanceRecords: {
           where: {
-            ...PUBLIC_MAINTENANCE_WHERE,
+            ...maintenanceDetailsWhere(null),
             activity: { has: 'Planted' },
             plants: { some: { plantId } },
             date: { lte: new Date(`${day}T23:59:59.999Z`) },

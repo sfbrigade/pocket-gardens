@@ -106,6 +106,10 @@ To learn Fastify, check out the [Fastify documentation](https://fastify.dev/docs
 
 Maintenance history is public. Verified, non-banned contributors can submit visits using the same account eligibility as plot submissions. The public history credits regular users as Community contributor and keeps their account IDs private. Active administrators can correct historical visits at any garden stage. Garden stages restrict new visits. Set `ALLOW_ANONYMOUS_MAINTENANCE_WRITES=true` with `NODE_ENV=development` for account-free local testing. The capabilities endpoint supplies today's date on the San Francisco calendar (`America/Los_Angeles`).
 
+Contributor roles (Staff, Carer, or Community) are recorded at submission and remain unchanged when account roles or garden assignments change.
+
+Sensitive observations restrict the entire update, including photos, to active administrators. Other viewers see a neutral summary, author credit, and dates. Removing the last sensitive observation makes all remaining content public. New plant names still enter the shared plant directory.
+
 Edits require the loaded `version` and a new `mutationId`. Keep that payload unchanged when retrying an uncertain save. Stale/superseded edits return 409 and require review; they never silently overwrite another edit. Imported missing/legacy fields can be preserved by omitting unchanged fields. The client offers no volunteer reassignment and never changes current garden planting inventory or care summaries.
 
 Removing a saved photo through an edit permanently erases it after the edit commits. If storage is unavailable, its row stays pending, hidden from galleries and new signed links. Retry pending rows with:

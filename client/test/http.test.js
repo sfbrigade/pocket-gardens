@@ -14,6 +14,7 @@ test('bodyless actions and paginated reads send only the required options', asyn
   await Api.users.get('a/b', signal);
   const result = await Api.people.index(2, 'A & B', signal);
   await Api.plots.index({ offset: 0, north: 0, search: null }, signal);
+  await Api.plots.photos('a/b', signal);
   assert.equal(Api.calculateLastPage(result, 2), 3);
   assert.equal(result.headers['x-next-offset'], '25');
   assert.deepEqual(fetch.mock.calls.map(({ arguments: [url, options] }) => {
@@ -28,6 +29,7 @@ test('bodyless actions and paginated reads send only the required options', asyn
     ['GET', '/api/users/a%2Fb'],
     ['GET', '/api/people?page=2&search=A+%26+B'],
     ['GET', '/api/plots?north=0&offset=0&pageSize=100'],
+    ['GET', '/api/plots/a%2Fb/photos'],
   ]);
 });
 
