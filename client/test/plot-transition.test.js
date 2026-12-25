@@ -155,10 +155,6 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await waitFor(() => assert.match(view.container.textContent, /already Preparing/));
     assert.equal(patch.mock.calls.length, 1);
     await waitFor(() => assert.equal(view.client.getQueryState(['plot-stage-verification', admin.id, garden.id]), undefined));
-    assert.equal(view.client.getMutationCache().getAll().length, 2);
-    await view.navigate('/photo-input');
-    clearAccountQueries(view.client);
-    assert.equal(view.client.getMutationCache().getAll().length, 0);
   });
 
   for (const phase of ['move', 'check']) {

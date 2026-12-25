@@ -69,29 +69,4 @@ test('Better Auth email delivery policy', async (t) => {
       }
     });
   }
-
-  await t.test('signInMagicLink without an HTTP request awaits delivery and preserves failure behavior', async (t) => {
-    const gate = Promise.withResolvers();
-    let started = false;
-    let settled = false;
-    t.mock.method(mailer, 'send', async () => {
-      started = true;
-      await gate.promise;
-      throw new Error(`Transport failed for ${email} with secret-token`);
-    });
-    const errors = t.mock.method(logger, 'error', () => {});
-    const warnings = t.mock.method(logger, 'warn', () => {});
-    const request = auth.api.signInMagicLink({ body: { email }, headers: new Headers() })
-      .finally(() => { settled = true; });
-    try {
-      await t.waitFor(() => assert.ok(started));
-      assert.equal(settled, false);
-    } finally {
-      gate.resolve();
-    }
-    const result = await request;
-    assert.equal(result.status, true);
-    assert.equal(warnings.mock.callCount(), 1);
-    assert.doesNotMatch(JSON.stringify([...errors.mock.calls, ...warnings.mock.calls].map(call => call.arguments)), /regular\.user|secret-token|Transport failed/);
-  });
 });

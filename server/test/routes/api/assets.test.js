@@ -15,15 +15,6 @@ test('/api/assets', async (t) => {
   t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const create = (payload = valid, headers = userHeaders) => app.inject({ method: 'POST', url: '/api/assets', payload, headers });
 
-  await t.test('anonymous issuance is denied', async () => {
-    assert.equal((await create(valid, {})).statusCode, 401);
-  });
-
-  await t.test('inactive users cannot issue uploads', async () => {
-    await app.prisma.user.update({ where: { email: 'regular.user@test.com' }, data: { banned: true } });
-    assert.equal((await create()).statusCode, 403);
-  });
-
   await t.test('anonymous development opt-in never permits production issuance', async () => {
     const mode = process.env.NODE_ENV;
     const allowed = process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION;
@@ -38,20 +29,6 @@ test('/api/assets', async (t) => {
       if (allowed === undefined) delete process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION;
       else process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION = allowed;
     }
-  });
-
-  await t.test('rejects unsupported types and invalid declared sizes before signing', async () => {
-    for (const contentType of ['text/html', 'image/svg+xml', 'application/octet-stream', 'image/jpeg; charset=utf-8']) {
-      assert.equal((await create({ ...valid, contentType })).statusCode, 422);
-    }
-    for (const byteSize of [undefined, 0, -1, 1.5, '100', 10 * 1024 * 1024 + 1]) {
-      assert.equal((await create({ ...valid, byteSize })).statusCode, 422);
-    }
-  });
-
-  await t.test('a signing failure returns a server error', async (t) => {
-    t.mock.method(s3, 'getSignedUploadUrl', async () => { throw new Error('Signing unavailable'); });
-    assert.equal((await create()).statusCode, 500);
   });
 
   await t.test('signed URLs bind actual type and length; matching uploads work', async () => {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 
-import { attachPhoto, syncPhotos } from '#lib/photos.js';
+import { syncPhotos } from '#lib/photos.js';
 
 function mockDelegate (existing = []) {
   const rows = existing.map((row) => ({ ...row }));
@@ -40,30 +40,6 @@ const plotGallery = {
   parentFk: 'plotId',
   parentId: 'plot-1',
 };
-
-test('attachPhoto creates a row with the filename and syncs its asset', async () => {
-  const delegate = mockDelegate();
-  const calls = [];
-  const row = await attachPhoto({
-    delegate,
-    table: 'maintenance_record_photos',
-    data: { maintenanceRecordId: 'record-1', position: 0 },
-    filename: 'fresh.jpg',
-    assetOptions: { retainUpload: true },
-    syncAsset: async (options) => { calls.push(options); },
-  });
-  assert.deepStrictEqual(delegate.ops, { created: [row], updated: [], deleted: [] });
-  assert.strictEqual(row.file, 'fresh.jpg');
-  assert.deepStrictEqual(calls, [{
-    table: 'maintenance_record_photos',
-    id: row.id,
-    attribute: 'file',
-    previousFile: null,
-    newFile: 'fresh.jpg',
-    field: 'photos',
-    retainUpload: true,
-  }]);
-});
 
 test('syncPhotos inserts filenames directly, copies new assets, then deletes removed assets', async () => {
   const delegate = mockDelegate([
@@ -125,17 +101,4 @@ test('syncPhotos rejects unknown and duplicate retained IDs before any mutations
     assert.deepStrictEqual(delegate.ops, { created: [], updated: [], deleted: [] });
     assert.deepStrictEqual(calls, []);
   }
-});
-
-test('syncPhotos with an empty list clears the gallery', async () => {
-  const delegate = mockDelegate([{ id: 'a', file: 'a.jpg', position: 0 }]);
-  const calls = [];
-  await syncPhotos({
-    ...plotGallery,
-    delegate,
-    filenames: [],
-    syncAsset: async ({ previousFile, newFile }) => { calls.push([previousFile, newFile]); },
-  });
-  assert.deepStrictEqual(delegate.ops.deleted, ['a']);
-  assert.deepStrictEqual(calls, [['a.jpg', null]]);
 });

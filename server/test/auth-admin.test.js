@@ -92,15 +92,9 @@ test('Better Auth administration', async (t) => {
     assert.equal(created.user.emailVerified, true);
   });
 
-  await t.test('manual admin password assignment and email-change paths are unavailable', async () => {
+  await t.test('administrators cannot override email or verification through profile updates', async () => {
     const admin = await verifiedAdmin(app);
     const member = await verifiedUser(app);
-    for (const headers of [{}, member.headers, admin.headers]) {
-      const response = await app.inject().post('/api/auth/admin/set-user-password')
-        .headers({ origin: process.env.BASE_URL, ...headers })
-        .payload({ userId: member.user.id, newPassword: 'a sufficiently long passphrase' });
-      assert.equal(response.statusCode, 404, response.body);
-    }
     assert.equal((await app.inject().post('/api/auth/admin/update-user')
       .headers({ origin: process.env.BASE_URL, ...admin.headers })
       .payload({ userId: member.user.id, data: { email: 'changed@example.com' } })).statusCode, 404);

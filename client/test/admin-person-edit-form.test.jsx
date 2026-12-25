@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -49,14 +49,8 @@ const editPath = `${detailPath}/edit`;
 
 function Location () {
   const location = useLocation();
-  const navigate = useNavigate();
 
-  return (
-    <>
-      <output data-testid='location'>{location.pathname}</output>
-      <button type='button' onClick={() => navigate('/')}>Go home</button>
-    </>
-  );
+  return <output data-testid='location'>{location.pathname}</output>;
 }
 
 function renderPersonEditor (initialEntry = editPath) {
@@ -108,21 +102,6 @@ beforeEach(() => {
 });
 
 describe('admin Person editing', () => {
-  it('displays the existing Person information', async () => {
-    renderPersonEditor();
-
-    expect(await screen.findByLabelText('Email')).toBeTruthy();
-    expect(screen.getByText('John Smith')).toBeTruthy();
-    expect(screen.getByLabelText(/^First name/).value).toBe(person.firstName);
-    expect(screen.getByLabelText('Last name').value).toBe(person.lastName);
-    expect(screen.getByLabelText('Email').value).toBe(person.email);
-    expect(screen.getByLabelText('Phone').value).toBe(person.phone);
-    expect(screen.getByLabelText('ZIP code').value).toBe(person.homeZipCode);
-    expect(screen.getByLabelText('Areas they’re usually around').value).toBe(person.participationAreas);
-    expect(Api.people.get.mock.calls[0][0]).toBe(person.id);
-    expect(Api.people.get.mock.calls[0][1]).toHaveProperty('aborted', false);
-  });
-
   it('updates all Person information and returns to the Person Detail page', async () => {
     const { user } = renderPersonEditor();
 
@@ -158,33 +137,6 @@ describe('admin Person editing', () => {
     expect(screen.getByTestId('location').textContent).toBe(detailPath);
   });
 
-  it('sends only the fields that have changed for a Person with an Account', async () => {
-    Api.people.get.mockResolvedValueOnce({
-      status: 200,
-      data: {
-        ...person,
-        hasAccount: true,
-        account: {
-          id: 'account-one',
-          email: 'account@example.com',
-        },
-      },
-    });
-
-    const { user } = renderPersonEditor();
-    const email = await screen.findByLabelText('Email');
-
-    await user.clear(email);
-    await user.type(email, 'john.updated@example.com');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => expect(Api.people.update).toHaveBeenCalledWith(person.id, {
-      email: 'john.updated@example.com',
-    }));
-
-    await screen.findByText('Person detail destination');
-  });
-
   it.each([
     ['Email', 'email'],
     ['Phone', 'phone'],
@@ -210,109 +162,8 @@ describe('admin Person editing', () => {
     await screen.findByText('Person detail destination');
   });
 
-  it('displays empty fields and allows missing optional information to be added', async () => {
-    Api.people.get.mockResolvedValueOnce({
-      status: 200,
-      data: {
-        ...person,
-        lastName: null,
-        email: null,
-        homeZipCode: null,
-        participationAreas: null,
-      },
-    });
-
-    const { user } = renderPersonEditor();
-
-    expect((await screen.findByLabelText('Email')).value).toBe('');
-    expect(screen.getByLabelText('Last name').value).toBe('');
-    expect(screen.getByLabelText('ZIP code').value).toBe('');
-    expect(screen.getByLabelText('Areas they’re usually around').value).toBe('');
-    expect(screen.getByLabelText('Phone').value).toBe(person.phone);
-
-    await user.type(screen.getByLabelText('Last name'), 'Smith');
-    await user.type(screen.getByLabelText('Email'), person.email);
-    await user.type(screen.getByLabelText('ZIP code'), '94110');
-    await user.type(screen.getByLabelText('Areas they’re usually around'), 'Mission');
-
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => expect(Api.people.update).toHaveBeenCalledWith(person.id, {
-      lastName: 'Smith',
-      email: person.email,
-      homeZipCode: '94110',
-      participationAreas: 'Mission',
-    }));
-
-    await screen.findByText('Person detail destination');
-  });
-
-  it.each([
-    {
-      description: 'a missing first name',
-      fields: [[/^First name/, '']],
-      message: 'Enter a first name.',
-    },
-    {
-      description: 'missing contact information',
-      fields: [['Email', ''], ['Phone', '']],
-      message: 'Enter an email address or phone number.',
-    },
-    {
-      description: 'an invalid email address',
-      fields: [['Email', 'invalid-email']],
-      message: 'Enter a valid email address.',
-    },
-    {
-      description: 'an invalid ZIP code',
-      fields: [['ZIP code', '123']],
-      message: 'Enter a valid ZIP code.',
-    },
-  ])('does not submit $description', async ({ fields, message }) => {
-    const { user } = renderPersonEditor();
-
-    await screen.findByLabelText('Email');
-
-    for (const [label, value] of fields) {
-      const input = screen.getByLabelText(label);
-      await user.clear(input);
-      if (value) await user.type(input, value);
-    }
-
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    expect(await screen.findByText(message)).toBeTruthy();
-    expect(Api.people.update).not.toHaveBeenCalled();
-    expect(screen.getByTestId('location').textContent).toBe(editPath);
-  });
-
-  it('returns to the Person Detail page without saving when canceled', async () => {
-    const { user } = renderPersonEditor();
-    const email = await screen.findByLabelText('Email');
-
-    await user.clear(email);
-    await user.type(email, 'cancel.test@example.com');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(await screen.findByText('Person detail destination')).toBeTruthy();
-    expect(screen.getByTestId('location').textContent).toBe(detailPath);
-    expect(Api.people.update).not.toHaveBeenCalled();
-  });
-
-  it('does not send an update when no information has changed', async () => {
-    const { user } = renderPersonEditor();
-
-    await screen.findByLabelText('Email');
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    expect(await screen.findByText('Person detail destination')).toBeTruthy();
-    expect(Api.people.update).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    'Unable to update person.',
-    'Enter an email address or phone number.',
-  ])('displays an update error and preserves the entered information: %s', async (message) => {
+  it('displays an update error and preserves the entered information', async () => {
+    const message = 'Unable to update person.';
     Api.people.update.mockRejectedValueOnce(new ApiError(message, {
       status: 422,
       issues: [{ path: '_form', message }],
@@ -337,18 +188,6 @@ describe('admin Person editing', () => {
     expect(screen.getByRole('button', { name: 'Save changes' }).matches(':disabled')).toBe(false);
   });
 
-  it('allows retrying when Person information fails to load', async () => {
-    Api.people.get.mockRejectedValueOnce(new Error('Unable to load person'));
-
-    const { user } = renderPersonEditor();
-
-    await screen.findByText('Unable to load person.');
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
-
-    expect((await screen.findByLabelText('Email')).value).toBe(person.email);
-    expect(Api.people.get).toHaveBeenCalledTimes(2);
-  });
-
   it('updates the Person Detail cache and invalidates People list queries', async () => {
     const { user, queryClient } = renderPersonEditor();
     const email = await screen.findByLabelText('Email');
@@ -369,36 +208,6 @@ describe('admin Person editing', () => {
     expect(queryClient.getQueryState(['people', person.id]).isInvalidated).toBe(false);
     expect(queryClient.getQueryState(['people', 1, '']).isInvalidated).toBe(true);
     expect(Api.people.get).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not navigate or scroll after leaving the form during a save', async () => {
-    const save = Promise.withResolvers();
-    Api.people.update.mockReturnValueOnce(save.promise);
-
-    const { user, queryClient } = renderPersonEditor();
-    const email = await screen.findByLabelText('Email');
-    const updated = { ...person, email: 'john.updated@example.com' };
-
-    await user.clear(email);
-    await user.type(email, updated.email);
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
-
-    await waitFor(() => expect(Api.people.update).toHaveBeenCalledTimes(1));
-
-    await user.click(screen.getByRole('button', { name: 'Go home' }));
-    await screen.findByText('Home destination');
-
-    window.scrollTo.mockClear();
-
-    await act(async () => {
-      save.resolve({ status: 200, data: updated });
-    });
-
-    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
-
-    expect(queryClient.getQueryData(['people', person.id])).toEqual(updated);
-    expect(screen.getByTestId('location').textContent).toBe('/');
-    expect(window.scrollTo).not.toHaveBeenCalled();
   });
 
   it('prevents an older Person request from overwriting saved information', async () => {

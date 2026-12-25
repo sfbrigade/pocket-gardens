@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { onlineManager } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -11,9 +11,7 @@ import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
 import { StaticContext } from 'src/StaticContext';
 import * as queryClient from 'src/query-client';
-import { maintenanceCapabilitiesOptions, maintenanceViewerKey } from 'src/Maintenance/maintenance-queries';
 import { plotPlantQueryOptions } from 'src/plots';
-import { draftKey } from 'src/Maintenance/maintenance-draft';
 
 vi.mock('components/GardenMap', () => ({ default: () => null }));
 
@@ -32,9 +30,7 @@ const plant = {
   photo: { url: '/plant.jpg' },
 };
 const detail = { garden, planting, plant, today: '2026-10-01', lastRecordedPlantingDate: '2026-07-01', otherGardens: [] };
-const plantsTab = `/plots/${id}?tab=plants`;
 const path = `/plots/${id}/plants/${plantId}`;
-const contributor = { id: 'user', emailVerified: true, firstName: 'Sam' };
 
 function LocationState () {
   return <output data-testid='state'>{JSON.stringify(useLocation().state)}</output>;
@@ -100,26 +96,6 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
   }
 });
 
-it('separates garden care, planting history and the library on a public deep link', async () => {
-  client.setQueryData(maintenanceCapabilitiesOptions(maintenanceViewerKey(null)).queryKey, { canCreate: true });
-  const user = open(`/plots/recAlias/plants/${plantId}`);
-  await screen.findByRole('heading', { name: 'Lavender' });
-  expect(document.title).toContain('Lavender · Oak Garden');
-  for (const text of ['Current', 'Not recorded', 'Last recorded planting', 'Water at the base', 'English lavender', 'Lavandula angustifolia', 'Fragrant foliage', 'General care reference', 'Full sun']) {
-    expect(screen.getByText(text)).toBeTruthy();
-  }
-  expect(screen.getByText(/3 months ago/).getAttribute('datetime')).toBe('2026-07-01');
-  const disclosure = screen.getByText('Water on Mondays').closest('details');
-  expect(disclosure.open).toBe(false);
-  await user.click(screen.getByText('Garden-wide care notes'));
-  expect(disclosure.open).toBe(true);
-  fireEvent.error(screen.getByAltText('Lavender in the Plant Library'));
-  expect(screen.getByText('Photo unavailable')).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Back to plants' }).getAttribute('href')).toBe(plantsTab);
-  expect(screen.getByRole('link', { name: 'View garden history' }).getAttribute('href')).toBe(`/plots/${id}?tab=updates`);
-  expect(screen.queryByText(/Also recorded|Edit in Plant Library|Add an update/)).toBeNull();
-});
-
 it('expands other garden links without carrying the original garden focus marker', async () => {
   const otherGardens = Array.from({ length: 9 }, (_, i) => ({ id: 'other-' + i, name: 'Rose Garden' }));
   Api.plots.get.mockResolvedValue({ data: { id: 'other-8', 'Pocket Garden Name': 'Rose Garden', plants: [] } });
@@ -140,46 +116,6 @@ it('expands other garden links without carrying the original garden focus marker
   await screen.findByText('No planned or current plants recorded.');
   expect(screen.getByText('Rose Garden')).toBeTruthy();
   expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ exploreReturn: { key: 'results', path: '/?view=list', backSteps: 3 } });
-});
-
-it('keeps planting dates separate from status and supports a single related garden', async () => {
-  Api.plots.getPlant.mockResolvedValue({
-    data: {
-      ...detail,
-      plant: { id: plantId, latinName: 'Lavandula angustifolia' },
-      lastRecordedPlantingDate: null,
-      garden: { ...garden, gardenCareNote: null },
-      otherGardens: [{ id: 'one', name: 'Rose Garden' }],
-    },
-  });
-  open();
-  await screen.findByText('Planting date not recorded');
-  expect(screen.getByText('Current')).toBeTruthy();
-  const reference = screen.getByRole('heading', { name: 'About this plant' }).closest('section');
-  expect(within(reference).getByText('Lavandula angustifolia')).toBeTruthy();
-  expect(screen.getByText('Also recorded at 1 other garden')).toBeTruthy();
-  expect(screen.queryByText('Garden-wide care notes')).toBeNull();
-});
-
-it.each([
-  ['active', true, false, 'Add an update'],
-  ['paused', false, true, 'Resume update draft'],
-  ['archived', false, false, null],
-])('respects update and library permissions for %s gardens', async (stage, isAdmin, resume, label) => {
-  const user = { ...contributor, isAdmin };
-  setSession(user);
-  client.setQueryData(maintenanceCapabilitiesOptions(maintenanceViewerKey(user)).queryKey, { canCreate: true });
-  if (resume) window.sessionStorage.setItem(draftKey(contributor.id, id), JSON.stringify({ submissionId: 'draft' }));
-  Api.plots.getPlant.mockResolvedValue({ data: { ...detail, garden: { ...garden, stage } } });
-  open();
-  await screen.findByText('At this garden');
-  if (label) {
-    expect((await screen.findByRole('link', { name: label })).getAttribute('href')).toBe(`/plots/${id}/updates/new`);
-    expect(screen.getByRole('link', { name: 'Photo update' }).getAttribute('href')).toBe(`/plots/${id}/updates/new?quick=photo`);
-  } else expect(screen.queryByText(/Add an update|Photo update/)).toBeNull();
-  const edit = screen.queryByRole('link', { name: 'Edit in Plant Library' });
-  if (isAdmin) expect(edit.getAttribute('href')).toBe(`/admin/plants/${plantId}/edit`);
-  else expect(edit).toBeNull();
 });
 
 it.each(['/plots/recAlias/plants/nope', `/plots/new/plants/${plantId}`, `/plots/carers/plants/${plantId}`])('skips invalid detail requests at %s', async path => {

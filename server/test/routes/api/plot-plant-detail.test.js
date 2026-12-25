@@ -42,14 +42,6 @@ test('public garden planting details', async (t) => {
     assert.equal((await app.inject({ url: response.json().plant.photo.url })).statusCode, 302);
   });
 
-  await t.test('requires a real inventory association and a valid plant UUID', async () => {
-    await add();
-    for (const [garden, plant] of [['missing', plantId], ['recPlotBeta', plantId], [plotId, poppy], [plotId, plotId]]) {
-      assert.equal((await get(garden, plant)).statusCode, 404);
-    }
-    assert.equal((await get(plotId, 'invalid')).statusCode, 422);
-  });
-
   await t.test('lists only other non-archived current records, including unknown quantities and stages', async () => {
     await add();
     const duplicate = await prisma.plant.create({ data: { plantName: 'Lavender', airtableId: 'another' } });

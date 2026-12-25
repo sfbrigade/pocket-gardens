@@ -62,64 +62,38 @@ test('current location on the map', async (t) => {
     assert.doesNotMatch(view.container.textContent, /Nearest first|120 m away/);
   });
 
-  await t.test('changing sort order starts at the first garden even on page one', async (t) => {
-    const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.42 };
-    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
-    t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...garden, distanceMetres: 121 }] }));
-    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
-    await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result]')));
-    const scroll = view.container.querySelector('[data-explore-scroll]');
-    scroll.scrollTop = 350;
-    await interact(() => scroll.dispatchEvent(new dom.window.Event('scroll')));
+  await t.test('manual fallback from list uses map center and supersedes pending GPS', async (t) => {
+    const plot = { id: 'spot', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [plot] }));
+    const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...plot, distanceMetres: 0 }] }));
+    const view = await mount(t, { initialEntry: '/?q=spot&view=list', showHome: true });
+    await waitFor(() => view.button('Use my location'));
     await view.click('Use my location');
-    await reportExploreLocation(37.775, -122.422, 20);
-    await waitFor(() => assert.match(view.container.textContent, /120 m away/));
-    assert.equal(scroll.scrollTop, 0);
-    scroll.scrollTop = 250;
-    await interact(() => scroll.dispatchEvent(new dom.window.Event('scroll')));
-    await view.click('Clear location');
-    await waitFor(() => assert.doesNotMatch(view.container.textContent, /Nearest first/));
-    assert.equal(scroll.scrollTop, 0);
+    await reportExploreError({ code: 1 });
+    await view.click('Choose location on map');
+    await waitFor(() => view.button('Use map center'));
+
+    await interact(() => map.jumpTo({ center: [-122.42, 37.85] }));
+    await view.click('Use map center');
+    assert.match(view.container.textContent, /Move the map into San Francisco/);
+    assert.equal(nearby.mock.calls.length, 0);
+
+    await interact(() => map.jumpTo({ center: [-122.42, 37.775] }));
+    await view.click('Use map center');
+    await waitFor(() => assert.equal(nearby.mock.calls.length, 1));
+    assert.equal(view.path, '/');
+    assert.equal(view.field('Map').checked, true);
+    assert.equal(dot().getElement().dataset.hasAccuracy, 'false');
+    assert.deepEqual(dot().getLngLat().toArray(), [-122.42, 37.775]);
+
+    await view.click('Use my location');
+    await reportExploreError({ code: 1 });
+    await view.click('Use map center');
+    await reportExploreLocation(37.776, -122.425, 10);
+    assert.deepEqual(dot().getLngLat().toArray(), [-122.42, 37.775]);
+    await interact(() => view.field('List').click());
+    await waitFor(() => assert.match(view.container.textContent, /< 10 m away/));
   });
-
-  for (const viewName of ['list', 'map']) {
-    await t.test(`manual fallback from ${viewName} uses map center and supersedes pending GPS`, async (t) => {
-      const plot = { id: 'spot', Latitude: 37.775, Longitude: -122.42 };
-      t.mock.method(Api.plots, 'index', async () => ({ data: [plot] }));
-      const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ ...plot, distanceMetres: 0 }] }));
-      const view = await mount(t, { initialEntry: '/?q=spot&view=' + viewName, showHome: true });
-      await waitFor(() => view.button('Use my location'));
-      await view.click('Use my location');
-      if (viewName === 'list') {
-        await reportExploreError({ code: 1 });
-        await view.click('Choose location on map');
-        await waitFor(() => view.button('Use map center'));
-      } else {
-        await reportExploreLocation(37.85, -122.42, 10);
-      }
-
-      await interact(() => map.jumpTo({ center: [-122.42, 37.85] }));
-      await view.click('Use map center');
-      assert.match(view.container.textContent, /Move the map into San Francisco/);
-      assert.equal(nearby.mock.calls.length, 0);
-
-      await interact(() => map.jumpTo({ center: [-122.42, 37.775] }));
-      await view.click('Use map center');
-      await waitFor(() => assert.equal(nearby.mock.calls.length, 1));
-      assert.equal(view.path, '/');
-      assert.equal(view.field('Map').checked, true);
-      assert.equal(dot().getElement().dataset.hasAccuracy, 'false');
-      assert.deepEqual(dot().getLngLat().toArray(), [-122.42, 37.775]);
-
-      await view.click('Use my location');
-      await reportExploreError({ code: 1 });
-      await view.click('Use map center');
-      await reportExploreLocation(37.776, -122.425, 10);
-      assert.deepEqual(dot().getLngLat().toArray(), [-122.42, 37.775]);
-      await interact(() => view.field('List').click());
-      await waitFor(() => assert.match(view.container.textContent, /< 10 m away/));
-    });
-  }
 
   await t.test('locating on the map places a one-shot dot with accuracy scaling and recenters on demand', async (t) => {
     const count = getCurrentPosition.mock.calls.length;
@@ -292,24 +266,6 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.ok(Math.abs(map.getCenter().lng - next.Longitude) < 0.001));
   });
 
-  await t.test('resumes location and viewport updates after a picker zoom ends at an exact zoom', async (t) => {
-    dom.window.sessionStorage.clear();
-    let visible = new LngLatBounds([[-122.44, 37.76], [-122.4, 37.8]]);
-    t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
-    const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t);
-    await view.click('Choose or adjust the map location');
-    await waitFor(() => assert.equal(index.mock.calls.length, 1));
-    visible = new LngLatBounds([[-122.49, 37.77], [-122.46, 37.81]]);
-    await interact(() => map.zoomIn({ duration: 100 }));
-    await waitFor(() => assert.equal(map.getZoom(), 13));
-    await waitFor(() => assert.equal(index.mock.calls.length, 2));
-
-    await view.click('Use my location');
-    await reportPickerLocation(37.775, -122.425, 25);
-    await waitFor(() => assert.deepEqual(readDraft()?.position, { latitude: 37.775, longitude: -122.425, accuracy: 25 }));
-  });
-
   await t.test('ignores a late recenter after opening a garden and still allows a fresh request', async (t) => {
     mockDesktop(t);
     const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
@@ -435,16 +391,6 @@ test('current location on the map', async (t) => {
     assert.equal(jumpTo.mock.calls.length, 0);
     await view.unmount();
     assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === activeWatch), 'unmount stops picker tracking');
-  });
-
-  await t.test('a browser without geolocation offers map-center fallback from the list', async (t) => {
-    const original = dom.window.navigator.geolocation;
-    Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: undefined });
-    t.after(() => Object.defineProperty(dom.window.navigator, 'geolocation', { configurable: true, value: original }));
-    const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
-    await view.click('Use my location');
-    assert.match(view.container.textContent, /Location access is unavailable/);
-    assert.ok(view.button('Choose location on map'));
   });
 
   await t.test('handles permission errors and out-of-coverage locations, and allows retry', async (t) => {

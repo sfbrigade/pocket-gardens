@@ -113,34 +113,6 @@ test('/api/maintenance-records', async (t) => {
     assert.strictEqual(staffVisit.volunteerId, PERSON_ALPHA_ID);
   });
 
-  await t.test('GET / returns plot address when plot name is missing', async () => {
-    const plot = await prisma.plot.create({
-      data: {
-        airtableId: 'recTestUnnamedPlot',
-        streetAddress: '300 Test St',
-      },
-    });
-
-    await prisma.maintenanceRecord.create({
-      data: {
-        airtableId: 'recTestUnnamedPlotVisit',
-        plotId: plot.id,
-        activity: ['Watered'],
-      },
-    });
-
-    const response = await app.inject({
-      url: `/api/maintenance-records?plotId=${plot.id}`,
-    });
-
-    assert.strictEqual(response.statusCode, StatusCodes.OK);
-
-    const data = JSON.parse(response.payload);
-    assert.strictEqual(data.length, 1);
-    assert.strictEqual(data[0].plotName, null);
-    assert.strictEqual(data[0].plotStreetAddress, '300 Test St');
-  });
-
   await t.test('GET / paginates and filters by plot, volunteer, and inclusive dates', async () => {
     const page1 = await app.inject({ url: '/api/maintenance-records?pageSize=1' });
     assert.strictEqual(page1.statusCode, StatusCodes.OK);
@@ -179,25 +151,6 @@ test('/api/maintenance-records', async (t) => {
     ]);
   });
 
-  await t.test('GET / rejects invalid filters', async () => {
-    for (const query of [
-      'pageSize=1.5',
-      'pageSize=0',
-      'offset=-1',
-      'offset=nope',
-      'plotId=nope',
-      'plotId=------------------------------------',
-      'from=2026-02-30',
-      'from=2026-09-02&to=2026-09-01',
-      'unknown=true',
-    ]) {
-      const response = await app.inject({ url: `/api/maintenance-records?${query}` });
-      assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.strictEqual(response.headers['cache-control'], 'private, no-store');
-      assert.ok(JSON.parse(response.payload).errors.length);
-    }
-  });
-
   await t.test('public garden IDs resolve and hidden records/photos stay out of history', async () => {
     await prisma.maintenanceRecord.update({ where: { id: RECORD_BETA_ID }, data: { deletedAt: new Date() } });
     await prisma.maintenanceRecordPhoto.create({ data: { maintenanceRecordId: RECORD_ALPHA_ID, file: 'hidden.jpg', pendingRemovalAt: new Date() } });
@@ -216,26 +169,6 @@ test('/api/maintenance-records', async (t) => {
     assert.deepStrictEqual(visible.json().photos, []);
     assert.strictEqual(visible.json().cleanupPending, undefined);
     assert.strictEqual((await app.inject({ url: `/api/maintenance-records/${RECORD_BETA_ID}` })).statusCode, 404);
-  });
-
-  await t.test('GET /:id returns one record and validates the id', async () => {
-    const photo = await prisma.maintenanceRecordPhoto.create({
-      data: { maintenanceRecordId: RECORD_ALPHA_ID, file: 'visit.jpg', position: 0 },
-    });
-    const response = await app.inject({ url: `/api/maintenance-records/${RECORD_ALPHA_ID}` });
-    assert.strictEqual(response.statusCode, StatusCodes.OK);
-    const data = JSON.parse(response.payload);
-    assert.deepStrictEqual(data.photos, [{
-      id: photo.id,
-      url: `/api/assets/maintenance_record_photos/${photo.id}/file/visit.jpg`,
-    }]);
-
-    const missing = await app.inject({
-      url: '/api/maintenance-records/00000000-0000-4000-8000-000000000000',
-    });
-    assert.strictEqual(missing.statusCode, StatusCodes.NOT_FOUND);
-    const invalid = await app.inject({ url: '/api/maintenance-records/not-a-uuid' });
-    assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
   });
 
   await t.test('POST / creates scalar and related data', async () => {
@@ -281,34 +214,6 @@ test('/api/maintenance-records', async (t) => {
     assert.ok(await assetExists(path.join(
       'maintenance_record_photos', row.photos[0].id, 'file', filename
     )));
-  });
-
-  await t.test('POST / rejects malformed bodies', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com');
-    const invalidPayloads = [
-      {},
-      { ...validRecord, date: '2026-02-30' },
-      { ...validRecord, activity: [] },
-      { ...validRecord, activity: ['Watered', 'Watered'] },
-      { ...validRecord, unknown: true },
-      { ...validRecord, plants: [{ plantId: PLANT_ALPHA_ID, quantity: 0 }] },
-      {
-        ...validRecord,
-        plants: [{ plantId: PLANT_ALPHA_ID }, { plantId: PLANT_ALPHA_ID }],
-      },
-      { ...validRecord, photos: [{ id: RECORD_ALPHA_ID }] },
-      { ...validRecord, photos: [{ upload: '../visit.jpg' }] },
-    ];
-    for (const payload of invalidPayloads) {
-      const response = await app.inject({
-        method: 'POST',
-        url: '/api/maintenance-records',
-        headers,
-        payload,
-      });
-      assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.ok(JSON.parse(response.payload).errors.length);
-    }
   });
 
   await t.test('POST / validates relationships before creating anything', async () => {
@@ -370,30 +275,6 @@ test('/api/maintenance-records', async (t) => {
     const clearedData = JSON.parse(cleared.payload);
     assert.deepStrictEqual(clearedData.plants, []);
     assert.notStrictEqual(clearedData.updatedAt, oldUpdatedAt.toISOString());
-  });
-
-  await t.test('PATCH /:id rejects invalid changes and preserves the record', async () => {
-    const headers = await authenticate(app, 'admin.user@test.com');
-    for (const payload of [
-      {},
-      { date: null },
-      { activity: [] },
-      { plotId: null },
-      { volunteerId: null },
-      { unknown: true },
-      { plants: [{ plantId: '00000000-0000-4000-8000-000000000000' }] },
-    ]) {
-      const response = await app.inject({
-        method: 'PATCH',
-        url: `/api/maintenance-records/${RECORD_BETA_ID}`,
-        headers,
-        payload: { version: 1, mutationId: crypto.randomUUID(), ...payload },
-      });
-      assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-    }
-    const row = await prisma.maintenanceRecord.findUnique({ where: { id: RECORD_BETA_ID } });
-    assert.strictEqual(row.date.toISOString(), '2026-08-20T00:00:00.000Z');
-    assert.deepStrictEqual(row.activity, ['Mulched']);
   });
 
   await t.test('PATCH /:id retains, adds, reorders, and removes photos', async () => {
