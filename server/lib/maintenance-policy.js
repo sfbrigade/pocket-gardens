@@ -80,7 +80,18 @@ export function requireMaintenanceManager (fastify) {
   };
 }
 
+export function validateVisitGarden (plot) {
+  if (plot?.stage === 'archived') throw new ValidationError('plotId', 'Archived gardens are read-only. Updates cannot be added, edited or deleted.');
+}
+
+export async function lockVisitGarden (tx, plotId) {
+  if (!plotId) return;
+  const [plot] = await tx.$queryRaw`SELECT stage FROM "Plot" WHERE id = ${plotId}::uuid FOR SHARE`;
+  validateVisitGarden(plot);
+}
+
 export function validateNewVisit (plot, body) {
+  validateVisitGarden(plot);
   if (!['potential', 'preparing', 'active', 'paused'].includes(plot.stage)) {
     throw new ValidationError('plotId', 'This garden is not accepting new updates.');
   }

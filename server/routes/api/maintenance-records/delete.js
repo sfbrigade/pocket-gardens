@@ -1,7 +1,8 @@
+import { visibleMaintenancePlotWhere } from '#lib/plot-lifecycle.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import {
-  canViewSensitiveMaintenance, hasSensitiveObservation, maintenanceActorId, maintenanceDetailsWhere,
+  lockVisitGarden, canViewSensitiveMaintenance, hasSensitiveObservation, maintenanceActorId, maintenanceDetailsWhere,
   privateMaintenanceResponse, requireMaintenanceManager,
 } from '#lib/maintenance-policy.js';
 
@@ -27,9 +28,17 @@ export default async function (fastify) {
     let changed;
     let writeError;
     try {
-      changed = await fastify.prisma.maintenanceRecord.updateMany({
-        where: { id, version: request.body.version, ...editable },
-        data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: maintenanceActorId(request.user) },
+      changed = await fastify.prisma.$transaction(async tx => {
+        const existing = await tx.maintenanceRecord.findUnique({
+          where: { id, ...visibleMaintenancePlotWhere(request.user) },
+          select: { plotId: true, deletedAt: true },
+        });
+        if (!existing || existing.deletedAt) return { count: 0 };
+        await lockVisitGarden(tx, existing.plotId);
+        return tx.maintenanceRecord.updateMany({
+          where: { id, version: request.body.version, ...editable },
+          data: { deletedAt: new Date(), version: { increment: 1 }, lastChangedById: maintenanceActorId(request.user) },
+        });
       });
     } catch (error) {
       writeError = error;
@@ -38,7 +47,7 @@ export default async function (fastify) {
 
     // A write error may mean the update committed and its acknowledgment was lost.
     const existing = await fastify.prisma.maintenanceRecord.findUnique({
-      where: { id },
+      where: { id, ...visibleMaintenancePlotWhere(request.user) },
       select: { deletedAt: true, observations: true },
     });
     if (existing?.deletedAt) return reply.code(StatusCodes.NO_CONTENT).send();

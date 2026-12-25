@@ -1,3 +1,4 @@
+import { visibleMaintenancePlotWhere } from '#lib/plot-lifecycle.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
@@ -34,6 +35,7 @@ export default async function (fastify, opts) {
     if (plotId && !plot) return reply.code(StatusCodes.OK).send([]);
     const where = {
       deletedAt: null,
+      ...visibleMaintenancePlotWhere(request.user),
       ...(plotId && { plotId: plot.id }),
       ...(volunteerId && { volunteerId, ...maintenanceDetailsWhere(request.user) }),
       ...((from || to) && {

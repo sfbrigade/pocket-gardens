@@ -474,16 +474,13 @@ test('maintenance update workflows', async (t) => {
   await t.test('delete recovers a committed write when its acknowledgment is lost', async (t) => {
     const saved = (await create(draft())).json();
     const original = app.prisma;
-    const records = original.maintenanceRecord;
-    const lostAcknowledgment = t.mock.fn(async (options) => {
-      await records.updateMany(options);
+    const lostAcknowledgment = t.mock.fn(async (work) => {
+      await original.$transaction(work);
       throw new Error('Simulated lost delete acknowledgment');
     });
     app.prisma = new Proxy(original, {
       get (target, property) {
-        if (property === 'maintenanceRecord') {
-          return { updateMany: lostAcknowledgment, findUnique: records.findUnique.bind(records) };
-        }
+        if (property === '$transaction') return lostAcknowledgment;
         return Reflect.get(target, property);
       },
     });

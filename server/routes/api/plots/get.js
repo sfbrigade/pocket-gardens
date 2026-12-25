@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { findPlotByPublicId, formatPlot, PlotDetailSchema, PlotEditorSchema, PlotStageSchema } from '#models/plot.js';
-import { allowedTransitions, archivedMessage } from '#lib/plot-lifecycle.js';
+import { allowedTransitions, archivedMessage, canViewPlot } from '#lib/plot-lifecycle.js';
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { findPlotPhotoVisits, PlotPhotosResponseSchema } from '#models/maintenance-record.js';
 import { editablePlotFields, plotAuthorshipSelect } from '#lib/plot-editing.js';
@@ -25,11 +25,12 @@ export default async function (fastify, opts) {
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findSubmission(fastify.prisma, request.params.submissionId);
-    if (!record || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (!canViewPlot(request.user, record) || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.send(formatPlot(record));
   });
 
   fastify.get('/:id', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns a Plot by its UUID or a legacy garden ID.',
       params,
@@ -40,7 +41,7 @@ export default async function (fastify, opts) {
     },
   }, async function (request, reply) {
     const record = await findPlotByPublicId(fastify.prisma, request.params.id);
-    if (!record) {
+    if (!canViewPlot(request.user, record)) {
       return reply.code(StatusCodes.NOT_FOUND).send();
     }
     return reply.send(formatPlot(record));
@@ -72,7 +73,7 @@ export default async function (fastify, opts) {
         },
       },
     });
-    if (!plot) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (!canViewPlot(request.user, plot)) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.code(StatusCodes.OK).send({
       stage: plot.stage,
       allowedTransitions: allowedTransitions(plot.stage),
@@ -91,8 +92,8 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const plot = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true } });
-    if (!plot) return reply.code(StatusCodes.NOT_FOUND).send();
+    const plot = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true, stage: true } });
+    if (!canViewPlot(request.user, plot)) return reply.code(StatusCodes.NOT_FOUND).send();
     const visits = await findPlotPhotoVisits(fastify.prisma, plot.id, request.user);
     return reply.code(StatusCodes.OK).send({ visits });
   });

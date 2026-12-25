@@ -19,3 +19,16 @@ export function firstPlantedIssue (stage, firstPlanted) {
     return { code: 'custom', path: ['firstPlanted'], message: 'First planted is only recorded for active gardens' };
   }
 }
+
+export function canViewPlot (viewer, plot) {
+  return Boolean(plot && (plot.stage !== 'archived' || viewer?.isActive));
+}
+
+export function visiblePlotWhere (viewer) {
+  return viewer?.isActive ? {} : { OR: [{ stage: null }, { stage: { not: 'archived' } }] };
+}
+
+export function visibleMaintenancePlotWhere (viewer) {
+  // Unlinked legacy visits still have their original visibility.
+  return viewer?.isActive ? {} : { OR: [{ plotId: null }, { plot: { is: visiblePlotWhere(viewer) } }] };
+}

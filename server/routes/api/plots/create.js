@@ -1,3 +1,4 @@
+import { canViewPlot } from '#lib/plot-lifecycle.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { StatusCodes } from 'http-status-codes';
 import { createPlotPlants } from '#models/plot-plant.js';
@@ -31,6 +32,7 @@ export default async function (fastify, opts) {
       },
     },
     onRequest: async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
       if (!allowsAnonymousPlotCreation()) return fastify.requireContributor(request, reply);
     },
     preHandler: async (request, reply) => {
@@ -44,9 +46,12 @@ export default async function (fastify, opts) {
     fields.mapCoordinates = `${fields.latitude}, ${fields.longitude}`;
     const { Photos, submissionId } = request.body;
     const fingerprint = submissionFingerprint(request.body, fields);
-    const replay = (existing) => existing.submissionFingerprint === fingerprint
-      ? reply.code(StatusCodes.OK).send(formatPlot(existing))
-      : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: existing.id });
+    const replay = (existing) => {
+      if (!canViewPlot(request.user, existing)) return reply.code(StatusCodes.NOT_FOUND).send();
+      return existing.submissionFingerprint === fingerprint
+        ? reply.code(StatusCodes.OK).send(formatPlot(existing))
+        : reply.code(StatusCodes.CONFLICT).send({ message: 'This draft has already been saved with different values.', plotId: existing.id });
+    };
     const existing = await findSubmission(fastify.prisma, submissionId);
     if (existing) return replay(existing);
     const copied = [];
