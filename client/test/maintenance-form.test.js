@@ -414,6 +414,23 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     }
   });
 
+  await t.test('selected catalogue plants and quantities are attached to the visit', async (t) => {
+    const plot = { id: 'recPlotPlants', stage: 'active' };
+    const plantId = 'a1111111-1111-4111-8111-111111111111';
+    t.mock.method(Api.plants, 'index', async () => ({ data: [{ id: plantId, plantName: 'Golden yarrow' }], headers: {} }));
+    const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { id: 'plant-save', ...payload } }));
+    const view = await mount(t, { initialEntry: '/plots/recPlotPlants/updates/new', queryData: [[['plot', plot.id], plot]] });
+    const planted = await waitFor(() => view.getByRole('checkbox', { name: 'Planted' }));
+    await interact(() => planted.click());
+    await view.change('Find a plant', 'Golden');
+    await waitFor(() => assert.match(dom.window.document.body.textContent, /Golden yarrow/));
+    await view.selectPlantOption('Golden yarrow');
+    await view.change('Quantity for Golden yarrow', '2');
+    await view.submit();
+    await waitFor(() => assert.match(view.container.textContent, /Update saved/));
+    assert.deepEqual(create.mock.calls[0].arguments[0].plants, [{ plantId, quantity: 2 }]);
+  });
+
   await t.test('untouched edits follow the latest version and only changed drafts are restored', async (t) => {
     const plot = { id: 'recPlotFreshEdit', stage: 'active' };
     const record = { id: 'fresh-edit', plotId: plot.id, version: 1, date: null, notes: 'First version', activity: [], observations: [], photos: [], plants: [] };

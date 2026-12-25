@@ -36,6 +36,27 @@ test('Airtable import and photo migration commands', async (t) => {
   ], env);
   const record = (id, fields = {}) => ({ id, createdTime: '2024-12-05T00:00:00.000Z', fields });
 
+  await t.test('photo migration honors dry-run, force and the per-table limit', async () => {
+    const tables = {
+      Plots: [record('recPlotAlpha')],
+      Plants: [record('recPlantAlpha')],
+      'Maintenance Records': [record('recMaintenanceAlpha')],
+    };
+    const photo = await app.prisma.plotPhoto.create({
+      data: { plot: { connect: { airtableId: 'recPlotAlpha' } }, file: 'existing.jpg' },
+    });
+    const args = ['--dry-run', '--limit=1'];
+    const skipped = await runCli('bin/migrate-plot-photos.js', tables, args);
+    assert.equal(JSON.parse(skipped.stdout).photos.Plot.skipped, 1);
+    const forced = await runCli('bin/migrate-plot-photos.js', tables, [...args, '--force']);
+    const { photos } = JSON.parse(forced.stdout);
+    for (const label of ['Plot', 'Plant', 'MaintenanceRecord']) {
+      assert.equal(photos[label].processed, 1);
+      assert.equal(photos[label].cleared, 1);
+    }
+    assert.deepEqual(await app.prisma.plotPhoto.findUnique({ where: { id: photo.id } }), photo);
+  });
+
   await t.test('membership imports deduplicate, preserve unresolved links and prune resolved sets', async () => {
     const plot = record('recGarden', { Neighborhood: ['recN'], 'Assigned Volunteer/s': ['recA', 'recA', 'recB'] });
     const tables = {

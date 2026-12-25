@@ -37,9 +37,13 @@ test('plant quantity validation respects the database range and skips hidden pot
     position: { latitude: 37.77, longitude: -122.43 },
     locator: 'Near gate',
     stage: 'active',
-    plants: [{ plantId: 'directory-id', quantity: -1 }],
+    plants: [{ plantId: 'directory-id', quantity: 2147483647 }],
   };
-  assert.ok(plotDraftErrors(draft)['plants.0.quantity']);
+  assert.deepEqual(plotDraftErrors(draft), {});
+  for (const quantity of [-1, 1.5, 2147483648]) {
+    draft.plants[0].quantity = quantity;
+    assert.ok(plotDraftErrors(draft)['plants.0.quantity']);
+  }
   draft.stage = 'potential';
   assert.deepEqual(plotDraftErrors(draft), {});
   assert.deepEqual(plotPayload(draft).plants, []);

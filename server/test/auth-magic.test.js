@@ -2,10 +2,71 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import Fastify from 'fastify';
 import authRoutes from '#routes/api/auth/index.js';
-import { build } from '#test/helper.js';
+import { cookieHeaders, build, mailToken, nodemailerMock, verifiedUser, waitForMail } from '#test/helper.js';
 
 test('Better Auth magic links and native sessions', async (t) => {
   const app = await build(t);
+  const { prisma } = app;
+  const mail = nodemailerMock.mock;
+  const post = (path, payload, headers = {}) => app.inject().post(`/api/auth${path}`)
+    .headers({ origin: process.env.BASE_URL, ...headers }).payload(payload);
+
+  async function requestLink (email) {
+    const response = await post('/sign-in/magic-link', { email });
+    assert.equal(response.statusCode, 200, response.body);
+    return mailToken(mail);
+  }
+
+  await t.test('a single-use token establishes a cookie session; bearer-only requests are denied', async () => {
+    const { user } = await verifiedUser(app);
+    const token = await requestLink(user.email);
+    const stored = await prisma.verification.findMany();
+    assert.equal(stored.length, 1);
+    assert.ok(!JSON.stringify(stored[0]).includes(token), 'The raw token must not be recoverable from storage');
+    const response = await app.inject(`/api/auth/magic-link/verify?token=${token}`);
+    assert.equal(response.statusCode, 200);
+    const headers = cookieHeaders(response);
+    assert.ok(headers.cookie);
+    assert.equal(response.headers['set-auth-token'], undefined);
+    const bearer = response.json().token;
+    assert.equal((await app.inject({ url: '/api/auth/get-session', headers: { authorization: `Bearer ${bearer}` } })).json(), null);
+    assert.equal((await app.inject({ url: `/api/users/${user.id}`, headers: { authorization: `Bearer ${bearer}` } })).statusCode, 401);
+    assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json().user.id, user.id);
+    const replay = await app.inject(`/api/auth/magic-link/verify?token=${token}`);
+    assert.equal(replay.statusCode, 302);
+    assert.equal(new URL(replay.headers.location).searchParams.get('error'), 'INVALID_TOKEN');
+    assert.equal((await post('/sign-out', {}, headers)).statusCode, 200);
+    assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json(), null);
+  });
+
+  await t.test('unknown accounts receive an opaque response without mail or signup', async () => {
+    const response = await post('/sign-in/magic-link', { email: 'unknown@example.com' });
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json(), { status: true });
+    await waitForMail();
+    assert.equal(mail.getSentMail().length, 0);
+    assert.equal(await prisma.user.count({ where: { email: 'unknown@example.com' } }), 0);
+  });
+
+  await t.test('pending unverified accounts prove ownership through magic links and revoke standing access', async () => {
+    const { user } = await app.auth.api.createUser({
+      body: { name: 'Test Person', email: 'pending@example.com', data: { firstName: 'Test', lastName: 'Person' } },
+    });
+    // Simulate standing access created before the mailbox owner proved ownership.
+    const { test } = await app.auth.$context;
+    const { session: oldSession } = await test.login({ userId: user.id });
+    await prisma.account.create({ data: { userId: user.id, accountId: user.id, providerId: 'credential', password: 'stale-password' } });
+    const token = await requestLink(user.email);
+    assert.equal(mail.getSentMail().length, 1);
+    const response = await app.inject(`/api/auth/magic-link/verify?token=${token}`);
+    assert.equal(response.statusCode, 200, response.body);
+    assert.equal(response.json().user.id, user.id);
+    assert.equal(response.json().user.emailVerified, true);
+    assert.equal(await prisma.account.count({ where: { userId: user.id } }), 0);
+    assert.equal(await prisma.session.findUnique({ where: { id: oldSession.id } }), null);
+    const headers = cookieHeaders(response);
+    assert.equal((await app.inject({ url: '/api/auth/get-session', headers })).json().user.id, user.id);
+  });
 
   await t.test('trusted proxies preserve separate client limits; direct callers cannot spoof them', async (t) => {
     const previous = process.env.TRUSTED_PROXIES;

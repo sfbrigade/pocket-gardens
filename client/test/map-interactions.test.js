@@ -101,6 +101,29 @@ test('map viewport interactions', async (t) => {
     assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
   });
 
+  await t.test('an open preview refreshes the next step and update action with the garden', async (t) => {
+    const garden = { id: 'site', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    const view = await mount(t, { initialEntry: '/?q=site', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    await interact(() => maps.pinForPlot(garden.id).click());
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.equal(popup.querySelectorAll('a').length, 1);
+    for (const [stage, permissionStatus, notice, canUpdate] of [
+      ['potential', 'unknown', /need confirmation/, false],
+      ['potential', 'not_required', /review site suitability/, false],
+      ['preparing', 'needed', /confirm permission/, true],
+      ['preparing', 'confirmed', /finish site preparation/, true],
+      ['archived', null, /history/, false],
+    ]) {
+      await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+        plots: [{ ...garden, stage, permissionStatus }],
+      }));
+      await waitFor(() => assert.match(popup.textContent, notice));
+      assert.equal(popup.textContent.includes('Add an update'), canUpdate);
+    }
+  });
+
   await t.test('map previews follow the chosen garden, confirmation, draft and access', async (t) => {
     const active = { id: 'west', stage: 'active', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
     const paused = { ...active, id: 'east', stage: 'paused', locationConfirmed: false };

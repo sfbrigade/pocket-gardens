@@ -175,3 +175,42 @@ it('preserves list context in the return link when the person fails to load', as
   await screen.findByRole('cell', { name: 'Alice Smith' });
   expect(view.path).toBe(listPath);
 });
+
+it('saves a phone-only Person and preserves the filtered People link', async () => {
+  const person = {
+    id: 'new-person',
+    firstName: 'Ren',
+    lastName: null,
+    phone: '415-555-0140',
+    email: null,
+    homeZipCode: '94110',
+    participationAreas: 'Mission',
+    account: null,
+    assignedPlots: [],
+  };
+  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [] });
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: person });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
+
+  const { user } = renderPeople('/admin/people?search=Ren&page=2');
+  await user.click(await screen.findByRole('link', { name: 'Add Person' }));
+  const create = vi.spyOn(Api.people, 'create').mockResolvedValue({ data: person });
+  await user.type(screen.getByRole('textbox', { name: 'First name' }), 'Ren');
+  await user.click(screen.getByRole('button', { name: 'Save Person' }));
+  expect(screen.getByText('Enter an email address or phone number.')).toBeTruthy();
+  expect(create).not.toHaveBeenCalled();
+
+  await user.type(screen.getByLabelText('Phone'), '415-555-0140');
+  await user.type(screen.getByLabelText('ZIP code'), '94110');
+  await user.type(screen.getByLabelText(/Areas.*usually around/), 'Mission');
+  await user.click(screen.getByRole('button', { name: 'Save Person' }));
+
+  expect(await screen.findByRole('heading', { name: 'Ren' })).toBeTruthy();
+  expect(create).toHaveBeenCalledWith({
+    firstName: 'Ren', lastName: '', email: '', phone: '415-555-0140', homeZipCode: '94110', participationAreas: 'Mission',
+  });
+  expect(screen.getByText('Person saved.')).toBeTruthy();
+  expect(screen.getByText('ZIP code: 94110')).toBeTruthy();
+  expect(screen.getByText(/Areas usually around: Mission/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Back to People' }).getAttribute('href')).toBe('/admin/people?search=Ren&page=2');
+});

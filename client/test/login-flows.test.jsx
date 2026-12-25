@@ -31,6 +31,7 @@ vi.mock('../src/Api', () => ({
 const email = 'member@example.com';
 const profile = { id: 'member', firstName: 'Test', lastName: 'Member', email, isAdmin: false, emailVerified: true, banned: false };
 const from = '/account?tab=profile#info';
+const loginEntry = `/login?from=${encodeURIComponent(from)}`;
 
 function Location () {
   const location = useLocation();
@@ -68,6 +69,35 @@ beforeEach(() => {
 });
 
 describe('passwordless login', () => {
+  it('submits the login email and original destination on Enter', async () => {
+    const user = open(loginEntry);
+    await user.type(screen.getByLabelText('Email', { exact: true }), `${email}{Enter}`);
+    await waitFor(() => expect(Api.auth.sendMagicLink).toHaveBeenCalledWith(email, from));
+  });
+
+  it('keeps the email and destination when the login flow branches into registration', async () => {
+    const user = open(loginEntry);
+    await user.type(screen.getByLabelText('Email', { exact: true }), email);
+    await user.click(screen.getByRole('link', { name: 'Need an account?' }));
+    expect(screen.getByTestId('location').textContent).toBe(`/register?from=${encodeURIComponent(from)}`);
+    expect(screen.getByLabelText('Email', { exact: true }).value).toBe(email);
+    await user.type(screen.getByLabelText('First name'), 'Test');
+    await user.type(screen.getByLabelText('Last name'), 'Member');
+    await user.click(screen.getByRole('button', { name: 'Email me a registration link' }));
+    await screen.findByText(/Check your inbox for a link to complete registration/);
+    expect(Api.auth.register).toHaveBeenCalledWith({
+      firstName: 'Test',
+      lastName: 'Member',
+      email,
+      callbackURL: from,
+    });
+    expect(screen.getByTestId('location').textContent).toBe(loginEntry);
+    await user.clear(screen.getByLabelText('Email'));
+    expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
+    await user.type(screen.getByLabelText('Email'), email);
+    expect(screen.queryByText(/Check your inbox for a link to complete registration/)).toBeNull();
+  });
+
   it('handles an expired SDK session and preserves the protected destination', async () => {
     setSession(profile);
     open(from);
@@ -160,6 +190,37 @@ describe('initial session resolution', () => {
     await act(async () => setSession(null, { isPending: true }));
     expect(screen.queryByRole('link', { name: 'Test!' })).toBeNull();
   });
+});
+
+describe('session refresh across tabs', () => {
+  for (const { name, nextUser, clearCache } of [
+    { name: 'another account signs in', nextUser: { ...profile, id: 'current', firstName: 'Current' }, clearCache: true },
+    { name: 'the account signs out', nextUser: null, clearCache: true },
+    { name: 'the same account refreshes its profile', nextUser: { ...profile, id: 'previous', firstName: 'Updated' }, clearCache: false },
+  ]) {
+    it(`${clearCache ? 'clears' : 'preserves'} cached data when ${name}`, async () => {
+      const previous = { ...profile, id: 'previous', firstName: 'Previous' };
+      setSession(previous);
+      const user = open('/');
+      await screen.findByRole('link', { name: 'Previous!' });
+      user.queryClient.setQueryData(['users', previous.id], previous);
+      user.queryClient.setQueryData(['plot-capabilities'], { canAssignCarers: true });
+      const privatePerson = { email: 'private@example.com' };
+      user.queryClient.setQueryData(['people', 'private-person'], privatePerson);
+      let complete;
+      const pending = user.queryClient.fetchQuery({
+        queryKey: ['people', 'private-person'],
+        queryFn: () => new Promise(resolve => { complete = resolve; }),
+      }).catch(() => {});
+      await act(async () => setSession(nextUser));
+      await screen.findByRole('link', { name: nextUser ? `${nextUser.firstName}!` : 'Log in', exact: true });
+      expect(user.queryClient.getQueryData(['users', previous.id])).toEqual(clearCache ? undefined : previous);
+      expect(user.queryClient.getQueryData(['plot-capabilities'])).toEqual(clearCache ? undefined : { canAssignCarers: true });
+      expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
+      await act(async () => { complete(privatePerson); await pending; });
+      expect(user.queryClient.getQueryData(['people', 'private-person'])).toEqual(clearCache ? undefined : privatePerson);
+    });
+  }
 });
 
 describe('leaving a session', () => {

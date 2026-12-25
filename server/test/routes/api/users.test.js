@@ -60,6 +60,20 @@ test('/api/users', async (t) => {
       assert.deepStrictEqual(profile.json(), saved);
     });
 
+    await t.test('profile updates reject account and access changes from members and admins', async () => {
+      const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
+      const adminHeaders = await authenticate(app, 'admin.user@test.com');
+      const before = await prisma.user.findUniqueOrThrow({ where: { id } });
+      for (const headers of [userHeaders, adminHeaders]) {
+        for (const field of [{ email: 'changed@example.com' }, { emailVerified: false }, { isAdmin: true }, { role: 'admin' }, { banned: true }]) {
+          const response = await app.inject().patch(`/api/users/${id}`)
+            .headers(headers).payload({ firstName: 'Changed', ...field });
+          assert.strictEqual(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, response.body);
+        }
+      }
+      assert.deepStrictEqual(await prisma.user.findUniqueOrThrow({ where: { id } }), before);
+    });
+
     await t.test('disallows user to update another user', async (t) => {
       const response = await app.inject().patch('/api/users/aa1fdcf6-a63c-454e-9775-2d6fd116fdb1').payload({
         firstName: 'John',

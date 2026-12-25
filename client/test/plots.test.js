@@ -1,6 +1,7 @@
+import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
 
 const requests = [];
 let respond;
@@ -59,4 +60,16 @@ test('nearby queries isolate rounded origins, post a private body and follow pag
     return Response.json([garden], { headers: { 'X-Next-Offset': '50' } });
   });
   assert.deepEqual(await query.queryFn({ signal: controller.signal }), { plots: [garden], hasNext: true });
+});
+
+test('permission edits refresh preview notices and invalidate Explore', async () => {
+  const client = createQueryClient();
+  const viewport = plotsQueryOptions(bounds).queryKey;
+  const list = exploreQueryOptions({ page: 1 }).queryKey;
+  client.setQueryData(viewport, [garden]);
+  client.setQueryData(list, { plots: [garden] });
+  await cacheUpdatedPlot(client, { ...garden, permissionStatus: 'confirmed' }, ['permissionStatus']);
+  assert.equal(client.getQueryData(viewport)[0].permissionStatus, 'confirmed');
+  assert.equal(client.getQueryState(list).isInvalidated, true);
+  client.clear();
 });

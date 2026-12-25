@@ -2,6 +2,7 @@ import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
+import { maintenanceCapabilitiesOptions, maintenanceViewerKey } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 const garden = { id: 'recGarden', stage: 'potential', 'Pocket Garden Name': 'Corner garden', permissionStatus: 'needed' };
@@ -24,11 +25,14 @@ test('garden stage changes are distinct from visits and recover from stale or lo
 
   await t.test('a contributor records a visit and an administrator moves the same site in garden details', async (t) => {
     let plot = garden;
+    const visits = [];
     t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
-    t.mock.method(Api.maintenance, 'index', async () => ({
-      data: [{ id: 'first-visit', date: '2026-11-15', credit: 'Contributor', activity: ['Watered'], observations: [], plants: [], photos: [], createdAt: '2026-11-15T18:00:00Z' }],
-      headers: {},
-    }));
+    t.mock.method(Api.maintenance, 'index', async () => ({ data: [...visits], headers: {} }));
+    const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
+      const record = { ...payload, id: 'first-visit', credit: 'Contributor', createdAt: '2026-11-15T18:00:00Z' };
+      visits.push(record);
+      return { data: record };
+    });
     const patch = t.mock.method(Api.plots, 'update', async (id, body) => {
       assert.equal(id, garden.id);
       assert.deepEqual(body, transition);
@@ -36,14 +40,41 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       return { data: plot };
     });
 
+    const { data: capabilities } = await Api.maintenance.capabilities();
+    const member = { ...admin, id: 'contributor', isAdmin: false };
+    const contributor = await mountGarden(t, member, [
+      ...queryData,
+      [maintenanceCapabilitiesOptions(maintenanceViewerKey(member)).queryKey, { ...capabilities, canManage: false }],
+      [['plot-edit-access', garden.id, member.id], { canEdit: false }],
+    ]);
+    const { within } = await import('@testing-library/react');
+    const details = contributor.getByRole('complementary', { name: 'Garden details' });
+    assert.match(details.textContent, /Potential site/);
+    const panel = within(details);
+    assert.equal(panel.queryByRole('link', { name: 'Edit garden details' }), null);
+    assert.equal(panel.queryByRole('button', { name: 'Move to Preparing' }), null);
+    await contributor.click('History');
+    await contributor.click('Add an update');
+    const watered = await waitFor(() => contributor.getByRole('checkbox', { name: 'Watered' }));
+    await interact(() => watered.click());
+    await contributor.click('Add this update');
+    await waitFor(() => contributor.button('Back to updates'));
+    await contributor.click('Back to updates');
+    await waitFor(() => assert.match(doc.body.textContent, /Watered/));
+    assert.equal(create.mock.calls.length, 1);
+    assert.equal(patch.mock.calls.length, 0);
+    assert.equal(plot.stage, 'potential');
+    await contributor.unmount();
+
     const visitDraft = JSON.stringify({ ...newMaintenanceDraft('2026-11-15'), notes: 'Follow-up visit draft' });
     dom.window.sessionStorage.setItem(draftKey(admin.id, garden.id), visitDraft);
-    const staff = await mountGarden(t);
+    const staff = await mountGarden(t, admin, [...queryData, [maintenanceCapabilitiesOptions(maintenanceViewerKey(admin)).queryKey, capabilities]]);
     await waitFor(() => staff.button('Edit garden details'));
     await confirmMove(staff);
     await waitFor(() => assert.match(doc.body.textContent, /Garden moved to Preparing/));
     assert.equal(staff.client.getQueryData(['plot', garden.id]).permissionStatus, 'needed');
     assert.equal(patch.mock.calls.length, 1);
+    assert.equal(visits.length, 1);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(admin.id, garden.id)), visitDraft);
     await staff.click('History');
     staff.button('Resume update draft');
@@ -123,6 +154,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await interact(() => checking.resolve({ data: { ...garden, stage: 'preparing' } }));
     await waitFor(() => assert.match(view.container.textContent, /already Preparing/));
     assert.equal(patch.mock.calls.length, 1);
+    await waitFor(() => assert.equal(view.client.getQueryState(['plot-stage-verification', admin.id, garden.id]), undefined));
   });
 
   for (const phase of ['move', 'check']) {
@@ -161,6 +193,31 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await waitFor(() => assert.match(view.container.textContent, /no longer have access/));
     assert.doesNotMatch(view.container.textContent, /Move to Preparing|Check garden stage/);
     assert.equal(get.mock.calls.length, 0);
+  });
+
+  await t.test('a stage response cannot initialize the editor before its garden read finishes', async (t) => {
+    const editorRead = Promise.withResolvers();
+    const stageResponse = Promise.withResolvers();
+    t.after(() => { editorRead.resolve(garden); stageResponse.resolve(garden); });
+    const get = t.mock.method(Api.plots, 'get', async () => ({ data: await editorRead.promise }));
+    const patch = t.mock.method(Api.plots, 'update', async () => ({ data: await stageResponse.promise }));
+    const key = `pocket-gardens:plot-edit:v1:${admin.id}:${garden.id}`;
+    const saved = { ...garden, 'Pocket Garden Name': 'Already saved', stage: 'preparing' };
+    dom.window.sessionStorage.setItem(key, JSON.stringify({ 'Pocket Garden Name': saved['Pocket Garden Name'] }));
+    const view = await mountGarden(t);
+
+    await confirmMove(view);
+    await waitFor(() => assert.equal(patch.mock.calls.length, 1));
+    await view.click('Edit garden details');
+    await waitFor(() => assert.equal(get.mock.calls.length, 1));
+    await interact(() => stageResponse.resolve(saved));
+    await waitFor(() => assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'preparing'));
+    assert.equal(view.container.querySelector('form'), null);
+
+    await interact(() => editorRead.resolve(saved));
+    await waitFor(() => assert.equal(view.field('Garden title').value, 'Already saved'));
+    assert.equal(view.button('Save garden details').disabled, true);
+    assert.equal(dom.window.sessionStorage.getItem(key), null);
   });
 
   await t.test('a late edit response merges its own fields across Info, aliases, and the map', async (t) => {

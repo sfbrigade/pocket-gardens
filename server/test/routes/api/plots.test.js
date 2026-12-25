@@ -337,6 +337,16 @@ test('/api/plots', async (t) => {
     assert.equal(plot.Longitude, -122.43);
   });
 
+  await t.test('invalid stage and planting combinations never create a garden', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const before = await prisma.plot.count();
+    for (const fields of [{ stage: 'archived' }, { stage: 'active', Status: 'Planted' }, { stage: 'potential', firstPlanted: '2026-10-01' }]) {
+      const response = await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...fields } });
+      assert.equal(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, response.body);
+    }
+    assert.equal(await prisma.plot.count(), before);
+  });
+
   await t.test('legacy details preserve imported volunteers without exposing contacts', async () => {
     const person = await prisma.person.findUnique({ where: { airtableId: 'recPersonAlpha' } });
     const plot = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
@@ -365,6 +375,9 @@ test('/api/plots', async (t) => {
     const invalidDate = await patch({ firstPlanted: '2026-10-02' });
     assert.equal(invalidDate.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     assert.equal(invalidDate.json().errors[0].path, 'firstPlanted');
+    for (const payload of [{ stage: 'invalid' }, { stage: 'active', Status: 'Planted' }]) {
+      assert.equal((await patch(payload)).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    }
     assert.equal((await patch({ firstPlanted: null })).json().firstPlanted, null);
     const row = await prisma.plot.findUnique({ where: { airtableId: 'recPlotBeta' } });
     assert.equal(row.stage, 'paused');
@@ -388,6 +401,18 @@ test('/api/plots', async (t) => {
     assert.deepEqual(results.find(({ statusCode }) => statusCode === StatusCodes.OK).json(), { ...initial.json(), stage: 'preparing' });
 
     assert.equal((await app.inject({ url })).json().stage, 'preparing');
+  });
+
+  await t.test('anonymous requests cannot submit plots and existing users cannot edit unowned plots', async () => {
+    assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: validPlot })).statusCode, StatusCodes.UNAUTHORIZED);
+    assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', payload: { stage: 'preparing', expectedStage: 'potential' } })).statusCode, StatusCodes.UNAUTHORIZED);
+    assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: false, canAssignCarers: false });
+    const member = await authenticate(app, 'regular.user@test.com');
+    assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers: member, payload: validPlot })).statusCode, StatusCodes.CREATED);
+    assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotAlpha', headers: member, payload: { 'Pocket Garden Name': 'Not my garden' } })).statusCode, StatusCodes.FORBIDDEN);
+    assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: member })).json(), { canCreatePlot: true, canAssignCarers: false });
+    const admin = await authenticate(app, 'admin.user@test.com');
+    assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: admin })).json(), { canCreatePlot: true, canAssignCarers: true });
   });
 
   await t.test('plot creators and note authors can edit their submissions, with staff access across plots', async () => {

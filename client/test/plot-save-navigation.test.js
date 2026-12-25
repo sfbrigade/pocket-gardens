@@ -7,7 +7,7 @@ import { draftStorageKey, interact, setupPlotTests, waitFor } from './helpers/pl
 
 test('garden saves respect navigation and newer drafts', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
-  for (const scenario of ['stay', 'leave']) {
+  for (const scenario of ['stay', 'leave', 'edit restored draft', 'start another draft']) {
     await t.test(scenario, async (t) => {
       const original = { ...createPlotDraft(), locator: 'Second tree well', position: { latitude: 37.77, longitude: -122.43 }, addressEdited: true };
       dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify(original));
@@ -26,6 +26,16 @@ test('garden saves respect navigation and newer drafts', async (t) => {
         await view.click('Back to map');
         await waitFor(() => assert.equal(view.path, '/'));
       }
+      if (scenario === 'start another draft') {
+        dom.window.sessionStorage.removeItem(draftStorageKey);
+        dom.window.sessionStorage.setItem(draftStorageKey, JSON.stringify({ ...original, submissionId: crypto.randomUUID() }));
+      }
+      if (scenario === 'edit restored draft' || scenario === 'start another draft') {
+        await view.navigate('/plots/new');
+        await waitFor(() => assert.equal(view.field('Where exactly is it?').value, original.locator));
+        await view.change('Where exactly is it?', 'Third tree well');
+        await waitFor(() => assert.equal(readDraft().locator, 'Third tree well'));
+      }
       const draftBeforeSuccess = dom.window.sessionStorage.getItem(draftStorageKey);
       const saved = { id: 'pg_saved-original' };
       await interact(() => saving.resolve({ data: saved }));
@@ -38,7 +48,7 @@ test('garden saves respect navigation and newer drafts', async (t) => {
         await waitFor(() => assert.equal(view.path, `/plots/${saved.id}`));
         assert.equal(dom.window.sessionStorage.getItem(draftStorageKey), null);
       } else {
-        assert.equal(view.path, '/');
+        assert.equal(view.path, scenario === 'leave' ? '/' : '/plots/new');
         assert.equal(dom.window.sessionStorage.getItem(draftStorageKey), draftBeforeSuccess);
       }
     });

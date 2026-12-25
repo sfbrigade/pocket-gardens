@@ -75,6 +75,9 @@ test('registered carer selection and plot assignments', async (t) => {
     for (const fields of [
       { carerUserIds: [regularId, crypto.randomUUID()] },
       { carerUserIds: [regularId, deactivatedId] },
+      { carerUserIds: [regularId, regularId] },
+      { carerUserIds: ['not-a-user-id'] },
+      { carerNames: ['Regular User'] },
     ]) {
       const response = await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...fields } });
       assert.equal(response.statusCode, 422, response.body);

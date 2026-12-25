@@ -35,6 +35,23 @@ test('Explore garden results and navigation', async (t) => {
     await view.submit();
   };
 
+  await t.test('keeps cached garden details visible and shows a retry when refreshing fails', async (t) => {
+    const get = t.mock.method(Api.plots, 'get', async () => { throw new Error('Temporary connection failure'); });
+    const queryKey = ['plot', garden.id];
+    const view = await mount(t, {
+      initialEntry: `/plots/${garden.id}`, showHome: true, user: null, queryData: [[queryKey, garden]],
+    });
+
+    await interact(() => view.client.invalidateQueries({ queryKey, exact: true }));
+    await waitFor(() => view.button('Try again'));
+    assert.match(view.container.querySelector('aside h1').textContent, /Balboa Garden/);
+
+    get.mock.mockImplementation(async () => ({ data: { ...garden, 'Pocket Garden Name': 'Updated Garden' } }));
+    await view.click('Try again');
+    await waitFor(() => assert.match(view.container.querySelector('aside h1').textContent, /Updated Garden/));
+    assert.doesNotMatch(view.container.textContent, /Unable to load garden/);
+  });
+
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
     const next = { ...garden, id: 'recNext', 'Pocket Garden Name': 'Next Garden' };
     const index = t.mock.method(Api.plots, 'index', async ({ search, offset, north }) => {

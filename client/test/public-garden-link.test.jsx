@@ -115,6 +115,17 @@ it.each([
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('allows a visitor to retry a temporary garden load failure', async () => {
+  Api.plots.get.mockRejectedValueOnce(new Error('Network error'))
+    .mockRejectedValueOnce(new ApiError('Request failed', { status: 503 }));
+  const user = openGarden();
+
+  const retry = await screen.findByRole('button', { name: 'Try again' }, { timeout: 2500 });
+  await user.click(retry);
+  expect(await screen.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
 it('shares the UUID garden URL when opened from a legacy ID with a tab and a fragment', async () => {
   const alias = 'recGarden';
   navigator.share = vi.fn().mockResolvedValue(undefined);
