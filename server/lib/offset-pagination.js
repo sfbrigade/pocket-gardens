@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-export function offsetPaginationFields ({ maxOffset, defaultPageSize } = {}) {
-  const pageSize = z.coerce.number().int().min(1).max(100);
-  let offset = z.coerce.number().int().nonnegative();
+export function offsetPaginationFields ({ maxOffset, defaultPageSize, number = z.coerce.number() } = {}) {
+  const pageSize = number.int().min(1).max(100);
+  let offset = number.int().nonnegative();
   if (maxOffset !== undefined) offset = offset.max(maxOffset);
 
   // Only routes with explicit schema defaults should advertise them in OpenAPI.

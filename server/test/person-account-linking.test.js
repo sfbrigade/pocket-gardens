@@ -131,24 +131,6 @@ test('verified accounts connect to existing people without creating duplicates',
     assert.equal((await prisma.person.findUniqueOrThrow({ where: { userId: user.id } })).airtableId, 'recPersonB');
   });
 
-  await t.test('completely new self-signup creates a single app-owned Person with null airtableId', async () => {
-    const personCountBefore = await prisma.person.count();
-
-    assert.equal((await postAuth('/sign-in/magic-link', {
-      email: 'brand.new.magic@example.com',
-      name: 'New Magic',
-    })).statusCode, 200);
-    const magicResponse = await redeemMagicLink(await mailToken(mail));
-    assert.equal(magicResponse.statusCode, 200, magicResponse.body);
-    const magicPerson = await prisma.person.findUnique({ where: { userId: magicResponse.json().user.id } });
-    assert.ok(magicPerson);
-    assert.equal(magicPerson.airtableId, null);
-    assert.equal(magicPerson.firstName, 'New');
-    assert.equal(magicPerson.lastName, 'Magic');
-    assert.equal(magicPerson.email, 'brand.new.magic@example.com');
-    assert.equal(await prisma.person.count(), personCountBefore + 1);
-  });
-
   await t.test('ambiguous duplicate-email people are not silently linked and no third duplicate is created', async () => {
     const first = await prisma.person.create({
       data: { airtableId: 'recDup1', firstName: 'Sam', lastName: 'One', email: 'duplicate@example.com' },

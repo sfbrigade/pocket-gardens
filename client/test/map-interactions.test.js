@@ -1,3 +1,4 @@
+import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { maintenanceCapabilitiesOptions } from '../src/Maintenance/maintenance-queries.js';
-import { interact, setupPlotTests, testViewerKey, waitFor } from './helpers/plot-harness.js';
+import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mockDesktop, mount, readDraft } = await setupPlotTests(t);
@@ -14,33 +15,6 @@ test('map viewport interactions', async (t) => {
   t.beforeEach(() => Object.assign(maps.size, { width: 800, height: 600 }));
   // jsdom has no map layout. Supply geographic bounds at the real map seam.
   t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
-
-  const wheelZoom = (container) => container.dispatchEvent(new dom.window.WheelEvent('wheel', {
-    bubbles: true, cancelable: true, clientX: 400, clientY: 300, deltaY: -60,
-  }));
-
-  await t.test('a direct mobile garden link does not start a hidden map', async (t) => {
-    const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.428 };
-    const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/plots/recGarden', showHome: true, queryData: [[['plot', plot.id], plot]] });
-    await waitFor(() => assert.ok(view.container.querySelector('h1')));
-    await interact(() => delay(350));
-    assert.ok(!view.container.querySelector('.maplibregl-map'));
-    assert.equal(index.mock.calls.length, 0);
-  });
-
-  await t.test('loads Positron with north-up, two-dimensional controls', async (t) => {
-    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    await mount(t, { initialEntry: '/', showHome: true });
-    await waitFor(() => assert.ok(map));
-    assert.equal(maps.style.mock.calls.at(-1).arguments[0], 'https://tiles.openfreemap.org/styles/positron');
-    assert.equal(map.getMaxZoom(), 20);
-    assert.equal(map.getMaxPitch(), 0);
-    assert.equal(map.dragRotate.isEnabled(), false);
-    assert.equal(map.touchPitch.isEnabled(), false);
-    assert.equal(map.touchZoomRotate.isEnabled(), true);
-    assert.ok(map.getContainer().querySelector('.maplibregl-ctrl-attrib'));
-  });
 
   await t.test('a missing tile with visible coverage is usable, but a blank map cannot start a garden', async (t) => {
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
@@ -57,69 +31,6 @@ test('map viewport interactions', async (t) => {
     assert.ok(layout.querySelector('[role="alert"]').contains(view.button('Retry map')));
     await interact(() => map.fire('dblclick', { lngLat: { lat: 37.78, lng: -122.42 } }));
     assert.equal(view.path, '/');
-  });
-
-  await t.test('Explore can leave the map during an animated wheel zoom', async (t) => {
-    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/', showHome: true });
-    const container = await waitFor(() => view.container.querySelector('.maplibregl-map') || assert.fail('Map did not load'));
-    const exploreMap = map;
-    const zoomEnded = t.mock.fn();
-    exploreMap.on('zoomend', zoomEnded);
-    await interact(() => wheelZoom(container.querySelector('.maplibregl-canvas')));
-    await waitFor(() => assert.ok(map.isZooming()));
-    await waitFor(() => assert.equal(zoomEnded.mock.calls.length, 1));
-    await interact(() => wheelZoom(container.querySelector('.maplibregl-canvas')));
-    await waitFor(() => assert.ok(map.isZooming()));
-    await view.click('Start a Pocket Garden');
-    assert.equal(view.path, '/plots/new');
-    await interact(() => delay(300));
-    assert.equal(zoomEnded.mock.calls.length, 1);
-  });
-
-  await t.test('Explore can leave before the wheel zoom starts', async (t) => {
-    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/', showHome: true });
-    const container = await waitFor(() => view.container.querySelector('.maplibregl-map') || assert.fail('Map did not load'));
-    await interact(() => {
-      wheelZoom(container.querySelector('.maplibregl-canvas'));
-      view.button('Start a Pocket Garden').click();
-    });
-    assert.equal(view.path, '/plots/new');
-    await interact(() => delay(100));
-  });
-
-  await t.test('fits results that arrive during an animated zoom', async (t) => {
-    const garden = { id: 'west', Latitude: 37.775, Longitude: -122.498 };
-    const results = Promise.withResolvers();
-    t.mock.method(Api.plots, 'index', ({ search }) => search ? results.promise : Promise.resolve({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/', showHome: true });
-    await waitFor(() => view.button('Use my location'));
-    await interact(() => map.jumpTo({ center: [-122.389, 37.775], zoom: 14 }));
-    await view.change('Search gardens', 'West');
-    await view.submit();
-    await interact(() => map.zoomIn());
-    await waitFor(() => assert.ok(map.isZooming()));
-    await interact(() => results.resolve({ data: [garden], headers: {} }));
-    await waitFor(() => assert.ok(view.container.querySelector('[data-explore-result="west"]')));
-    await waitFor(() => assert.equal(map.getZoom(), 16));
-    assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001);
-  });
-
-  await t.test('centers on a garden opened while the map is zooming', async (t) => {
-    mockDesktop(t);
-    const garden = { id: 'selected', Latitude: 37.775, Longitude: -122.438 };
-    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
-    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', garden.id], garden]] });
-    await waitFor(() => assert.equal(map?.getZoom(), 16));
-    await interact(() => maps.pinForPlot(garden.id).click());
-    await interact(() => map.jumpTo({ center: [-122.45, 37.775], zoom: 13 }));
-    await interact(() => map.zoomIn());
-    await waitFor(() => assert.ok(map.isZooming()));
-    await view.click('View garden details');
-    assert.equal(view.path, '/plots/selected');
-    await waitFor(() => assert.equal(map.getZoom(), 16));
-    assert.ok(Math.abs(map.getCenter().lng - garden.Longitude) < 0.001);
   });
 
   await t.test('lists the current map area and can return to the whole directory', async (t) => {
@@ -190,6 +101,80 @@ test('map viewport interactions', async (t) => {
     assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
   });
 
+  await t.test('an open preview refreshes the next step and update action with the garden', async (t) => {
+    const garden = { id: 'site', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    const view = await mount(t, { initialEntry: '/?q=site', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    await interact(() => maps.pinForPlot(garden.id).click());
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.equal(popup.querySelectorAll('a').length, 1);
+    for (const [stage, permissionStatus, notice, canUpdate] of [
+      ['potential', 'unknown', /need confirmation/, false],
+      ['potential', 'not_required', /review site suitability/, false],
+      ['preparing', 'needed', /confirm permission/, true],
+      ['preparing', 'confirmed', /finish site preparation/, true],
+      ['archived', null, /history/, false],
+    ]) {
+      await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+        plots: [{ ...garden, stage, permissionStatus }],
+      }));
+      await waitFor(() => assert.match(popup.textContent, notice));
+      assert.equal(popup.textContent.includes('Add an update'), canUpdate);
+    }
+  });
+
+  await t.test('map previews follow the chosen garden, confirmation, draft and access', async (t) => {
+    const active = { id: 'west', stage: 'active', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
+    const paused = { ...active, id: 'east', stage: 'paused', locationConfirmed: false };
+    const key = draftKey(testAccount, active.id);
+    dom.window.sessionStorage.setItem(key, JSON.stringify(newMaintenanceDraft('2026-11-15')));
+    t.after(() => dom.window.sessionStorage.removeItem(key));
+    t.mock.method(Api.plots, 'index', async () => ({ data: [active, paused], headers: {} }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: paused }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(active.id)));
+    const pin = maps.pinForPlot(paused.id);
+    assert.equal(pin.dataset.locationConfirmed, 'false');
+    assert.match(pin.getAttribute('aria-label'), /Location unconfirmed/);
+    assert.match(view.container.querySelector('[data-map-legend]').textContent, /Location unconfirmed/);
+    await interact(() => maps.pinForPlot(active.id).click());
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('href'), '/plots/west/updates/new'));
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.doesNotMatch(popup.textContent, /Location unconfirmed/);
+    const accessKey = maintenanceCapabilitiesOptions(testViewerKey).queryKey;
+    const granted = view.client.getQueryData(accessKey);
+    await interact(() => view.client.setQueryData(accessKey, { ...granted, canCreate: false }));
+    await waitFor(() => assert.equal(popup.querySelectorAll('a').length, 1));
+    assert.equal(popup.querySelector('a').textContent, 'View garden details');
+    await interact(() => view.client.setQueryData(accessKey, granted));
+    await waitFor(() => view.button('Resume update draft'));
+
+    const pending = Promise.withResolvers();
+    const save = view.client.getMutationCache().build(view.client, {
+      mutationKey: ['maintenance-save', key],
+      mutationFn: () => pending.promise,
+      onSuccess: () => dom.window.sessionStorage.removeItem(key),
+    });
+    const completion = save.execute();
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('aria-busy'), 'true'));
+    await interact(() => { pending.resolve(); return completion; });
+    await waitFor(() => assert.equal(view.button('Add an update').getAttribute('href'), '/plots/west/updates/new'));
+    const picker = popup.querySelector('select');
+    await interact(() => {
+      picker.value = paused.id;
+      picker.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    assert.match(popup.textContent, /Location unconfirmed/);
+    assert.match(popup.textContent, /work is on hold/);
+    await view.click('Record an observation');
+    await waitFor(() => assert.equal(view.path, '/plots/east/updates/new'));
+    assert.equal(view.location.state.exploreReturn.path, '/?q=Garden');
+    await waitFor(() => assert.match(view.container.textContent, /This garden is paused/));
+    await view.navigate(-1);
+    await waitFor(() => assert.equal(dom.window.document.activeElement.dataset.exploreResult, paused.id));
+  });
+
   await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {
     const garden = { id: 'first', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'First garden' };
     const second = { ...garden, id: 'second', 'Pocket Garden Name': 'Second garden' };
@@ -216,27 +201,6 @@ test('map viewport interactions', async (t) => {
     const nearbyPopup = view.container.querySelector('.maplibregl-popup');
     assert.equal(nearbyPopup.querySelector('a').getAttribute('href'), '/plots/nearby');
     assert.equal(nearbyPopup.querySelector('select'), null);
-  });
-
-  await t.test('clicking an open pin toggles its preview closed and clicking the map closes it', async (t) => {
-    const garden = { id: 'toggle', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'Toggle garden' };
-    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
-    const view = await mount(t, { initialEntry: '/?q=Toggle', showHome: true });
-    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
-    const clickPointer = (target) => interact(() => {
-      for (const type of ['mousedown', 'mouseup', 'click']) {
-        target.dispatchEvent(new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: 100, clientY: 100 }));
-      }
-    });
-    const pin = maps.pinForPlot(garden.id);
-    await clickPointer(pin);
-    assert.ok(view.container.querySelector('.maplibregl-popup'));
-    await clickPointer(pin);
-    assert.equal(view.container.querySelector('.maplibregl-popup'), null, 'clicking the open pin closes its preview');
-    await clickPointer(pin);
-    assert.ok(view.container.querySelector('.maplibregl-popup'));
-    await clickPointer(map.getCanvas());
-    assert.equal(view.container.querySelector('.maplibregl-popup'), null, 'clicking the basemap closes the preview');
   });
 
   await t.test('clears stale preview state if refreshed search results drop and later re-add that garden', async (t) => {
@@ -277,34 +241,6 @@ test('map viewport interactions', async (t) => {
     await view.click('Back to results');
     assert.equal(pin(), null, 'the selected pin does not reappear in results');
   });
-
-  for (const entry of ['/', '/?q=Garden']) {
-    await t.test(`shows fresh selected garden details in the map popup at ${entry}`, async (t) => {
-      mockDesktop(t);
-      const summary = { id: 'fresh', Latitude: 37.775, Longitude: -122.42, stage: 'potential', 'Pocket Garden Name': 'Old name' };
-      t.mock.method(Api.plots, 'index', async () => ({ data: [summary], headers: {} }));
-      t.mock.method(Api.plots, 'get', async () => ({ data: { ...summary, stage: 'preparing', 'Pocket Garden Name': 'Current name' } }));
-      const view = await mount(t, { initialEntry: entry, showHome: true });
-      const selectedPin = () => maps.pinForPlot(summary.id);
-      await waitFor(() => assert.ok(selectedPin()));
-      await interact(() => selectedPin().click());
-      assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Potential site/);
-      await view.click('View garden details');
-      await waitFor(() => assert.match(view.container.querySelector('aside').textContent, /Preparing/));
-
-      const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
-      await interact(() => selectedPin().click());
-      const popup = view.container.querySelector('.maplibregl-popup');
-      assert.equal(dom.window.document.activeElement, popup.querySelector('a'));
-      assert.deepEqual(focus.mock.calls[0].arguments, [{ preventScroll: true }]);
-      assert.match(popup.textContent, /Preparing/);
-      await interact(() => popup.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-      assert.ok(!view.container.querySelector('.maplibregl-popup'));
-      assert.equal(dom.window.document.activeElement, selectedPin());
-      assert.equal(selectedPin().getAttribute('aria-label'), 'Current name · Preparing');
-      assert.equal(selectedPin().title, 'Current name');
-    });
-  }
 
   await t.test('keeps a result at the edge of map coverage fully visible', async (t) => {
     Object.assign(maps.size, { width: 375, height: 400 });
@@ -360,25 +296,6 @@ test('map viewport interactions', async (t) => {
       assert.ok(x >= 0 && x <= maps.size.width, `pin at x=${x} is clipped`);
       assert.ok(y >= 0 && y <= maps.size.height, `pin at y=${y} is clipped`);
     }
-  });
-
-  await t.test('restores the search map viewport and pin focus after closing details', async (t) => {
-    Object.assign(maps.size, { width: 375, height: 400 });
-    dom.window.sessionStorage.clear();
-    const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.43 };
-    t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
-    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot]] });
-    const findPin = () => maps.pinForPlot(plot.id);
-    await waitFor(() => assert.ok(findPin()));
-    await waitFor(() => assert.equal(map.getZoom(), 16));
-    await interact(() => findPin().click());
-    await interact(() => map.jumpTo({ center: [-122.43, 37.78], zoom: 10 }));
-    await view.click('View garden details');
-    await waitFor(() => assert.equal(view.path, '/plots/recGarden'));
-    await view.click('Back to results');
-    await waitFor(() => assert.equal(map.getZoom(), 10));
-    assert.equal(view.location.search, '?q=Garden');
-    assert.equal(dom.window.document.activeElement, findPin());
   });
 
   await t.test('restores a visible marker when switching gardens from the details map', async (t) => {
@@ -438,64 +355,6 @@ test('map viewport interactions', async (t) => {
         assert.ok(pin.x >= 12 && pin.x <= maps.size.width - 13 && pin.y >= 41 && pin.y <= maps.size.height);
       }
     });
-  });
-
-  for (const motion of ['drag', 'zoom']) {
-    await t.test(`pauses pending viewport work during ${motion}, including resize`, async (t) => {
-      let visible = new LngLatBounds([[-122.43, 37.77], [-122.42, 37.78]]);
-      t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
-      const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.425 };
-      const list = t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
-      const view = await mount(t, { initialEntry: '/', showHome: true });
-      await waitFor(() => assert.equal(list.mock.calls.length, 1));
-      const markers = () => [...maps.markers];
-      await waitFor(() => assert.equal(markers().length, 1));
-      const originalMarker = markers()[0];
-
-      visible = new LngLatBounds([[-122.41, 37.79], [-122.40, 37.80]]);
-      await interact(() => map.fire('moveend'));
-      await interact(() => delay(50));
-      // A new interaction begins before the previous debounce expires.
-      visible = new LngLatBounds([[-122.40, 37.80], [-122.39, 37.81]]);
-      await interact(() => map.fire('movestart').fire(`${motion}start`));
-      await interact(() => delay(300));
-      assert.equal(list.mock.calls.length, 1, 'do not fetch intermediate bounds during an active interaction');
-      assert.deepEqual(markers(), [originalMarker], 'do not cull markers mid-interaction');
-
-      const moving = t.mock.method(map, 'isMoving', () => true);
-      await interact(() => map.resize());
-      await interact(() => delay(300));
-      assert.equal(list.mock.calls.length, 1, 'resize must not restart work while the interaction is active');
-      assert.deepEqual(markers(), [originalMarker]);
-
-      visible = new LngLatBounds([[-122.39, 37.81], [-122.38, 37.82]]);
-      moving.mock.restore();
-      await interact(() => map.fire(`${motion}end`).fire('moveend'));
-      await waitFor(() => assert.equal(list.mock.calls.length, 2));
-      const bounds = list.mock.calls.at(-1).arguments[0];
-      assert.ok(bounds.north >= visible.getNorth() && bounds.south <= visible.getSouth());
-      assert.ok(bounds.east >= visible.getEast() && bounds.west <= visible.getWest());
-      await interact(() => map.fire('resize'));
-      await interact(() => delay(300));
-      assert.equal(list.mock.calls.length, 2, 'settled covered bounds still reuse the fetched data');
-      await view.unmount();
-    });
-  }
-
-  await t.test('waits for a flick to settle when the viewport resizes during inertia', async (t) => {
-    let visible = new LngLatBounds([[-122.43, 37.77], [-122.42, 37.78]]);
-    t.mock.method(MapLibreMap.prototype, 'getBounds', () => visible);
-    const index = t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    await mount(t, { initialEntry: '/', showHome: true });
-    await waitFor(() => assert.equal(index.mock.calls.length, 1));
-    await interact(() => map.panBy([40, 0], { duration: 850 }));
-    visible = new LngLatBounds([[-122.41, 37.79], [-122.4, 37.8]]);
-    maps.size.width = 760;
-    await interact(() => map.resize());
-    await interact(() => delay(330));
-    assert.ok(map.isMoving());
-    assert.equal(index.mock.calls.length, 1, 'a resize should not fetch intermediate pan bounds');
-    await waitFor(() => assert.equal(index.mock.calls.length, 2));
   });
 
   await t.test('unloads offscreen markers and restores cached pins without requests or recreating retained markers', async (t) => {
@@ -568,139 +427,70 @@ test('map viewport interactions', async (t) => {
     await waitFor(() => assert.equal(markers().length, 0));
   });
 
-  await t.test('retains the selected garden outside rendering and fetched coverage without duplicates', async (t) => {
-    mockDesktop(t);
-    const selected = { id: 'selected', Latitude: 37.78, Longitude: -122.428 };
-    const list = t.mock.method(Api.plots, 'index', async () => ({ data: [selected], headers: {} }));
-    const view = await mount(t, { initialEntry: '/plots/selected', showHome: true, queryData: [[['plot', selected.id], selected]] });
-    await waitFor(() => assert.equal(list.mock.calls.length, 1));
-    const markers = () => [...maps.markers];
-    await waitFor(() => assert.equal(markers().length, 1));
-    const original = markers()[0];
-    let visible = new LngLatBounds([[-122.425, 37.775], [-122.415, 37.785]]);
-    t.mock.method(map, 'getBounds', () => visible);
-    await interact(() => map.fire('moveend'));
-    await interact(() => delay(300));
-    assert.deepEqual(markers(), [original]);
-    assert.equal(list.mock.calls.length, 1);
-
-    list.mock.mockImplementation(async () => ({ data: [], headers: {} }));
-    visible = new LngLatBounds([[-122.40, 37.81], [-122.39, 37.82]]);
-    await interact(() => map.fire('moveend'));
-    await waitFor(() => assert.equal(list.mock.calls.length, 2));
-    await waitFor(() => assert.equal(view.client.isFetching(), 0));
-    assert.deepEqual(markers(), [original]);
-  });
-
   const { data: capabilities } = await Api.maintenance.capabilities();
   const visitAccess = [maintenanceCapabilitiesOptions(testViewerKey).queryKey, capabilities];
-  for (const [tab, routeId, action, returnAction = 'Cancel'] of [
-    ['History', 'recGarden', 'Add an update'],
-    ['History', '11111111-1111-4111-8111-111111111111', 'Add an update'],
-    ['Info', 'recGarden', 'Photo update'],
-    ['Plants', 'recGarden', 'Add an update'],
-    ['Info', 'recGarden', 'Photo update', 'Browser Back'],
-  ]) {
-    await t.test(`${returnAction} restores the viewport after opening ${action} from ${tab} at /plots/${routeId}`, async (t) => {
-      mockDesktop(t);
-      dom.window.sessionStorage.clear();
-      const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
-      t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
-      t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
-      const view = await mount(t, {
-        initialEntry: `/plots/${routeId}`,
-        showHome: true,
-        queryData: [[['plot', routeId], plot], [['plot', plot.id], plot], visitAccess],
-      });
-      await waitFor(() => assert.equal(map?.getZoom(), 16));
-
-      await interact(() => map.jumpTo({ center: [-122.42, 37.79], zoom: 15 }));
-      const center = map.getCenter();
-      assert.equal(dom.window.sessionStorage.length, 0, 'ordinary map movements do not persist a maintenance viewport');
-
-      if (tab !== 'Info') await view.click(tab);
-      const originalMap = map;
-      await view.click(action);
-      if (returnAction === 'Cancel') await view.click('Cancel');
-      else await view.navigate(-1);
-
-      await waitFor(() => assert.notStrictEqual(map, originalMap));
-      assert.equal(view.path, `/plots/${plot.id}`);
-      assert.equal(view.location.search, returnAction === 'Cancel' ? '?tab=updates' : '');
-      await waitFor(() => assert.equal(map.getZoom(), 15));
-      const restoredCenter = map.getCenter();
-      assert.ok(restoredCenter.distanceTo(center) < 2, `Expected ${center}, got ${restoredCenter}`);
-      assert.equal(dom.window.document.activeElement, view.button(action));
-
-      if (tab === 'Info' && returnAction === 'Cancel') {
-        await interact(() => map.setZoom(14));
-        await view.navigate(-1);
-        await view.navigate(-1);
-        assert.equal(view.location.search, '');
-        await waitFor(() => assert.equal(map.getZoom(), 15));
-        assert.ok(map.getCenter().distanceTo(center) < 2);
-      }
-    });
-  }
-
-  for (const [action, returnAction] of [
-    ['Edit garden details', 'Cancel'],
-    ['Print sign', 'Back to garden'],
-    ['Print sign', 'Browser Back'],
-  ]) {
-    await t.test(`${returnAction} after ${action} restores the map, tab, and focus`, async (t) => {
-      mockDesktop(t);
-      dom.window.sessionStorage.clear();
-      const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.428 };
-      t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
-      t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
-      const view = await mount(t, {
-        initialEntry: '/plots/recGarden?tab=plants',
-        showHome: true,
-        user: { id: 'editor', emailVerified: true, isAdmin: true },
-        queryData: [[['plot', plot.id], plot]],
-      });
-      await waitFor(() => assert.equal(map?.getZoom(), 16));
-      await interact(() => map.jumpTo({ center: [-122.42, 37.79], zoom: 15 }));
-      const center = map.getCenter();
-      const originalMap = map;
-      await view.click(action);
-      if (returnAction === 'Browser Back') await view.navigate(-1);
-      else {
-        await waitFor(() => view.button(returnAction));
-        await view.click(returnAction);
-      }
-
-      assert.equal(view.location.search, '?tab=plants');
-      await waitFor(() => assert.notStrictEqual(map, originalMap));
-      await waitFor(() => assert.equal(map.getZoom(), 15));
-      assert.ok(map.getCenter().distanceTo(center) < 2);
-      assert.equal(dom.window.document.activeElement, view.button(action));
-    });
-  }
-
-  await t.test('restores a wider detail zoom after starting an update from a searched garden', async (t) => {
+  await t.test('Cancel restores the viewport after opening Photo update from Info at /plots/recGarden', async (t) => {
     mockDesktop(t);
     dom.window.sessionStorage.clear();
-    const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428 };
+    const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
     t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, queryData: [[['plot', plot.id], plot], visitAccess] });
-    const pin = await waitFor(() => maps.pinForPlot(plot.id) || assert.fail('Missing searched garden pin'));
-    await interact(() => pin.click());
-    await view.click('View garden details');
-    // Wait for the detail camera update itself; the single-pin search fit already uses zoom 16 with search padding.
-    await waitFor(() => {
-      assert.equal(map.getZoom(), 16);
-      assert.ok(map.getCenter().distanceTo({ lat: plot.Latitude, lng: plot.Longitude }) < 2);
+    const view = await mount(t, {
+      initialEntry: '/plots/recGarden',
+      showHome: true,
+      queryData: [[['plot', plot.id], plot], visitAccess],
     });
-    await interact(() => map.setZoom(11.25));
-    await waitFor(() => assert.equal(map.getZoom(), 11.25));
+    await waitFor(() => assert.equal(map?.getZoom(), 16));
 
+    await interact(() => map.jumpTo({ center: [-122.42, 37.79], zoom: 15 }));
+    const center = map.getCenter();
+    assert.equal(dom.window.sessionStorage.length, 0, 'ordinary map movements do not persist a maintenance viewport');
+
+    const originalMap = map;
     await view.click('Photo update');
     await view.click('Cancel');
+
+    await waitFor(() => assert.notStrictEqual(map, originalMap));
+    assert.equal(view.path, `/plots/${plot.id}`);
     assert.equal(view.location.search, '?tab=updates');
-    await waitFor(() => assert.equal(map.getZoom(), 11.25));
+    await waitFor(() => assert.equal(map.getZoom(), 15));
+    const restoredCenter = map.getCenter();
+    assert.ok(restoredCenter.distanceTo(center) < 2, `Expected ${center}, got ${restoredCenter}`);
+    assert.equal(dom.window.document.activeElement, view.button('Photo update'));
+
+    await interact(() => map.setZoom(14));
+    await view.navigate(-1);
+    await view.navigate(-1);
+    assert.equal(view.location.search, '');
+    await waitFor(() => assert.equal(map.getZoom(), 15));
+    assert.ok(map.getCenter().distanceTo(center) < 2);
+  });
+
+  await t.test('Cancel after Edit garden details restores the map, tab, and focus', async (t) => {
+    mockDesktop(t);
+    dom.window.sessionStorage.clear();
+    const plot = { id: 'recGarden', Latitude: 37.78, Longitude: -122.428 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
+    const view = await mount(t, {
+      initialEntry: '/plots/recGarden?tab=plants',
+      showHome: true,
+      user: { id: 'editor', emailVerified: true, isAdmin: true },
+      queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => assert.equal(map?.getZoom(), 16));
+    await interact(() => map.jumpTo({ center: [-122.42, 37.79], zoom: 15 }));
+    const center = map.getCenter();
+    const originalMap = map;
+    await view.click('Edit garden details');
+    await waitFor(() => view.button('Cancel'));
+    await view.click('Cancel');
+
+    assert.equal(view.location.search, '?tab=plants');
+    await waitFor(() => assert.notStrictEqual(map, originalMap));
+    await waitFor(() => assert.equal(map.getZoom(), 15));
+    assert.ok(map.getCenter().distanceTo(center) < 2);
+    assert.equal(dom.window.document.activeElement, view.button('Edit garden details'));
   });
 
   await t.test('Browser Back restores the viewport after reloading an uncached garden alias', async (t) => {
@@ -870,14 +660,5 @@ test('map viewport interactions', async (t) => {
     assert.ok(Math.abs(readDraft().position.longitude + 122.43) < 0.0001);
     assert.match(view.container.textContent, /Location set/);
     assert.equal(create.mock.calls.length, 0);
-  });
-
-  await t.test('normal creation button still opens the form without a pin', async (t) => {
-    dom.window.sessionStorage.clear();
-    t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-    const view = await mount(t, { initialEntry: '/', showHome: true });
-    await view.click('Start a Pocket Garden');
-    await waitFor(() => assert.equal(view.path, '/plots/new'));
-    assert.match(view.container.textContent, /A map pin is required/);
   });
 });

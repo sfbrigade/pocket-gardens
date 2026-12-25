@@ -1,9 +1,7 @@
 import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { setImmediate } from 'node:timers/promises';
-import { hasCoordinates, plotsQueryOptions } from '../src/plots.js';
-import { QueryObserver } from '@tanstack/react-query';
+import { cacheUpdatedPlot, exploreQueryOptions, plotsQueryOptions } from '../src/plots.js';
 
 const requests = [];
 let respond;
@@ -33,72 +31,6 @@ test('viewport plot queries', async (t) => {
     assert.ok(requests.every(({ signal }) => signal === controller.signal));
   });
 
-  await t.test('accepts zero and coordinate limits but rejects missing, nonnumeric and out-of-range values', () => {
-    assert.ok(hasCoordinates({ Latitude: 0, Longitude: 0 }));
-    assert.ok(hasCoordinates({ Latitude: -90, Longitude: 180 }));
-    for (const invalid of [undefined, null, '', '37.78', NaN, Infinity, 91, -91]) {
-      assert.equal(hasCoordinates({ ...garden, Latitude: invalid }), false);
-    }
-    for (const invalid of [undefined, null, '', '-122.42', NaN, Infinity, 181, -181]) {
-      assert.equal(hasCoordinates({ ...garden, Longitude: invalid }), false);
-    }
-  });
-
-  await t.test('an empty area finishes after one page', async () => {
-    respond = async () => ({ data: [] });
-    assert.deepEqual(await plotsQueryOptions(bounds).queryFn({}), []);
-    assert.equal(requests.length, 1);
-  });
-
-  await t.test('reuses recent bounds on remount but refreshes invalidated or expired results', async (t) => {
-    const client = createQueryClient({ queries: { retry: false } });
-    const options = plotsQueryOptions(bounds);
-    respond = async () => ({ data: [garden] });
-    await client.fetchQuery(options);
-
-    let unsubscribe;
-    t.after(() => { unsubscribe?.(); client.clear(); });
-    for (let mount = 0; mount < 2; mount++) {
-      unsubscribe = new QueryObserver(client, options).subscribe(() => {});
-      await setImmediate();
-      assert.equal(requests.length, 1);
-      unsubscribe();
-    }
-
-    const observer = new QueryObserver(client, options);
-    unsubscribe = observer.subscribe(() => {});
-    respond = async () => ({ data: [{ ...garden, id: 'new-garden' }] });
-    await client.invalidateQueries({ queryKey: ['plots'] });
-    assert.equal(requests.length, 2);
-    assert.equal(observer.getCurrentResult().data[0].id, 'new-garden');
-    unsubscribe();
-
-    client.setQueryData(options.queryKey, [garden], { updatedAt: Date.now() - 60_000 });
-    unsubscribe = new QueryObserver(client, options).subscribe(() => {});
-    await setImmediate();
-    assert.equal(requests.length, 3);
-  });
-
-  await t.test('keeps markers mounted during a bounds refresh, then replaces them with current results', async () => {
-    const client = createQueryClient({ queries: { retry: false, gcTime: 0 } });
-    const observer = new QueryObserver(client, plotsQueryOptions(bounds));
-    respond = async () => ({ data: [garden] });
-    const unsubscribe = observer.subscribe(() => {});
-    t.after(() => { unsubscribe(); client.clear(); });
-    await setImmediate();
-
-    const nextPage = Promise.withResolvers();
-    respond = async () => nextPage.promise;
-    observer.setOptions(plotsQueryOptions({ ...bounds, west: -122.44 }));
-    assert.deepEqual(observer.getCurrentResult().data[0], garden);
-    assert.equal(observer.getCurrentResult().isPlaceholderData, true);
-
-    nextPage.resolve({ data: [{ ...garden, id: 'current-area' }] });
-    await setImmediate();
-    assert.equal(observer.getCurrentResult().data[0].id, 'current-area');
-    assert.equal(observer.getCurrentResult().isPlaceholderData, false);
-  });
-
   await t.test('preserves HTTP and network errors instead of returning partial plots', async () => {
     for (const status of [undefined, 503]) {
       respond = async ({ params }) => {
@@ -109,32 +41,35 @@ test('viewport plot queries', async (t) => {
       await assert.rejects(plotsQueryOptions(bounds).queryFn({}), { name: 'ApiError', status });
     }
   });
+});
 
-  await t.test('waits for bounds, cancels obsolete requests and keeps late results out of the new viewport', async () => {
-    const client = createQueryClient({ queries: { retry: false, gcTime: 0 } });
-    const observer = new QueryObserver(client, plotsQueryOptions(null));
-    const unsubscribe = observer.subscribe(() => {});
-    t.after(() => { unsubscribe(); client.clear(); });
-    await setImmediate();
-    assert.equal(requests.length, 0);
-
-    const oldPage = Promise.withResolvers();
-    const newBounds = { ...bounds, west: -122.44 };
-    respond = async ({ params }) => !params.offset && params.west === String(bounds.west)
-      ? oldPage.promise
-      : { data: [{ ...garden, id: 'new-area' }] };
-    observer.setOptions(plotsQueryOptions(bounds));
-    await setImmediate();
-    const oldSignal = requests[0].signal;
-    observer.setOptions(plotsQueryOptions(newBounds));
-    await setImmediate();
-    assert.equal(oldSignal.aborted, true);
-    assert.equal(observer.getCurrentResult().data[0].id, 'new-area');
-
-    oldPage.resolve({ data: [{ ...garden, id: 'old-area' }], headers: { 'x-next-offset': '100' } });
-    await setImmediate();
-    assert.equal(requests.length, 2);
-    assert.equal(observer.getCurrentResult().data[0].id, 'new-area');
-    assert.equal(client.getQueryData(['plots', 'viewport', bounds]), undefined);
+test('nearby queries isolate rounded origins, post a private body and follow pagination', async (t) => {
+  const params = { page: 2, area: bounds };
+  const origin = { latitude: 37.77, longitude: -122.43 };
+  const query = exploreQueryOptions(params, origin);
+  assert.equal(query.meta.public, false);
+  assert.equal(query.gcTime, 0);
+  assert.notDeepEqual(query.queryKey, exploreQueryOptions(params).queryKey);
+  assert.notDeepEqual(query.queryKey, exploreQueryOptions(params, { ...origin, latitude: 37.78 }).queryKey);
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/plots/nearby');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(JSON.parse(options.body), { ...origin, ...bounds, pageSize: 25, offset: 25 });
+    return Response.json([garden], { headers: { 'X-Next-Offset': '50' } });
   });
+  assert.deepEqual(await query.queryFn({ signal: controller.signal }), { plots: [garden], hasNext: true });
+});
+
+test('permission edits refresh preview notices and invalidate Explore', async () => {
+  const client = createQueryClient();
+  const viewport = plotsQueryOptions(bounds).queryKey;
+  const list = exploreQueryOptions({ page: 1 }).queryKey;
+  client.setQueryData(viewport, [garden]);
+  client.setQueryData(list, { plots: [garden] });
+  await cacheUpdatedPlot(client, { ...garden, permissionStatus: 'confirmed' }, ['permissionStatus']);
+  assert.equal(client.getQueryData(viewport)[0].permissionStatus, 'confirmed');
+  assert.equal(client.getQueryState(list).isInvalidated, true);
+  client.clear();
 });

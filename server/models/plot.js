@@ -22,6 +22,8 @@ export const PlotSchema = z.strictObject({
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
   stage: PlotStageSchema.optional().nullable(),
+  permissionStatus: PermissionStatusSchema.nullable(),
+  locationConfirmed: z.boolean(),
   'Bed Type': z.string().optional().nullable(),
   'Pocket Garden Name': z.string().optional().nullable(),
   'Street Address': z.string().optional().nullable(),
@@ -36,7 +38,6 @@ export const PlotDetailSchema = PlotSchema.extend({
   'Bed ID': z.string().optional(),
   'Visit Interval (Days)': z.number().optional(),
   'Est. Area (Sq. Ft)': z.number().optional(),
-  permissionStatus: PermissionStatusSchema.nullable(),
   permissionAdditionalNote: z.string().nullable(),
   gardenCareNote: z.string().nullable(),
   sunExposure: SunExposureSchema.nullable(),
@@ -123,6 +124,15 @@ export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
 }
 
+function hasConfirmedLocation (plot) {
+  if (!Number.isFinite(plot.latitude) || !Number.isFinite(plot.longitude)) return false;
+  if (Math.abs(plot.latitude) > 90 || Math.abs(plot.longitude) > 180) return false;
+  const parsed = parseMapCoordinates(plot.mapCoordinates);
+  if (parsed.latitude == null || parsed.longitude == null) return false;
+  return Math.abs(parsed.latitude - plot.latitude) < 1e-5 &&
+    Math.abs(parsed.longitude - plot.longitude) < 1e-5;
+}
+
 export function formatPlotSummary (plot) {
   if (!plot) return plot;
   const createdTime = plot.createdAt instanceof Date
@@ -134,6 +144,8 @@ export function formatPlotSummary (plot) {
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
     stage: plot.stage ?? null,
+    permissionStatus: plot.permissionStatus ?? null,
+    locationConfirmed: hasConfirmedLocation(plot),
     'Bed Type': plot.bedType ?? undefined,
     'Pocket Garden Name': plot.name ?? undefined,
     'Street Address': plot.streetAddress ?? undefined,
@@ -153,7 +165,6 @@ export function formatPlot (plot) {
     'Bed ID': plot.bedId ?? undefined,
     'Visit Interval (Days)': plot.visitIntervalDays ?? undefined,
     'Est. Area (Sq. Ft)': plot.estAreaSqFt ?? undefined,
-    permissionStatus: plot.permissionStatus ?? null,
     permissionAdditionalNote: plot.permissionAdditionalNote ?? null,
     gardenCareNote: plot.gardenCareNote ?? null,
     sunExposure: plot.sunExposure ?? null,

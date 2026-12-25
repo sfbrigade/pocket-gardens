@@ -10,16 +10,15 @@ import table from 'src/Admin/AdminTable.module.css';
 import { plantLibraryOptions } from './plant-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';
+import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import {
-  cleanPlantValue,
   MAX_PLANT_SEARCH_LENGTH,
   normalizePlantSearch,
   parsePlantLibraryParams,
-  plantDisplayTitle,
   plantLibraryHref,
   plantLibrarySearch,
 } from './admin-plants';
-import { PlantThumbnail } from './PlantPhoto';
+import { PlantThumbnail } from 'components/PlantPhoto';
 
 function AdminPlantsList () {
   useHead({ title: 'Plant Library' });

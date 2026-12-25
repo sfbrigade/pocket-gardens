@@ -112,6 +112,9 @@ const Api = {
     get (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}`, { signal });
     },
+    getPlant (plotId, plantId, signal) {
+      return request(`/api/plots/${encodeURIComponent(plotId)}/plants/${encodeURIComponent(plantId)}`, { signal });
+    },
     getForEdit (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
     },
@@ -131,6 +134,9 @@ const Api = {
     },
     create (data, signal) {
       return request('/api/plots', { method: 'POST', data, signal });
+    },
+    nearby (data, signal) {
+      return request('/api/plots/nearby', { method: 'POST', data, signal });
     },
     index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal) {
       return request('/api/plots', {

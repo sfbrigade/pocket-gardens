@@ -110,3 +110,9 @@ export function saveExploreSnapshot (key, patch) {
     window.sessionStorage.setItem(snapshotKey, JSON.stringify([...snapshots].slice(-30)));
   } catch { /* Explore works when browser storage is unavailable. */ }
 }
+
+export function clearExploreSnapshots () {
+  try {
+    window.sessionStorage.removeItem(snapshotKey);
+  } catch { /* Ignore when browser storage is unavailable. */ }
+}

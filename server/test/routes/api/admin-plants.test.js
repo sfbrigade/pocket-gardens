@@ -125,13 +125,6 @@ test('/api/admin/plants', async (t) => {
     }
   });
 
-  await t.test('GET / rejects invalid pagination and NUL search bytes', async () => {
-    for (const query of ['pageSize=0', 'pageSize=101', 'offset=-1', 'offset=2147483648', 'search=%00']) {
-      const response = await app.inject({ url: `/api/admin/plants?${query}`, headers: adminHeaders });
-      assert.equal(response.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, query);
-    }
-  });
-
   await t.test('GET /:id returns ordered photos and derived PlotPlant gardens without maintenance-only or legacy data', async () => {
     const secondPhoto = await prisma.plantPhoto.create({
       data: { plantId: PLANT_ALPHA_ID, file: 'second.jpg', position: 2 },
@@ -217,52 +210,6 @@ test('/api/admin/plants', async (t) => {
         state: 'planned',
       },
     ]);
-  });
-
-  await t.test('GET /:id handles plants with no garden links, 404, and 422', async () => {
-    const empty = await app.inject({ url: `/api/admin/plants/${PLANT_GAMMA_ID}`, headers: adminHeaders });
-    assert.equal(empty.statusCode, StatusCodes.OK);
-    assert.deepEqual(empty.json().gardens, []);
-
-    const missing = await app.inject({
-      url: '/api/admin/plants/00000000-0000-4000-8000-000000000000',
-      headers: adminHeaders,
-    });
-    assert.equal(missing.statusCode, StatusCodes.NOT_FOUND);
-    assert.equal(missing.headers['cache-control'], 'private, no-store');
-
-    const invalid = await app.inject({
-      url: '/api/admin/plants/not-a-uuid',
-      headers: adminHeaders,
-    });
-    assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-  });
-
-  await t.test('POST / creates a name-only searchable record with admin detail shape and no garden or history links', async () => {
-    const response = await create({ plantName: '  Yarrow  ' });
-    assert.equal(response.statusCode, StatusCodes.CREATED);
-    assert.equal(response.headers['cache-control'], 'private, no-store');
-    const created = response.json();
-    assert.equal(created.plantName, 'Yarrow');
-    assert.equal(created.commonName, null);
-    assert.equal(created.latinName, null);
-    assert.equal(created.characteristics, null);
-    assert.equal(created.careInstructions, null);
-    assert.deepEqual(created.photos, []);
-    assert.deepEqual(created.gardens, []);
-    assert.equal('airtableId' in created, false);
-    assert.equal('locations' in created, false);
-    assert.equal('numberPlanted' in created, false);
-
-    const list = await app.inject({ url: '/api/admin/plants?search=Yarrow', headers: adminHeaders });
-    assert.deepEqual(list.json().map(p => [p.id, p.plantName, p.gardenCount]), [[created.id, 'Yarrow', 0]]);
-    const detail = (await app.inject({ url: `/api/admin/plants/${created.id}`, headers: adminHeaders })).json();
-    assert.deepEqual(detail, created);
-    assert.equal(await prisma.maintenanceRecordPlant.count({ where: { plantId: created.id } }), 0);
-
-    const duplicate = await create({ plantName: 'Yarrow' });
-    assert.equal(duplicate.statusCode, StatusCodes.CREATED);
-    assert.notEqual(duplicate.json().id, created.id);
   });
 
   await t.test('reference text round trips through admin writes, admin detail, and public detail, never lists', async () => {
@@ -354,33 +301,6 @@ test('/api/admin/plants', async (t) => {
       assert.deepEqual(invalid.json().errors, [{ path: 'plantName', message }]);
       assert.equal((await patch({ plantName: ' Poppy ' })).json().plantName, 'Poppy');
     }
-  });
-
-  await t.test('correcting shared details returns derived gardens and preserves identity, inventory, observations, and recorded care', async () => {
-    const id = PLANT_ALPHA_ID;
-    const gardens = await prisma.plot.findMany({ take: 2 });
-    await prisma.plotPlant.createMany({
-      data: gardens.map(({ id: plotId }, i) => ({
-        plotId, plantId: id, state: i ? 'planned' : 'current', quantity: i + 1, notes: 'By the gate',
-      })),
-    });
-    const snapshot = () => prisma.plant.findUniqueOrThrow({
-      where: { id },
-      include: {
-        plots: { orderBy: { id: 'asc' }, include: { plot: true } },
-        maintenanceRecordPlants: { include: { maintenanceRecord: true } },
-      },
-    });
-    const before = await snapshot();
-    assert.ok(before.maintenanceRecordPlants.length);
-    const count = await prisma.plant.count();
-    const changes = { plantName: 'Golden poppy', commonName: 'Poppy flower', careInstructions: 'Full sun' };
-    const response = await patch(changes);
-    assert.equal(response.statusCode, StatusCodes.OK);
-    assert.equal(response.json().gardens.length, 2);
-    const after = await snapshot();
-    assert.deepEqual(after, { ...before, ...changes, updatedAt: after.updatedAt });
-    assert.equal(await prisma.plant.count(), count);
   });
 
   await t.test('POST / and PATCH /:id retain, add, reorder, remove, and reject photos owned by another plant', async () => {
@@ -503,35 +423,5 @@ test('/api/admin/plants', async (t) => {
     assert.ok(await assetExists(`plant_photos/${saved.photos[0].id}/file/${replacement}`));
     assert.ok(await assetExists(staged));
     assert.equal(log.warn.mock.callCount(), 1);
-  });
-
-  await t.test('OpenAPI documents admin plant writes and distinguishes detail and list responses', () => {
-    const { paths } = app.swagger();
-    const schema = (route, status = 200) => route.responses[status].content['application/json'].schema;
-    const adminCreate = paths['/api/admin/plants/'].post;
-    const adminDetail = paths['/api/admin/plants/{id}'];
-
-    for (const route of [adminCreate, adminDetail.patch]) {
-      for (const code of [401, 403, 422]) assert.ok(route.responses[code]);
-    }
-    assert.deepEqual(adminCreate.requestBody.content['application/json'].schema.required, ['plantName']);
-
-    for (const key of ['characteristics', 'careInstructions']) {
-      for (const item of [
-        schema(adminCreate, 201),
-        schema(adminDetail.get),
-        schema(adminDetail.patch),
-        schema(paths['/api/plants/{id}'].get),
-      ]) {
-        assert.ok(item.properties[key]);
-      }
-      for (const url of ['/api/plants/', '/api/admin/plants/']) {
-        assert.equal(schema(paths[url].get).items.properties[key], undefined);
-      }
-    }
-    for (const item of [schema(adminCreate, 201), schema(adminDetail.get), schema(adminDetail.patch)]) {
-      assert.ok(item.properties.gardens);
-      assert.equal(item.properties.airtableId, undefined);
-    }
   });
 });

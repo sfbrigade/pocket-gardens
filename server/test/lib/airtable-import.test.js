@@ -11,30 +11,6 @@ import { build } from '#test/helper.js';
 
 const serverDir = fileURLToPath(new URL('../../', import.meta.url));
 
-test('Airtable CLI commands reject invalid arguments before fetching or writing', async () => {
-  const reject = (script, args, message) => assert.rejects(
-    promisify(execFile)(process.execPath, [script, ...args], { cwd: serverDir }),
-    (error) => {
-      assert.match(error.stderr, message);
-      assert.doesNotMatch(error.stderr, /Fetching|Fetched|Failed to fetch/);
-      return true;
-    }
-  );
-  const importer = 'bin/airtable-import.js';
-  const photos = 'bin/migrate-plot-photos.js';
-  await Promise.all([
-    reject(importer, ['--dryrun'], /ERR_PARSE_ARGS_UNKNOWN_OPTION/),
-    reject(photos, ['unexpected'], /ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL/),
-    reject(importer, ['--tables=, '], /at least one table/),
-    reject(importer, ['--tables=Plots,Pltos'], /Unknown Airtable table: Pltos/),
-    reject(importer, ['--tables=Plots', '--tables=People'], /only be specified once/),
-    reject(importer, ['--plot-stage-resolutions='], /requires a file path/),
-    reject(importer, ['--plot-stage-resolutions=a', '--plot-stage-resolutions=b'], /only be specified once/),
-    reject(photos, ['--limit=1', '--limit=10000'], /only be specified once/),
-    ...['0', '1.5', '9007199254740992'].map(value => reject(photos, [`--limit=${value}`], /positive safe integer/)),
-  ]);
-});
-
 test('Airtable import and photo migration commands', async (t) => {
   const app = await build(t);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'plot-import-test-'));

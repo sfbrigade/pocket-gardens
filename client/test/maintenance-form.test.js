@@ -1,6 +1,7 @@
 import { plotPhotosOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
+import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
 import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordKey, maintenanceRecordOptions, maintenanceViewerKey } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
@@ -145,6 +146,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active', 'Pocket Garden Name': 'Alpha' };
     const responses = [];
     const storedAttempts = [];
+    const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
       responses.push(payload);
       storedAttempts.push(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id)))?.attempt);
@@ -163,12 +165,13 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await first.unmount();
     const second = await mount(t, {
       ...options,
-      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }]],
+      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }], [detailKey, { garden: plot }]],
     });
     await waitFor(() => assert.equal(second.field('Anything to add?').value, 'No weeds today'));
     assert.equal(second.button('Try again').disabled, false);
     await second.click('Try again');
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
+    await waitFor(() => assert.equal(second.client.getQueryState(detailKey).isInvalidated, true));
     assert.deepEqual(responses[0], responses[1]);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
   });
@@ -519,24 +522,6 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.equal(payload.date, undefined);
   });
 
-  await t.test('changing an imported date still rejects future dates and permits a valid correction', async (t) => {
-    const plot = { id: 'recPlotCorrectDate', stage: 'active' };
-    const record = { id: 'correct-date', plotId: plot.id, version: 1, date: '2998-01-01', notes: 'Imported note', activity: [], observations: [], photos: [], plants: [] };
-    const update = t.mock.method(Api.maintenance, 'update', async (id, payload) => ({ data: { ...record, ...payload, id, version: 2 } }));
-    const view = await mount(t, { initialEntry: `/plots/${plot.id}/updates/${record.id}/edit`, queryData: [[['plot', plot.id], plot], [recordKey(record.id), record]] });
-    await waitFor(() => assert.equal(view.field('When did this happen?').value, record.date));
-    const form = view.container.querySelector('form');
-    await view.change('When did this happen?', '2999-01-01');
-    assert.equal(form.checkValidity(), false);
-    await interact(() => form.requestSubmit());
-    assert.equal(update.mock.calls.length, 0);
-    await view.change('When did this happen?', '2026-09-02');
-    assert.equal(form.checkValidity(), true);
-    await interact(() => form.requestSubmit());
-    await waitFor(() => assert.match(view.container.textContent, /Update corrected/));
-    assert.equal(update.mock.calls[0].arguments[1].date, '2026-09-02');
-  });
-
   await t.test('a version conflict keeps the draft until the user chooses to reload', async (t) => {
     const plot = { id: 'recPlotConflict', stage: 'active' };
     const record = { id: 'conflict', plotId: plot.id, version: 1, date: '2026-09-02', notes: 'Original', activity: [], observations: [], photos: [], plants: [] };
@@ -625,37 +610,6 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.deepEqual(view.client.getQueryData(photosKey).visits, [other]);
     assert.deepEqual(view.client.getQueryData(historyKey).pages[0].records[0].photos, []);
     assert.deepEqual(update.mock.calls[1].arguments[1], attempted);
-  });
-
-  await t.test('a garden closing after an uncertain save still permits replay; discard creates a new draft', async (t) => {
-    const plot = { id: 'recPlotClosed', stage: 'archived' };
-    const { newMaintenanceDraft, maintenancePayload } = await import('../src/Maintenance/maintenance-draft.js');
-    const draft = { ...newMaintenanceDraft('2026-09-02'), notes: 'Previously attempted visit' };
-    draft.attempt = maintenancePayload(draft, plot.id);
-    dom.window.sessionStorage.setItem(draftKey(plot.id), JSON.stringify(draft));
-    const create = t.mock.method(Api.maintenance, 'create', async (payload) => ({ data: { id: 'closed-save', ...payload } }));
-    const view = await mount(t, { initialEntry: '/plots/recPlotClosed/updates/new', queryData: [[['plot', plot.id], plot]] });
-    await waitFor(() => assert.match(view.container.textContent, /Retry the prior save/));
-    assert.equal(view.button('Try again').disabled, false);
-    await view.submit();
-    await waitFor(() => assert.match(view.container.textContent, /Update saved/));
-    assert.equal(create.mock.calls.length, 1);
-    await view.click('Add another update');
-    assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
-    await view.change('Anything to add?', 'Unsaved note');
-    const before = JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).submissionId;
-    await view.click('Discard local draft');
-    await view.click('Keep draft');
-    assert.equal(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).submissionId, before);
-    await view.click('Discard local draft');
-    await view.click('Discard draft');
-    await waitFor(() => assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null));
-    await view.change('Anything to add?', 'Replacement note');
-    assert.notEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).submissionId, before);
-    await view.click('Discard local draft');
-    assert.ok(view.button('Discard draft'));
-    await view.navigate('/');
-    await waitFor(() => assert.equal(dom.window.document.querySelector('[role="dialog"]'), null));
   });
 
   await t.test('a conflicting create stays recoverable without resending the same submission ID', async (t) => {

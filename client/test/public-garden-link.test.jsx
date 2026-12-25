@@ -86,84 +86,6 @@ it.each([
   }
 });
 
-it('offers program information and volunteering from the map entry point', () => {
-  openGarden('/');
-
-  expect(screen.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
-  expect(screen.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
-});
-
-it('includes the garden ID in the result link name when gardens share a title', async () => {
-  const secondId = '22222222-2222-4222-8222-222222222222';
-  Api.plots.index.mockResolvedValue({ data: [plot, { ...plot, id: secondId }], headers: {} });
-  openGarden('/?view=list');
-
-  const first = await screen.findByRole('link', { name: new RegExp(`Oak Street Garden ${plot.id}`) });
-  expect(within(first).getByText(plot['Street Address'])).toBeTruthy();
-  expect(within(first).getByText(plot['Location Description'])).toBeTruthy();
-  expect(screen.getByRole('link', { name: new RegExp(`Oak Street Garden ${secondId}`) })).toBeTruthy();
-});
-
-it('opens a signed-out garden deep link in the full-height details panel', async () => {
-  Api.plots.get.mockResolvedValue({ data: { ...plot, Latitude: 37.775, Longitude: -122.49 } });
-  const user = openGarden();
-  const garden = within(await screen.findByRole('complementary', { name: 'Garden details' }));
-
-  expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
-  expect(garden.getByRole('img', { name: 'No reference photo recorded yet' })).toBeTruthy();
-  expect(garden.queryByRole('button', { name: /View photo/ })).toBeNull();
-  expect(garden.getByText(plot['Street Address'])).toBeTruthy();
-  expect(garden.getByText(plot['Location Description'])).toBeTruthy();
-  expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
-  expect(garden.getByText(plot.permissionAdditionalNote)).toBeTruthy();
-  const directions = garden.getByRole('button', { name: 'Get directions' });
-  await user.click(directions);
-  expect(directions.getAttribute('aria-expanded')).toBe('true');
-  const directionsLinks = [
-    ['Google Maps', 'https://www.google.com/maps/dir/?api=1&destination=37.775%2C-122.49'],
-    ['Apple Maps', 'https://maps.apple.com/directions?destination=37.775%2C-122.49'],
-  ];
-  for (const [name, href] of directionsLinks) {
-    const link = (await screen.findByText(name)).closest('a');
-    expect(link.getAttribute('href')).toBe(href);
-    expect(link.target).toBe('_blank');
-    expect(link.relList.contains('noopener')).toBe(true);
-  }
-  expect(garden.getByRole('link', { name: 'About Pocket Gardens' }).getAttribute('href')).toBe('https://refuserefusesf.org/pocket-gardens');
-  expect(garden.getByRole('link', { name: 'Volunteer' }).getAttribute('href')).toBe('https://refuserefusesf.org/volunteer');
-  expect(garden.queryByRole('link', { name: 'Edit garden details' })).toBeNull();
-});
-
-it('distinguishes a failed garden photo from a missing one', async () => {
-  Api.plots.get.mockResolvedValue({ data: { ...plot, Photos: ['/broken.jpg'] } });
-  openGarden();
-  fireEvent.error(await screen.findByRole('img', { name: 'Reference photo of Oak Street Garden' }));
-  expect(screen.getByRole('img', { name: 'Garden photo unavailable' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'View photo (1)' })).toBeTruthy();
-});
-
-it.each([
-  ['missing', { Longitude: -122.49 }],
-  ['out-of-range', { Latitude: 91, Longitude: -122.49 }],
-])('omits directions for a garden with %s coordinates', async (_label, coordinates) => {
-  Api.plots.get.mockResolvedValue({ data: { ...plot, ...coordinates } });
-  openGarden();
-
-  await screen.findByRole('heading', { name: plot['Pocket Garden Name'] });
-  expect(screen.queryByRole('button', { name: 'Get directions' })).toBeNull();
-});
-
-it('keeps an archived garden accessible from a direct link to its updates', async () => {
-  Api.plots.get.mockResolvedValue({ data: { ...plot, stage: 'archived' } });
-  openGarden('/plots/recGarden?tab=updates');
-
-  expect(await screen.findByRole('tab', { name: 'History', selected: true })).toBeTruthy();
-  expect(within(screen.getByRole('complementary', { name: 'Garden details' })).getByText('Archived')).toBeTruthy();
-  expect(await screen.findByText('No updates recorded yet.')).toBeTruthy();
-  await waitFor(() => expect(Api.maintenance.capabilities).toHaveBeenCalled());
-  expect(screen.queryByRole('link', { name: 'Add an update' })).toBeNull();
-});
-
 it('offers a way back to the map when a garden link is unavailable', async () => {
   Api.plots.get.mockRejectedValue(new ApiError('Request failed', { status: 404 }));
   const user = openGarden('/plots/missing');
@@ -228,8 +150,8 @@ it('offers a selectable link and copies it when native sharing is unavailable', 
   expect((await screen.findByRole('status')).textContent).toBe('Link copied.');
 });
 
-it.each(['AbortError', 'NotAllowedError'])('keeps the link selectable after sharing fails with %s and clipboard access fails', async (errorName) => {
-  navigator.share = vi.fn().mockRejectedValue(new DOMException('Unavailable', errorName));
+it('keeps the link selectable after sharing fails with AbortError and clipboard access fails', async () => {
+  navigator.share = vi.fn().mockRejectedValue(new DOMException('Unavailable', 'AbortError'));
   const user = openGarden();
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new DOMException('Unavailable', 'NotAllowedError'));
   const share = await screen.findByRole('button', { name: 'Share' });

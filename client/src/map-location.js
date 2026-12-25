@@ -17,3 +17,11 @@ export function distanceMetres (position, longitude, latitude) {
     Math.cos(position.latitude * radians) * Math.cos(latitude * radians) * Math.sin(dLng / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
+
+export function formatDistance (metres) {
+  if (!Number.isFinite(metres) || metres < 0) return;
+  if (metres < 5) return '< 10 m away';
+  if (metres < 950) return `${Math.round(metres / 10) * 10} m away`;
+  if (metres < 9500) return `${(Math.round(metres / 100) / 10).toFixed(1)} km away`;
+  return `${Math.round(metres / 1000)} km away`;
+}

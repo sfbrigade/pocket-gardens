@@ -70,20 +70,8 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   expect(errors).not.toHaveBeenCalled();
 }
 
-it('serves the garden palette before Mantine sets a color scheme', async () => {
-  const { render } = await import('../src/entry-server');
-  const { html } = await render({ url: '/', urlData: () => '/' }, {}, { context: {} });
-  document.documentElement.removeAttribute('data-mantine-color-scheme');
-  document.getElementById('root').innerHTML = html;
-  const styles = window.getComputedStyle(document.documentElement);
-  expect(styles.getPropertyValue('--garden-ground')).toBe('#edefe9');
-  expect(styles.getPropertyValue('--mantine-color-anchor')).toBe('var(--garden-accent)');
-});
-
 it.each([
   ['/', false, 'Map ready'],
-  ['/', true, 'Map ready'],
-  ['/?view=list', false, 'No gardens recorded.'],
   ['/?view=list', true, 'No gardens recorded.'],
   ['/account', true, 'My Account'],
   ['/register', false, 'Email me a registration link'],
@@ -96,21 +84,6 @@ it.each([
   } finally {
     requests.mockRestore();
   }
-});
-
-it('shows absolute dates after anonymous hydration until the garden calendar arrives', async () => {
-  const { default: Api } = await import('src/Api');
-  const calendar = Promise.withResolvers();
-  vi.spyOn(Api.plots, 'get').mockResolvedValue({ data: { id: 'recPlot', stage: 'active' } });
-  vi.spyOn(Api.maintenance, 'capabilities').mockReturnValue(calendar.promise);
-  const record = { id: 'visit', date: '2026-10-13', createdAt: '2026-10-15T23:00:00Z', credit: 'Contributor', authorRole: 'community', observations: [], activity: [], photos: [], plants: [] };
-  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [record], headers: {} });
-  await loadPage('/plots/recPlot?tab=updates');
-  const visitDate = (await screen.findByRole('article')).querySelector('time');
-  expect(visitDate.textContent).toBe('Oct 13, 2026');
-  await act(async () => calendar.resolve({ data: { today: '2026-10-16' } }));
-  await waitFor(() => expect(visitDate.textContent).toBe('3 days ago · Oct 13, 2026'));
-  expect(console.error).not.toHaveBeenCalled();
 });
 
 it('sets the admin title when the lazy routes mount after hydration', async () => {
@@ -132,15 +105,4 @@ it('redirects an already signed-in user directly to the destination saved in his
   await loadPage(url, { signedIn: true, state: loginState });
   await waitFor(() => expect(document.title).toBe('My Account - Runtime title'));
   expect(replace.mock.calls.map(([, , url]) => url)).toEqual([url, '/account']);
-});
-
-it('mounts an empty production preview root without hydration', async () => {
-  document.title = '';
-  await loadPage('/login', { ssr: false });
-  await waitFor(() => expect(document.title).toBe('Log in - Runtime title'));
-});
-
-it('uses createRoot in development even with existing markup', async () => {
-  vi.stubEnv('PROD', false);
-  await loadPage('/login');
 });

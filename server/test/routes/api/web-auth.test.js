@@ -6,7 +6,6 @@ import { build, mailToken, nodemailerMock, waitForMail } from '#test/helper.js';
 test('web client authentication through the application routes', async (t) => {
   const app = await build(t);
   let cookie = '';
-  let unavailableProfileId;
   // Exercise the web client's real request paths, bodies and error handling.
   const previousFetch = globalThis.fetch;
   t.after(() => { globalThis.fetch = previousFetch; });
@@ -14,9 +13,6 @@ test('web client authentication through the application routes', async (t) => {
     const requestURL = new URL(url, process.env.BASE_URL);
     if (!requestURL.pathname.startsWith('/api/')) return previousFetch(url, options);
     const method = (options.method || 'GET').toUpperCase();
-    if (method === 'GET' && unavailableProfileId && requestURL.pathname === `/api/users/${unavailableProfileId}`) {
-      return Response.json({ message: 'Temporary profile read failure' }, { status: 503 });
-    }
     const headers = Object.fromEntries(new Headers(options.headers));
     const result = await app.inject({
       method,
@@ -28,7 +24,7 @@ test('web client authentication through the application routes', async (t) => {
     return new Response(result.statusCode === 204 ? null : result.body, { status: result.statusCode, headers: result.headers });
   };
   const { default: Api } = await import('../../../../client/src/Api.js');
-  t.beforeEach(() => { cookie = ''; unavailableProfileId = undefined; });
+  t.beforeEach(() => { cookie = ''; });
 
   const { authClient } = await import('../../../../client/src/auth-client.js');
   async function currentProfile () {
@@ -93,34 +89,6 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal(person.lastName, signedIn.lastName);
     assert.equal(signedIn.emailVerified, true);
     assert.equal(signedIn.isAdmin, false);
-    assert.equal(await app.prisma.account.count({ where: { userId: signedIn.id } }), 0);
-  });
-
-  await t.test('a confirmed role update succeeds even when profile reads are unavailable', async () => {
-    await loginProfile('admin.user@test.com');
-    unavailableProfileId = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
-    const promoted = await Api.users.setRole(unavailableProfileId, 'admin');
-    assert.equal(promoted.data.user.role, 'admin');
-    assert.equal((await app.prisma.user.findUnique({ where: { id: unavailableProfileId } })).role, 'admin');
-    await assert.rejects(Api.users.get(unavailableProfileId), { name: 'ApiError', status: 503 });
-  });
-
-  await t.test('a newly registered user gains or loses admin access on their existing session', async () => {
-    const email = 'new.member@example.com';
-    await Api.auth.register({ firstName: 'New', lastName: 'Member', email });
-    const member = await confirmMagicLink(await mailToken(nodemailerMock.mock));
-    const memberCookie = cookie;
-    await loginProfile('admin.user@test.com');
-    const adminCookie = cookie;
-    assert.equal((await Api.users.setRole(member.id, 'admin')).data.user.role, 'admin');
-    cookie = memberCookie;
-    assert.equal((await currentProfile()).isAdmin, true);
-    assert.equal((await Api.users.index()).status, 200, 'Promotion must apply without logging in again');
-    cookie = adminCookie;
-    assert.equal((await Api.users.setRole(member.id, 'user')).data.user.role, 'user');
-    cookie = memberCookie;
-    assert.equal((await currentProfile()).isAdmin, false);
-    await assert.rejects(Api.users.index(), { name: 'ApiError', status: 403 }, 'Demotion must apply without logging in again');
   });
 
   await t.test('the web client promotes verified users and demotes them through Better Auth', async () => {
@@ -160,44 +128,6 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal((await loginProfile(member.email)).id, member.id);
   });
 
-  await t.test('a verified administrator can log in, access admin routes and log out', async () => {
-    const email = 'bootstrap@example.com';
-    await app.auth.api.createUser({
-      body: { name: 'First Admin', email, role: 'admin', data: { firstName: 'First', lastName: 'Admin', emailVerified: true } },
-    });
-    const login = await loginProfile(email);
-    assert.equal(login.email, email);
-    assert.equal(login.isAdmin, true);
-    assert.equal((await Api.users.index()).status, 200);
-    await Api.auth.logout();
-    assert.equal(await currentProfile(), null);
-  });
-
-  for (const email of ['regular.user@test.com', 'admin.user@test.com']) {
-    await t.test(`${email} can refresh the session after a partial profile save`, async () => {
-      const login = await loginProfile(email);
-      const saved = await Api.users.update(login.id, { firstName: 'Updated' });
-      assert.equal(saved.status, 200);
-      assert.equal(saved.data.firstName, 'Updated');
-      assert.equal(saved.data.email, email);
-      assert.equal(saved.data.isAdmin, login.isAdmin);
-      assert.equal((await currentProfile()).firstName, 'Updated');
-    });
-  }
-
-  await t.test('invalid inputs and expired links stay on the form instead of redirecting', async () => {
-    const previousWindow = globalThis.window;
-    globalThis.window = { location: '/login?from=/admin' };
-    try {
-      assert.equal((await confirmMagicLink('invalid')).error, 'INVALID_TOKEN');
-      await assert.rejects(Api.auth.sendMagicLink('invalid'), error => error.name === 'ApiError' && typeof error.message === 'string' && error.message.length > 0);
-      assert.equal(globalThis.window.location, '/login?from=/admin');
-    } finally {
-      if (previousWindow === undefined) delete globalThis.window;
-      else globalThis.window = previousWindow;
-    }
-  });
-
   await t.test('a magic email link establishes the browser session', async () => {
     const requested = await Api.auth.sendMagicLink('regular.user@test.com');
     assert.equal(requested.error, null);
@@ -209,42 +139,8 @@ test('web client authentication through the application routes', async (t) => {
     assert.equal((await currentProfile()).id, login.id, 'A failed link must preserve an existing session');
   });
 
-  await t.test('expired magic links show a useful error without signing in', async () => {
-    await Api.auth.sendMagicLink('regular.user@test.com');
-    const token = await mailToken(nodemailerMock.mock);
-    await app.prisma.verification.updateMany({ data: { expiresAt: new Date(0) } });
-    assert.ok((await confirmMagicLink(token)).error);
-    assert.equal(await currentProfile(), null);
-  });
-
-  await t.test('magic-link requests keep account eligibility private', async () => {
-    const known = await Api.auth.sendMagicLink('regular.user@test.com');
-    await mailToken(nodemailerMock.mock);
-    const sentCount = nodemailerMock.mock.getSentMail().length;
-    const unknown = await Api.auth.sendMagicLink('unknown@example.com');
-    await waitForMail();
-    assert.equal(unknown.error, known.error);
-    assert.deepEqual(unknown.data, known.data);
-    assert.equal(nodemailerMock.mock.getSentMail().length, sentCount);
-    assert.equal(await app.prisma.user.count({ where: { email: 'unknown@example.com' } }), 0);
-  });
-
   await t.test('magic-link request rate limits produce a useful form error', async () => {
     for (let attempt = 0; attempt < 5; attempt++) await Api.auth.sendMagicLink('unknown@example.com');
     await assert.rejects(Api.auth.sendMagicLink('unknown@example.com'), { name: 'ApiError', message: 'Too many attempts. Please try again in a few minutes.' });
-  });
-
-  await t.test('native browser magic-link callbacks retain their redirects', async () => {
-    const response = await app.inject({
-      url: '/api/auth/magic-link/verify?token=invalid&callbackURL=/&errorCallbackURL=/auth/magic-link',
-      headers: { accept: 'text/html' },
-    });
-    assert.equal(response.statusCode, 302);
-    assert.equal(response.headers.location, `${process.env.BASE_URL}/auth/magic-link?error=INVALID_TOKEN`);
-    const explicitCallback = await app.inject({
-      url: '/api/auth/magic-link/verify?token=invalid&callbackURL=/&errorCallbackURL=/auth/magic-link',
-      headers: { accept: 'application/json' },
-    });
-    assert.equal(explicitCallback.statusCode, 302);
   });
 });

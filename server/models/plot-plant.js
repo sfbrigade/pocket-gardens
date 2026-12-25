@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema } from '#models/plant.js';
+import { PLOT_STAGES } from '#lib/plot-lifecycle.js';
+import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema, PlantPhotoSchema } from '#models/plant.js';
 
 const PlotPlantInputSchema = plantEntrySchema({
   quantity: z.number().int().nonnegative().max(2147483647).optional(),
@@ -18,6 +19,39 @@ export const PlotPlantSchema = z.strictObject({
   notes: z.string().nullable(),
   state: z.enum(['planned', 'current']),
 });
+
+const GardenSchema = z.strictObject({
+  id: z.uuid(),
+  name: z.string().nullable(),
+  address: z.string().nullable(),
+  stage: z.enum(PLOT_STAGES).nullable(),
+});
+
+export const PlotPlantDetailSchema = z.strictObject({
+  today: z.iso.date(),
+  garden: GardenSchema.extend({ gardenCareNote: z.string().nullable() }),
+  planting: PlotPlantSchema.pick({ plantId: true, state: true, quantity: true, notes: true }),
+  plant: z.strictObject({
+    id: z.uuid(),
+    plantName: z.string().nullable(),
+    commonName: z.string().nullable(),
+    latinName: z.string().nullable(),
+    characteristics: z.string().nullable(),
+    careInstructions: z.string().nullable(),
+    photo: PlantPhotoSchema.nullable(),
+  }),
+  lastRecordedPlantingDate: z.iso.date().nullable(),
+  otherGardens: z.array(GardenSchema),
+});
+
+export function formatPlantGarden (plot) {
+  return {
+    id: plot.id,
+    name: plot.name,
+    address: plot.streetCityAddress?.trim() || plot.streetAddress?.trim() || null,
+    stage: plot.stage,
+  };
+}
 
 export async function createPlotPlants (tx, plot, entries = []) {
   await assertPlantsExist(tx, entries, 'A selected plant no longer exists');

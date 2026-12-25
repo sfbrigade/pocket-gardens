@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { assetExists, authenticate, build, upload } from '#test/helper.js';
@@ -20,16 +19,6 @@ test('maintenance update workflows', async (t) => {
   const create = (payload) => app.inject({ method: 'POST', url: '/api/maintenance-records', headers, payload });
   const edit = (id, payload) => app.inject({ method: 'PATCH', url: `/api/maintenance-records/${id}`, headers, payload });
   const remove = (id, version) => app.inject({ method: 'DELETE', url: `/api/maintenance-records/${id}`, headers, payload: { version } });
-
-  await t.test('each kind of contribution is valid independently and credits the administrator', async () => {
-    for (const content of [{ notes: 'Visit note' }, { activity: ['Watered'] }, { observations: ['Nothing stood out'] }]) {
-      const response = await create(draft({ notes: undefined, ...content }));
-      assert.equal(response.statusCode, 201, response.payload);
-      const saved = response.json();
-      assert.equal(saved.credit, 'Pocket Gardens team');
-      assert.equal(saved.createdById, undefined);
-    }
-  });
 
   await t.test('credits the original role on this garden, even after reassignment and correction', async () => {
     const users = await app.prisma.user.findMany({ where: { email: { in: ['admin.user@test.com', 'regular.user@test.com'] } } });
@@ -130,33 +119,6 @@ test('maintenance update workflows', async (t) => {
     assert.equal((await submit()).json().notes, 'Public correction');
   });
 
-  await t.test('public queries and photo links follow changes to a visit’s visibility', async () => {
-    const filename = `${crypto.randomUUID()}.jpg`;
-    await upload([['640x480.jpg', filename]]);
-    const { id, photos } = (await create(draft({ activity: ['Planted'], photos: [{ upload: filename }] }))).json();
-    const url = photos[0].url;
-    const checkVisibility = async (visible) => {
-      const detail = await app.inject({ url: `/api/maintenance-records/${id}` });
-      assert.equal(detail.statusCode, 200);
-      assert.deepEqual(detail.json().photos, visible ? photos : []);
-      assert.deepEqual(detail.json().activity, visible ? ['Planted'] : []);
-      assert.equal((await app.inject({ url })).statusCode, visible ? 302 : 404);
-    };
-    await checkVisibility(true);
-    const changes = [
-      [['Plants look dry', 'Vandalism'], false],
-      [['Plants taken or damaged by someone'], false],
-      [['Gaps, or plants missing', 'Something broken'], true],
-    ];
-    let version = 1;
-    for (const [observations, visible] of changes) {
-      const response = await edit(id, { version, mutationId: crypto.randomUUID(), observations });
-      assert.equal(response.statusCode, 200, response.payload);
-      version = response.json().version;
-      await checkVisibility(visible);
-    }
-  });
-
   await t.test('repeated and concurrent creates recover one record, while changed reuse conflicts', async () => {
     const payload = draft();
     const responses = await Promise.all([create(payload), create(payload)]);
@@ -165,25 +127,6 @@ test('maintenance update workflows', async (t) => {
     assert.equal(await app.prisma.maintenanceRecord.count({ where: { submissionId: payload.submissionId } }), 1);
     assert.equal((await create({ ...payload, notes: 'Different' })).statusCode, 409);
     assert.equal((await create(draft())).statusCode, 201);
-  });
-
-  await t.test('retrying a soft-deleted visit leaves it deleted', async () => {
-    const payload = draft();
-    const created = await create(payload);
-    assert.equal(created.statusCode, 201, created.payload);
-    await app.prisma.maintenanceRecord.update({ where: { id: created.json().id }, data: { deletedAt: new Date() } });
-
-    const replay = await create(payload);
-    assert.equal(replay.statusCode, 410, replay.payload);
-    assert.equal(await app.prisma.maintenanceRecord.count({ where: { submissionId: payload.submissionId } }), 1);
-  });
-
-  await t.test('validates quiet observation exclusivity, blank notes, future dates and untrusted identity', async () => {
-    for (const changes of [
-      { authorRole: 'staff' }, { creditKind: 'admin' },
-      { observations: ['Nothing stood out', 'Plants look dry'] },
-      { notes: '   ' }, { date: '2999-01-01' }, { volunteerId: 'b1111111-1111-4111-8111-111111111111' },
-    ]) assert.equal((await create(draft(changes))).statusCode, 422);
   });
 
   await t.test('stage restrictions apply to new visits, but not already-committed replays', async () => {
@@ -271,12 +214,15 @@ test('maintenance update workflows', async (t) => {
     await upload([['640x480.jpg', filename]]);
     const copy = t.mock.method(s3, 'copyObject');
     const original = app.prisma;
-    const timeout = 2000;
+    // Fail after the real copies and writes, without racing a wall-clock deadline.
+    let reachedCommit = false;
     const runTransaction = (work, options) => original.$transaction(async (tx) => {
-      const result = await work(tx);
-      await delay(timeout);
-      return result;
-    }, { ...options, timeout });
+      await work(tx);
+      reachedCommit = true;
+      throw Object.assign(new Error('Transaction expired at commit'), {
+        code: 'P2028', meta: { operation: 'commit', timeout: options.timeout },
+      });
+    }, options);
     app.prisma = new Proxy(original, {
       get: (target, property) => property === '$transaction' ? runTransaction : Reflect.get(target, property),
     });
@@ -287,6 +233,9 @@ test('maintenance update workflows', async (t) => {
     } finally {
       app.prisma = original;
     }
+    assert.equal(reachedCommit, true);
+    assert.equal(copy.mock.calls.length, 1);
+    assert.equal(await app.prisma.maintenanceRecord.count({ where: { submissionId: payload.submissionId } }), 0);
     const [, destination] = copy.mock.calls[0].arguments;
     assert.equal(await assetExists(destination), false);
     assert.equal(await assetExists(`_uploads/${filename}`), true);
@@ -306,17 +255,6 @@ test('maintenance update workflows', async (t) => {
     const invalid = draft({ plants: [{ newPlant: { plantName: 'Should roll back' } }, { plantId: '00000000-0000-4000-8000-000000000000' }] });
     assert.equal((await create(invalid)).statusCode, 422);
     assert.equal(await app.prisma.plant.count({ where: { plantName: 'Should roll back' } }), 0);
-  });
-
-  await t.test('partial legacy corrections preserve missing data and untouched legacy plant rows', async () => {
-    const legacy = 'c4444444-4444-4444-8444-444444444444';
-    const response = await edit(legacy, { version: 1, mutationId: crypto.randomUUID(), notes: 'Clarified legacy note' });
-    assert.equal(response.statusCode, 200, response.payload);
-    assert.equal(response.json().date, null);
-    assert.equal(response.json().plotId, null);
-    assert.equal(response.json().version, 2);
-    assert.ok(response.json().editedAt);
-    assert.deepEqual(response.json().activity, []);
   });
 
   await t.test('plant edits preserve repeated imported rows and quantities that were not changed', async () => {

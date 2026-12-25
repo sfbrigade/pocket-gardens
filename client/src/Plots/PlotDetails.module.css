@@ -45,6 +45,11 @@
   overflow-wrap: anywhere;
 }
 
-.plantList > li {
-  padding: 9px 0;
+.plantLink {
+  color: var(--garden-accent-deep);
+  text-decoration: none;
+}
+
+.plantLink:hover {
+  background: var(--garden-tint);
 }

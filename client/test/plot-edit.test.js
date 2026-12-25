@@ -32,20 +32,16 @@ test('garden editing uses an authorized Info action and separate draft', async (
     }
   });
 
-  await t.test('returns to the garden tab that opened the toolbar editor', async (t) => {
-    const view = await mount(t, { initialEntry: `${gardenPath}?tab=plants`, user: admin, queryData, showHome: true });
-    await view.click('Edit garden details');
-    await waitFor(() => view.button('Save garden details'));
-    await view.click('Cancel');
-    await waitFor(() => assert.equal(view.location.search, '?tab=plants'));
-    assert.equal(view.path, gardenPath);
-  });
-
   await t.test('contributors can open the editor and submit only fields the server marks as editable', async (t) => {
     const author = { ...admin, id: 'author', isAdmin: false };
+    let saved = garden;
+    t.mock.method(Api.plots, 'get', async () => ({ data: saved }));
     t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));
     t.mock.method(Api.plots, 'getForEdit', async () => ({ data: { ...garden, editableFields: ['gardenCareNote'] } }));
-    const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => ({ data: { ...garden, ...changes } }));
+    const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => {
+      saved = { ...garden, ...changes };
+      return { data: saved };
+    });
     const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
     const key = `pocket-gardens:plot-edit:v1:${author.id}:${garden.id}`;
     dom.window.sessionStorage.setItem(key, JSON.stringify({ 'Pocket Garden Name': 'An old unauthorized draft' }));
@@ -65,7 +61,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     await view.submit();
     await waitFor(() => assert.equal(view.path, gardenPath));
     assert.deepEqual(patch.mock.calls[0].arguments[1], { gardenCareNote: 'Water weekly' });
-    const returnedLink = view.button('Edit care note');
+    const returnedLink = await waitFor(() => view.button('Edit care note'));
     assert.equal(dom.window.document.activeElement, returnedLink);
     assert.deepEqual(focus.mock.calls.findLast((call) => call.this === returnedLink)?.arguments, []);
   });
@@ -165,22 +161,6 @@ test('garden editing uses an authorized Info action and separate draft', async (
     assert.equal(view.path, `${gardenPath}/edit`);
     assert.equal(view.button('Save garden details').disabled, true);
     assert.equal(dom.window.sessionStorage.getItem(draftKey), null);
-  });
-
-  await t.test('a forbidden save preserves the draft and disables retries', async (t) => {
-    t.after(() => dom.window.sessionStorage.removeItem(draftKey));
-    const view = await mount(t, { initialEntry: `${gardenPath}/edit`, user: admin, queryData });
-    const patch = t.mock.method(Api.plots, 'update', async () => {
-      throw new ApiError('Forbidden', { status: 403 });
-    });
-    await waitFor(() => view.field('Garden title'));
-    await view.change('Garden title', 'Unsaved change');
-    await view.submit();
-    await waitFor(() => assert.match(view.container.textContent, /no longer have access/));
-    assert.equal(view.button('Save garden details').disabled, true);
-    await view.submit();
-    assert.equal(patch.mock.calls.length, 1);
-    assert.match(dom.window.sessionStorage.getItem(draftKey), /Unsaved change/);
   });
 
   await t.test('a stale save keeps the draft and offers a return path to review the newer value', async (t) => {

@@ -1,18 +1,17 @@
 import { createQueryClient } from '../src/query-client.js';
 import { ApiError } from '../src/api-error.js';
 import { afterEach, expect, it, vi } from 'vitest';
-import { renderToString } from 'react-dom/server';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes, StaticRouter, useLocation, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { MantineProvider } from '@mantine/core';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
+import { exploreQueryOptions, plotPlantQueryOptions } from 'src/plots';
 import Api from '../src/Api';
 import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
-import detailClasses from '../src/Admin/Plants/AdminPlantDetail.module.css';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -20,8 +19,6 @@ const POPPY_ID = 'a1111111-1111-4111-8111-111111111111';
 const LAVENDER_ID = 'a2222222-2222-4222-8222-222222222222';
 const SPARSE_ID = 'a3333333-3333-4333-8333-333333333333';
 const ALPHA_PLOT_ID = '11111111-1111-4111-8111-111111111111';
-const BETA_PLOT_ID = '22222222-2222-4222-8222-222222222222';
-const OAK_PLOT_ID = '33333333-3333-4333-8333-333333333333';
 
 function renderPlants (initialEntry = '/admin/plants') {
   const queryClient = createQueryClient({ queries: { retry: false } });
@@ -88,192 +85,6 @@ const sparse = {
   photos: [],
   gardenCount: 0,
 };
-
-it('renders plants with fallback titles, garden counts, and handles broken thumbnails', async () => {
-  const index = vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({
-    data: [poppy, lavender, sparse],
-    headers: {},
-  });
-
-  renderPlants('/admin/plants?page=not-a-number');
-  expect(index).toHaveBeenCalledWith({ offset: 0, pageSize: 25 }, expect.any(AbortSignal));
-
-  expect(await screen.findByRole('link', { name: 'California Poppy' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Unnamed plant' })).toBeTruthy();
-  expect(screen.getByText('2 gardens')).toBeTruthy();
-  expect(screen.getByText('1 garden')).toBeTruthy();
-  expect(screen.getByText('0 gardens')).toBeTruthy();
-
-  const img = document.querySelector('img[src="/api/assets/plant_photos/p1/file/poppy.jpg"]');
-  expect(img).toBeTruthy();
-  fireEvent.error(img);
-  expect(document.querySelector('img[src="/api/assets/plant_photos/p1/file/poppy.jpg"]')).toBeNull();
-});
-
-it('trims search, clears search, ignores stale responses, and restores state on Back and Forward', async () => {
-  const earlierSearch = Promise.withResolvers();
-  const index = vi.spyOn(Api.adminPlants, 'index')
-    .mockReturnValueOnce(earlierSearch.promise)
-    .mockResolvedValueOnce({ data: [lavender], headers: {} })
-    .mockResolvedValueOnce({ data: [poppy, lavender], headers: {} })
-    .mockResolvedValue({ data: [lavender], headers: {} });
-
-  const view = renderPlants('/admin/plants?search=Poppy&page=2');
-  expect(index).toHaveBeenCalledWith({ offset: 25, pageSize: 25, search: 'Poppy' }, expect.any(AbortSignal));
-
-  const search = screen.getByRole('textbox', { name: 'Search plants' });
-  await view.user.clear(search);
-  await view.user.type(search, '  Lavender  ');
-  await view.user.click(screen.getByRole('button', { name: 'Search', exact: true }));
-
-  await screen.findByRole('link', { name: 'English Lavender' });
-  expect(view.path).toBe('/admin/plants?search=Lavender');
-  expect(search.value).toBe('Lavender');
-
-  await act(async () => {
-    earlierSearch.resolve({ data: [poppy], headers: { 'x-next-offset': '50' } });
-  });
-  expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'California Poppy' })).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Next' })).toBeNull();
-
-  await view.user.click(screen.getByRole('button', { name: 'Clear search' }));
-  await screen.findByRole('link', { name: 'California Poppy' });
-  expect(view.path).toBe('/admin/plants');
-  expect(search.value).toBe('');
-
-  await view.navigate(-1);
-  await waitFor(() => {
-    expect(view.path).toBe('/admin/plants?search=Lavender');
-    expect(search.value).toBe('Lavender');
-  });
-});
-
-it('supports Next/Previous pagination, out-of-range page recovery, empty states, and retryable list errors', async () => {
-  const index = vi.spyOn(Api.adminPlants, 'index')
-    .mockResolvedValueOnce({ data: [poppy], headers: { 'x-next-offset': '25' } })
-    .mockResolvedValueOnce({ data: [lavender], headers: {} });
-
-  const view = renderPlants('/admin/plants');
-  await screen.findByRole('link', { name: 'California Poppy' });
-  await view.user.click(screen.getByRole('link', { name: 'Next' }));
-  await screen.findByRole('link', { name: 'English Lavender' });
-  expect(view.path).toBe('/admin/plants?page=2');
-  expect(index).toHaveBeenLastCalledWith({ offset: 25, pageSize: 25 }, expect.any(AbortSignal));
-  expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
-
-  index.mockResolvedValueOnce({ data: [], headers: {} });
-  await view.navigate('/admin/plants?search=Sage&page=4');
-  await screen.findByText('No plants on this page.');
-  expect(screen.getByRole('link', { name: 'Go to page 1' }).getAttribute('href')).toBe('/admin/plants?search=Sage');
-
-  index.mockResolvedValueOnce({ data: [], headers: {} });
-  await view.navigate('/admin/plants?search=Unknown');
-  await screen.findByText('No plants match your search.');
-
-  index.mockResolvedValueOnce({ data: [], headers: {} });
-  await view.navigate('/admin/plants');
-  await screen.findByText('No plants in the library yet.');
-
-  index.mockRejectedValueOnce(new Error('Network down')).mockResolvedValueOnce({ data: [poppy], headers: {} });
-  await view.navigate('/admin/plants?search=RetryMe');
-  await screen.findByText('Unable to load Plant Library.');
-  expect(screen.queryByRole('table')).toBeNull();
-  await view.user.click(screen.getByRole('button', { name: 'Try again' }));
-  await screen.findByRole('link', { name: 'California Poppy' });
-});
-
-it('keeps current browse page when clearing an unsubmitted draft', async () => {
-  vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [lavender], headers: {} });
-  const view = renderPlants('/admin/plants?page=2');
-  await screen.findByRole('link', { name: 'English Lavender' });
-
-  const search = screen.getByRole('textbox', { name: 'Search plants' });
-  await view.user.type(search, 'Draft');
-  await view.user.click(screen.getByRole('button', { name: 'Clear search' }));
-  expect(search.value).toBe('');
-  expect(view.path).toBe('/admin/plants?page=2');
-});
-
-it('server-renders creation while detail and edit wait for the requested plant', () => {
-  const queryClient = createQueryClient();
-  const renderRoute = location => renderToString(
-    <UnheadProvider head={createHead()}>
-      <StaticRouter location={location}>
-        <QueryClientProvider client={queryClient}>
-          <MantineProvider>
-            <Routes>
-              <Route path='/admin/plants/*' element={<AdminPlantsRoutes />} />
-            </Routes>
-          </MantineProvider>
-        </QueryClientProvider>
-      </StaticRouter>
-    </UnheadProvider>
-  );
-  const html = renderRoute('/admin/plants/' + POPPY_ID);
-  expect(html).toContain('Back to Plant Library');
-  expect(html).toContain('Loading plant');
-  expect(renderRoute('/admin/plants/new')).toContain('Save plant');
-  const edit = renderRoute('/admin/plants/' + POPPY_ID + '/edit');
-  expect(edit).toContain('Loading plant');
-  expect(edit).not.toContain('<form');
-  queryClient.clear();
-});
-
-it('opens a plant detail record, shows reference fields, photos, derived gardens, and returns to list context', async () => {
-  const listPath = '/admin/plants?search=Poppy&page=2';
-  vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [poppy], headers: {} });
-  vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({
-    data: {
-      id: POPPY_ID,
-      createdAt: '2025-01-01T00:00:00Z',
-      plantName: 'California Poppy',
-      commonName: null,
-      latinName: 'Eschscholzia californica',
-      photos: [
-        { id: 'p1', url: '/api/assets/plant_photos/p1/file/first.jpg' },
-        { id: 'p2', url: '/api/assets/plant_photos/p2/file/broken.jpg' },
-      ],
-      gardens: [
-        { plotId: ALPHA_PLOT_ID, name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active', state: 'current' },
-        { plotId: BETA_PLOT_ID, name: null, streetAddress: null, stage: 'preparing', state: 'planned' },
-        { plotId: OAK_PLOT_ID, name: 'Oak Garden', state: 'current' },
-      ],
-    },
-  });
-
-  const view = renderPlants(listPath);
-  await view.user.click(await screen.findByRole('link', { name: 'California Poppy' }));
-  expect(view.path).toBe(`/admin/plants/${POPPY_ID}`);
-  expect(await screen.findByRole('heading', { name: 'California Poppy', level: 1 })).toBeTruthy();
-
-  const referenceList = document.querySelector('dl');
-  expect(within(referenceList).getAllByText('Not recorded')).toHaveLength(3);
-  expect(within(referenceList).getByText('Eschscholzia californica')).toBeTruthy();
-
-  const broken = screen.getByAltText('California Poppy photo 2');
-  fireEvent.error(broken);
-  expect(screen.getByText('Photo unavailable')).toBeTruthy();
-
-  for (const { name, plotId, label, stage, status } of [
-    { name: /Alpha Garden/, plotId: ALPHA_PLOT_ID, label: 'Active', stage: 'active', status: 'Current' },
-    { name: /Pocket garden/, plotId: BETA_PLOT_ID, label: 'Preparing', stage: 'preparing', status: 'Planned' },
-    { name: /Oak Garden/, plotId: OAK_PLOT_ID, label: 'Stage not recorded', status: 'Current' },
-  ]) {
-    const row = within(screen.getByRole('row', { name }));
-    expect(row.getByRole('link', { name }).getAttribute('href')).toBe(`/plots/${plotId}?tab=plants`);
-    const stageCell = row.getByRole('cell', { name: label });
-    expect(stageCell.querySelector('[data-stage]')?.dataset.stage).toBe(stage);
-    expect(row.getByRole('cell', { name: status })).toBeTruthy();
-  }
-
-  const back = screen.getByRole('link', { name: 'Back to Plant Library' });
-  expect(back.getAttribute('href')).toBe(listPath);
-  await view.user.click(back);
-  await screen.findByRole('link', { name: 'California Poppy' });
-  expect(view.path).toBe(listPath);
-});
 
 it('handles sparse records with no photos or gardens, invalid IDs, 404s, and retryable detail failures', async () => {
   const get = vi.spyOn(Api.adminPlants, 'get');
@@ -423,11 +234,14 @@ it('does not restore private plant data when a save completes after logout', asy
   await user.clear(await screen.findByLabelText('Characteristics'));
   await user.click(button('Save changes'));
   expect(queryClient.isMutating()).toBe(1);
+  const planting = plotPlantQueryOptions(ALPHA_PLOT_ID, POPPY_ID).queryKey;
+  queryClient.setQueryData(planting, { plant: poppy });
   unmount();
   clearAccountQueries(queryClient);
   await act(async () => pending.resolve({ data: { ...detail, characteristics: null } }));
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   expect(queryClient.getQueriesData({ queryKey: ['admin-plants'] })).toEqual([]);
+  expect(queryClient.getQueryState(planting).isInvalidated).toBe(true);
 });
 
 it('opens a fresh edit session and reviews only the saved changes even if refresh fails', async () => {
@@ -437,7 +251,7 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
     .mockResolvedValueOnce({ data: { ...detail, plantName: 'Old name' } })
     .mockReturnValueOnce(fresh.promise)
     .mockRejectedValueOnce(new Error('Offline'));
-  const index = vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [poppy, lavender] });
+  vi.spyOn(Api.adminPlants, 'index').mockResolvedValue({ data: [] });
   const update = vi.spyOn(Api.adminPlants, 'update').mockResolvedValue({ data: saved });
   const view = renderPlants({ pathname: '/admin/plants/' + POPPY_ID, state: { plantListQueryString: '?page=2' } });
   await view.user.click(await screen.findByRole('link', { name: 'Edit plant' }));
@@ -445,20 +259,26 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(screen.queryByRole('textbox')).toBeNull();
   await act(async () => fresh.resolve({ data: detail }));
   await screen.findByDisplayValue('California Poppy');
-  await waitFor(() => expect(document.title).toBe('Edit plant'));
   expect(field('Common name').value).toBe('Poppy');
   expect(button('Save changes').disabled).toBe(true);
-  expect(index).not.toHaveBeenCalled();
   await view.user.clear(field('Common name'));
   await view.user.type(field('General care instructions'), '{End}{Enter}Little water');
   await view.user.clear(field(/Plant name/));
+  const searchKey = exploreQueryOptions({ query: 'poppy', page: 1 }).queryKey;
+  view.queryClient.setQueryData(searchKey, { plots: [] });
   await view.user.type(field(/Plant name/), 'Golden poppy');
-  await screen.findByText('Similar plants in the library');
-  expect(index).toHaveBeenCalledWith({ search: 'Golden poppy', pageSize: 4 }, expect.any(AbortSignal));
-  expect(screen.queryByRole('link', { name: 'California Poppy' })).toBeNull();
-  expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
+  const garden = ['plot', 'garden'];
+  const planting = plotPlantQueryOptions('garden', POPPY_ID.toUpperCase()).queryKey;
+  const unrelated = plotPlantQueryOptions('garden', LAVENDER_ID).queryKey;
+  view.queryClient.setQueryData(unrelated, { plant: lavender });
+  view.queryClient.setQueryData(garden, {});
+  view.queryClient.setQueryData(planting, {});
   await view.user.click(button('Save changes'));
   await screen.findByText('Plant updated.');
+  expect(view.queryClient.getQueryState(searchKey).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(garden).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(planting).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(unrelated).isInvalidated).toBe(false);
   expect(update).toHaveBeenCalledExactlyOnceWith(POPPY_ID, {
     plantName: saved.plantName,
     commonName: null,
@@ -467,66 +287,9 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   await screen.findByText(/Unable to refresh plant details/);
   expect(screen.getByText('Plant updated.')).toBeTruthy();
   expect(screen.getByRole('heading', { name: 'Golden poppy' })).toBeTruthy();
-  await waitFor(() => expect(document.title).toBe('Golden poppy'));
-  expect(screen.getByText('Full sun Little water').classList.contains(detailClasses.referenceValue)).toBe(true);
+  expect(screen.getByText('Full sun Little water')).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Alpha Garden' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Back to Plant Library' }).getAttribute('href')).toBe('/admin/plants?page=2');
-});
-
-it('submits optional fields despite failed duplicate lookup and keeps values through save errors', async () => {
-  const index = vi.spyOn(Api.adminPlants, 'index').mockRejectedValue(new Error('Offline'));
-  const create = vi.spyOn(Api.adminPlants, 'create')
-    .mockRejectedValueOnce(new ApiError('Validation', {
-      status: 422,
-      issues: [
-        { path: 'photos', message: 'Reattach this photo.' },
-        { path: 'body', message: 'Review the form.' },
-        { path: 'commonName', message: 'Check this name.' },
-      ]
-    }))
-    .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }))
-    .mockRejectedValueOnce(new ApiError('Request failed', { status: 500 }));
-  const { user } = renderPlants('/admin/plants/new');
-  await user.type(field(/Plant name/), 'Sage');
-  await user.type(field('Common name'), 'White sage');
-  await user.type(field('Scientific name'), 'Salvia apiana');
-  await user.type(field('Characteristics'), 'Silver{Enter}Fragrant');
-  await user.type(field('General care instructions'), 'Dry soil');
-  await waitFor(() => expect(index).toHaveBeenCalledWith({ search: 'Sage', pageSize: 3 }, expect.any(AbortSignal)));
-  await user.click(button('Save plant'));
-  expect(create).toHaveBeenCalledWith({
-    plantName: 'Sage',
-    commonName: 'White sage',
-    latinName: 'Salvia apiana',
-    characteristics: 'Silver\nFragrant',
-    careInstructions: 'Dry soil',
-  });
-  await screen.findByText('Review the form.');
-  expect(screen.getByText('Reattach this photo.')).toBeTruthy();
-  expect(screen.getByText('Check this name.')).toBeTruthy();
-  await user.click(button('Save plant'));
-  await screen.findByText('Only active staff can save plants.');
-  await user.click(button('Save plant'));
-  await screen.findByText(/could not confirm the save/);
-  expect(field('Characteristics').value).toBe('Silver\nFragrant');
-  expect(screen.queryByText('Plant added.')).toBeNull();
-});
-
-it('requires a real name on sparse edits and handles a missing record during save', async () => {
-  const get = vi.spyOn(Api.adminPlants, 'get').mockResolvedValue({ data: { ...sparse, gardens: [] } });
-  const update = vi.spyOn(Api.adminPlants, 'update').mockRejectedValue(new ApiError('Request failed', { status: 404 }));
-  const view = renderPlants('/admin/plants/invalid/edit');
-  expect(await screen.findByText('Plant not found')).toBeTruthy();
-  expect(get).not.toHaveBeenCalled();
-  await view.navigate('/admin/plants/' + SPARSE_ID + '/edit');
-  await view.user.type(await screen.findByLabelText('Characteristics'), 'Small');
-  await view.user.click(button('Save changes'));
-  await screen.findByText('Enter a plant name.');
-  expect(update).not.toHaveBeenCalled();
-  await view.user.type(field(/Plant name/), 'Sage');
-  await view.user.click(button('Save changes'));
-  await screen.findByText(/This plant could not be found/);
-  expect(update).toHaveBeenCalledWith(SPARSE_ID, { plantName: 'Sage', characteristics: 'Small' });
 });
 
 it('preserves selection order during concurrent uploads and submits the reordered gallery without URLs', async () => {

@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import Api from '../Api.js';
-import { plotDetailQueries, plotPhotosKey } from '../plots.js';
+import { plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
 import { useAuthContext } from '../AuthContext.js';
 
 export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
@@ -56,8 +56,9 @@ export function maintenanceHistoryOptions (plotId, viewerKey) {
 export async function refreshMaintenance (client, plotId, { deletedId, editedVisit } = {}) {
   const history = { queryKey: maintenanceHistoryKey(plotId) };
   const gallery = { queryKey: plotPhotosKey(plotId) };
+  const plants = plotPlantQueriesForPlot(plotId);
   // Invalidation alone can reuse an initial request started before the write.
-  await Promise.all([client.cancelQueries(history), client.cancelQueries(gallery)]);
+  await Promise.all([client.cancelQueries(history), client.cancelQueries(gallery), client.cancelQueries(plants)]);
 
   if (deletedId || editedVisit) {
     // A refresh may fail offline. Remove withdrawn photos without copying private data between viewers.
@@ -80,4 +81,5 @@ export async function refreshMaintenance (client, plotId, { deletedId, editedVis
   client.invalidateQueries(history);
   client.invalidateQueries(gallery);
   client.invalidateQueries(plotDetailQueries(plotId));
+  client.invalidateQueries(plants);
 }

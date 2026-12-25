@@ -231,7 +231,7 @@ export function formatAdminPlantDetail (plant) {
   };
 }
 
-function formatPlantPhotos (photos) {
+export function formatPlantPhotos (photos) {
   if (!Array.isArray(photos)) return [];
   return photos.flatMap((row) => {
     const url = assetUrl('plant_photos', row.id, 'file', row.file);
