@@ -11,6 +11,7 @@ jobs:
   meta:
     name: Generate and check metadata
     runs-on: ubuntu-latest
+    if: ${{ github.event_name == 'push' && (github.ref_name == 'dev' || github.ref_name == 'main') }}
     outputs:
       environment: ${{ steps.environment.outputs.environment }}
       labels: ${{ steps.meta.outputs.labels }}
@@ -49,11 +50,39 @@ jobs:
             echo "tag_exists=false" >> "$GITHUB_OUTPUT"
           fi
 
-  test:
-    name: Test
-    needs: meta
+  test-client:
+    name: Test Client
     runs-on: ubuntu-latest
-    if: ${{ needs.meta.outputs.tag_exists == 'false' }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            client/node_modules
+            server/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - name: Install Dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Run ESLint
+        run: npm run lint:check -w client
+      - name: Run Client Tests
+        run: npm test -w client
+      - name: Build client
+        run: npm run build -w client
+
+  test-server:
+    name: Test Server
+    runs-on: ubuntu-latest
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
@@ -87,33 +116,16 @@ jobs:
       - name: Generate Prisma client
         run: DATABASE_URL=test npm run prisma:generate -w server
       - name: Run ESLint
-        run: npm run lint:check
-      - name: Run Tests
+        run: npm run lint:check -w server
+      - name: Run Server Tests
         env:
           # Tests stop their containers explicitly, and GitHub discards the runner after the job.
           TESTCONTAINERS_RYUK_DISABLED: 'true'
-        run: |
-          cp server/example.env server/.env
-          npm test -w client > "$RUNNER_TEMP/client-tests.log" 2>&1 &
-          client_pid=$!
-          npm test -w server &
-          server_pid=$!
-          server_status=0
-          client_status=0
-          wait "$server_pid" || server_status=$?
-          wait "$client_pid" || client_status=$?
-          echo "::group::Client test output"
-          cat "$RUNNER_TEMP/client-tests.log"
-          echo "::endgroup::"
-          if [[ $client_status -ne 0 || $server_status -ne 0 ]]; then
-            exit 1
-          fi
-      - name: Build client
-        run: npm run build -w client
+        run: cp server/example.env server/.env && npm test -w server
 
   build:
     name: Build Image
-    needs: [ meta, test ]
+    needs: [ meta, test-client, test-server ]
     strategy:
       fail-fast: false
       matrix:
@@ -121,7 +133,7 @@ jobs:
           - ubuntu-24.04
           - ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    if: ${{ github.ref_name == 'dev' || github.ref_name == 'main' }}
+    if: ${{ github.event_name == 'push' && needs.meta.outputs.tag_exists == 'false' && (github.ref_name == 'dev' || github.ref_name == 'main') }}
     steps:
       - name: Prepare
         run: |
@@ -197,6 +209,8 @@ jobs:
     needs: [ meta, merge ]
     if: |
       always()
+      && github.event_name == 'push'
+      && (github.ref_name == 'dev' || github.ref_name == 'main')
       && (needs.meta.outputs.tag_exists == 'true' || needs.merge.result == 'success')
     runs-on: ubuntu-latest
     environment: ${{ needs.meta.outputs.environment }}

@@ -9,6 +9,15 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const serverDir = path.resolve(__dirname, '..');
 
+const SLOW_FIRST = [
+  'test/lib/airtable-import.test.js',
+  'test/routes/api/maintenance-updates.test.js',
+  'test/routes/api/people.test.js',
+  'test/routes/api/plots.test.js',
+  'test/routes/api/maintenance-records.test.js',
+  'test/routes/api/admin-plants.test.js',
+];
+
 async function findTestFiles (dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
   const files = [];
@@ -20,7 +29,11 @@ async function findTestFiles (dir) {
       files.push(path.relative(serverDir, full));
     }
   }
-  return files.sort();
+  const rank = (file) => {
+    const idx = SLOW_FIRST.indexOf(file);
+    return idx === -1 ? SLOW_FIRST.length : idx;
+  };
+  return files.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
 }
 
 const requested = process.argv.slice(2);
