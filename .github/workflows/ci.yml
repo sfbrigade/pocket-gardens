@@ -57,6 +57,23 @@ jobs:
     steps:
       - name: Check out repository code
         uses: actions/checkout@v7
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Cache node_modules
+        id: cache-node-modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            client/node_modules
+            server/node_modules
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - name: Install Dependencies
+        if: steps.cache-node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
       - name: Pull Testcontainers images
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -67,13 +84,6 @@ jobs:
           trap 'rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
           docker compose pull db storage
-      - name: Set up npm cache
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22
-          cache: 'npm'
-      - name: Install Dependencies
-        run: npm ci
       - name: Generate Prisma client
         run: DATABASE_URL=test npm run prisma:generate -w server
       - name: Run ESLint
@@ -82,7 +92,22 @@ jobs:
         env:
           # Tests stop their containers explicitly, and GitHub discards the runner after the job.
           TESTCONTAINERS_RYUK_DISABLED: 'true'
-        run: cp server/example.env server/.env && npm test
+        run: |
+          cp server/example.env server/.env
+          npm test -w client > "$RUNNER_TEMP/client-tests.log" 2>&1 &
+          client_pid=$!
+          npm test -w server &
+          server_pid=$!
+          server_status=0
+          client_status=0
+          wait "$server_pid" || server_status=$?
+          wait "$client_pid" || client_status=$?
+          echo "::group::Client test output"
+          cat "$RUNNER_TEMP/client-tests.log"
+          echo "::endgroup::"
+          if [[ $client_status -ne 0 || $server_status -ne 0 ]]; then
+            exit 1
+          fi
       - name: Build client
         run: npm run build -w client
 

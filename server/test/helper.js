@@ -1,25 +1,15 @@
 // This file contains code that we reuse
 // between our tests.
 
-import util from 'node:util';
-import { exec } from 'node:child_process';
 import fs from 'node:fs/promises';
 import helper from 'fastify-cli/helper.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import * as nodemailerMock from 'nodemailer-mock';
 
-import { GenericContainer, Wait } from 'testcontainers';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import {
-  Builder,
-  fixturesIterator,
-  Loader,
-  Parser,
-  Resolver,
-} from '@sfcivictech/prisma-fixtures';
 import { createClient } from '#prisma/client.js';
-import { postgresImage, storageImage } from '#test/container-images.js';
+import { startTestContainers } from '#test/containers.js';
 
 import s3 from '#lib/s3.js';
 import mailer, { configureMailer } from '#lib/mailer.js';
@@ -28,6 +18,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const AppPath = path.join(__dirname, '..', 'app.js');
 const authSecret = 'test-only-secret-with-at-least-32-characters';
+// Serialize CREATE/DROP DATABASE against template1 across parallel test workers.
+const TEMPLATE_LOCK_ID = 84729104;
+
+let buildCounter = 0;
 
 // Dependency mocks for testing
 configureMailer(nodemailerMock);
@@ -76,53 +70,61 @@ async function build (t) {
     if (smtpEnabled === undefined) delete process.env.SMTP_ENABLED;
     else process.env.SMTP_ENABLED = smtpEnabled;
   });
-  // disable the ryuk cleanup container, cannot connect from the compose network
-  process.env.TESTCONTAINERS_RYUK_DISABLED = 'true';
-  let dbContainer = new PostgreSqlContainer(postgresImage);
-  if (!process.env.CI) {
-    dbContainer = dbContainer.withNetworkMode('pocket-gardens');
+
+  const shared = Boolean(process.env.TEST_SHARED_PG_BASE_URL && process.env.TEST_SHARED_STORAGE_ENDPOINT);
+  let pgBaseUrl = process.env.TEST_SHARED_PG_BASE_URL;
+  let storageEndpoint = process.env.TEST_SHARED_STORAGE_ENDPOINT;
+  if (!shared) {
+    const containers = await startTestContainers();
+    cleanups.push(() => containers.stop());
+    pgBaseUrl = containers.pgBaseUrl;
+    storageEndpoint = containers.storageEndpoint;
   }
-  const startedDbContainer = await dbContainer.start();
-  cleanups.push(() => startedDbContainer.stop());
-  // set up the default template (template1) with the schema and fixtures
-  const TEMPLATE_DATABASE_URL = `postgresql://${startedDbContainer.getUsername()}:${startedDbContainer.getPassword()}@${startedDbContainer.getHost()}:${startedDbContainer.getPort()}/template1`;
-  // run the migrations
-  await util.promisify(exec)(`DATABASE_URL=${TEMPLATE_DATABASE_URL} npx prisma migrate deploy`);
-  const prisma = createClient(TEMPLATE_DATABASE_URL);
-  cleanups.push(() => prisma.$disconnect());
-  // load fixtures
-  const loader = new Loader();
-  const resolver = new Resolver();
-  const builder = new Builder(prisma, new Parser());
-  loader.load(path.resolve(__dirname, 'fixtures/db'));
-  const fixtures = resolver.resolve(loader.fixtureConfigs);
-  for (const fixture of fixturesIterator(fixtures)) {
-    await builder.build(fixture);
+
+  const workerTag = `${process.pid}_${++buildCounter}`;
+  const dbName = shared ? `pg_test_${workerTag}` : 'test';
+  const bucket = shared ? `test-${process.pid}-${buildCounter}` : 'app';
+
+  const adminClient = new pg.Client({ connectionString: `${pgBaseUrl}/postgres` });
+  await adminClient.connect();
+  cleanups.push(() => adminClient.end());
+
+  async function withTemplateLock (work) {
+    await adminClient.query('SELECT pg_advisory_lock($1)', [TEMPLATE_LOCK_ID]);
+    try {
+      return await work();
+    } finally {
+      await adminClient.query('SELECT pg_advisory_unlock($1)', [TEMPLATE_LOCK_ID]);
+    }
   }
+
+  await withTemplateLock(async () => {
+    await adminClient.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+    await adminClient.query(`CREATE DATABASE "${dbName}" TEMPLATE template1`);
+  });
+  if (shared) {
+    cleanups.push(() => withTemplateLock(() => adminClient.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`)));
+  }
+
   process.env.NODE_ENV ??= 'test';
   process.env.BASE_URL = 'http://localhost:3333';
   process.env.BETTER_AUTH_SECRET = authSecret;
-  // configure test database url
-  process.env.DATABASE_URL = `postgresql://${startedDbContainer.getUsername()}:${startedDbContainer.getPassword()}@${startedDbContainer.getHost()}:${startedDbContainer.getPort()}/${startedDbContainer.getDatabase()}`;
+  process.env.DATABASE_URL = `${pgBaseUrl}/${dbName}`;
   t.prisma = createClient(process.env.DATABASE_URL);
   cleanups.push(() => t.prisma.$disconnect());
 
-  let storageContainer = new GenericContainer(storageImage)
-    .withEntrypoint(['rustfs', '/data'])
-    .withExposedPorts(9000)
-    // A listening S3 port can still return plaintext 503s during storage startup.
-    .withWaitStrategy(Wait.forHttp('/health/ready', 9000).forStatusCode(200));
-  if (!process.env.CI) {
-    storageContainer = storageContainer.withNetworkMode('pocket-gardens');
-  }
-  const startedStorageContainer = await storageContainer.start();
-  cleanups.push(() => startedStorageContainer.stop());
   process.env.AWS_S3_ACCESS_KEY_ID = 'rustfsadmin';
   process.env.AWS_S3_SECRET_ACCESS_KEY = 'rustfsadmin';
-  process.env.AWS_S3_BUCKET = 'app';
+  process.env.AWS_S3_BUCKET = bucket;
   process.env.AWS_S3_REGION = 'us-east-1';
-  process.env.AWS_S3_ENDPOINT = `http://${startedStorageContainer.getHost()}:${startedStorageContainer.getMappedPort(9000)}`;
-  await s3.createBucket(process.env.AWS_S3_BUCKET);
+  process.env.AWS_S3_ENDPOINT = storageEndpoint;
+  await s3.createBucket(bucket);
+  if (shared) {
+    cleanups.push(async () => {
+      await s3.deleteObjects('_test/');
+      await s3.deleteObjects('_uploads/');
+    });
+  }
 
   // you can set all the options supported by the fastify CLI command
   const argv = ['--options', AppPath];
@@ -137,13 +139,13 @@ async function build (t) {
   async function recreateDb () {
     await t.prisma.$disconnect();
     await app.prisma.$disconnect();
-    await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${startedDbContainer.getDatabase()} WITH (FORCE)`);
-    await sleep(100);
-    await prisma.$executeRawUnsafe(`CREATE DATABASE ${startedDbContainer.getDatabase()} `);
+    await withTemplateLock(async () => {
+      await adminClient.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+      await adminClient.query(`CREATE DATABASE "${dbName}" TEMPLATE template1`);
+    });
     await app.prisma.$connect();
     await t.prisma.$connect();
   }
-  await recreateDb();
 
   t.afterEach(async () => {
     // clear sent mail
@@ -189,12 +191,6 @@ async function verifiedUser (app) {
 async function verifiedAdmin (app) {
   const user = await app.prisma.user.findUniqueOrThrow({ where: { email: 'admin.user@test.com' } });
   return fixtureSession(app, user);
-}
-
-function sleep (ms) {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
 }
 
 async function upload (fixtures) {
