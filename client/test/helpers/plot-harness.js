@@ -86,6 +86,7 @@ export async function setupPlotTests (t) {
     const { data } = await Api.plots.get(...args);
     return { data: { ...data, editableFields: ['Pocket Garden Name', 'Location Description', 'permissionStatus', 'permissionAdditionalNote', 'staffPermissionNotes', 'gardenCareNote', 'environmentalNotes'] } };
   });
+  t.mock.method(Api.plots, 'photos', async () => ({ data: { visits: [] } }));
   t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: false } }));
   const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
   t.mock.method(Api.maintenance, 'capabilities', async () => ({

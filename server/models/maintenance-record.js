@@ -108,6 +108,15 @@ export const MaintenanceRecordListQuerySchema = z.strictObject({
   path: ['from'],
 });
 
+export const PlotPhotosResponseSchema = z.strictObject({
+  visits: z.array(MaintenanceRecordSchema.pick({ id: true, date: true, credit: true, photos: true })),
+});
+
+export const maintenanceHistoryOrder = [
+  { date: { sort: 'desc', nulls: 'last' } },
+  { id: 'asc' },
+];
+
 const recordFields = {
   id: true,
   observations: true,
@@ -166,6 +175,32 @@ function maintenanceCredit ({ creditKind, volunteer }) {
   return { credit: derivePersonDisplayName(volunteer, 'Contributor'), authorRole: 'community' };
 }
 
+function formatVisitPhotos (photos) {
+  return photos.flatMap((row) => {
+    const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
+    return url ? [{ id: row.id, url }] : [];
+  });
+}
+
+export async function findPlotPhotoVisits (prisma, plotId, viewer) {
+  const { id, date, creditKind, volunteer, photos } = maintenanceRecordSelect(viewer);
+  const records = await prisma.maintenanceRecord.findMany({
+    where: {
+      plotId,
+      ...maintenanceDetailsWhere(viewer),
+      photos: { some: { pendingRemovalAt: null, file: { not: null } } },
+    },
+    select: { id, date, creditKind, volunteer, photos },
+    orderBy: maintenanceHistoryOrder,
+  });
+  return records.map(record => ({
+    id: record.id,
+    date: formatDate(record.date),
+    credit: maintenanceCredit(record).credit,
+    photos: formatVisitPhotos(record.photos),
+  })).filter(visit => visit.photos.length);
+}
+
 export function formatMaintenanceRecord (record, viewer = null) {
   if (!record) return record;
   const staff = canViewSensitiveMaintenance(viewer);
@@ -197,10 +232,7 @@ export function formatMaintenanceRecord (record, viewer = null) {
     planting: record.planting,
     estNextVisit: formatDate(record.estNextVisit),
     plants: record.plants.map(({ id, plantId, quantity, plant }) => ({ id, plantId, quantity, name: plant?.plantName || plant?.commonName || plant?.latinName || null })),
-    photos: record.photos.flatMap((row) => {
-      const url = assetUrl('maintenance_record_photos', row.id, 'file', row.file);
-      return url ? [{ id: row.id, url }] : [];
-    }),
+    photos: formatVisitPhotos(record.photos),
   };
 }
 

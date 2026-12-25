@@ -1,0 +1,25 @@
+.content, .body {
+  display: flex;
+  flex-direction: column;
+}
+
+.content:not([data-full-screen]) {
+  height: 90dvh;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  gap: 12px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.caption {
+  overflow-wrap: anywhere;
+}
