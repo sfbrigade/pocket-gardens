@@ -159,6 +159,7 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.equal(view.path, '/plots/garden'));
     await reportExploreLocation(37.775111, -122.422277, 20);
     assert.equal(view.path, '/plots/garden');
+    await view.unmount();
 
     const second = await mount(t, { initialEntry: '/?q=mural&view=list&page=2', showHome: true });
     await second.click('Use my location');
@@ -167,6 +168,25 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.equal(second.location.search, '?q=poppy&view=list'));
     await reportExploreLocation(37.775111, -122.422277, 20);
     assert.equal(second.location.search, '?q=poppy&view=list');
+    await second.unmount();
+
+    const third = await mount(t, { initialEntry: '/?q=mural&view=list&page=2', showHome: true });
+    await third.click('Use my location');
+    await interact(() => third.container.querySelector('a[href="/plots/new"]').click());
+    await waitFor(() => assert.equal(third.path, '/plots/new'));
+    await reportExploreLocation(37.775111, -122.422277, 20);
+    assert.equal(third.path, '/plots/new');
+    await third.unmount();
+
+    const fourth = await mount(t, { initialEntry: '/?q=mural&page=2', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot('garden')));
+    await fourth.click('Use my location');
+    await interact(() => maps.pinForPlot('garden').click());
+    await waitFor(() => fourth.button('Add an update'));
+    await fourth.click('Add an update');
+    await waitFor(() => assert.equal(fourth.path, '/plots/garden/updates/new'));
+    await reportExploreLocation(37.775111, -122.422277, 20);
+    assert.equal(fourth.path, '/plots/garden/updates/new');
   });
 
   await t.test('clearing location drops the saved GPS camera from session storage', async (t) => {

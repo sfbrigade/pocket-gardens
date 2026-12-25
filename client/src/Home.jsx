@@ -99,10 +99,11 @@ export default function Home ({ unavailableLink = false }) {
     if (mounted && showGardenPanel && panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   }, [mounted, showGardenPanel, location.pathname]);
 
-  const latestExplore = useRef({ showGardenPanel, currentExplore, entryKey, location });
+  const latestExplore = useRef(null);
   useLayoutEffect(() => {
     latestExplore.current = { showGardenPanel, currentExplore, entryKey, location };
   });
+  useLayoutEffect(() => () => { latestExplore.current = null; }, []);
 
   function changeExplore (patch, replace = false) {
     const path = explorePath({ ...currentExplore, ...patch });
@@ -111,8 +112,9 @@ export default function Home ({ unavailableLink = false }) {
   }
 
   function resetExploreSort () {
-    const { showGardenPanel: inDetail, currentExplore: explore, entryKey: key, location: current } = latestExplore.current;
-    if (inDetail) return;
+    const latest = latestExplore.current;
+    if (!latest || latest.showGardenPanel) return;
+    const { currentExplore: explore, entryKey: key, location: current } = latest;
     listRef.current?.resetScroll();
     saveExploreSnapshot(key, { scrollTop: 0, focusId: undefined });
     if (explore.page > 1) {
