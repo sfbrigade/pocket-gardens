@@ -1,4 +1,4 @@
-import { plotPhotosOptions } from '../src/plots.js';
+import { plotPhotosOptions, plotPlantQueryOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -441,8 +441,11 @@ test('garden history loads on the History tab and preserves the selected garden'
     await view.switchAccount(null);
     await waitFor(() => assert.match(view.container.textContent, /A visit to remove/));
     assert.equal(getPlot.mock.calls.length, 0);
+    const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;
+    view.client.setQueryData(detailKey, { garden: plot });
     await interact(() => deleting.resolve());
     await waitFor(() => assert.match(view.container.textContent, /No updates recorded yet/));
+    await waitFor(() => assert.equal(view.client.getQueryState(detailKey).isInvalidated, true));
     await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
   });
 });

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
-import { cacheUpdatedPlot, exploreQueryOptions, plotPhotosOptions, plotsQueryOptions } from '../src/plots.js';
-import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions } from '../src/Maintenance/maintenance-queries.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotPhotosOptions, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions, refreshMaintenance } from '../src/Maintenance/maintenance-queries.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -13,7 +13,7 @@ test('identity changes preserve public garden reads while aborting private work'
   const client = createQueryClient();
   t.after(() => client.clear());
   const account = accountSignal(client);
-  const publicKeys = [['plot', 'garden'], viewport, explore];
+  const publicKeys = [plotPlantQueryOptions('garden', 'plant').queryKey, ['plot', 'garden'], viewport, explore];
   const privateKeys = [
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
@@ -65,4 +65,39 @@ test('garden updates only seed public fields and invalidate public lists', async
   assert.deepEqual(client.getQueryData(viewport), [plot]);
   assert.ok(client.getQueryState(explore).isInvalidated);
   assert.equal(client.getQueryState(['plot-capabilities']).isInvalidated, false);
+});
+
+test('care edits refresh one garden including legacy links, identity changes refresh other garden lists', async t => {
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  const garden = { id: 'garden', stage: 'archived', gardenCareNote: 'New instructions' };
+  const legacy = plotPlantQueryOptions('alias', 'plant').queryKey;
+  const missing = plotPlantQueryOptions('missing', 'plant').queryKey;
+  const other = plotPlantQueryOptions('other', 'plant').queryKey;
+  client.setQueryData(legacy, { garden });
+  client.setQueryData(missing, null);
+  client.setQueryData(other, { garden: { id: 'other' } });
+  await cacheUpdatedPlot(client, garden, ['gardenCareNote']);
+  assert.ok(client.getQueryState(legacy).isInvalidated);
+  assert.equal(client.getQueryState(missing).isInvalidated, false);
+  assert.equal(client.getQueryState(other).isInvalidated, false);
+  await refreshMaintenance(client, 'other');
+  assert.ok(client.getQueryState(other).isInvalidated);
+  assert.equal(client.getQueryState(missing).isInvalidated, false);
+  await cacheUpdatedPlot(client, garden, ['stage']);
+  assert.ok(client.getQueryState(missing).isInvalidated);
+});
+
+test('a maintenance save cancels a possible legacy read but leaves other gardens loading', async t => {
+  const client = createQueryClient();
+  t.after(() => client.clear());
+  const legacy = plotPlantQueryOptions('recAlias', 'plant').queryKey;
+  const other = plotPlantQueryOptions('22222222-2222-4222-8222-222222222222', 'plant').queryKey;
+  const pending = Promise.withResolvers();
+  const reads = [legacy, other].map(queryKey => client.prefetchQuery({ queryKey, queryFn: () => pending.promise }));
+  await refreshMaintenance(client, '11111111-1111-4111-8111-111111111111');
+  pending.resolve('result');
+  await Promise.all(reads);
+  assert.equal(client.getQueryData(legacy), undefined);
+  assert.equal(client.getQueryData(other), 'result');
 });

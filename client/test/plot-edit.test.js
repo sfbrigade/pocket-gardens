@@ -43,9 +43,14 @@ test('garden editing uses an authorized Info action and separate draft', async (
 
   await t.test('contributors can open the editor and submit only fields the server marks as editable', async (t) => {
     const author = { ...admin, id: 'author', isAdmin: false };
+    let saved = garden;
+    t.mock.method(Api.plots, 'get', async () => ({ data: saved }));
     t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: true, canEditCareNote: true } }));
     t.mock.method(Api.plots, 'getForEdit', async () => ({ data: { ...garden, editableFields: ['gardenCareNote'] } }));
-    const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => ({ data: { ...garden, ...changes } }));
+    const patch = t.mock.method(Api.plots, 'update', async (_id, changes) => {
+      saved = { ...garden, ...changes };
+      return { data: saved };
+    });
     const focus = t.mock.method(dom.window.HTMLElement.prototype, 'focus');
     const key = `pocket-gardens:plot-edit:v1:${author.id}:${garden.id}`;
     dom.window.sessionStorage.setItem(key, JSON.stringify({ 'Pocket Garden Name': 'An old unauthorized draft' }));

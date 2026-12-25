@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
+import { validate as isUuid } from 'uuid';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
@@ -97,6 +98,23 @@ export function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }
 
+export function plotPlantQueryOptions (plotId, plantId) {
+  return queryOptions({
+    queryKey: ['plot-plant', plantId.toLowerCase(), isUuid(plotId) ? plotId.toLowerCase() : plotId],
+    retry: 1,
+    queryFn: async ({ signal }) => {
+      try {
+        const { data } = await Api.plots.getPlant(plotId, plantId, signal);
+        return data;
+      } catch (error) {
+        // Return null instead of throwing so TanStack Query clears stale cached data; otherwise a later network error would resurface it.
+        if (isUnavailableGarden(error) || error.status === 422) return null;
+        throw error;
+      }
+    },
+  });
+}
+
 export function isReservedPlotId (id) {
   // These names resolve to collection endpoints under /api/plots.
   return id === 'capabilities' || id === 'carers';
@@ -109,6 +127,17 @@ export function plotDetailQueries (id, routeId = id) {
   };
 }
 
+export function plotPlantQueriesForPlot (id, routeId = id) {
+  return {
+    queryKey: ['plot-plant'],
+    predicate: ({ queryKey: [, , plotId], state }) => {
+      // Unresolved non-UUID (legacy) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
+      return plotId === id || plotId === routeId || state.data?.garden?.id === id ||
+        (state.data === undefined && !isUuid(plotId));
+    },
+  };
+}
+
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
   const ids = new Set([plot.id, routeId]);
   const detail = plotDetailQueries(plot.id, routeId);
@@ -118,6 +147,10 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const affectsMap = Object.keys(mapChanges).length > 0;
   const viewports = { queryKey: ['plots', 'viewport'] };
   const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];
+  const identity = ['Pocket Garden Name', 'Street Address', 'Street City Address (for Maps)', 'stage'];
+  // Other gardens' plant detail pages list this garden by name, address, and archive status.
+  if (identity.some(field => Object.hasOwn(changes, field))) queries.push({ queryKey: ['plot-plant'] });
+  else if (Object.hasOwn(changes, 'gardenCareNote')) queries.push(plotPlantQueriesForPlot(plot.id, routeId));
   // Cancel reads that may have started before the save, including empty caches.
   await Promise.all(queries.map((query) => client.cancelQueries(query)));
   const current = client.getQueryData(plotQueryOptions(plot.id).queryKey) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? publicPlot;

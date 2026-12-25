@@ -8,6 +8,7 @@ export function createQueryClient ({ queries, mutations } = {}) {
       mutations: { networkMode: 'always', ...mutations },
     },
   });
+  client.setQueryDefaults(['plot-plant'], { meta: { public: true } });
   client.setQueryDefaults(['plot'], { meta: { public: true } });
   client.setQueryDefaults(['plots'], { meta: { public: true } });
   return client;

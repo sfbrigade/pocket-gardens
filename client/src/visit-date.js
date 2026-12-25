@@ -1,5 +1,17 @@
 const absoluteDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' });
 const relativeDate = new Intl.RelativeTimeFormat('en-US');
+const pacificDate = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Los_Angeles',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function todayInPacific (now = new Date()) {
+  const parts = pacificDate.formatToParts(now);
+  const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${year}-${month}-${day}`;
+}
 
 function calendarDay (value) {
   const date = new Date(`${value}T00:00:00Z`);
