@@ -163,6 +163,8 @@ jobs:
           labels: ${{ needs.meta.outputs.labels }}
           tags: ${{ vars.REGISTRY_IMAGE }}
           outputs: type=image,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ env.PLATFORM_PAIR }}
+          cache-to: type=gha,mode=min,scope=${{ env.PLATFORM_PAIR }}
       - name: Export digest
         run: |
           mkdir -p ${{ runner.temp }}/digests
