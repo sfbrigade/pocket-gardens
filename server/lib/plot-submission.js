@@ -10,8 +10,6 @@ export function submissionFingerprint (body, fields) {
     stage: fields.stage,
     permissionStatus: fields.permissionStatus,
   };
-  // Retries must match submissions saved before pin confirmation was recorded.
-  if (normalized.locationConfirmed === true) delete normalized.locationConfirmed;
   delete normalized.submissionId;
   if (body.carerUserIds?.length) normalized.carerUserIds = [...body.carerUserIds].sort();
   else delete normalized.carerUserIds;

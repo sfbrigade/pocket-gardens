@@ -143,7 +143,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const detail = plotDetailQueries(plot.id, routeId);
   const { staffPermissionNotes, editableFields, ...publicPlot } = plot;
   const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
-  const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description', 'permissionStatus', 'locationConfirmed'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
+  const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description', 'permissionStatus'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
   const viewports = { queryKey: ['plots', 'viewport'] };
   const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];

@@ -235,28 +235,39 @@ test('/api/plots', async (t) => {
     }
   });
 
-  await t.test('only staff can override pin confirmation', async (t) => {
+  await t.test('infers pin confirmation from recorded map coordinates', async (t) => {
     const { headers } = await verifiedUser(app);
     const admin = await authenticate(app, 'admin.user@test.com');
     const createdIds = [];
     t.after(() => prisma.plot.deleteMany({ where: { id: { in: createdIds } } }));
-    const create = (headers, fields) => app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...fields } });
-    assert.equal((await create(headers, { locationConfirmed: false })).statusCode, 403);
-    const plot = (await create(headers, { permissionStatus: 'confirmed' })).json();
-    createdIds.push(plot.id);
-    const [created] = (await app.inject({ url: '/api/plots', query: { search: plot.id } })).json();
+    const created = (await app.inject({
+      method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, permissionStatus: 'confirmed' },
+    })).json();
+    createdIds.push(created.id);
     assert.equal(created.locationConfirmed, true);
-    assert.equal(created.permissionStatus, 'confirmed');
-    assert.equal(plot.locationConfirmed, true);
-    const unconfirmed = (await create(admin, { locationConfirmed: false })).json();
-    createdIds.push(unconfirmed.id);
-    assert.equal(unconfirmed.locationConfirmed, false);
-    const patch = headers => app.inject({ method: 'PATCH', url: '/api/plots/' + plot.id, headers, payload: { locationConfirmed: false } });
-    assert.equal((await patch(headers)).statusCode, 403);
-    assert.equal((await patch(admin)).json().locationConfirmed, false);
-    const [summary] = (await app.inject({ url: '/api/plots', query: { search: alphaId } })).json();
-    assert.equal(summary.locationConfirmed, false);
-    assert.equal(summary.permissionStatus, null);
+    const [createdSummary] = (await app.inject({ url: '/api/plots', query: { search: created.id } })).json();
+    assert.equal(createdSummary.locationConfirmed, true);
+    assert.equal(createdSummary.permissionStatus, 'confirmed');
+
+    const [alphaSummary] = (await app.inject({ url: '/api/plots', query: { search: alphaId } })).json();
+    assert.equal(alphaSummary.locationConfirmed, true);
+    assert.equal(alphaSummary.permissionStatus, null);
+
+    const estimated = await prisma.plot.create({
+      data: { name: 'Estimated Pin Garden', latitude: 37.775, longitude: -122.425 },
+    });
+    createdIds.push(estimated.id);
+    const [estimatedSummary] = (await app.inject({ url: '/api/plots', query: { search: estimated.id } })).json();
+    assert.equal(estimatedSummary.locationConfirmed, false);
+
+    const confirmed = await app.inject({
+      method: 'PATCH',
+      url: '/api/plots/' + estimated.id,
+      headers: admin,
+      payload: { Latitude: 37.7751, Longitude: -122.4251 },
+    });
+    assert.equal(confirmed.statusCode, 200);
+    assert.equal(confirmed.json().locationConfirmed, true);
   });
 
   await t.test('nearby ranks all matches before paging and keeps missing distances last', async (t) => {

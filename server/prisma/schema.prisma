@@ -225,7 +225,6 @@ model Plot {
   visitIntervalDays    Int?
   estAreaSqFt          Float?
   locationDescription  String?
-  locationConfirmed    Boolean   @default(false)
   geocodeCache         String?
   originalPlantDate    DateTime?
   lastPlant            DateTime?

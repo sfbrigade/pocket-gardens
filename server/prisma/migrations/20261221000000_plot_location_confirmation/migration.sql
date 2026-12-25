@@ -1,1 +1,0 @@
-ALTER TABLE "Plot" ADD COLUMN "locationConfirmed" BOOLEAN NOT NULL DEFAULT false;

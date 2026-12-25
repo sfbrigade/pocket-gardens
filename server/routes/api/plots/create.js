@@ -34,14 +34,13 @@ export default async function (fastify, opts) {
       if (!allowsAnonymousPlotCreation()) return fastify.requireContributor(request, reply);
     },
     preHandler: async (request, reply) => {
-      if (request.body.locationConfirmed !== undefined || request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
+      if (request.body.carerUserIds?.length || request.body.staffPermissionNotes !== undefined) {
         return fastify.requireAdmin(request, reply);
       }
     },
   }, async function (request, reply) {
     const fields = plotFieldsFromBody(request.body);
     const createdById = request.user?.canContribute ? request.user.id : null;
-    fields.locationConfirmed ??= true;
     fields.mapCoordinates = `${fields.latitude}, ${fields.longitude}`;
     const { Photos, submissionId } = request.body;
     const fingerprint = submissionFingerprint(request.body, fields);

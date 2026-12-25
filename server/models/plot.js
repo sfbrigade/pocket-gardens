@@ -59,7 +59,6 @@ export const PlotFieldsSchema = z.strictObject({
   Latitude: z.number().min(-90).max(90).optional(),
   Longitude: z.number().min(-180).max(180).optional(),
   stage: PlotStageSchema.optional(),
-  locationConfirmed: z.boolean().optional(),
   permissionStatus: PermissionStatusSchema.optional(),
   permissionAdditionalNote: z.string().trim().optional(),
   staffPermissionNotes: z.string().trim().optional(),
@@ -125,6 +124,12 @@ export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
 }
 
+function hasConfirmedLocation (plot) {
+  if (plot.latitude == null || plot.longitude == null) return false;
+  const parsed = parseMapCoordinates(plot.mapCoordinates);
+  return parsed.latitude != null && parsed.longitude != null;
+}
+
 export function formatPlotSummary (plot) {
   if (!plot) return plot;
   const createdTime = plot.createdAt instanceof Date
@@ -137,7 +142,7 @@ export function formatPlotSummary (plot) {
     Longitude: plot.longitude ?? undefined,
     stage: plot.stage ?? null,
     permissionStatus: plot.permissionStatus ?? null,
-    locationConfirmed: plot.locationConfirmed ?? false,
+    locationConfirmed: hasConfirmedLocation(plot),
     'Bed Type': plot.bedType ?? undefined,
     'Pocket Garden Name': plot.name ?? undefined,
     'Street Address': plot.streetAddress ?? undefined,
@@ -249,7 +254,6 @@ export async function findPlotByPublicId (prisma, id, { select, include } = {}) 
  */
 export function plotFieldsFromBody (body = {}, existing) {
   const data = {};
-  if (body.locationConfirmed !== undefined) data.locationConfirmed = body.locationConfirmed;
   if (body.stage !== undefined) data.stage = body.stage;
   if (body.permissionStatus !== undefined) data.permissionStatus = body.permissionStatus;
   if (body.permissionAdditionalNote !== undefined) data.permissionAdditionalNote = body.permissionAdditionalNote;

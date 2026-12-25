@@ -1,6 +1,5 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { distance } from '@turf/distance';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 
 import {
@@ -117,11 +116,14 @@ export default async function (fastify) {
     },
   }, async (request, reply) => {
     const origin = request.body;
-    const from = [origin.longitude, origin.latitude];
     function distanceMetres ({ latitude, longitude }) {
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
-      const metres = distance(from, [longitude, latitude], { units: 'meters' });
-      return Number.isFinite(metres) ? metres : undefined;
+      const radians = Math.PI / 180;
+      const dLat = (latitude - origin.latitude) * radians;
+      const dLng = (longitude - origin.longitude) * radians;
+      const a = Math.sin(dLat / 2) ** 2 +
+        Math.cos(origin.latitude * radians) * Math.cos(latitude * radians) * Math.sin(dLng / 2) ** 2;
+      return 2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(a)));
     }
 
     const { skip, take, slice } = offsetPagination(origin);
