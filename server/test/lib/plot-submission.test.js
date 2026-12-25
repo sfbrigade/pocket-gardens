@@ -16,6 +16,10 @@ test('plot fingerprints ignore nested key order, submission IDs and carer order'
   };
   const fingerprint = submissionFingerprint(body, fields);
   assert.equal(fingerprint, '10c9da0ca07be1c97cebed1c0c9dfadeea1cc3d639eddc7708b75aed85c48e55');
+  const confirmed = { ...fields, locationConfirmed: true };
+  assert.equal(submissionFingerprint(body, confirmed), fingerprint);
+  assert.equal(submissionFingerprint({ ...body, locationConfirmed: true }, confirmed), fingerprint);
+  assert.notEqual(submissionFingerprint({ ...body, locationConfirmed: false }, { ...fields, locationConfirmed: false }), fingerprint);
   assert.equal(submissionFingerprint({
     ...body,
     submissionId: 'another-draft',

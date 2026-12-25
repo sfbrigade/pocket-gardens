@@ -12,7 +12,7 @@ test('current location on the map', async (t) => {
   const getBounds = MapLibreMap.prototype.getBounds;
   t.mock.method(MapLibreMap.prototype, 'getBounds', () => new LngLatBounds([[-122.44, 37.76], [-122.40, 37.80]]));
   t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
-  t.mock.method(Api.plots, 'nearby', (params, signal) => Api.plots.index(params, signal));
+  t.mock.method(Api.plots, 'nearby', async () => ({ data: [] }));
   mockPhoton(t);
 
   let watchId = 0;
@@ -192,7 +192,7 @@ test('current location on the map', async (t) => {
   await t.test('preserves an explicit location recenter when pending search results arrive', async (t) => {
     const results = Promise.withResolvers();
     const garden = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
-    t.mock.method(Api.plots, 'index', () => results.promise);
+    t.mock.method(Api.plots, 'nearby', () => results.promise);
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
     await waitFor(() => view.button('Use my location'));
     await view.click('Use my location');
@@ -222,7 +222,7 @@ test('current location on the map', async (t) => {
     const first = Promise.withResolvers();
     const east = { id: 'east', Latitude: 37.775, Longitude: -122.389 };
     const next = { id: 'next', Latitude: 37.79, Longitude: -122.41 };
-    t.mock.method(Api.plots, 'index', ({ search }) => search === 'Garden'
+    t.mock.method(Api.plots, 'nearby', ({ search }) => search === 'Garden'
       ? first.promise
       : Promise.resolve({ data: [next], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
@@ -233,7 +233,7 @@ test('current location on the map', async (t) => {
     await interact(() => map.jumpTo({ center: [-122.47, 37.775] }));
 
     await interact(() => first.resolve({ data: [east], headers: {} }));
-    await waitFor(() => assert.equal(map.getMinZoom(), 9));
+    await waitFor(() => assert.ok(maps.pinForPlot(east.id)));
     assert.ok(Math.abs(map.getCenter().lng + 122.47) < 0.001, 'the response should leave the map where the user panned');
 
     await view.change('Search gardens', 'Next');
@@ -395,6 +395,7 @@ test('current location on the map', async (t) => {
   });
 
   await t.test('handles permission errors and out-of-coverage locations, and allows retry', async (t) => {
+    mockDesktop(t);
     const view = await mount(t, { initialEntry: '/', showHome: true });
     await waitFor(() => assert.ok(view.button('Use my location')));
     await view.click('Use my location');
@@ -413,16 +414,18 @@ test('current location on the map', async (t) => {
     assert.equal(locationLayers().length, 0, 'do not retain an outdated dot inside the map');
     assert.equal(jumpTo.mock.calls.length, 0);
 
+    const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [{ id: 'near', distanceMetres: 120 }] }));
     await reportLocation(37.776, -122.424, 10);
     assertLocation(37.776, -122.424, 10);
+    await waitFor(() => assert.match(view.container.textContent, /120 m away/));
+    assert.equal(jumpTo.mock.calls.length, 0);
+    assert.equal(nearby.mock.calls[0].arguments[0].longitude, -122.424);
     await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 2 }));
     assert.equal(locationLayers().length, 0, 'remove the dot when location updates fail');
     assert.match(view.container.textContent, /Could not use your location/);
     assert.doesNotMatch(view.container.textContent, /Clear location/);
-    const nearby = t.mock.method(Api.plots, 'nearby', async () => ({ data: [] }));
-    await interact(() => view.field('List').click());
     await waitFor(() => assert.match(view.container.textContent, /No gardens recorded/));
-    assert.equal(nearby.mock.calls.length, 0);
+    assert.equal(nearby.mock.calls.length, 1);
     assert.ok(view.button('Set where you are by tapping the map'));
   });
 });

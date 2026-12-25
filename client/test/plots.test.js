@@ -150,6 +150,8 @@ test('nearby queries isolate rounded origins, post a private body and follow pag
   const params = { page: 2, area: bounds };
   const origin = { latitude: 37.77, longitude: -122.43 };
   const query = exploreQueryOptions(params, origin);
+  assert.equal(query.meta.public, false);
+  assert.equal(query.gcTime, 0);
   assert.notDeepEqual(query.queryKey, exploreQueryOptions(params).queryKey);
   assert.notDeepEqual(query.queryKey, exploreQueryOptions(params, { ...origin, latitude: 37.78 }).queryKey);
   const controller = new AbortController();

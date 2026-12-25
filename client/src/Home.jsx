@@ -271,7 +271,6 @@ export default function Home ({ unavailableLink = false }) {
             {!showGardenPanel && (
               <ExploreToolbar
                 query={query} view={view}
-                onPickLocation={() => changeExplore({ view: 'map' }, true)}
                 onSearch={(value) => changeExplore({ query: value, area: undefined, page: 1 })}
                 onView={(nextView) => { if (nextView !== view) changeExplore({ view: nextView }, true); }}
                 onClearArea={area ? () => selectArea(undefined) : undefined}

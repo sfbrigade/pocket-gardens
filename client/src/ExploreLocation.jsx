@@ -57,6 +57,7 @@ export function useDeviceLocation () {
         setLocating(false);
         const fix = { latitude, longitude, accuracy };
         if (!isMapPosition(fix)) {
+          first = true;
           setUserLocation(null);
           setFailed(true);
           setMessage('Your location is outside this map. Choose a point on the map instead.');

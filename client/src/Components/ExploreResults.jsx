@@ -9,7 +9,7 @@ import GardenIdentity from './GardenIdentity';
 import formButton from 'src/GardenFormButton.module.css';
 import classes from './ExploreResults.module.css';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, onPickLocation }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
   const location = useExploreLocation();
   const [input, setInput] = useState(query);
   const inputRef = useRef(null);
@@ -59,7 +59,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, on
             <Button
               size='sm' variant='light' classNames={formButton} onClick={() => {
                 location.startPicking();
-                onPickLocation();
+                onView('map');
               }}
             >Set where you are by tapping the map
             </Button>
