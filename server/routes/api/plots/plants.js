@@ -46,7 +46,7 @@ export default async function (fastify) {
             },
           },
         },
-        // This page is shared across sessions, even when viewed by staff.
+        // Always pass null (anonymous) so this public endpoint never leaks staff-only maintenance records.
         maintenanceRecords: {
           where: {
             ...maintenanceDetailsWhere(null),

@@ -51,7 +51,7 @@ export default function AdminPlantForm ({ plant }) {
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
     onSuccess: async ({ data }, _variables, account) => {
-      // Public queries survive sign-out, including saves that finish after an account change.
+      // Public caches survive sign-out, so still invalidate them even when account.aborted is true.
       const publicQueries = [];
       if (plant) {
         publicQueries.push({ queryKey: ['plot-plant', data.id] });

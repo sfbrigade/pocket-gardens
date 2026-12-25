@@ -107,7 +107,7 @@ export function plotPlantQueryOptions (plotId, plantId) {
         const { data } = await Api.plots.getPlant(plotId, plantId, signal);
         return data;
       } catch (error) {
-        // Replace stale details on a definitive miss. A later network error must not bring them back.
+        // Return null instead of throwing so TanStack Query clears stale cached data; otherwise a later network error would resurface it.
         if (isUnavailableGarden(error) || error.status === 422) return null;
         throw error;
       }
@@ -131,7 +131,7 @@ export function plotPlantQueriesForPlot (id, routeId = id) {
   return {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
-      // Only unresolved legacy links can still belong to a different garden ID.
+      // Unresolved non-UUID (legacy) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
       return plotId === id || plotId === routeId || state.data?.garden?.id === id ||
         (state.data === undefined && !isUuid(plotId));
     },
@@ -148,7 +148,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const viewports = { queryKey: ['plots', 'viewport'] };
   const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];
   const identity = ['Pocket Garden Name', 'Street Address', 'Street City Address (for Maps)', 'stage'];
-  // Other gardens also link to this garden by name and address.
+  // Other gardens' plant detail pages list this garden by name, address, and archive status.
   if (identity.some(field => Object.hasOwn(changes, field))) queries.push({ queryKey: ['plot-plant'] });
   else if (Object.hasOwn(changes, 'gardenCareNote')) queries.push(plotPlantQueriesForPlot(plot.id, routeId));
   // Cancel reads that may have started before the save, including empty caches.
