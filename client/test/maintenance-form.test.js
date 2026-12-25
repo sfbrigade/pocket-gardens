@@ -1,6 +1,7 @@
 import { plotPhotosOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
+import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
 import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordKey, maintenanceRecordOptions, maintenanceViewerKey } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
@@ -145,6 +146,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const plot = { id: 'recPlotAlpha', stage: 'active', 'Pocket Garden Name': 'Alpha' };
     const responses = [];
     const storedAttempts = [];
+    const detailKey = plotPlantQueryOptions('legacy', 'plant').queryKey;
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
       responses.push(payload);
       storedAttempts.push(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id)))?.attempt);
@@ -163,12 +165,13 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await first.unmount();
     const second = await mount(t, {
       ...options,
-      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }]],
+      queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }], [detailKey, { garden: plot }]],
     });
     await waitFor(() => assert.equal(second.field('Anything to add?').value, 'No weeds today'));
     assert.equal(second.button('Try again').disabled, false);
     await second.click('Try again');
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
+    await waitFor(() => assert.equal(second.client.getQueryState(detailKey).isInvalidated, true));
     assert.deepEqual(responses[0], responses[1]);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
   });

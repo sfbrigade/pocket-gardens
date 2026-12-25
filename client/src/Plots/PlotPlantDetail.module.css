@@ -1,0 +1,26 @@
+.page {
+  overflow-wrap: anywhere;
+}
+
+.note {
+  white-space: pre-wrap;
+}
+
+.summary {
+  cursor: pointer;
+  color: var(--garden-accent-deep);
+  font-weight: 600;
+  padding-block: 12px;
+}
+
+.gardens {
+  list-style: none;
+}
+
+.gardens > li + li {
+  border-top: 1px solid var(--garden-line-soft);
+}
+
+.gardenLink:hover {
+  background: var(--garden-tint);
+}

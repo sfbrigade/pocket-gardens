@@ -7,7 +7,8 @@ import { useHead } from '@unhead/react';
 
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
-import { cleanPlantValue, normalizePlantSearch, plantDisplayTitle, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
+import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
+import { normalizePlantSearch, plantFormValues, plantPayload, plantSaveErrors } from './admin-plants';
 import { adminPlantOptions, plantSuggestionsOptions } from './plant-queries';
 import AdminPlantPhotos from './AdminPlantPhotos';
 
@@ -50,16 +51,24 @@ export default function AdminPlantForm ({ plant }) {
     retry: false,
     mutationFn: body => plant ? Api.adminPlants.update(plant.id, body) : Api.adminPlants.create(body),
     onSuccess: async ({ data }, _variables, account) => {
-      if (account.aborted) return;
-      const queries = [
-        { queryKey: ['admin-plants', 'list'] },
-        { queryKey: adminPlantOptions(data.id).queryKey },
-        { queryKey: ['plant-directory'] },
-      ];
+      // Public caches survive sign-out, so still invalidate them even when account.aborted is true.
+      const publicQueries = [];
+      if (plant) {
+        publicQueries.push({ queryKey: ['plot-plant', data.id] });
+        if (['plantName', 'commonName', 'latinName'].some(key => plant[key] !== data[key])) publicQueries.push({ queryKey: ['plot'] });
+      }
+      const privateQueries = account.aborted
+        ? []
+        : [
+            { queryKey: ['admin-plants', 'list'] },
+            { queryKey: adminPlantOptions(data.id).queryKey },
+            { queryKey: ['plant-directory'] },
+          ];
       // Invalidation alone can reuse an in-flight first read from before the save.
-      await Promise.all(queries.map(query => client.cancelQueries(query)));
+      await Promise.all([...publicQueries, ...privateQueries].map(query => client.cancelQueries(query)));
+      for (const query of publicQueries) client.invalidateQueries(query);
       if (account.aborted) return;
-      for (const query of queries) client.invalidateQueries(query);
+      for (const query of privateQueries) client.invalidateQueries(query);
       client.invalidateQueries({ queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
     },
   });

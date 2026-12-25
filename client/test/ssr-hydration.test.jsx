@@ -98,6 +98,23 @@ it.each([
   }
 });
 
+it('hydrates public plant details with the planting calendar date', async () => {
+  const { default: Api } = await import('src/Api');
+  vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({
+    data: {
+      garden: { id: 'garden', name: 'Garden' },
+      plant: { id: 'a2222222-2222-4222-8222-222222222222', plantName: 'Lavender' },
+      planting: { state: 'current' },
+      otherGardens: [],
+      today: '2026-12-21',
+      lastRecordedPlantingDate: '2026-12-20',
+    },
+  });
+  vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({ data: {} });
+  await loadPage('/plots/garden/plants/a2222222-2222-4222-8222-222222222222');
+  expect(await screen.findByText('Dec 20, 2026 · Yesterday')).toBeTruthy();
+});
+
 it('shows absolute dates after anonymous hydration until the garden calendar arrives', async () => {
   const { default: Api } = await import('src/Api');
   const calendar = Promise.withResolvers();

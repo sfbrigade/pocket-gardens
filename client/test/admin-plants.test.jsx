@@ -9,6 +9,7 @@ import { MantineProvider } from '@mantine/core';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
+import { plotPlantQueryOptions } from 'src/plots';
 import Api from '../src/Api';
 import { clearAccountQueries } from '../src/auth-session';
 import AdminPlantsRoutes from '../src/Admin/Plants/AdminPlantsRoutes';
@@ -423,11 +424,14 @@ it('does not restore private plant data when a save completes after logout', asy
   await user.clear(await screen.findByLabelText('Characteristics'));
   await user.click(button('Save changes'));
   expect(queryClient.isMutating()).toBe(1);
+  const planting = plotPlantQueryOptions(ALPHA_PLOT_ID, POPPY_ID).queryKey;
+  queryClient.setQueryData(planting, { plant: poppy });
   unmount();
   clearAccountQueries(queryClient);
   await act(async () => pending.resolve({ data: { ...detail, characteristics: null } }));
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   expect(queryClient.getQueriesData({ queryKey: ['admin-plants'] })).toEqual([]);
+  expect(queryClient.getQueryState(planting).isInvalidated).toBe(true);
 });
 
 it('opens a fresh edit session and reviews only the saved changes even if refresh fails', async () => {
@@ -457,8 +461,17 @@ it('opens a fresh edit session and reviews only the saved changes even if refres
   expect(index).toHaveBeenCalledWith({ search: 'Golden poppy', pageSize: 4 }, expect.any(AbortSignal));
   expect(screen.queryByRole('link', { name: 'California Poppy' })).toBeNull();
   expect(screen.getByRole('link', { name: 'English Lavender' })).toBeTruthy();
+  const garden = ['plot', 'garden'];
+  const planting = plotPlantQueryOptions('garden', POPPY_ID.toUpperCase()).queryKey;
+  const unrelated = plotPlantQueryOptions('garden', LAVENDER_ID).queryKey;
+  view.queryClient.setQueryData(unrelated, { plant: lavender });
+  view.queryClient.setQueryData(garden, {});
+  view.queryClient.setQueryData(planting, {});
   await view.user.click(button('Save changes'));
   await screen.findByText('Plant updated.');
+  expect(view.queryClient.getQueryState(garden).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(planting).isInvalidated).toBe(true);
+  expect(view.queryClient.getQueryState(unrelated).isInvalidated).toBe(false);
   expect(update).toHaveBeenCalledExactlyOnceWith(POPPY_ID, {
     plantName: saved.plantName,
     commonName: null,

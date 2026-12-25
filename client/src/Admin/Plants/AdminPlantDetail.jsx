@@ -8,11 +8,11 @@ import { validate as isUuid } from 'uuid';
 import { adminPlantOptions } from './plant-queries';
 import { GardenStageBadge } from 'components/GardenIdentity';
 import { publicPlotPath } from 'src/plots';
-import { cleanPlantValue, plantDisplayTitle } from './admin-plants';
+import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import AdminPlantForm from './AdminPlantForm';
 import table from 'src/Admin/AdminTable.module.css';
 import classes from './AdminPlantDetail.module.css';
-import { PlantDetailPhoto, PlantThumbnail } from './PlantPhoto';
+import { PlantDetailPhoto, PlantThumbnail } from 'components/PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false }) {
   const cleaned = cleanPlantValue(value);

@@ -60,7 +60,7 @@ function HistoryContent ({ record, onOpenPhoto }) {
   );
 }
 
-export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
+export function MaintenanceActions ({ plot, account, capabilities, formLink, inline = false }) {
   const mounted = useMounted();
   const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const storageKey = draftKey(account, plot.id);
@@ -70,7 +70,7 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   if (!capabilities?.canCreate || (!eligible && !resumeCreate)) return null;
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
-    <Group className={classes.detailActions} gap='xs' aria-busy={saving || undefined}>
+    <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={saving || undefined}>
       {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
       <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
     </Group>

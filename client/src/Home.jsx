@@ -225,7 +225,7 @@ export default function Home ({ unavailableLink = false }) {
                     <Tabs.Tab value='updates'>History</Tabs.Tab>
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
-                  <Tabs.Panel value='plants'><PlotPlants plot={plot} /></Tabs.Panel>
+                  <Tabs.Panel value='plants'><PlotPlants plot={plot} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='updates'>
                     {!authPending && <MaintenanceHistory plot={plot} query={history} onOpenPhoto={handleHistoryPhoto} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
                   </Tabs.Panel>
