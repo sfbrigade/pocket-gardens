@@ -171,7 +171,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     assert.equal(second.button('Try again').disabled, false);
     await second.click('Try again');
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
-    assert.equal(second.client.getQueryState(detailKey).isInvalidated, true);
+    await waitFor(() => assert.equal(second.client.getQueryState(detailKey).isInvalidated, true));
     assert.deepEqual(responses[0], responses[1]);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(plot.id)), null);
   });

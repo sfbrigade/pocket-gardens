@@ -1,7 +1,6 @@
-import { plotPhotosOptions } from '../src/plots.js';
+import { plotPhotosOptions, plotPlantQueryOptions } from '../src/plots.js';
 import { ApiError } from '../src/api-error.js';
 import { test } from 'node:test';
-import { plotPlantQueryOptions } from '../src/plots.js';
 import assert from 'node:assert/strict';
 import { maintenanceHistoryOptions } from '../src/Maintenance/maintenance-queries.js';
 import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';

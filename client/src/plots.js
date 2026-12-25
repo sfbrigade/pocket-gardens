@@ -127,7 +127,7 @@ export function plotDetailQueries (id, routeId = id) {
   };
 }
 
-function plotPlantQueriesForPlot (id, routeId = id) {
+export function plotPlantQueriesForPlot (id, routeId = id) {
   return {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
@@ -136,12 +136,6 @@ function plotPlantQueriesForPlot (id, routeId = id) {
         (state.data === undefined && !isUuid(plotId));
     },
   };
-}
-
-export async function invalidatePlotPlants (client, plotId) {
-  const queries = plotPlantQueriesForPlot(plotId);
-  await client.cancelQueries(queries);
-  client.invalidateQueries(queries);
 }
 
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {

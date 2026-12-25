@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
-import { cacheUpdatedPlot, exploreQueryOptions, invalidatePlotPlants, plotPhotosOptions, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
-import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions } from '../src/Maintenance/maintenance-queries.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotPhotosOptions, plotPlantQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions, refreshMaintenance } from '../src/Maintenance/maintenance-queries.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -81,7 +81,7 @@ test('care edits refresh one garden including legacy links, identity changes ref
   assert.ok(client.getQueryState(legacy).isInvalidated);
   assert.equal(client.getQueryState(missing).isInvalidated, false);
   assert.equal(client.getQueryState(other).isInvalidated, false);
-  await invalidatePlotPlants(client, 'other');
+  await refreshMaintenance(client, 'other');
   assert.ok(client.getQueryState(other).isInvalidated);
   assert.equal(client.getQueryState(missing).isInvalidated, false);
   await cacheUpdatedPlot(client, garden, ['stage']);
@@ -95,7 +95,7 @@ test('a maintenance save cancels a possible legacy read but leaves other gardens
   const other = plotPlantQueryOptions('22222222-2222-4222-8222-222222222222', 'plant').queryKey;
   const pending = Promise.withResolvers();
   const reads = [legacy, other].map(queryKey => client.prefetchQuery({ queryKey, queryFn: () => pending.promise }));
-  await invalidatePlotPlants(client, '11111111-1111-4111-8111-111111111111');
+  await refreshMaintenance(client, '11111111-1111-4111-8111-111111111111');
   pending.resolve('result');
   await Promise.all(reads);
   assert.equal(client.getQueryData(legacy), undefined);
