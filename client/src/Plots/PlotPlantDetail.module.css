@@ -20,3 +20,7 @@
 .gardens > li + li {
   border-top: 1px solid var(--garden-line-soft);
 }
+
+.gardenLink:hover {
+  background: var(--garden-tint);
+}

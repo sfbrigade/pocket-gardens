@@ -127,6 +127,8 @@ function OtherGardens ({ gardens, linkOptions }) {
               to={publicPlotPath(garden.id, 'plants')}
               {...linkOptions}
               display='block'
+              underline='never'
+              className={classes.gardenLink}
             >
               <Group wrap='nowrap' gap='sm' mih='var(--garden-tap)' py='xs'>
                 <Box flex={1} miw={0}>
