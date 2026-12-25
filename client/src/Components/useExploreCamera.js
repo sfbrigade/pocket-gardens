@@ -101,18 +101,20 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
 
   useEffect(() => {
     if (!cameraKey || searchPlots === null) return;
-    if (applied.current?.key === cameraKey) {
-      if (applied.current.extent === extent) return;
-      if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
-    } else if (locationOverrideKey.current !== cameraKey) {
-      const saved = readExploreSnapshot(cameraKey).camera;
-      if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
-        map.jumpTo(saved);
-        if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
-          fitSearch(map, bounds, { onlyIfClipped: true });
-        }
-      } else if (bounds) fitSearch(map, bounds);
-      else if (!searching) map.jumpTo(defaultCamera);
+    if (locationOverrideKey.current !== cameraKey) {
+      if (applied.current?.key === cameraKey) {
+        if (applied.current.extent === extent) return;
+        if (bounds) fitSearch(map, bounds, { onlyIfClipped: true });
+      } else {
+        const saved = readExploreSnapshot(cameraKey).camera;
+        if (isMapView(saved) && saved.zoom >= map.getMinZoom()) {
+          map.jumpTo(saved);
+          if (bounds && (saved.extent !== extent || shrank(saved.size, mapSize(map)))) {
+            fitSearch(map, bounds, { onlyIfClipped: true });
+          }
+        } else if (bounds) fitSearch(map, bounds);
+        else if (!searching) map.jumpTo(defaultCamera);
+      }
     }
     locationOverrideKey.current = null;
     applied.current = { key: cameraKey, extent };
@@ -120,7 +122,7 @@ export default function useExploreCamera (map, cameraKey, searchPlots) {
   }, [map, cameraKey, searchPlots, searching, bounds, extent]);
 
   return () => {
-    // A location request can finish while the search is still loading.
-    if (cameraKey && applied.current?.key !== cameraKey) locationOverrideKey.current = cameraKey;
+    // A location request can finish while search or nearby results are still loading.
+    if (cameraKey) locationOverrideKey.current = cameraKey;
   };
 }

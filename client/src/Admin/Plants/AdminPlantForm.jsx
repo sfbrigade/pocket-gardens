@@ -55,7 +55,9 @@ export default function AdminPlantForm ({ plant }) {
       const publicQueries = [];
       if (plant) {
         publicQueries.push({ queryKey: ['plot-plant', data.id] });
-        if (['plantName', 'commonName', 'latinName'].some(key => plant[key] !== data[key])) publicQueries.push({ queryKey: ['plot'] });
+        if (['plantName', 'commonName', 'latinName'].some(key => plant[key] !== data[key])) {
+          publicQueries.push({ queryKey: ['plot'] }, { queryKey: ['plots', 'explore'] });
+        }
       }
       const privateQueries = account.aborted
         ? []

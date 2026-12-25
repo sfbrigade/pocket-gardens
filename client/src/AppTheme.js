@@ -61,6 +61,7 @@ export function cssVariablesResolver (theme) {
       '--garden-stage-potential': '#7e6520',
       '--garden-stage-preparing': '#3b6a85',
       '--garden-stage-active': leaf[7],
+      '--garden-location-unconfirmed': '#654a24',
       '--garden-stage-paused': '#697369',
       '--garden-stage-archived': '#a9b1a6',
       '--garden-stage-potential-color': '#654f19',

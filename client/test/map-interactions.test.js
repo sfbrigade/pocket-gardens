@@ -1,3 +1,4 @@
+import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
 import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
@@ -5,7 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { maintenanceCapabilitiesOptions } from '../src/Maintenance/maintenance-queries.js';
-import { interact, setupPlotTests, testViewerKey, waitFor } from './helpers/plot-harness.js';
+import { interact, setupPlotTests, testAccount, testViewerKey, waitFor } from './helpers/plot-harness.js';
 
 test('map viewport interactions', async (t) => {
   const { dom, Api, mockDesktop, mount, readDraft } = await setupPlotTests(t);
@@ -188,6 +189,80 @@ test('map viewport interactions', async (t) => {
     assert.equal(dom.window.document.activeElement, pin);
     await interact(() => pin.click());
     assert.match(view.container.querySelector('.maplibregl-popup').textContent, /Active/);
+  });
+
+  await t.test('an open preview refreshes the next step and update action with the garden', async (t) => {
+    const garden = { id: 'site', Latitude: 37.775, Longitude: -122.42 };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    const view = await mount(t, { initialEntry: '/?q=site', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(garden.id)));
+    await interact(() => maps.pinForPlot(garden.id).click());
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.equal(popup.querySelectorAll('a').length, 1);
+    for (const [stage, permissionStatus, notice, canUpdate] of [
+      ['potential', 'unknown', /need confirmation/, false],
+      ['potential', 'not_required', /review site suitability/, false],
+      ['preparing', 'needed', /confirm permission/, true],
+      ['preparing', 'confirmed', /finish site preparation/, true],
+      ['archived', null, /history/, false],
+    ]) {
+      await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+        plots: [{ ...garden, stage, permissionStatus }],
+      }));
+      await waitFor(() => assert.match(popup.textContent, notice));
+      assert.equal(popup.textContent.includes('Add an update'), canUpdate);
+    }
+  });
+
+  await t.test('map previews follow the chosen garden, confirmation, draft and access', async (t) => {
+    const active = { id: 'west', stage: 'active', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
+    const paused = { ...active, id: 'east', stage: 'paused', locationConfirmed: false };
+    const key = draftKey(testAccount, active.id);
+    dom.window.sessionStorage.setItem(key, JSON.stringify(newMaintenanceDraft('2026-11-15')));
+    t.after(() => dom.window.sessionStorage.removeItem(key));
+    t.mock.method(Api.plots, 'index', async () => ({ data: [active, paused], headers: {} }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: paused }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
+    await waitFor(() => assert.ok(maps.pinForPlot(active.id)));
+    const pin = maps.pinForPlot(paused.id);
+    assert.equal(pin.dataset.locationConfirmed, 'false');
+    assert.match(pin.getAttribute('aria-label'), /Location unconfirmed/);
+    assert.match(view.container.querySelector('[data-map-legend]').textContent, /Location unconfirmed/);
+    await interact(() => maps.pinForPlot(active.id).click());
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('href'), '/plots/west/updates/new'));
+    const popup = view.container.querySelector('.maplibregl-popup');
+    assert.doesNotMatch(popup.textContent, /Location unconfirmed/);
+    const accessKey = maintenanceCapabilitiesOptions(testViewerKey).queryKey;
+    const granted = view.client.getQueryData(accessKey);
+    await interact(() => view.client.setQueryData(accessKey, { ...granted, canCreate: false }));
+    await waitFor(() => assert.equal(popup.querySelectorAll('a').length, 1));
+    assert.equal(popup.querySelector('a').textContent, 'View garden details');
+    await interact(() => view.client.setQueryData(accessKey, granted));
+    await waitFor(() => view.button('Resume update draft'));
+
+    const pending = Promise.withResolvers();
+    const save = view.client.getMutationCache().build(view.client, {
+      mutationKey: ['maintenance-save', key],
+      mutationFn: () => pending.promise,
+      onSuccess: () => dom.window.sessionStorage.removeItem(key),
+    });
+    const completion = save.execute();
+    await waitFor(() => assert.equal(view.button('Resume update draft').getAttribute('aria-busy'), 'true'));
+    await interact(() => { pending.resolve(); return completion; });
+    await waitFor(() => assert.equal(view.button('Add an update').getAttribute('href'), '/plots/west/updates/new'));
+    const picker = popup.querySelector('select');
+    await interact(() => {
+      picker.value = paused.id;
+      picker.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+    });
+    assert.match(popup.textContent, /Location unconfirmed/);
+    assert.match(popup.textContent, /work is on hold/);
+    await view.click('Record an observation');
+    await waitFor(() => assert.equal(view.path, '/plots/east/updates/new'));
+    assert.equal(view.location.state.exploreReturn.path, '/?q=Garden');
+    await waitFor(() => assert.match(view.container.textContent, /This garden is paused/));
+    await view.navigate(-1);
+    await waitFor(() => assert.equal(dom.window.document.activeElement.dataset.exploreResult, paused.id));
   });
 
   await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {

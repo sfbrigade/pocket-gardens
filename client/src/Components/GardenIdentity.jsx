@@ -1,6 +1,7 @@
 import { Badge, Center, Flex, Group, Image, Stack, Text, Title } from '@mantine/core';
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
+import { formatDistance } from 'src/map-location';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 import classes from './GardenIdentity.module.css';
 
@@ -44,10 +45,11 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
   );
 }
 
-export default function GardenIdentity ({ plot, preview = false }) {
+export default function GardenIdentity ({ plot, preview = false, notice }) {
   const name = plotDisplayName(plot);
   const locator = plot['Location Description'];
   const address = plotAddress(plot);
+  const distance = !preview ? formatDistance(plot.distanceMetres) : undefined;
   return (
     <Group align='flex-start' wrap='nowrap' gap={12} miw={0}>
       <GardenPhoto photo={plot.Photos?.[0]} compact={preview} />
@@ -56,9 +58,13 @@ export default function GardenIdentity ({ plot, preview = false }) {
           ? <Title order={3} ff='var(--garden-display-font)' fw={650} fz='1.2rem' lh={1.15}>{name}</Title>
           : <Text component='span' fw={700}>{name}</Text>}
         <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
-          <GardenId component='span'>{plot.id}</GardenId>
+          {!preview && <GardenId component='span'>{plot.id}</GardenId>}
           <GardenStageBadge stage={plot.stage} />
+          {preview && plot.locationConfirmed === false && <Text component='span' fz='0.8125rem' fw={600}>Location unconfirmed</Text>}
+          {distance && <Text component='span' size='sm' fw={600}>{distance}</Text>}
         </Flex>
+        {notice && <Text size='sm'>{notice}</Text>}
+        {preview && <GardenId component='span'>{plot.id}</GardenId>}
         {address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}>{address}</Text>}
         {locator && locator !== address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}><strong>Look for</strong> {locator}</Text>}
       </Stack>

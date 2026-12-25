@@ -2,7 +2,8 @@ import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
-import { hasCoordinates, plotsQueryOptions } from '../src/plots.js';
+import { formatDistance } from '../src/map-location.js';
+import { cacheUpdatedPlot, exploreQueryOptions, hasCoordinates, plotsQueryOptions } from '../src/plots.js';
 import { QueryObserver } from '@tanstack/react-query';
 
 const requests = [];
@@ -137,4 +138,41 @@ test('viewport plot queries', async (t) => {
     assert.equal(observer.getCurrentResult().data[0].id, 'new-area');
     assert.equal(client.getQueryData(['plots', 'viewport', bounds]), undefined);
   });
+});
+
+test('Explore formats distances only for mapped results', () => {
+  assert.deepEqual([undefined, null, 0, 121, 949, 950, 1400, 9500].map(formatDistance), [
+    undefined, undefined, '< 10 m away', '120 m away', '950 m away', '1.0 km away', '1.4 km away', '10 km away',
+  ]);
+});
+
+test('nearby queries isolate rounded origins, post a private body and follow pagination', async (t) => {
+  const params = { page: 2, area: bounds };
+  const origin = { latitude: 37.77, longitude: -122.43 };
+  const query = exploreQueryOptions(params, origin);
+  assert.equal(query.meta.public, false);
+  assert.equal(query.gcTime, 0);
+  assert.notDeepEqual(query.queryKey, exploreQueryOptions(params).queryKey);
+  assert.notDeepEqual(query.queryKey, exploreQueryOptions(params, { ...origin, latitude: 37.78 }).queryKey);
+  const controller = new AbortController();
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, '/api/plots/nearby');
+    assert.equal(options.method, 'POST');
+    assert.equal(options.signal, controller.signal);
+    assert.deepEqual(JSON.parse(options.body), { ...origin, ...bounds, pageSize: 25, offset: 25 });
+    return Response.json([garden], { headers: { 'X-Next-Offset': '50' } });
+  });
+  assert.deepEqual(await query.queryFn({ signal: controller.signal }), { plots: [garden], hasNext: true });
+});
+
+test('permission edits refresh preview notices and invalidate Explore', async () => {
+  const client = createQueryClient();
+  const viewport = plotsQueryOptions(bounds).queryKey;
+  const list = exploreQueryOptions({ page: 1 }).queryKey;
+  client.setQueryData(viewport, [garden]);
+  client.setQueryData(list, { plots: [garden] });
+  await cacheUpdatedPlot(client, { ...garden, permissionStatus: 'confirmed' }, ['permissionStatus']);
+  assert.equal(client.getQueryData(viewport)[0].permissionStatus, 'confirmed');
+  assert.equal(client.getQueryState(list).isInvalidated, true);
+  client.clear();
 });

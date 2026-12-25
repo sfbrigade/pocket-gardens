@@ -135,6 +135,9 @@ const Api = {
     create (data, signal) {
       return request('/api/plots', { method: 'POST', data, signal });
     },
+    nearby (data, signal) {
+      return request('/api/plots/nearby', { method: 'POST', data, signal });
+    },
     index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal) {
       return request('/api/plots', {
         params: { north, south, east, west, offset, pageSize, search, sort },

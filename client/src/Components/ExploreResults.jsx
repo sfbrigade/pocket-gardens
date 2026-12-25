@@ -1,13 +1,16 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { ActionIcon, Alert, Box, Button, Group, SegmentedControl, Stack, Text, TextInput, ThemeIcon, UnstyledButton } from '@mantine/core';
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from '../explore';
 import { EXPLORE_PAGE_SIZE } from '../plots';
+import { useExploreLocation } from 'src/ExploreLocation';
 import GardenIdentity from './GardenIdentity';
+import formButton from 'src/GardenFormButton.module.css';
 import classes from './ExploreResults.module.css';
 
-export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) {
+export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea, onLocationChange }) {
+  const location = useExploreLocation();
   const [input, setInput] = useState(query);
   const inputRef = useRef(null);
   useLayoutEffect(() => setInput(query), [query]);
@@ -27,7 +30,7 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         }}
       >
         <TextInput
-          ref={inputRef} aria-label='Search gardens' placeholder='Name, address, or Garden ID'
+          ref={inputRef} aria-label='Search gardens' placeholder='Name, plant, address…' title='Search by name, plant, address, landmark, neighborhood, or Garden ID'
           type='search' value={input} maxLength={MAX_SEARCH_LENGTH}
           classNames={{ input: classes.searchInput }}
           rightSectionWidth='var(--garden-tap-compact)'
@@ -47,6 +50,18 @@ export function ExploreToolbar ({ query, view, onSearch, onView, onClearArea }) 
         color='var(--garden-surface)' withItemsBorders={false}
         classNames={{ label: classes.viewLabel }}
       />
+      {view === 'list' && (
+        <Group gap='xs' flex='0 0 100%'>
+          <Button variant='default' size='sm' loading={location.locating} onClick={() => location.locate({ onOriginChange: onLocationChange })}>Use my location</Button>
+          {location.origin && <Button variant='subtle' size='sm' onClick={() => location.clear(onLocationChange)}>Clear location</Button>}
+          {location.message && <Text size='sm' role='status'>{location.message}</Text>}
+          {location.failed && (
+            <Button size='sm' variant='light' classNames={formButton} onClick={() => onView('map')}>
+              Choose location on map
+            </Button>
+          )}
+        </Group>
+      )}
       {(input || query || onClearArea) && (
         <Group gap='xs' flex='0 0 100%'>
           {(input || query) && (
@@ -72,9 +87,9 @@ export function ExploreCreateLink (props) {
       component={Link}
       {...props}
       display='flex'
-      p={14}
+      p={{ base: 8, md: 14 }}
       mx={14}
-      mt={12}
+      mt={{ base: 6, md: 12 }}
       mb={4}
       bdrs='lg'
       c='var(--garden-ink)'
@@ -88,7 +103,7 @@ export function ExploreCreateLink (props) {
         </ThemeIcon>
         <Box flex={1} miw={0}>
           <Text component='strong' display='block' fw={700}>Start a Pocket Garden</Text>
-          <Text component='small' display='block' fz='0.875rem' c='dimmed'>Put a spot on the map and tell us what you know.</Text>
+          <Text component='small' visibleFrom='md' display='block' fz='0.875rem' c='dimmed'>Put a spot on the map and tell us what you know.</Text>
         </Box>
         <Box display='flex' flex='0 0 auto' c='dimmed'>
           <ChevronRight size={16} aria-hidden='true' />
@@ -98,7 +113,7 @@ export function ExploreCreateLink (props) {
   );
 }
 
-export function ExploreResultStatus ({ search, area, page, results, unmapped, onPage }) {
+export function ExploreResultStatus ({ nearest, search, area, page, results, unmapped, onPage }) {
   const plots = results.data?.plots;
   const count = plots?.length ?? 0;
   const start = (page - 1) * EXPLORE_PAGE_SIZE + 1;
@@ -116,7 +131,7 @@ export function ExploreResultStatus ({ search, area, page, results, unmapped, on
             Unable to load gardens. <Button variant='subtle' size='compact-sm' disabled={results.isFetching} onClick={() => results.refetch()}>Try again</Button>
           </Alert>
           )
-        : <Text size='sm' role='status'>{message}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
+        : <Text size='sm' role='status'>{message}{nearest && count > 0 && ' · Nearest first'}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
       {onPage && (
         <Group className={classes.pagination} data-single-page={!(canGoBack || results.data?.hasNext) || undefined} role='group' aria-label='Result pages' gap='xs'>
           <Button
@@ -140,7 +155,7 @@ export function ExploreResultStatus ({ search, area, page, results, unmapped, on
 
 const SCROLL_SAVE_DELAY_MS = 150;
 
-export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId, restoreFocus }) {
+export function ExploreGardenList ({ ref, plots, entryKey, active, plotLink, focusId, restoreFocus }) {
   const list = useRef(null);
   const pendingScroll = useRef(null);
   const ready = Boolean(plots);
@@ -152,6 +167,13 @@ export function ExploreGardenList ({ plots, entryKey, active, plotLink, focusId,
     pendingScroll.current = null;
     return pending;
   }, []);
+
+  useImperativeHandle(ref, () => ({
+    resetScroll () {
+      cancelPendingScroll();
+      if (list.current) list.current.scrollTop = 0;
+    },
+  }), [cancelPendingScroll]);
 
   const flushPendingScroll = useCallback(() => {
     const pending = cancelPendingScroll();

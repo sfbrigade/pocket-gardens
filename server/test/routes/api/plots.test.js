@@ -211,6 +211,106 @@ test('/api/plots', async (t) => {
     assert.strictEqual(data.id, alphaId);
   });
 
+  await t.test('search includes landmarks, neighborhoods and inventory but excludes historical plantings', async (t) => {
+    const plot = await prisma.plot.create({
+      data: {
+        streetAddress: '25th Ave & Cabrillo',
+        locationDescription: 'North of the mural',
+        plants: {
+          create: ['planned', 'current'].map((state, index) => ({
+            state, plant: { connect: { airtableId: index ? 'recPlantAlpha' : 'recPlantBeta' } },
+          }))
+        },
+        neighborhoods: { create: { neighborhood: { create: { airtableId: 'recRichmond', name: 'Inner Richmond' } } } },
+      },
+    });
+    t.after(async () => {
+      await prisma.plot.deleteMany({ where: { id: plot.id } });
+      await prisma.neighborhood.deleteMany({ where: { airtableId: 'recRichmond' } });
+    });
+    for (const search of ['CABRILLO', 'the mural', 'inner richmond', 'California Poppy', 'Eschscholzia', 'English Lavender', 'la']) {
+      const response = await app.inject({ url: '/api/plots', query: { search } });
+      const matches = response.json().map(row => row.id);
+      assert.deepEqual(matches, [plot.id], search);
+    }
+  });
+
+  await t.test('infers pin confirmation from recorded map coordinates', async (t) => {
+    const { headers } = await verifiedUser(app);
+    const admin = await authenticate(app, 'admin.user@test.com');
+    const createdIds = [];
+    t.after(() => prisma.plot.deleteMany({ where: { id: { in: createdIds } } }));
+    const created = (await app.inject({
+      method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, permissionStatus: 'confirmed' },
+    })).json();
+    createdIds.push(created.id);
+    assert.equal(created.locationConfirmed, true);
+    const [createdSummary] = (await app.inject({ url: '/api/plots', query: { search: created.id } })).json();
+    assert.equal(createdSummary.locationConfirmed, true);
+    assert.equal(createdSummary.permissionStatus, 'confirmed');
+
+    const [alphaSummary] = (await app.inject({ url: '/api/plots', query: { search: alphaId } })).json();
+    assert.equal(alphaSummary.locationConfirmed, true);
+    assert.equal(alphaSummary.permissionStatus, null);
+
+    const estimated = await prisma.plot.create({
+      data: { name: 'Estimated Pin Garden', latitude: 37.775, longitude: -122.425 },
+    });
+    const mismatched = await prisma.plot.create({
+      data: { name: 'Mismatched Pin Garden', latitude: 37.775, longitude: -122.425, mapCoordinates: '37.78, -122.4' },
+    });
+    const outOfRange = await prisma.plot.create({
+      data: { name: 'Out Of Range Garden', latitude: 91, longitude: 181, mapCoordinates: '91, 181' },
+    });
+    createdIds.push(estimated.id, mismatched.id, outOfRange.id);
+    for (const id of [estimated.id, mismatched.id, outOfRange.id]) {
+      const [summary] = (await app.inject({ url: '/api/plots', query: { search: id } })).json();
+      assert.equal(summary.locationConfirmed, false, id);
+    }
+
+    const confirmed = await app.inject({
+      method: 'PATCH',
+      url: '/api/plots/' + estimated.id,
+      headers: admin,
+      payload: { Latitude: 37.7751, Longitude: -122.4251 },
+    });
+    assert.equal(confirmed.statusCode, 200);
+    assert.equal(confirmed.json().locationConfirmed, true);
+  });
+
+  await t.test('nearby ranks all matches before paging and keeps missing distances last', async (t) => {
+    const search = 'nearby test landmark';
+    const origin = { latitude: 37.78, longitude: -122.42 };
+    const nearby = body => app.inject({ method: 'POST', url: '/api/plots/nearby', payload: { ...origin, ...body } });
+    const rows = Array.from({ length: 3 }, (_, i) => ({
+      ...origin, latitude: origin.latitude + i / 1000, name: String(100 - i), locationDescription: search,
+    }));
+    await prisma.plot.createMany({ data: [...rows, { locationDescription: search, ...origin }, { name: 'A', locationDescription: search }, { name: 'B', locationDescription: search }] });
+    t.after(() => prisma.plot.deleteMany({ where: { locationDescription: search } }));
+    const first = await nearby({ search, pageSize: 3 });
+    assert.equal(first.statusCode, 200);
+    assert.equal(first.headers['cache-control'], 'private, no-store');
+    assert.equal(first.headers['x-next-offset'], '3');
+    assert.equal(first.json().length, 3);
+    const last = await nearby({ search, pageSize: 3, offset: 3 });
+    assert.equal(last.headers['x-next-offset'], undefined);
+    const all = [...first.json(), ...last.json()];
+    assert.deepEqual(all.map(p => p['Pocket Garden Name']), ['100', undefined, ...rows.slice(1).map(row => row.name), 'A', 'B']);
+    assert.equal(all[0].distanceMetres, 0);
+    assert.equal(Math.round(all[2].distanceMetres), 111);
+    assert.ok(!('distanceMetres' in all.at(-2)) && !('distanceMetres' in all.at(-1)));
+    const exact = await nearby({ search: 'recPlotAlpha' });
+    assert.deepEqual(exact.json().map(p => p.distanceMetres), [0]);
+    assert.deepEqual((await nearby({ search: alphaId, offset: 1 })).json(), []);
+    const area = { north: 37.761, south: 37.759, east: -122.43, west: -122.45 };
+    const inArea = (await nearby(area)).json();
+    assert.deepEqual(inArea.map(row => row.id), [betaId]);
+    assert.equal(Math.round(inArea[0].distanceMetres), 2835);
+    for (const invalid of [{ search, ...area }, { north: 0 }, { latitude: null }, { longitude: '' }, { latitude: 91 }, { offset: false }, { pageSize: 101 }]) {
+      assert.equal((await nearby(invalid)).statusCode, 422);
+    }
+  });
+
   await t.test('GET / searches the public directory before applying pagination', async (t) => {
     const sharedName = 'Explore Fixture Garden';
     const gardens = Array.from({ length: 26 }, (_, index) => ({
