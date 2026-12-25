@@ -99,6 +99,11 @@ export default function Home ({ unavailableLink = false }) {
     if (mounted && showGardenPanel && panel && !panel.contains(document.activeElement)) panel.focus({ preventScroll: true });
   }, [mounted, showGardenPanel, location.pathname]);
 
+  const latestExplore = useRef({ showGardenPanel, currentExplore, entryKey, location });
+  useLayoutEffect(() => {
+    latestExplore.current = { showGardenPanel, currentExplore, entryKey, location };
+  });
+
   function changeExplore (patch, replace = false) {
     const path = explorePath({ ...currentExplore, ...patch });
     if (path === `${location.pathname}${location.search}`) return;
@@ -106,10 +111,16 @@ export default function Home ({ unavailableLink = false }) {
   }
 
   function resetExploreSort () {
-    if (showGardenPanel) return;
+    const { showGardenPanel: inDetail, currentExplore: explore, entryKey: key, location: current } = latestExplore.current;
+    if (inDetail) return;
     listRef.current?.resetScroll();
-    saveExploreSnapshot(entryKey, { scrollTop: 0, focusId: undefined });
-    if (page > 1) changeExplore({ page: 1 }, true);
+    saveExploreSnapshot(key, { scrollTop: 0, focusId: undefined });
+    if (explore.page > 1) {
+      const path = explorePath({ ...explore, page: 1 });
+      if (path !== `${current.pathname}${current.search}`) {
+        navigate(path, { replace: true, state: { exploreEntry: key } });
+      }
+    }
   }
 
   function selectArea (area) {

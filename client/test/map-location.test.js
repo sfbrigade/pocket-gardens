@@ -148,6 +148,43 @@ test('current location on the map', async (t) => {
     await waitFor(() => assert.equal(jumpTo.mock.calls.length, 2, 'pressing the button again recenters'));
   });
 
+  await t.test('delayed GPS does not close an open garden or overwrite a newer search', async (t) => {
+    const garden = { id: 'garden', Latitude: 37.775, Longitude: -122.42, stage: 'active' };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden] }));
+    t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    const view = await mount(t, { initialEntry: '/?q=mural&view=list&page=2', showHome: true });
+    await waitFor(() => assert.ok(view.container.querySelector('a[data-explore-result]')));
+    await view.click('Use my location');
+    await interact(() => view.container.querySelector('a[data-explore-result]').click());
+    await waitFor(() => assert.equal(view.path, '/plots/garden'));
+    await reportExploreLocation(37.775111, -122.422277, 20);
+    assert.equal(view.path, '/plots/garden');
+
+    const second = await mount(t, { initialEntry: '/?q=mural&view=list&page=2', showHome: true });
+    await second.click('Use my location');
+    await second.change('Search gardens', 'poppy');
+    await second.submit();
+    await waitFor(() => assert.equal(second.location.search, '?q=poppy&view=list'));
+    await reportExploreLocation(37.775111, -122.422277, 20);
+    assert.equal(second.location.search, '?q=poppy&view=list');
+  });
+
+  await t.test('clearing location drops the saved GPS camera from session storage', async (t) => {
+    dom.window.sessionStorage.clear();
+    const view = await mount(t, { initialEntry: '/', showHome: true });
+    await waitFor(() => view.button('Use my location'));
+    await view.click('Use my location');
+    await reportExploreLocation(37.775111, -122.422277, 20);
+    await view.click('Clear location');
+    assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /-122\.422[23]/);
+    await view.unmount();
+
+    const reopened = await mount(t, { initialEntry: '/', showHome: true });
+    await waitFor(() => reopened.button('Use my location'));
+    assert.notEqual(map.getZoom(), 16);
+    assert.equal(locationLayers().length, 0);
+  });
+
   await t.test('switching accounts drops the previous location and ignores late fixes', async (t) => {
     const view = await mount(t, { initialEntry: '/', showHome: true });
     await waitFor(() => view.button('Use my location'));

@@ -125,9 +125,12 @@ export function allowsAnonymousPlotCreation (env = process.env) {
 }
 
 function hasConfirmedLocation (plot) {
-  if (plot.latitude == null || plot.longitude == null) return false;
+  if (!Number.isFinite(plot.latitude) || !Number.isFinite(plot.longitude)) return false;
+  if (Math.abs(plot.latitude) > 90 || Math.abs(plot.longitude) > 180) return false;
   const parsed = parseMapCoordinates(plot.mapCoordinates);
-  return parsed.latitude != null && parsed.longitude != null;
+  if (parsed.latitude == null || parsed.longitude == null) return false;
+  return Math.abs(parsed.latitude - plot.latitude) < 1e-5 &&
+    Math.abs(parsed.longitude - plot.longitude) < 1e-5;
 }
 
 export function formatPlotSummary (plot) {

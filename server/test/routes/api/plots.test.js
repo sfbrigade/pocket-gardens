@@ -256,9 +256,17 @@ test('/api/plots', async (t) => {
     const estimated = await prisma.plot.create({
       data: { name: 'Estimated Pin Garden', latitude: 37.775, longitude: -122.425 },
     });
-    createdIds.push(estimated.id);
-    const [estimatedSummary] = (await app.inject({ url: '/api/plots', query: { search: estimated.id } })).json();
-    assert.equal(estimatedSummary.locationConfirmed, false);
+    const mismatched = await prisma.plot.create({
+      data: { name: 'Mismatched Pin Garden', latitude: 37.775, longitude: -122.425, mapCoordinates: '37.78, -122.4' },
+    });
+    const outOfRange = await prisma.plot.create({
+      data: { name: 'Out Of Range Garden', latitude: 91, longitude: 181, mapCoordinates: '91, 181' },
+    });
+    createdIds.push(estimated.id, mismatched.id, outOfRange.id);
+    for (const id of [estimated.id, mismatched.id, outOfRange.id]) {
+      const [summary] = (await app.inject({ url: '/api/plots', query: { search: id } })).json();
+      assert.equal(summary.locationConfirmed, false, id);
+    }
 
     const confirmed = await app.inject({
       method: 'PATCH',

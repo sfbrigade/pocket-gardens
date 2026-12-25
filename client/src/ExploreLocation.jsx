@@ -42,14 +42,12 @@ export function ExploreLocationProvider ({ children }) {
     setFailed(false);
     setUserLocation(null);
     setMessage('');
+    clearExploreSnapshots();
     updateOrigin(null, onOriginChange);
   }
 
   const lastUser = useRef(user?.id);
-  const resetForAccount = useEffectEvent(() => {
-    clear();
-    clearExploreSnapshots();
-  });
+  const resetForAccount = useEffectEvent(() => clear());
   useLayoutEffect(() => {
     if (lastUser.current === user?.id) return;
     lastUser.current = user?.id;
