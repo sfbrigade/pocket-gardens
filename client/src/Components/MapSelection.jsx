@@ -175,13 +175,14 @@ function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady =
   const selectPoint = useEffectEvent(({ lngLat, originalEvent }) => {
     if (!picking && originalEvent?.target?.closest?.('.maplibregl-marker')) return;
     const next = pinPosition(lngLat);
-    if (!isMapPosition(next)) return;
     if (picking) {
+      if (!explore.pick(next)) return;
       lastPlacement.current = performance.now();
       rememberLocation();
-      explore.pick(next);
+      return;
+    }
     // The same gesture can deliver dblclick after the first tap exits placement mode.
-    } else if (performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
+    if (isMapPosition(next) && performance.now() - lastPlacement.current > 750) onCreatePlot?.(next);
   });
   const selectionEvent = picking ? 'click' : onCreatePlot ? 'dblclick' : null;
   useEffect(() => {
@@ -214,18 +215,13 @@ function ExploreSelection ({ map, onCreatePlot, disabled = false, basemapReady =
           ><LocateFixed size={20} aria-hidden='true' />
           </ActionIcon>
           <div className={classes.mapActions}>
-            {(message || picking || explore.origin) && (
+            {(message || explore.origin) && (
               <div className={classes.locationStatus}>
+                {message && <Text size='sm' role='status'>{message}</Text>}
                 {picking
-                  ? (
-                    <>
-                      <Text size='sm' role='status'>Tap where you are.</Text>
-                      <Button size='sm' variant='default' onClick={() => explore.cancelPicking()}>Cancel</Button>
-                    </>
-                    )
+                  ? <Button size='sm' variant='default' onClick={() => explore.cancelPicking()}>Cancel</Button>
                   : (
                     <>
-                      {message && <Text size='sm' role='status'>{message}</Text>}
                       {explore.failed && (
                         <Button classNames={pickerButtonClasses} size='sm' variant='light' disabled={manualDisabled} onClick={() => explore.startPicking()}>
                           Set where you are by tapping the map

@@ -95,12 +95,12 @@ export function ExploreLocationProvider ({ children }) {
   const { userLocation, locating, message, failed, stop } = gps;
   const [sortOrigin, setOrigin] = useState(null);
   const origin = userLocation && sortOrigin;
-  const [picking, setPicking] = useState(false);
+  const [pickPrompt, setPickPrompt] = useState('');
   const cameras = useRef(null);
 
   const leaveExplore = useCallback(() => {
     stop();
-    setPicking(false);
+    setPickPrompt('');
   }, [stop]);
 
   // GPS-centered views would otherwise save the sorting origin to sessionStorage.
@@ -117,12 +117,12 @@ export function ExploreLocationProvider ({ children }) {
     cameras.current ??= new Map();
     const rounded = { latitude: Number(point.latitude.toFixed(4)), longitude: Number(point.longitude.toFixed(4)) };
     setOrigin(rounded);
-    setPicking(false);
+    setPickPrompt('');
     return rounded;
   }
 
   function locate (onFix) {
-    setPicking(false);
+    setPickPrompt('');
     gps.locate(point => {
       // The center can be inferred from viewport requests and shared area URLs.
       const rounded = applyOrigin(point);
@@ -133,7 +133,7 @@ export function ExploreLocationProvider ({ children }) {
   function clear () {
     gps.setPoint(null);
     setOrigin(null);
-    setPicking(false);
+    setPickPrompt('');
     // Clearing the dot leaves the map centered on the fix until the user pans.
     cameras.current?.clear();
   }
@@ -142,13 +142,18 @@ export function ExploreLocationProvider ({ children }) {
   useLayoutEffect(() => { clearForAccount(); }, [user?.id]);
 
   function pick (point) {
+    if (!isMapPosition(point)) {
+      setPickPrompt('That point is outside the supported area. Tap a spot in San Francisco.');
+      return false;
+    }
     gps.setPoint(point);
     applyOrigin(point);
+    return true;
   }
 
   function startPicking () {
     stop();
-    setPicking(true);
+    setPickPrompt('Tap where you are.');
   }
 
   return (
@@ -156,15 +161,15 @@ export function ExploreLocationProvider ({ children }) {
       value={{
         userLocation,
         locating,
-        message,
+        message: pickPrompt || message,
         failed,
         origin,
-        picking,
+        picking: !!pickPrompt,
         locate,
         pick,
         clear,
         startPicking,
-        cancelPicking: () => setPicking(false),
+        cancelPicking: () => setPickPrompt(''),
         leaveExplore,
         readCamera,
         saveCamera,

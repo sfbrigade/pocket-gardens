@@ -85,14 +85,22 @@ test('current location on the map', async (t) => {
       const view = await mount(t, { initialEntry: '/?q=spot&view=' + viewName, showHome: true });
       await waitFor(() => view.button('Use my location'));
       await view.click('Use my location');
-      await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 1 }));
+      if (viewName === 'list') await interact(() => watchPosition.mock.calls.at(-1).arguments[1]({ code: 1 }));
+      else await reportLocation(37.85, -122.42, 10);
       const fallback = 'Set where you are by tapping the map';
       await view.click(fallback);
       await waitFor(() => assert.equal(maps.pinForPlot('spot')?.disabled, true));
-      await view.click('Cancel');
-      assert.equal(maps.pinForPlot('spot').disabled, false);
-      await view.click(fallback);
       const tap = { lngLat: { lat: 37.775, lng: -122.42 }, originalEvent: { target: map.getCanvas() } };
+      if (viewName === 'map') {
+        assert.ok(clearWatch.mock.calls.some(({ arguments: [id] }) => id === watchId));
+        await interact(() => map.fire('click', { ...tap, lngLat: { lat: 37.85, lng: -122.42 } }));
+        assert.match(view.container.textContent, /outside the supported area/);
+        assert.equal(nearby.mock.calls.length, 0);
+      } else {
+        await view.click('Cancel');
+        assert.equal(maps.pinForPlot('spot').disabled, false);
+        await view.click(fallback);
+      }
       await interact(() => map.fire('click', tap));
       // The browser delivers dblclick after the click that already completed placement.
       await interact(() => map.fire('dblclick', tap));
