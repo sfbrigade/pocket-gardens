@@ -1,16 +1,17 @@
 import { useState } from 'react';
-import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, SimpleGrid, Stack, Text } from '@mantine/core';
+import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
-import { useInfiniteQuery, useIsMutating } from '@tanstack/react-query';
-import { maintenanceHistoryOptions } from './maintenance-queries';
+import { useIsMutating } from '@tanstack/react-query';
+import { visitPhotos } from 'src/Plots/garden-photos';
 import { publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import classes from './MaintenanceHistory.module.css';
 
-function HistoryPhoto ({ url, number }) {
+function HistoryPhoto ({ photo, onOpenPhoto }) {
+  const { url, number, date } = photo;
   const [failedUrl, setFailedUrl] = useState();
   if (!url || url === failedUrl) {
     return (
@@ -22,11 +23,11 @@ function HistoryPhoto ({ url, number }) {
     );
   }
   return (
-    <a href={url} target='_blank' rel='noopener noreferrer' aria-label={`Open visit photo ${number}`}>
-      <AspectRatio ratio={4 / 3}>
+    <UnstyledButton display='block' w='100%' aria-label={`View visit photo ${number}, ${formatVisitDate(date)}`} aria-haspopup='dialog' onClick={() => onOpenPhoto(photo)}>
+      <AspectRatio component='span' display='block' ratio={4 / 3}>
         <Image src={url} alt={`Visit photo ${number}`} loading='lazy' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
       </AspectRatio>
-    </a>
+    </UnstyledButton>
   );
 }
 
@@ -41,7 +42,7 @@ function VisitDate ({ date, today }) {
   );
 }
 
-function HistoryContent ({ record }) {
+function HistoryContent ({ record, onOpenPhoto }) {
   if (record.publicSummary) return <Text>{record.publicSummary}</Text>;
   return (
     <>
@@ -52,7 +53,7 @@ function HistoryContent ({ record }) {
       {record.plants.map((plant) => <Text key={plant.id} size='sm'>{plant.quantity == null ? '' : `${plant.quantity} × `}{plant.name || 'Plant name not recorded'}</Text>)}
       {!!record.photos.length && (
         <SimpleGrid cols={2} spacing={8}>
-          {record.photos.map((photo, index) => <HistoryPhoto key={photo.id} url={photo.url} number={index + 1} />)}
+          {visitPhotos(record).map(photo => <HistoryPhoto key={photo.key} photo={photo} onOpenPhoto={onOpenPhoto} />)}
         </SimpleGrid>
       )}
     </>
@@ -76,11 +77,10 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink }) {
   );
 }
 
-export default function MaintenanceHistory ({ plot, viewerKey, capabilities, formLink }) {
+export default function MaintenanceHistory ({ plot, query, viewerKey, capabilities, formLink, onOpenPhoto }) {
   const mounted = useMounted();
-  const query = useInfiniteQuery(maintenanceHistoryOptions(plot.id, viewerKey));
-  const records = query.data?.pages.flatMap(page => page.records) ?? [];
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
+  const records = query.data ?? [];
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(viewerKey, plot.id) : [];
   return (
     <Stack gap={0}>
@@ -108,7 +108,7 @@ export default function MaintenanceHistory ({ plot, viewerKey, capabilities, for
               {record.staffOnly && <Badge variant='light' color='orange'>Staff only</Badge>}
             </Group>
             <VisitDate date={record.date} today={capabilities?.today} />
-            <HistoryContent record={record} />
+            <HistoryContent record={record} onOpenPhoto={onOpenPhoto} />
             {capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>

@@ -14,7 +14,7 @@ import { StaticContext } from '../src/StaticContext';
 
 vi.mock('../src/Api', () => ({
   default: {
-    plots: { get: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
+    plots: { get: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { index: vi.fn(), capabilities: vi.fn() },
   },
 }));
@@ -45,10 +45,12 @@ function openGarden (path = '/plots/recGarden') {
 beforeEach(() => {
   Object.defineProperty(navigator, 'share', { value: undefined, writable: true, configurable: true });
   setSession(null);
+  Api.plots.photos.mockReset().mockResolvedValue({ data: { visits: [] } });
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
+  Api.plots.editAccess.mockResolvedValue({ data: { canEdit: false } });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
   Api.plots.index.mockResolvedValue({ data: [plot], headers: {} });
-  Api.maintenance.index.mockResolvedValue({ data: [], headers: {} });
+  Api.maintenance.index.mockReset().mockResolvedValue({ data: [], headers: {} });
   Api.maintenance.capabilities.mockResolvedValue({ data: {} });
 });
 
@@ -108,7 +110,8 @@ it('opens a signed-out garden deep link in the full-height details panel', async
   const garden = within(await screen.findByRole('complementary', { name: 'Garden details' }));
 
   expect(await garden.findByRole('heading', { name: plot['Pocket Garden Name'] })).toBeTruthy();
-  expect(garden.getByRole('img', { name: 'No garden photo recorded yet' })).toBeTruthy();
+  expect(garden.getByRole('img', { name: 'No reference photo recorded yet' })).toBeTruthy();
+  expect(garden.queryByRole('button', { name: /View photo/ })).toBeNull();
   expect(garden.getByText(plot['Street Address'])).toBeTruthy();
   expect(garden.getByText(plot['Location Description'])).toBeTruthy();
   expect(garden.getByText(plot.gardenCareNote)).toBeTruthy();
@@ -136,6 +139,7 @@ it('distinguishes a failed garden photo from a missing one', async () => {
   openGarden();
   fireEvent.error(await screen.findByRole('img', { name: 'Reference photo of Oak Street Garden' }));
   expect(screen.getByRole('img', { name: 'Garden photo unavailable' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'View photo (1)' })).toBeTruthy();
 });
 
 it.each([
@@ -166,6 +170,7 @@ it('offers a way back to the map when a garden link is unavailable', async () =>
 
   expect((await screen.findByRole('alert')).textContent).toContain('This garden link is unavailable.');
   expect(Api.plots.get).toHaveBeenCalledTimes(1);
+  expect(Api.plots.photos).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   await user.click(screen.getByRole('link', { name: 'Back to map' }));
   expect(screen.getByText('Explore map')).toBeTruthy();
@@ -292,4 +297,81 @@ it('shows an unavailable sign without a print action or a QR code', async () => 
   expect(screen.getByRole('link', { name: 'Back to map' }).getAttribute('href')).toBe('/');
   expect(screen.queryByRole('button', { name: 'Print', exact: true })).toBeNull();
   expect(screen.queryByRole('img', { name: 'QR code for this garden' })).toBeNull();
+});
+
+const photoVisit = { id: 'visit', date: null, credit: 'Community contributor', photos: [{ id: 'one', url: '/visit.jpg' }] };
+
+it('opens all garden photos from the hero and navigates without loading History', async () => {
+  Api.plots.get.mockResolvedValue({ data: { ...plot, Photos: ['/cover.jpg', '/second.jpg'] } });
+  Api.plots.photos.mockResolvedValue({ data: { visits: [photoVisit] } });
+  const user = openGarden();
+  const hero = await screen.findByRole('button', { name: 'View photos (3)' });
+  expect(Api.plots.photos.mock.calls[0][0]).toBe(plot.id);
+  expect(screen.queryByText('More reference photos')).toBeNull();
+  await user.click(hero);
+  const dialog = within(await screen.findByRole('dialog', { name: 'Garden photos' }));
+  const image = () => dialog.getByRole('img').getAttribute('src');
+  const close = dialog.getByRole('button', { name: 'Close photo gallery' });
+  const next = dialog.getByRole('button', { name: 'Next photo' });
+  expect(image()).toBe('/cover.jpg');
+  expect(dialog.getByText('1 of 3')).toBeTruthy();
+  expect(dialog.getByRole('button', { name: 'Previous photo' }).getAttribute('aria-disabled')).toBe('true');
+  await user.click(next);
+  expect(image()).toBe('/second.jpg');
+  expect(dialog.getByText('Garden reference photo 2')).toBeTruthy();
+  fireEvent.error(dialog.getByRole('img'));
+  expect(dialog.getByText('Photo unavailable')).toBeTruthy();
+  await user.click(dialog.getByRole('button', { name: 'Try again' }));
+  expect(image()).toBe('/second.jpg?retry=1');
+  await user.keyboard('{ArrowLeft}');
+  expect(image()).toBe('/cover.jpg');
+  await user.click(next);
+  await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+  expect(image()).toBe('/second.jpg');
+  await user.keyboard('{ArrowRight}');
+  expect(image()).toBe('/visit.jpg');
+  expect(dialog.getByText('Date not recorded · Community contributor')).toBeTruthy();
+  expect(next.getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(next);
+  await user.click(next);
+  expect(image()).toBe('/visit.jpg');
+  close.focus();
+  await user.keyboard('{ArrowLeft}');
+  expect(image()).toBe('/second.jpg');
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(hero));
+  expect(Api.maintenance.index).not.toHaveBeenCalled();
+});
+
+it('keeps the visit-only hero as a leaf and opens its only photo without navigation', async () => {
+  Api.plots.photos.mockResolvedValue({ data: { visits: [photoVisit] } });
+  const user = openGarden();
+  const hero = await screen.findByRole('button', { name: 'View photo (1)' });
+  expect(within(hero).getByRole('img', { name: 'No reference photo recorded yet' })).toBeTruthy();
+  expect(document.querySelector('img[src="/visit.jpg"]')).toBeNull();
+  await user.click(hero);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.queryByRole('button', { name: 'Next photo' })).toBeNull();
+  expect(dialog.getByRole('img', { name: 'Visit photo 1' }).getAttribute('src')).toBe('/visit.jpg');
+  await user.click(dialog.getByRole('button', { name: 'Close photo gallery' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('discards a staff gallery and refreshes its count on a role change', async () => {
+  const member = { id: 'member', emailVerified: true, firstName: 'Member', isAdmin: false };
+  setSession({ ...member, isAdmin: true });
+  Api.plots.photos.mockResolvedValueOnce({ data: { visits: [photoVisit] } });
+  const record = { ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
+  Api.maintenance.index.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
+  const user = openGarden('/plots/recGarden?tab=updates');
+  const thumbnail = await screen.findByRole('button', { name: /View visit photo/ });
+  expect(await screen.findByRole('button', { name: 'View photo (1)' })).toBeTruthy();
+  await user.click(thumbnail);
+  expect(await screen.findByRole('dialog')).toBeTruthy();
+  await act(() => setSession(member));
+  await waitFor(() => expect(Api.plots.photos).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('article')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /View (visit )?photo/ })).toBeNull();
 });

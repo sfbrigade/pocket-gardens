@@ -1,10 +1,10 @@
 import { useId, useState } from 'react';
-import { Box, Button, Group, Menu, Stack, Text, TextInput, Title } from '@mantine/core';
-import { Pencil, Printer, Share, Navigation } from 'lucide-react';
+import { Box, Button, Group, Menu, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Camera, Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
-import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from '../plots';
-import { formatVisitDate } from '../visit-date';
-import { GardenId, GardenPhoto, GardenStageBadge } from '../Components/GardenIdentity';
+import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from 'src/plots';
+import { formatVisitDate } from 'src/visit-date';
+import { GardenId, GardenPhoto, GardenStageBadge } from 'components/GardenIdentity';
 import classes from './PlotHeader.module.css';
 
 export const PlotToolbarButton = Button.withProps({
@@ -81,8 +81,10 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
   );
 }
 
-export default function PlotHeader ({ plot }) {
+export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
   const name = plotDisplayName(plot);
+  const label = photoCount === 1 ? 'View photo (1)' : `View photos (${photoCount})`;
+  const hero = <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />;
   return (
     <>
       <Box px={20} py={18} className={classes.detailIdentity}>
@@ -97,7 +99,16 @@ export default function PlotHeader ({ plot }) {
           </Text>
         )}
       </Box>
-      <GardenPhoto hero photo={plot.Photos?.[0]} alt={`Reference photo of ${name}`} />
+      {photoCount > 0
+        ? (
+          <UnstyledButton display='block' pos='relative' w='100%' aria-label={label} aria-haspopup='dialog' onClick={onOpenPhotos} className={classes.hero}>
+            {hero}
+            <Group component='span' gap={6} pos='absolute' right={14} bottom={12} px={10} py={7} bdrs='md' bg='var(--garden-surface)' c='var(--garden-ink)' bd='1px solid var(--garden-line)' fz='sm' fw={600}>
+              <Camera size={16} aria-hidden='true' />{label}
+            </Group>
+          </UnstyledButton>
+          )
+        : hero}
     </>
   );
 }
