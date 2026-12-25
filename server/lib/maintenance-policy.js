@@ -40,9 +40,9 @@ const maintenanceDateFormatter = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
-export function today () {
+export function today (now = new Date()) {
   // Visit validation compares ISO dates lexically, even if ICU falls back to a different locale.
-  const parts = maintenanceDateFormatter.formatToParts(new Date());
+  const parts = maintenanceDateFormatter.formatToParts(now);
   const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return `${year}-${month}-${day}`;
 }

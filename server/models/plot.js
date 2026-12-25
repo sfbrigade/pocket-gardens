@@ -43,6 +43,7 @@ export const PlotDetailSchema = PlotSchema.extend({
   sunExposure: SunExposureSchema.nullable(),
   environmentalNotes: z.string().nullable(),
   firstPlanted: z.iso.date().nullable(),
+  activeSince: z.iso.datetime().nullable(),
   latestVisitDate: z.iso.date().nullable(),
   Alert: z.string().optional(),
   'Next Visit': z.string().optional(),
@@ -103,15 +104,11 @@ export const PlotCreateSchema = PlotFieldsSchema.extend({
   if (issue) ctx.addIssue(issue);
 });
 
-export const PlotUpdateSchema = PlotFieldsSchema.extend({
-  expectedStage: PlotStageSchema.optional(),
+const PlotEditSchema = PlotFieldsSchema.omit({ stage: true }).extend({
   expectedValues: z.partialRecord(z.enum(plotEditorFields), z.string().nullable()).optional(),
-}).refine(({ expectedStage, expectedValues, ...changes }) => Object.keys(changes).length > 0, {
+}).refine(({ expectedValues, ...changes }) => Object.keys(changes).length > 0, {
   message: 'At least one field is required',
   path: ['body'],
-}).refine((body) => body.expectedStage === undefined || (body.stage !== undefined && Object.keys(body).length === 2), {
-  message: 'Expected stage can only be used with a stage-only update',
-  path: ['expectedStage'],
 }).refine(({ expectedValues, ...changes }) => expectedValues === undefined || (
   Object.keys(changes).length > 0 && Object.keys(changes).every((field) => Object.hasOwn(expectedValues, field)) &&
   Object.keys(expectedValues).length === Object.keys(changes).length
@@ -119,6 +116,23 @@ export const PlotUpdateSchema = PlotFieldsSchema.extend({
   message: 'Expected values must match the fields being updated',
   path: ['expectedValues'],
 });
+
+const transitionText = z.string().trim().max(2000);
+const PlotTransitionSchema = z.strictObject({
+  stage: PlotStageSchema,
+  expectedStage: PlotStageSchema,
+  pauseReason: transitionText.min(1, 'Enter a staff-only pause reason').optional(),
+  note: transitionText.optional(),
+}).superRefine(({ stage, note, pauseReason }, ctx) => {
+  if (stage === 'paused') {
+    if (!pauseReason) ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'Enter a staff-only pause reason' });
+    if (note !== undefined) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Pauses only accept a staff-only reason' });
+  } else if (pauseReason !== undefined) {
+    ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'A reason is only allowed when pausing' });
+  }
+});
+
+export const PlotUpdateSchema = z.union([PlotEditSchema, PlotTransitionSchema]);
 
 export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';
@@ -170,6 +184,7 @@ export function formatPlot (plot) {
     sunExposure: plot.sunExposure ?? null,
     environmentalNotes: plot.environmentalNotes ?? null,
     firstPlanted: plot.originalPlantDate ? new Date(plot.originalPlantDate).toISOString().slice(0, 10) : null,
+    activeSince: plot.activeSince?.toISOString() ?? null,
     latestVisitDate: latestVisit ? latestVisit.toISOString().slice(0, 10) : null,
     Alert: plot.alert ?? undefined,
     'Next Visit': plot.nextVisit ?? undefined,

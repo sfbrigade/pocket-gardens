@@ -16,6 +16,7 @@ datasource db {
 model User {
   createdMaintenanceRecords MaintenanceRecord[] @relation("MaintenanceCreatedBy")
   changedMaintenanceRecords MaintenanceRecord[] @relation("MaintenanceChangedBy")
+  plotStageChanges PlotStageChange[]
   createdPlots Plot[] @relation("PlotCreator")
   gardenCareNotes Plot[] @relation("GardenCareNoteAuthor")
   additionalPermissionNotes Plot[] @relation("PermissionAdditionalNoteAuthor")
@@ -201,6 +202,8 @@ model Plot {
   airtableId           String?   @unique
   name                 String?
   stage                String?
+  activeSince          DateTime?
+  stageChanges         PlotStageChange[]
   permissionStatus     String?
   permissionAdditionalNote String?
   staffPermissionNotes String?
@@ -255,6 +258,22 @@ model Plot {
   @@index([zipCodeId])
   @@index([lastVolunteerId])
   @@index([stage])
+}
+
+model PlotStageChange {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plotId           String   @db.Uuid
+  fromStage        String
+  toStage          String
+  date             DateTime
+  note             String?
+  staffPauseReason String?
+  createdById      String?  @db.Uuid
+  createdAt        DateTime @default(now())
+  plot             Plot     @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  createdBy        User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([plotId, date, createdAt])
 }
 
 model PlotPlant {

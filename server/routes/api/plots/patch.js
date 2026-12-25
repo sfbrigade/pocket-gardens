@@ -1,3 +1,7 @@
+import { allowedTransitions, archivedMessage } from '#lib/plot-lifecycle.js';
+import { today, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
+import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { editablePlotFields, plotAuthorshipSelect, plotNoteAuthorChanges, plotNotePreconditions } from '#lib/plot-editing.js';
@@ -12,6 +16,34 @@ import {
   syncPlotPhotos,
 } from '#models/plot.js';
 
+async function transition (tx, id, { expectedStage, stage, note, pauseReason }, createdById) {
+  // NO KEY UPDATE serializes stage changes without blocking child row inserts during uploads.
+  const [current] = await tx.$queryRaw`SELECT stage, "activeSince" FROM "Plot" WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+  if (current.stage === 'archived') return { code: 'ARCHIVED', message: archivedMessage };
+  if (current.stage !== expectedStage) return { message: 'The garden stage has changed. Reload the garden to see its current stage.' };
+  if (!allowedTransitions(current.stage).includes(stage)) throw new ValidationError('stage', 'Unsupported garden stage change.');
+  const now = new Date();
+  await tx.plot.update({
+    where: { id },
+    data: {
+      stage,
+      ...(stage === 'active' && !current.activeSince && { activeSince: now }),
+      stageChanges: {
+        create: {
+          fromStage: current.stage,
+          toStage: stage,
+          createdById,
+          createdAt: now,
+          date: new Date(today(now)),
+          note: note || null,
+          staffPauseReason: pauseReason,
+        },
+      },
+    },
+  });
+  return reloadPlotDetails(tx, id);
+}
+
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
     schema: {
@@ -24,19 +56,28 @@ export default async function (fastify, opts) {
         [StatusCodes.OK]: PlotDetailSchema,
         ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
-        [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
+        [StatusCodes.CONFLICT]: z.object({ message: z.string(), code: z.string().optional() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },
     },
-    onRequest: fastify.requireContributor,
+    onRequest: [privateMaintenanceResponse, fastify.requireContributor],
+    preHandler: async (request, reply) => {
+      if (request.body.stage) return fastify.requireAdmin(request, reply);
+    },
   }, async function (request, reply) {
     const existing = await findPlotByPublicId(fastify.prisma, request.params.id, {
-      select: { id: true, stage: true, ...plotAuthorshipSelect },
+      select: { id: true, ...plotAuthorshipSelect },
     });
     if (!existing) {
       return reply.code(StatusCodes.NOT_FOUND).send();
     }
-    const { expectedStage, expectedValues, ...changes } = request.body;
+    if (existing.stage === 'archived') return reply.code(StatusCodes.CONFLICT).send({ code: 'ARCHIVED', message: archivedMessage });
+    if (request.body.stage) {
+      const result = await fastify.prisma.$transaction(tx => transition(tx, existing.id, request.body, request.user.id));
+      if (result.message) return reply.code(StatusCodes.CONFLICT).send(result);
+      return reply.code(StatusCodes.OK).send(formatPlot(result));
+    }
+    const { expectedValues, ...changes } = request.body;
     if (!request.user.isAdmin) {
       const editable = editablePlotFields(request.user, existing);
       if (Object.keys(changes).some((field) => !editable.includes(field))) return reply.code(StatusCodes.FORBIDDEN).send();
@@ -46,29 +87,42 @@ export default async function (fastify, opts) {
       ...plotNoteAuthorChanges(changes, request.user.id, existing),
     };
     const { Photos } = changes;
-    const record = await fastify.prisma.$transaction(async (tx) => {
-      if (Object.keys(data).length) {
-        const { count } = await tx.plot.updateMany({
-          where: {
-            id: existing.id,
-            stage: expectedStage,
-            AND: [plotNotePreconditions(changes, existing), plotFieldsFromBody(expectedValues)],
-          },
-          data,
-        });
-        if (count === 0) return null;
-      }
-      if (Photos !== undefined) {
-        await syncPlotPhotos(tx, existing.id, Photos);
-      }
-      return reloadPlotDetails(tx, existing.id);
-    });
-    if (!record) {
-      const message = expectedStage
-        ? 'The garden stage has changed. Reload the garden to see its current stage.'
-        : 'The garden details have changed. Reload the garden and review your changes.';
-      return reply.code(StatusCodes.CONFLICT).send({ message });
+    const copied = [];
+    const removed = [];
+    let callbackCompleted = false;
+    let record;
+    try {
+      record = await fastify.prisma.$transaction(async tx => {
+        if (Photos) {
+          await syncPlotPhotos(tx, existing.id, Photos, {
+            retainUpload: true,
+            onCopyTarget: key => copied.push(key),
+            onRemoveTarget: key => removed.push(key),
+          });
+        }
+        const [current] = await tx.$queryRaw`SELECT stage FROM "Plot" WHERE id = ${existing.id}::uuid FOR NO KEY UPDATE`;
+        if (current.stage === 'archived') throw Object.assign(new Error(archivedMessage), { statusCode: StatusCodes.CONFLICT, code: 'ARCHIVED' });
+        if (Object.keys(data).length) {
+          const { count } = await tx.plot.updateMany({
+            where: {
+              id: existing.id,
+              stage: existing.stage,
+              AND: [plotNotePreconditions(changes, existing), plotFieldsFromBody(expectedValues)],
+            },
+            data,
+          });
+          if (!count) throw Object.assign(new Error('The garden details have changed. Reload the garden and review your changes.'), { statusCode: StatusCodes.CONFLICT });
+        }
+        const result = await reloadPlotDetails(tx, existing.id);
+        callbackCompleted = true;
+        return result;
+      }, { timeout: 60000 });
+    } catch (error) {
+      await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
+      if (error.statusCode === StatusCodes.CONFLICT) return reply.code(StatusCodes.CONFLICT).send({ message: error.message, code: error.code });
+      throw error;
     }
-    return reply.send(formatPlot(record));
+    await cleanupPhotoObjects([...removed, ...(Photos ?? []).map(file => `_uploads/${file}`)], request.log);
+    return reply.code(StatusCodes.OK).send(formatPlot(record));
   });
 }

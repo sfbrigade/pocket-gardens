@@ -364,14 +364,12 @@ test('/api/plots', async (t) => {
   await t.test('PATCH / preserves omitted values and validates stage and planting dates', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
     const patch = (payload) => app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', headers, payload });
-    for (const stage of ['potential', 'preparing', 'active', 'paused', 'archived']) {
-      assert.equal((await patch({ stage })).json().stage, stage);
-    }
-    assert.equal((await patch({ stage: 'active', firstPlanted: '2026-10-01' })).statusCode, StatusCodes.OK);
+    await prisma.plot.update({ where: { id: betaId }, data: { stage: 'active' } });
+    assert.equal((await patch({ firstPlanted: '2026-10-01' })).statusCode, StatusCodes.OK);
     const partial = await patch({ 'Street Address': 'New address' });
     assert.equal(partial.json().stage, 'active');
     assert.equal(partial.json().firstPlanted, '2026-10-01');
-    assert.equal((await patch({ stage: 'paused' })).json().firstPlanted, '2026-10-01');
+    assert.equal((await patch({ stage: 'paused', expectedStage: 'active', pauseReason: 'Work stopped' })).json().firstPlanted, '2026-10-01');
     const invalidDate = await patch({ firstPlanted: '2026-10-02' });
     assert.equal(invalidDate.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     assert.equal(invalidDate.json().errors[0].path, 'firstPlanted');
@@ -388,7 +386,8 @@ test('/api/plots', async (t) => {
     const headers = await authenticate(app, 'admin.user@test.com');
     const url = '/api/plots/recPlotBeta';
     const patch = (payload) => app.inject({ method: 'PATCH', url, headers, payload });
-    const initial = await patch({ stage: 'potential', permissionStatus: 'needed' });
+    await prisma.plot.update({ where: { id: betaId }, data: { stage: 'potential' } });
+    const initial = await patch({ permissionStatus: 'needed' });
     assert.equal(initial.statusCode, StatusCodes.OK);
     const transition = { stage: 'preparing', expectedStage: 'potential' };
 
@@ -397,6 +396,7 @@ test('/api/plots', async (t) => {
     }
 
     const results = await Promise.all([patch(transition), patch(transition)]);
+    assert.equal(await prisma.plotStageChange.count({ where: { plotId: betaId } }), 1);
     assert.deepEqual(results.map(({ statusCode }) => statusCode).sort(), [StatusCodes.OK, StatusCodes.CONFLICT]);
     assert.deepEqual(results.find(({ statusCode }) => statusCode === StatusCodes.OK).json(), { ...initial.json(), stage: 'preparing' });
 

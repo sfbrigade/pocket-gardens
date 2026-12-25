@@ -57,6 +57,7 @@ export default async function (fastify, opts) {
         const created = await tx.plot.create({
           data: {
             ...fields,
+            activeSince: fields.stage === 'active' ? new Date() : null,
             createdById,
             ...plotNoteAuthorChanges(fields, createdById),
             submissionId,
