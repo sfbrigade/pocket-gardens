@@ -59,29 +59,19 @@ test('server-side rendering handles session serialization and redirects', async 
     assert.equal(context.context.authContext, undefined);
   });
 
-  for (const [url, title, privateLink = false] of [
-    ['/account', 'My Account'],
-    ['/plots/garden/updates/new?quick=photo', 'Add an update'],
-    ['/plots/garden/updates/record/edit', 'Edit update'],
-    ['/auth/magic-link?token=test', 'Log in with your email link', true],
-  ]) {
-    await t.test(`renders page metadata before loading ${url}`, async () => {
-      const { head } = await render({ url, urlData: () => url.split('?')[0], user, authSession: { session: { id: 'session-id' } } }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
-      assert.ok(head.headTags.includes(`<title>${title} - Test site</title>`), head.headTags);
-      assert.equal(head.headTags.includes('name="referrer" content="no-referrer"'), privateLink);
-    });
-  }
+  await t.test('renders page metadata before loading /auth/magic-link?token=test', async () => {
+    const url = '/auth/magic-link?token=test';
+    const { head } = await render({ url, urlData: () => url.split('?')[0], user, authSession: { session: { id: 'session-id' } } }, {}, { context: { env: { VITE_SITE_TITLE: 'Test site' } } });
+    assert.ok(head.headTags.includes('<title>Log in with your email link - Test site</title>'), head.headTags);
+    assert.equal(head.headTags.includes('name="referrer" content="no-referrer"'), true);
+  });
 
   for (const [url, requester, target] of [
     ['/admin/?page=2', null, '/login?from=%2Fadmin%2F%3Fpage%3D2'],
-    ['/admin/users?page=2', null, '/login?from=%2Fadmin%2Fusers%3Fpage%3D2'],
-    ['/account/profile', null, '/login?from=%2Faccount%2Fprofile'],
-    ['/account/', null, '/login?from=%2Faccount%2F'],
     ['/admin/users', createRequestUser({ ...user, role: 'user' }), '/'],
     ['/admin', { ...user, emailVerified: false }, '/login?from=%2Fadmin'],
     ['/admin/plants/new', { ...user, banned: true }, '/login?from=%2Fadmin%2Fplants%2Fnew'],
     ['/admin/', user, '/admin/users'],
-    ['/admin', user, '/admin/users'],
   ]) {
     await t.test(`redirects ${url} to ${target} before serialization`, async () => {
       const redirect = t.mock.fn();

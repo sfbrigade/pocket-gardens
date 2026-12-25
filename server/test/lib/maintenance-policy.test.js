@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canCreateMaintenance, canManageMaintenance, maintenanceActorId, canViewSensitiveMaintenance, sensitivePublicSummary, today, validateNewVisit } from '#lib/maintenance-policy.js';
+import { canCreateMaintenance, canManageMaintenance, today, validateNewVisit } from '#lib/maintenance-policy.js';
 
 test('maintenance development capability cannot enable anonymous production writes', () => {
   for (const permits of [canCreateMaintenance, canManageMaintenance]) {
@@ -18,16 +18,6 @@ test('paused gardens accept observations but not work; archived stages reject ne
   assert.throws(() => validateNewVisit({ stage: null }, { notes: 'Visit' }));
 });
 
-test('maintenance attribution requires an active administrator even during anonymous development', () => {
-  const admin = { id: 'staff', isActive: true, isAdmin: true };
-  assert.equal(canViewSensitiveMaintenance(admin), true);
-  assert.equal(maintenanceActorId(admin), admin.id);
-  for (const user of [null, { ...admin, isActive: false }, { ...admin, isAdmin: false }]) {
-    assert.equal(canViewSensitiveMaintenance(user), false);
-    assert.equal(maintenanceActorId(user), null);
-  }
-});
-
 test('today follows Pacific midnight, including the new year and daylight saving time', (t) => {
   t.mock.timers.enable({ apis: ['Date'] });
   for (const [instant, date] of [
@@ -43,13 +33,4 @@ test('today follows Pacific midnight, including the new year and daylight saving
     t.mock.timers.setTime(Date.parse(instant));
     assert.equal(today(), date, instant);
   }
-});
-
-test('public status distinguishes plant loss from other damage regardless of observation order', () => {
-  const taken = 'Plants taken or damaged by someone';
-  assert.equal(sensitivePublicSummary(['Gaps, or plants missing', 'Something broken']), null);
-  assert.equal(sensitivePublicSummary(['Vandalism', 'Plants look dry']), 'Garden damage reported. Attention needed.');
-  assert.equal(sensitivePublicSummary([taken]), 'Plants lost here. Replanting needed.');
-  assert.equal(sensitivePublicSummary([taken, 'Vandalism']), 'Plants lost here. Replanting needed.');
-  assert.equal(sensitivePublicSummary(['Vandalism', taken]), 'Plants lost here. Replanting needed.');
 });

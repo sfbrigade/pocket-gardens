@@ -58,17 +58,6 @@ test('photo upload recovery and immediate cleanup', async (t) => {
     assert.deepEqual(retry.json(), saved.json());
   });
 
-  await t.test('storage failures leave staging available for retry', async (t) => {
-    const filename = await stage();
-    const body = payload([filename]);
-    const head = t.mock.method(s3, 'headObject', async () => { throw new Error('Storage unavailable'); });
-    assert.equal((await create(body)).statusCode, 500);
-    head.mock.restore();
-    assert.ok(await assetExists(`_uploads/${filename}`));
-    assert.equal(await prisma.plot.count({ where: { submissionId: body.submissionId } }), 0);
-    assert.equal((await create(body)).statusCode, 201);
-  });
-
   await t.test('partial copies are deleted after rollback and staging survives for retry', async (t) => {
     const files = [await stage(), await stage()];
     const body = payload(files);

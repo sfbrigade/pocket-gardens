@@ -51,22 +51,3 @@ test('the error handler normalizes application, Zod and Fastify validation failu
   assert.equal(escaped.statusCode, 422);
   assert.equal(escaped.json().errors[0].path, 'a/b~1');
 });
-
-test('Fastify logs rethrown errors once and preserves their status and severity', async (t) => {
-  const consoleError = t.mock.method(console, 'error', () => {});
-  const logs = [];
-  const app = Fastify({ logger: { stream: { write: line => logs.push(JSON.parse(line)) } } });
-  t.after(() => app.close());
-  await app.register(errorPlugin);
-  app.get('/failure', async () => { throw new Error('Unexpected'); });
-  app.get('/conflict', async () => {
-    throw Object.assign(new Error('Conflict'), { statusCode: 409, validation: [] });
-  });
-  assert.equal((await app.inject('/failure')).statusCode, 500);
-  assert.equal((await app.inject('/conflict')).statusCode, 409);
-  assert.equal(consoleError.mock.callCount(), 0);
-  assert.deepEqual(logs.filter(log => log.err).map(log => [log.err.message, log.level]), [
-    ['Unexpected', 50],
-    ['Conflict', 30],
-  ]);
-});

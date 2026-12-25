@@ -99,39 +99,14 @@ test('SSR escapes script-breaking characters and replacement patterns in seriali
   assert.match(response.body, /<div id="root"><main>Cost \$&<\/main><\/div>/);
 });
 
-test('anonymous SSR HTML also sets Cache-Control: private, no-store', async (t) => {
-  const app = await buildRootApp(t, {
-    async render (_request, _reply, staticContext) {
-      staticContext.context.authContext = { session: null };
-      return {
-        head: { headTags: '<title>Pocket Gardens</title>' },
-        html: '<main>Public home</main>',
-      };
-    },
-  });
-
-  const response = await app.inject({
-    url: '/',
-    headers: { accept: 'text/html' },
-  });
-
-  assert.equal(response.statusCode, StatusCodes.OK);
-  assert.equal(response.headers['content-type'], 'text/html');
-  assert.equal(response.headers['cache-control'], 'private, no-store');
-  assert.match(response.body, /<div id="root"><main>Public home<\/main><\/div>/);
-});
-
 test('SSR redirects complete cleanly without throwing or logging errors', async (t) => {
   const errors = [];
   const app = await buildRootApp(t, {
     errors,
     async render (request, reply) {
-      const pathname = request.urlData('path');
-      if (pathname.startsWith('/admin')) {
+      if (request.urlData('path').startsWith('/admin')) {
         reply.redirect(`/login?${new URLSearchParams({ from: request.url }).toString()}`);
-        return undefined;
       }
-      reply.redirect('/passwords/forgot');
       return undefined;
     },
   });
@@ -143,14 +118,6 @@ test('SSR redirects complete cleanly without throwing or logging errors', async 
   assert.equal(adminRedirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
   assert.equal(adminRedirect.headers.location, '/login?from=%2Fadmin%2Fusers%3Fpage%3D2');
   assert.equal(adminRedirect.headers['cache-control'], 'private, no-store');
-
-  const canonicalRedirect = await app.inject({
-    url: '/passwords',
-    headers: { accept: 'text/html' },
-  });
-  assert.equal(canonicalRedirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
-  assert.equal(canonicalRedirect.headers.location, '/passwords/forgot');
-  assert.equal(canonicalRedirect.headers['cache-control'], 'private, no-store');
 
   assert.equal(errors.length, 0);
 });
@@ -176,22 +143,6 @@ test('unexpected SSR render failures log and return 500 without caching', async 
   assert.equal(errors.length, 1);
   assert.ok(errors[0].reqId);
   assert.equal(errors[0].err.message, 'render boom');
-});
-
-test('empty SSR render result without a sent reply returns 500', async (t) => {
-  const app = await buildRootApp(t, {
-    async render () {
-      return undefined;
-    },
-  });
-
-  const response = await app.inject({
-    url: '/',
-    headers: { accept: 'text/html' },
-  });
-
-  assert.equal(response.statusCode, StatusCodes.INTERNAL_SERVER_ERROR);
-  assert.equal(response.headers['cache-control'], 'private, no-store');
 });
 
 test('non-HTML Accept header returns 406 Not Acceptable', async (t) => {

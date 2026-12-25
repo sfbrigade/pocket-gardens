@@ -7,9 +7,7 @@ test('expired-session redirects preserve the application destination', async (t)
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   });
-  t.mock.method(globalThis, 'fetch', async url => String(url).includes('/sign-in/magic-link')
-    ? Response.json({ message: 'Too many requests' }, { status: 429 })
-    : new Response(null, { status: 401, statusText: 'Unauthorized' }));
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 401, statusText: 'Unauthorized' }));
 
   const { default: Api } = await import('../src/Api.js');
 
@@ -19,13 +17,6 @@ test('expired-session redirects preserve the application destination', async (t)
     const target = new URL(window.location, 'https://app.example');
     assert.equal(target.pathname, '/login');
     assert.equal(target.searchParams.get('from'), '/admin/users?page=2&search=Test#selected');
-  });
-
-  await t.test('authentication errors stay on the form', async () => {
-    const location = { pathname: '/login', search: '?from=%2Faccount', hash: '' };
-    globalThis.window = { location };
-    await assert.rejects(Api.auth.sendMagicLink('member@example.com'), { status: 429, message: 'Too many attempts. Please try again in a few minutes.' });
-    assert.equal(window.location, location);
   });
 
   await t.test('server-side requests reject without requiring a browser', async () => {

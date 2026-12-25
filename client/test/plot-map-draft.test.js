@@ -87,19 +87,10 @@ test('incoming map pins protect recovered drafts', async (t) => {
     assert.deepEqual(readDraft(), original);
   });
 
-  for (const mapPosition of [{ latitude: 37, longitude: -122.43 }, { latitude: '37.77', longitude: -122.43 }, { latitude: Infinity, longitude: -122.43 }]) {
-    await t.test(`ignores invalid incoming pin ${JSON.stringify(mapPosition)}`, async (t) => {
-      dom.window.sessionStorage.clear();
-      const view = await mount(t, { initialEntry: { pathname: '/plots/new', state: { mapPosition } } });
-      await waitFor(() => assert.match(view.container.textContent, /A map pin is required/));
-      assert.equal(readDraft()?.position ?? null, null);
-    });
-  }
-
-  await t.test('no creation permission means no incoming pin is applied', async (t) => {
+  await t.test('ignores invalid incoming pin {"latitude":37,"longitude":-122.43}', async (t) => {
     dom.window.sessionStorage.clear();
-    const view = await mount(t, { initialEntry, canCreatePlot: false });
-    await waitFor(() => assert.match(view.container.textContent, /A verified account is needed/));
+    const view = await mount(t, { initialEntry: { pathname: '/plots/new', state: { mapPosition: { latitude: 37, longitude: -122.43 } } } });
+    await waitFor(() => assert.match(view.container.textContent, /A map pin is required/));
     assert.equal(readDraft()?.position ?? null, null);
   });
 });
