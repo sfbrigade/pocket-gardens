@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { jsonFingerprint } from '#lib/json-fingerprint.js';
+import { canViewPlot } from '#lib/plot-lifecycle.js';
 import { OBSERVATION_ELIGIBLE_STAGES, hasSensitiveObservation, today } from '#lib/maintenance-policy.js';
 import { ObservationsSchema } from '#lib/observations.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
@@ -10,24 +10,21 @@ import { ValidationError } from '#lib/validation-error.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
 export const MAX_VISITOR_REPORT_NOTES = 2000;
-export const VISITOR_REPORT_BODY_LIMIT = 16 * 1024;
-export const VISITOR_REPORT_STATUSES = ['pending', 'handled'];
+const ReportStatus = z.enum(['pending', 'handled']);
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
-const PublicPlotIdSchema = z.union([z.uuid(), DisplayIdSchema]);
-
-export function hasVisitorReportContent (body) {
-  return Boolean(body.observations?.length || body.notes?.trim());
-}
-
 export const VisitorReportCreateSchema = z.strictObject({
   submissionId: z.uuid(),
-  plotId: PublicPlotIdSchema,
+  plotId: z.union([z.uuid(), DisplayIdSchema]),
   plantId: z.uuid().nullable().optional(),
-  observedDate: DateSchema.refine(value => value <= today(), 'Choose a date no later than today'),
+  observedDate: DateSchema
+    .refine(value => value >= '0001-01-01', 'Invalid date')
+    .refine(value => value <= today(), 'Choose a date no later than today'),
   observations: ObservationsSchema.default([]),
-  notes: z.string().trim().max(MAX_VISITOR_REPORT_NOTES).nullable().optional(),
-}).refine(hasVisitorReportContent, {
+  notes: z.string().trim().max(MAX_VISITOR_REPORT_NOTES)
+    .refine(value => !value.includes('\0') && value.isWellFormed(), 'Remove invalid characters from your note.')
+    .nullish(),
+}).refine(body => body.observations.length > 0 || !!body.notes, {
   path: ['notes'],
   message: 'Select an observation or add a note',
 });
@@ -38,7 +35,7 @@ export const VisitorReportReceiptSchema = z.strictObject({
 
 export const AdminVisitorReportSchema = z.strictObject({
   id: z.uuid(),
-  status: z.enum(VISITOR_REPORT_STATUSES),
+  status: ReportStatus,
   observedDate: DateSchema,
   observations: z.array(z.string()),
   isSensitive: z.boolean(),
@@ -60,14 +57,12 @@ export const AdminVisitorReportSchema = z.strictObject({
 
 export const AdminVisitorReportListQuerySchema = z.strictObject({
   ...offsetPaginationFields({ defaultPageSize: 25 }),
-  status: z.enum(VISITOR_REPORT_STATUSES).default('pending'),
+  status: ReportStatus.default('pending'),
 });
 
 export const AdminVisitorReportUpdateSchema = z.strictObject({
   status: z.literal('handled'),
 });
-
-export const visitorReportFingerprint = jsonFingerprint;
 
 export function validateVisitorReportStage (plot) {
   if (plot?.stage === 'archived') {
@@ -111,33 +106,24 @@ export const visitorReportSelect = {
   },
 };
 
-function formatDate (date) {
-  return date instanceof Date ? date.toISOString().slice(0, 10) : date;
-}
-
-function formatTimestamp (date) {
-  return date instanceof Date ? date.toISOString() : date;
-}
-
 export function formatAdminVisitorReport (row) {
-  if (!row) return row;
   const plant = row.plant;
   return {
     id: row.id,
     status: row.handledAt ? 'handled' : 'pending',
-    observedDate: formatDate(row.observedDate),
+    observedDate: row.observedDate.toISOString().slice(0, 10),
     observations: row.observations,
     isSensitive: hasSensitiveObservation(row.observations),
-    notes: row.notes ?? null,
+    notes: row.notes,
     plotId: row.plotId,
     plotDisplayId: formatDisplayId(row.plot.displayNumber),
-    plotName: row.plot?.name ?? null,
-    plotStreetAddress: row.plot?.streetAddress ?? null,
-    plotStage: row.plot?.stage ?? null,
-    plantId: row.plantId ?? null,
-    plantName: plant ? (plant.plantName || plant.commonName || plant.latinName || null) : null,
-    createdAt: formatTimestamp(row.createdAt),
-    handledAt: row.handledAt ? formatTimestamp(row.handledAt) : null,
+    plotName: row.plot.name,
+    plotStreetAddress: row.plot.streetAddress,
+    plotStage: row.plot.stage,
+    plantId: row.plantId,
+    plantName: plant?.plantName?.trim() || plant?.commonName?.trim() || plant?.latinName?.trim() || null,
+    createdAt: row.createdAt.toISOString(),
+    handledAt: row.handledAt?.toISOString() ?? null,
     handledBy: row.handledBy
       ? {
           id: row.handledBy.id,
@@ -147,7 +133,7 @@ export function formatAdminVisitorReport (row) {
   };
 }
 
-export async function replayVisitorReportCreate (prisma, { body, user }, reply) {
+export async function replayVisitorReportCreate (prisma, { body, user }, reply, fingerprint) {
   const row = await prisma.visitorObservationReport.findUnique({
     where: { submissionId: body.submissionId },
     select: {
@@ -156,9 +142,9 @@ export async function replayVisitorReportCreate (prisma, { body, user }, reply) 
     },
   });
   if (!row) return false;
-  if (!user?.isActive && row.plot?.stage === 'archived') {
+  if (!canViewPlot(user, row.plot)) {
     reply.code(StatusCodes.NOT_FOUND).send();
-  } else if (row.submissionFingerprint !== visitorReportFingerprint(body)) {
+  } else if (row.submissionFingerprint !== fingerprint) {
     reply.code(StatusCodes.CONFLICT).send({
       message: 'This draft was already sent with different details. Start a new report if you noticed something else.',
     });

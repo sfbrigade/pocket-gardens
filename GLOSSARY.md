@@ -57,7 +57,7 @@ An account of what happened or was observed at one garden, containing one or mor
 _Avoid_: Separate records for each activity or photo from the same update.
 
 **Visitor report**:
-An observation about one garden submitted without signing in and held privately for staff review until handled. It is distinct from a maintenance record and does not appear in public garden history or change garden inventory on its own.
+An observation about one garden that anyone can send to staff without signing in. It stays private to staff after handling and never changes garden history or plant inventory.
 _Avoid_: Treating an unreviewed visitor report as a maintenance record or public update.
 
 **Activity**:

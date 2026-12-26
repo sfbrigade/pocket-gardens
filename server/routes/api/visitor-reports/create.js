@@ -2,38 +2,26 @@ import rateLimit from '@fastify/rate-limit';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { jsonFingerprint } from '#lib/json-fingerprint.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { canViewPlot } from '#lib/plot-lifecycle.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import {
   replayVisitorReportCreate,
   validateVisitorReportStage,
-  VISITOR_REPORT_BODY_LIMIT,
   VisitorReportCreateSchema,
-  visitorReportFingerprint,
   VisitorReportReceiptSchema,
 } from '#models/visitor-report.js';
 
-const DEFAULT_RATE_LIMIT_MAX = 10;
-
-function visitorReportRateLimitMax () {
-  const configured = Number(process.env.VISITOR_REPORT_RATE_LIMIT_MAX);
-  return Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_RATE_LIMIT_MAX;
-}
-
 export default async function (fastify) {
-  fastify.addHook('onSend', async (_request, reply, payload) => {
-    reply.header('Cache-Control', 'private, no-store');
-    return payload;
-  });
-
+  fastify.addHook('onRequest', privateMaintenanceResponse);
+  const configured = Number(process.env.VISITOR_REPORT_RATE_LIMIT_MAX);
   await fastify.register(rateLimit, {
     global: false,
-    hook: 'onRequest',
-    max: visitorReportRateLimitMax,
+    max: Number.isSafeInteger(configured) && configured > 0 ? configured : 10,
     timeWindow: '15 minutes',
     cache: 10000,
-    keyGenerator: (request) => request.ip,
     errorResponseBuilder (_request, context) {
       const error = new Error('Too many reports sent recently. Please try again in a few minutes.');
       error.statusCode = context.statusCode;
@@ -42,7 +30,7 @@ export default async function (fastify) {
   });
 
   fastify.post('/', {
-    bodyLimit: VISITOR_REPORT_BODY_LIMIT,
+    bodyLimit: 16 * 1024,
     config: { rateLimit: {} },
     schema: {
       description: 'Submits a private visitor observation report for staff review, safely replaying identical retries.',
@@ -61,15 +49,15 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    if (await replayVisitorReportCreate(fastify.prisma, request, reply)) return reply;
+    const fingerprint = jsonFingerprint(request.body);
+    if (await replayVisitorReportCreate(fastify.prisma, request, reply, fingerprint)) return reply;
 
     const { plotId, plantId, observedDate, observations, notes, submissionId } = request.body;
-    const fingerprint = visitorReportFingerprint(request.body);
 
     try {
       const outcome = await fastify.prisma.$transaction(async (tx) => {
-        const plot = await findPlotByPublicId(tx, plotId, { select: { id: true, stage: true } });
-        if (!canViewPlot(request.user, plot)) return StatusCodes.NOT_FOUND;
+        const plot = await findPlotByPublicId(tx, plotId, { select: { id: true } });
+        if (!plot) return StatusCodes.NOT_FOUND;
 
         const [currentPlot] = await tx.$queryRaw`SELECT "stage" FROM "Plot" WHERE id = ${plot.id}::uuid FOR SHARE`;
         if (!canViewPlot(request.user, currentPlot)) return StatusCodes.NOT_FOUND;
@@ -100,7 +88,7 @@ export default async function (fastify) {
       if (outcome === StatusCodes.NOT_FOUND) return reply.code(StatusCodes.NOT_FOUND).send();
       return reply.code(StatusCodes.CREATED).send({ received: true });
     } catch (error) {
-      if (!(error instanceof ValidationError) && await replayVisitorReportCreate(fastify.prisma, request, reply)) return reply;
+      if (error.code === 'P2002' && await replayVisitorReportCreate(fastify.prisma, request, reply, fingerprint)) return reply;
       throw error;
     }
   });

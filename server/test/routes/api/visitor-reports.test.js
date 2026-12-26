@@ -11,25 +11,19 @@ const PLANT_ALPHA_ID = 'a1111111-1111-4111-8111-111111111111';
 const PLANT_BETA_ID = 'a2222222-2222-4222-8222-222222222222';
 
 test('visitor observation reports API', async (t) => {
-  const previousRateLimit = process.env.VISITOR_REPORT_RATE_LIMIT_MAX;
-  process.env.VISITOR_REPORT_RATE_LIMIT_MAX = '100';
+  const previousLimit = process.env.VISITOR_REPORT_RATE_LIMIT_MAX;
+  process.env.VISITOR_REPORT_RATE_LIMIT_MAX = '6';
   t.after(() => {
-    if (previousRateLimit === undefined) delete process.env.VISITOR_REPORT_RATE_LIMIT_MAX;
-    else process.env.VISITOR_REPORT_RATE_LIMIT_MAX = previousRateLimit;
+    if (previousLimit === undefined) delete process.env.VISITOR_REPORT_RATE_LIMIT_MAX;
+    else process.env.VISITOR_REPORT_RATE_LIMIT_MAX = previousLimit;
   });
-
   const app = await build(t);
   const { prisma } = app;
-  let adminHeaders;
-  let plot;
+  const plot = await prisma.plot.findFirstOrThrow({ where: { name: 'Alpha Garden' } });
+  let address = 0;
+  t.beforeEach(() => { address++; });
 
-  t.beforeEach(async () => {
-    adminHeaders = await authenticate(app, 'admin.user@test.com');
-    plot = await prisma.plot.findFirst({ where: { name: 'Alpha Garden' } });
-    await prisma.plot.update({ where: { id: plot.id }, data: { stage: 'active' } });
-  });
-
-  const submit = (payload, headers = {}, remoteAddress = '198.51.100.10') => app.inject({
+  const submit = (payload, headers = {}, remoteAddress = `198.51.100.${address}`) => app.inject({
     method: 'POST',
     url: '/api/visitor-reports',
     remoteAddress,
@@ -55,6 +49,11 @@ test('visitor observation reports API', async (t) => {
     assert.equal(res.statusCode, StatusCodes.CREATED);
     assert.equal(res.headers['cache-control'], 'private, no-store');
     assert.deepEqual(res.json(), { received: true });
+
+    const stored = await prisma.visitorObservationReport.findFirstOrThrow();
+    assert.equal(stored.plotId, plot.id);
+    assert.equal(stored.plantId, PLANT_ALPHA_ID);
+    assert.equal(stored.notes, 'Wilting near the curb');
 
     const wrongPlant = await submit({
       submissionId: randomUUID(),
@@ -109,6 +108,7 @@ test('visitor observation reports API', async (t) => {
   });
 
   await t.test('archived gardens return 404 to anonymous submits and replays (ADR 0008), and 422 to signed-in submits', async () => {
+    const adminHeaders = await authenticate(app, 'admin.user@test.com');
     const submissionId = randomUUID();
     const payload = {
       submissionId,
@@ -155,9 +155,6 @@ test('visitor observation reports API', async (t) => {
   });
 
   await t.test('rate limiting enforces onRequest for malformed payloads and bodyLimit rejects >16 KiB with 413', async () => {
-    process.env.VISITOR_REPORT_RATE_LIMIT_MAX = '2';
-    t.after(() => { process.env.VISITOR_REPORT_RATE_LIMIT_MAX = '100'; });
-
     const ip = '198.51.100.77';
     const bad1 = await app.inject({
       method: 'POST',
@@ -168,8 +165,10 @@ test('visitor observation reports API', async (t) => {
     });
     assert.equal(bad1.statusCode, StatusCodes.BAD_REQUEST);
 
-    const bad2 = await submit({ plotId: 'not-a-plot' }, {}, ip);
-    assert.equal(bad2.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    for (let i = 1; i < 6; i++) {
+      const invalid = await submit({ plotId: 'not-a-plot' }, {}, ip);
+      assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    }
 
     const limited = await submit({
       submissionId: randomUUID(),
@@ -194,6 +193,7 @@ test('visitor observation reports API', async (t) => {
 
   await t.test('staff review endpoints enforce admin access, ordering, pagination, atomic handling, and history isolation', async () => {
     const userHeaders = await authenticate(app, 'regular.user@test.com');
+    const adminHeaders = await authenticate(app, 'admin.user@test.com');
     const secondAdmin = await prisma.user.create({
       data: {
         firstName: 'Second',
@@ -226,32 +226,34 @@ test('visitor observation reports API', async (t) => {
     assert.equal((await app.inject({ method: 'GET', url: '/api/admin/visitor-reports', headers: adminHeaders })).statusCode, StatusCodes.FORBIDDEN);
     await prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { emailVerified: true } });
 
-    const beforeHistory = (await app.inject({ method: 'GET', url: `/api/plots/${plot.id}/history` })).json();
-    const beforeMaintenance = (await app.inject({ method: 'GET', url: `/api/maintenance-records?plotId=${plot.id}` })).json();
-    const beforePlot = (await app.inject({ method: 'GET', url: `/api/plots/${plot.id}` })).json();
+    async function publicGardenState () {
+      async function get (url) {
+        const res = await app.inject({ method: 'GET', url });
+        assert.equal(res.statusCode, StatusCodes.OK, url);
+        return res.json();
+      }
+      const { latestVisitDate, plants } = await get(`/api/plots/${plot.id}`);
+      return {
+        latestVisitDate,
+        plants,
+        history: await get(`/api/plots/${plot.id}/history`),
+        maintenance: await get(`/api/maintenance-records?plotId=${plot.id}`),
+      };
+    }
 
-    const older = await prisma.visitorObservationReport.create({
-      data: {
-        plotId: plot.id,
-        submissionId: randomUUID(),
-        submissionFingerprint: 'fp-older',
-        observedDate: new Date('2026-12-20T00:00:00.000Z'),
-        observations: ['Vandalism'],
-        notes: 'Sign knocked over',
-        createdAt: new Date('2026-12-20T10:00:00.000Z'),
-      },
+    const before = await publicGardenState();
+    assert.ok(before.latestVisitDate && before.history.length && before.maintenance.length);
+    assert.ok(Array.isArray(before.plants));
+    const payload = { plotId: plot.id, observedDate: today(), submissionId: randomUUID() };
+    const first = await submit({ ...payload, observations: ['Vandalism'], notes: 'Sign knocked over' });
+    assert.equal(first.statusCode, StatusCodes.CREATED);
+    const older = await prisma.visitorObservationReport.update({
+      where: { submissionId: payload.submissionId },
+      data: { createdAt: new Date('2000-01-01') },
     });
-    const newer = await prisma.visitorObservationReport.create({
-      data: {
-        plotId: plot.id,
-        submissionId: randomUUID(),
-        submissionFingerprint: 'fp-newer',
-        observedDate: new Date('2026-12-21T00:00:00.000Z'),
-        observations: ['Plants look dry'],
-        notes: 'Needs water',
-        createdAt: new Date('2026-12-21T10:00:00.000Z'),
-      },
-    });
+    const second = await submit({ ...payload, submissionId: randomUUID(), notes: 'Needs water' });
+    assert.equal(second.statusCode, StatusCodes.CREATED);
+    assert.deepEqual(await publicGardenState(), before);
 
     const page1 = await app.inject({
       method: 'GET',
@@ -273,7 +275,10 @@ test('visitor observation reports API', async (t) => {
     });
     assert.equal(page2.statusCode, StatusCodes.OK);
     assert.equal(page2.headers['x-next-offset'], undefined);
-    assert.equal(page2.json()[0].id, newer.id);
+    const [newer] = page2.json();
+    assert.equal(newer.notes, 'Needs water');
+    assert.equal(newer.observedDate, payload.observedDate);
+    assert.deepEqual(newer.observations, []);
 
     const [h1, h2] = await Promise.all([
       app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: adminHeaders, payload: { status: 'handled' } }),
@@ -284,9 +289,19 @@ test('visitor observation reports API', async (t) => {
     assert.equal(h1.json().handledBy.id, h2.json().handledBy.id);
     assert.equal(h1.json().handledAt, h2.json().handledAt);
 
+    const originalHandler = h1.json().handledBy.id;
+    const retry = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/visitor-reports/${older.id}`,
+      headers: originalHandler === secondAdmin.id ? adminHeaders : secondAdminHeaders,
+      payload: { status: 'handled' },
+    });
+    assert.equal(retry.statusCode, StatusCodes.OK);
+    assert.deepEqual(retry.json(), h1.json());
+
     await prisma.visitorObservationReport.update({
       where: { id: older.id },
-      data: { handledAt: new Date('2026-12-22T09:00:00.000Z') },
+      data: { handledAt: new Date('2000-01-02') },
     });
     const handledNewer = await app.inject({
       method: 'PATCH',
@@ -313,10 +328,6 @@ test('visitor observation reports API', async (t) => {
     });
     assert.equal(missing.statusCode, StatusCodes.NOT_FOUND);
 
-    assert.deepEqual((await app.inject({ method: 'GET', url: `/api/plots/${plot.id}/history` })).json(), beforeHistory);
-    assert.deepEqual((await app.inject({ method: 'GET', url: `/api/maintenance-records?plotId=${plot.id}` })).json(), beforeMaintenance);
-    const afterPlot = (await app.inject({ method: 'GET', url: `/api/plots/${plot.id}` })).json();
-    assert.equal(afterPlot.latestVisitDate, beforePlot.latestVisitDate);
-    assert.deepEqual(afterPlot.plants, beforePlot.plants);
+    assert.deepEqual(await publicGardenState(), before);
   });
 });

@@ -13,12 +13,6 @@ import {
   VisitorReportCreateSchema,
 } from '#models/visitor-report.js';
 
-function nextDay (isoDate) {
-  const date = new Date(`${isoDate}T00:00:00.000Z`);
-  date.setUTCDate(date.getUTCDate() + 1);
-  return date.toISOString().slice(0, 10);
-}
-
 test('VisitorReportCreateSchema validates observations, notes, dates, plot IDs, and strict keys', () => {
   const base = {
     submissionId: randomUUID(),
@@ -38,8 +32,10 @@ test('VisitorReportCreateSchema validates observations, notes, dates, plot IDs, 
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: `pg_${randomUUID()}` }).success, false);
 
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '2019-06-15' }).success, true);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: nextDay(today()) }).success, false);
+  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '9999-12-31' }).success, false);
 
+  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, notes: 'bad\0text' }).success, false);
+  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '0000-01-01' }).success, false);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: '   ' }).success, false);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: 'Just a note' }).success, true);
 
