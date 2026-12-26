@@ -5,11 +5,10 @@ import { DisplayIdSchema, formatDisplayId } from '#lib/plot-display-id.js';
 import { ValidationError } from '#lib/validation-error.js';
 import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema, PlantPhotoSchema } from '#models/plant.js';
 
-export const PLOT_PLANT_STATES = ['planned', 'current'];
 export const MAX_PLANT_QUANTITY = 2147483647;
 export const MAX_PLANT_NOTES_LENGTH = 2000;
 
-const PlantStateSchema = z.enum(PLOT_PLANT_STATES);
+const PlantStateSchema = z.enum(['planned', 'current']);
 const PlantQuantitySchema = z.number().int().nonnegative().max(MAX_PLANT_QUANTITY);
 const PlantNotesChangeSchema = z.string()
   .trim()
@@ -23,11 +22,7 @@ const PlotPlantInputSchema = plantEntrySchema({
 
 export const PlotPlantsInputSchema = distinctPlantEntries(PlotPlantInputSchema, 'This plant is already in the plot');
 
-const ExpectedPlantValuesSchema = z.strictObject({
-  quantity: PlantQuantitySchema.nullable().optional(),
-  notes: z.string().nullable().optional(),
-  state: PlantStateSchema.optional(),
-});
+const PlantId = z.uuid().toLowerCase();
 
 const PlotPlantChangesSchema = z.strictObject({
   quantity: PlantQuantitySchema.nullable().optional(),
@@ -36,8 +31,9 @@ const PlotPlantChangesSchema = z.strictObject({
 });
 
 const PlotPlantUpdateSchema = z.strictObject({
-  plantId: z.uuid(),
-  expectedValues: ExpectedPlantValuesSchema,
+  plantId: PlantId,
+  // Imported notes can exceed today's limit. Compare the original text verbatim.
+  expectedValues: PlotPlantChangesSchema.extend({ notes: z.string().nullable().optional() }),
   changes: PlotPlantChangesSchema,
 }).superRefine(({ expectedValues, changes }, ctx) => {
   const changeKeys = Object.keys(changes);
@@ -52,39 +48,31 @@ const PlotPlantUpdateSchema = z.strictObject({
 });
 
 const PlotPlantAdditionSchema = plantEntrySchema({
-  quantity: PlantQuantitySchema.nullable().optional(),
-  notes: PlantNotesChangeSchema.nullable().optional(),
-  state: PlantStateSchema.optional(),
-});
+  plantId: PlantId.optional(),
+  ...PlotPlantChangesSchema.shape,
+}).refine(({ newPlant }) => !newPlant || Object.values(newPlant).every(name => !name.includes('\0')), 'Remove the invalid character from the plant name.');
 
 export const PlotPlantsPatchSchema = z.strictObject({
   updates: z.array(PlotPlantUpdateSchema).default([]),
   additions: distinctPlantEntries(PlotPlantAdditionSchema, 'This plant is already being added').default([]),
-  expectedPlantIds: z.array(z.uuid()).optional(),
+  expectedPlantIds: z.array(PlantId).optional(),
 }).superRefine(({ updates, additions, expectedPlantIds }, ctx) => {
   if (!updates.length && !additions.length) {
     ctx.addIssue({ code: 'custom', path: ['body'], message: 'At least one plant inventory change is required' });
   }
-  const updatedIds = new Set();
-  updates.forEach(({ plantId }, index) => {
-    if (updatedIds.has(plantId)) {
-      ctx.addIssue({ code: 'custom', path: ['updates', index, 'plantId'], message: 'Duplicate plant update' });
-    }
-    updatedIds.add(plantId);
-  });
+  const updatedIds = new Set(updates.map(entry => entry.plantId));
+  if (updatedIds.size !== updates.length) {
+    ctx.addIssue({ code: 'custom', path: ['updates'], message: 'Duplicate plant update' });
+  }
   additions.forEach((entry, index) => {
     if (entry.plantId && updatedIds.has(entry.plantId)) {
       ctx.addIssue({ code: 'custom', path: ['additions', index, 'plantId'], message: 'Cannot both add and update the same plant' });
     }
   });
   if (expectedPlantIds !== undefined) {
-    const seenExpected = new Set();
-    expectedPlantIds.forEach((plantId, index) => {
-      if (seenExpected.has(plantId)) {
-        ctx.addIssue({ code: 'custom', path: ['expectedPlantIds', index], message: 'Duplicate expected plant ID' });
-      }
-      seenExpected.add(plantId);
-    });
+    if (new Set(expectedPlantIds).size !== expectedPlantIds.length) {
+      ctx.addIssue({ code: 'custom', path: ['expectedPlantIds'], message: 'Duplicate expected plant ID' });
+    }
   } else if (additions.some(entry => entry.newPlant)) {
     ctx.addIssue({ code: 'custom', path: ['expectedPlantIds'], message: 'Expected plant list is required when adding a new Plant Library entry' });
   }
@@ -149,7 +137,7 @@ export async function createPlotPlants (tx, plot, entries = []) {
       plantId,
       quantity: entry.quantity,
       notes: entry.notes,
-      state: plot.stage === 'active' ? 'current' : 'planned',
+      state: entry.state ?? (plot.stage === 'active' ? 'current' : 'planned'),
     });
   }
   if (plantings.length) await tx.plotPlant.createMany({ data: plantings });
@@ -180,40 +168,16 @@ export async function applyPlotPlantsChanges (tx, plot, { updates = [], addition
     const row = byPlantId.get(plantId);
     if (!row) return { conflict: true };
     for (const [field, expected] of Object.entries(expectedValues)) {
-      if ((row[field] ?? null) !== (expected ?? null)) return { conflict: true };
+      if (row[field] !== expected) return { conflict: true };
     }
   }
-
-  await assertPlantsExist(tx, additions, 'A selected plant no longer exists');
 
   for (const { plantId, changes } of updates) {
-    const data = {};
-    if (Object.hasOwn(changes, 'quantity')) data.quantity = changes.quantity;
-    if (Object.hasOwn(changes, 'notes')) data.notes = changes.notes === '' ? null : changes.notes;
-    if (Object.hasOwn(changes, 'state')) data.state = changes.state;
     await tx.plotPlant.update({
       where: { plotId_plantId: { plotId: plot.id, plantId } },
-      data,
+      data: changes.notes === '' ? { ...changes, notes: null } : changes,
     });
   }
-
-  const defaultState = plot.stage === 'preparing' ? 'planned' : 'current';
-  const newRows = [];
-  for (const entry of additions) {
-    let plantId = entry.plantId;
-    if (entry.newPlant) {
-      const plant = await createPlant(tx, entry.newPlant);
-      plantId = plant.id;
-    }
-    newRows.push({
-      plotId: plot.id,
-      plantId,
-      quantity: entry.quantity ?? null,
-      notes: entry.notes ? entry.notes : null,
-      state: entry.state ?? defaultState,
-    });
-  }
-  if (newRows.length) await tx.plotPlant.createMany({ data: newRows });
-
+  await createPlotPlants(tx, plot, additions.map(entry => ({ ...entry, notes: entry.notes || null })));
   return { conflict: false };
 }

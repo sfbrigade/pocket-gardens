@@ -52,7 +52,6 @@ test('staff garden plant inventory corrections', async (t) => {
     await prisma.plotPlant.create({
       data: { plotId, plantId: extraPlant.id, quantity: null, notes: 'Leave untouched', state: 'current' },
     });
-    // Seed another garden with Lavender and Sage so we can verify otherGardens reflects inventory corrections.
     await prisma.plotPlant.createMany({
       data: [
         { plotId: otherPlotId, plantId: lavender, quantity: 1, state: 'current' },
@@ -60,8 +59,19 @@ test('staff garden plant inventory corrections', async (t) => {
       ],
     });
 
-    const visitsBefore = await prisma.maintenanceRecord.findMany({ orderBy: { id: 'asc' } });
-    const visitPlantsBefore = await prisma.maintenanceRecordPlant.findMany({ orderBy: { id: 'asc' } });
+    await prisma.maintenanceRecord.create({
+      data: {
+        airtableId: 'planting-visit',
+        plotId,
+        activity: ['Planted'],
+        date: new Date('2025-01-01'),
+        plants: { create: { plantId: lavender, slot: 1, quantity: 2 } },
+      },
+    });
+    const history = () => prisma.maintenanceRecord.findMany({
+      where: { plotId }, orderBy: { id: 'asc' }, include: { plants: { orderBy: { id: 'asc' } } },
+    });
+    const visitsBefore = await history();
     const stageChangesBefore = await prisma.plotStageChange.count();
 
     const plotRow = await prisma.plot.findUnique({ where: { id: plotId }, select: { displayNumber: true } });
@@ -100,19 +110,15 @@ test('staff garden plant inventory corrections', async (t) => {
     assert.equal(byId.get(extraPlant.id).quantity, null);
     assert.equal(byId.get(extraPlant.id).notes, 'Leave untouched');
 
-    // Explicitly clearing a known quantity back to unknown (null) works too.
     const clearResponse = await patch(plotId, {
       updates: [{ plantId: poppy, expectedValues: { quantity: 5 }, changes: { quantity: null } }],
     });
     assert.equal(clearResponse.statusCode, 200, clearResponse.body);
     assert.equal(clearResponse.json().plants.find(p => p.plantId === poppy).quantity, null);
 
-    // Existing visit history and stage change history are completely untouched.
-    assert.deepEqual(await prisma.maintenanceRecord.findMany({ orderBy: { id: 'asc' } }), visitsBefore);
-    assert.deepEqual(await prisma.maintenanceRecordPlant.findMany({ orderBy: { id: 'asc' } }), visitPlantsBefore);
+    assert.deepEqual(await history(), visitsBefore);
     assert.equal(await prisma.plotStageChange.count(), stageChangesBefore);
 
-    // Other gardens' plant detail pages reflect the updated inventory (Sage added as current/unknown -> included; Lavender at 0 -> excluded).
     const otherSage = await app.inject({ url: `/api/plots/${otherPlotId}/plants/${sage}` });
     assert.equal(otherSage.statusCode, 200);
     assert.deepEqual(otherSage.json().otherGardens.map(g => g.id), [plotId]);
@@ -130,23 +136,13 @@ test('staff garden plant inventory corrections', async (t) => {
       ],
     });
 
-    // Staff A updates poppy quantity; Staff B updates lavender quantity -> both succeed.
-    const a = await patch(plotId, {
-      updates: [{ plantId: poppy, expectedValues: { quantity: 3 }, changes: { quantity: 6 } }],
-    });
-    const b = await patch(plotId, {
-      updates: [{ plantId: lavender, expectedValues: { quantity: null }, changes: { quantity: 2 } }],
-    });
-    assert.equal(a.statusCode, 200);
-    assert.equal(b.statusCode, 200);
+    const results = await Promise.all([
+      { plantId: poppy.toUpperCase(), expectedValues: { quantity: 3 }, changes: { quantity: 6 } },
+      { plantId: lavender, expectedValues: { quantity: null }, changes: { quantity: 2 } },
+      { plantId: poppy, expectedValues: { notes: 'Original note' }, changes: { notes: 'Sunny corner' } },
+    ].map(update => patch(plotId, { updates: [update] })));
+    for (const response of results) assert.equal(response.statusCode, 200, response.body);
 
-    // Staff C updates poppy notes using the original baseline while poppy quantity is already 6 -> succeeds.
-    const c = await patch(plotId, {
-      updates: [{ plantId: poppy, expectedValues: { notes: 'Original note' }, changes: { notes: 'Sunny corner' } }],
-    });
-    assert.equal(c.statusCode, 200);
-
-    // Staff D sends a batch updating lavender (fresh) + poppy quantity (stale: expected 3, now 6) -> 409 CONFLICT and full rollback.
     const conflict = await patch(plotId, {
       updates: [
         { plantId: lavender, expectedValues: { quantity: 2 }, changes: { quantity: 9 } },
@@ -157,15 +153,13 @@ test('staff garden plant inventory corrections', async (t) => {
     assert.equal(conflict.statusCode, 409);
     assert.equal(conflict.json().code, 'CONFLICT');
 
-    // Verify full rollback: lavender stayed 2, poppy stayed 6/'Sunny corner', sage was not added.
     const rows = await prisma.plotPlant.findMany({ where: { plotId } });
     assert.equal(rows.length, 2);
     assert.equal(rows.find(r => r.plantId === lavender).quantity, 2);
     assert.equal(rows.find(r => r.plantId === poppy).quantity, 6);
     assert.equal(rows.find(r => r.plantId === poppy).notes, 'Sunny corner');
 
-    // Adding an already-present plant returns 409 CONFLICT.
-    const dupAdd = await patch(plotId, { additions: [{ plantId: lavender, quantity: 1 }] });
+    const dupAdd = await patch(plotId, { additions: [{ plantId: lavender.toUpperCase(), quantity: 1 }] });
     assert.equal(dupAdd.statusCode, 409);
     assert.equal(dupAdd.json().code, 'CONFLICT');
   });
@@ -179,16 +173,14 @@ test('staff garden plant inventory corrections', async (t) => {
       additions: [{ newPlant: { plantName: 'Sticky Monkeyflower', latinName: 'Diplacus aurantiacus' }, quantity: 3 }],
     };
 
-    const first = await patch(plotId, payload);
+    const attempts = await Promise.all([patch(plotId, payload), patch(plotId, payload)]);
+    const [first, retry] = attempts.sort((a, b) => a.statusCode - b.statusCode);
     assert.equal(first.statusCode, 200, first.body);
-    assert.equal(await prisma.plant.count(), plantsBefore + 1);
     const created = first.json().plants.find(p => p.plantName === 'Sticky Monkeyflower');
     assert.ok(created);
     assert.equal(created.quantity, 3);
     assert.equal(created.state, 'current');
 
-    // Simulating a lost-response retry with the exact same payload fails with 409 CONFLICT and creates no duplicate Plant.
-    const retry = await patch(plotId, payload);
     assert.equal(retry.statusCode, 409);
     assert.equal(retry.json().code, 'CONFLICT');
     assert.equal(await prisma.plant.count(), plantsBefore + 1);
@@ -254,11 +246,9 @@ test('staff garden plant inventory corrections', async (t) => {
   await t.test('enforces stage rules for potential, preparing, paused, and unrecorded stages', async () => {
     const potentialPlot = await prisma.plot.create({ data: { name: 'Potential Plot', stage: 'potential' } });
     await prisma.plotPlant.create({ data: { plotId: potentialPlot.id, plantId: poppy, quantity: 1, state: 'planned' } });
-    // Existing imported row can be corrected on potential garden.
     assert.equal((await patch(potentialPlot.id, {
       updates: [{ plantId: poppy, expectedValues: { quantity: 1 }, changes: { quantity: 3 } }],
     })).statusCode, 200);
-    // Additions are rejected on potential garden.
     assert.equal((await patch(potentialPlot.id, { additions: [{ plantId: lavender, state: 'planned' }] })).statusCode, 422);
 
     const preparingPlot = await prisma.plot.create({ data: { name: 'Preparing Plot', stage: 'preparing' } });
@@ -266,7 +256,6 @@ test('staff garden plant inventory corrections', async (t) => {
     assert.equal(prepAdd.statusCode, 200);
     assert.equal(prepAdd.json().plants[0].state, 'planned');
 
-    // Paused and null stages require explicit state on additions (no unintended Current default).
     for (const stage of ['paused', null]) {
       const garden = await prisma.plot.create({ data: { name: `Stage ${stage}`, stage } });
       assert.equal((await patch(garden.id, { additions: [{ plantId: lavender }] })).statusCode, 422);
@@ -279,7 +268,9 @@ test('staff garden plant inventory corrections', async (t) => {
   await t.test('rejects invalid patch payloads with 422', async () => {
     for (const payload of [
       {},
-      { updates: [], additions: [] },
+      { additions: [{ plantId: poppy }, { plantId: poppy.toUpperCase() }] },
+      { additions: [{ newPlant: { plantName: 'Sage\0' } }], expectedPlantIds: [] },
+      { expectedPlantIds: [poppy, poppy.toUpperCase()], additions: [{ plantId: sage }] },
       { updates: [{ plantId: poppy, expectedValues: {}, changes: {} }] },
       { updates: [{ plantId: poppy, expectedValues: { quantity: 1 }, changes: { notes: 'mismatch' } }] },
       { updates: [{ plantId: poppy, expectedValues: { quantity: 1 }, changes: { quantity: -1 } }] },
