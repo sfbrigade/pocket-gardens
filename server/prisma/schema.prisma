@@ -409,12 +409,15 @@ model MaintenanceRecordPhoto {
 model VisitorObservationReport {
   id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   plotId                String    @db.Uuid
+  plotUncertain         Boolean   @default(false)
   plantId               String?   @db.Uuid
   submissionId          String    @unique @db.Uuid
   submissionFingerprint String
   observedDate          DateTime  @db.Date
   observations          String[]  @default([])
   notes                 String?
+  reporterContact       String?
+  status                String    @default("pending")
   createdAt             DateTime  @default(now())
   handledAt             DateTime?
   handledById           String?   @db.Uuid
@@ -423,7 +426,8 @@ model VisitorObservationReport {
   plant     Plant? @relation(fields: [plantId], references: [id], onDelete: SetNull)
   handledBy User?  @relation("VisitorObservationHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
 
-  @@index([handledAt, createdAt])
+  @@index([status, createdAt])
+  @@index([status, handledAt])
   @@index([plotId])
   @@index([plantId])
   @@index([handledById])

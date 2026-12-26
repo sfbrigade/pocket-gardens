@@ -5,9 +5,16 @@ import { useSearchParams } from 'react-router';
 import { parsePageParam } from 'src/Admin/admin-pagination';
 import VisitorReportsQueue from './VisitorReportsQueue';
 
+const STATUS_TABS = ['pending', 'followup', 'handled'];
+
+function parseStatusParam (searchParams) {
+  const value = searchParams.get('status');
+  return STATUS_TABS.includes(value) ? value : 'pending';
+}
+
 function visitorReportsHref (status, page) {
   const params = new URLSearchParams();
-  if (status === 'handled') params.set('status', 'handled');
+  if (status !== 'pending') params.set('status', status);
   if (page > 1) params.set('page', String(page));
   const search = params.toString();
   return search ? `?${search}` : '/admin/visitor-reports';
@@ -16,7 +23,7 @@ function visitorReportsHref (status, page) {
 export default function AdminVisitorReportsList () {
   useHead({ title: 'Visitor Reports' });
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = searchParams.get('status') === 'handled' ? 'handled' : 'pending';
+  const status = parseStatusParam(searchParams);
   const page = parsePageParam(searchParams);
 
   return (
@@ -25,15 +32,16 @@ export default function AdminVisitorReportsList () {
         <Box>
           <Title mb={4}>Visitor reports</Title>
           <Text size='sm' c='dimmed'>
-            These reports stay private to staff, even after you mark them handled.
+            These reports stay private to staff, even after you review them.
           </Text>
         </Box>
         <SegmentedControl
           aria-label='Filter visitor reports'
           value={status}
-          onChange={next => setSearchParams(next === 'handled' ? { status: next } : {})}
+          onChange={next => setSearchParams(next === 'pending' ? {} : { status: next })}
           data={[
             { label: 'Pending', value: 'pending' },
+            { label: 'Follow-up', value: 'followup' },
             { label: 'Handled', value: 'handled' },
           ]}
         />

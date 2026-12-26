@@ -37,7 +37,9 @@ export default function VisitorReportsQueue ({ status = 'pending', page = 1, get
                 <Text c='dimmed'>
                   {status === 'pending'
                     ? 'No visitor reports waiting for review.'
-                    : 'No handled visitor reports yet.'}
+                    : status === 'followup'
+                      ? 'No visitor reports marked for follow-up.'
+                      : 'No handled visitor reports yet.'}
                 </Text>
                 )
           )}

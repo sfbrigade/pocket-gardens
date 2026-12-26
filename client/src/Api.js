@@ -180,10 +180,10 @@ const Api = {
     index (params, signal) {
       return request('/api/admin/visitor-reports', { params, signal });
     },
-    markHandled (id, signal) {
+    updateStatus (id, status, signal) {
       return request(`/api/admin/visitor-reports/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        data: { status: 'handled' },
+        data: { status },
         signal,
       });
     },

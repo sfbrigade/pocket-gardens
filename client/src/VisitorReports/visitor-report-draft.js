@@ -2,6 +2,7 @@ import { errorMessage } from '../api-error.js';
 
 export const OBSERVATION_ELIGIBLE_STAGES = ['potential', 'preparing', 'active', 'paused'];
 export const MAX_VISITOR_REPORT_NOTES = 2000;
+export const MAX_VISITOR_REPORT_CONTACT = 200;
 
 export function visitorReportDraftKey (account, plotId, plantId = null) {
   return `pocket-gardens:visitor-report:v1:${account}:${plotId}:${plantId ?? 'garden'}`;
@@ -25,8 +26,10 @@ export function newVisitorReportDraft (today, plantId = null) {
     submissionId: crypto.randomUUID(),
     observedDate: today,
     plantId,
+    plotUncertain: false,
     observations: [],
     notes: '',
+    reporterContact: '',
     attempt: null,
   };
 }
@@ -37,7 +40,11 @@ export function readVisitorReportDraft (key) {
     const value = JSON.parse(window.sessionStorage.getItem(key));
     if (!value?.submissionId || !Array.isArray(value.observations) ||
       typeof value.notes !== 'string' || typeof value.observedDate !== 'string') return null;
-    return value;
+    return {
+      ...value,
+      plotUncertain: Boolean(value.plotUncertain),
+      reporterContact: typeof value.reporterContact === 'string' ? value.reporterContact : '',
+    };
   } catch { return null; }
 }
 
@@ -53,20 +60,25 @@ export function clearVisitorReportDraft (key, submissionId) {
 export function hasVisitorReportDraftContent (draft, today) {
   return Boolean(
     draft.attempt ||
+    draft.plotUncertain ||
     draft.observations.length ||
     draft.notes.trim() ||
+    draft.reporterContact.trim() ||
     draft.observedDate !== today
   );
 }
 
 export function visitorReportPayload (draft, plotId) {
+  const plotUncertain = Boolean(draft.plotUncertain);
   return {
     submissionId: draft.submissionId,
     plotId,
-    ...(draft.plantId ? { plantId: draft.plantId } : {}),
+    plotUncertain,
+    ...(draft.plantId && !plotUncertain ? { plantId: draft.plantId } : {}),
     observedDate: draft.observedDate,
     observations: draft.observations,
     notes: draft.notes.trim() || null,
+    reporterContact: draft.reporterContact.trim() || null,
   };
 }
 

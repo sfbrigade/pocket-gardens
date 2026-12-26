@@ -11,26 +11,43 @@ import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-d
 import { adminVisitorReportsKey } from './visitor-report-queries';
 import classes from 'src/Maintenance/MaintenanceHistory.module.css';
 
+const STATUS_BADGE = {
+  followup: { color: 'blue', label: 'Needs follow-up' },
+  done: { color: 'leaf', label: 'Done' },
+  dismissed: { color: 'gray', label: 'Dismissed' },
+};
+
+const STATUS_ATTRIBUTION = {
+  followup: 'Flagged for follow-up by',
+  done: 'Marked done by',
+  dismissed: 'Dismissed by',
+};
+
 export default function VisitorReportCard ({ report }) {
   const client = useQueryClient();
   const gardenPath = publicPlotPath(report.plotId);
   const gardenName = report.plotName?.trim() || 'Pocket garden';
   const relativeObserved = formatRelativeDate(report.observedDate, todayInPacific());
+  const statusBadge = STATUS_BADGE[report.status];
+  const attributionLabel = STATUS_ATTRIBUTION[report.status];
+  const canResolve = report.status === 'pending' || report.status === 'followup';
 
   const mutation = useMutation({
-    mutationFn: signal => Api.adminVisitorReports.markHandled(report.id, signal),
-    onSuccess: (_response, signal) => {
+    mutationFn: ({ status, signal }) => Api.adminVisitorReports.updateStatus(report.id, status, signal),
+    onSuccess: (_response, { signal }) => {
       if (!signal.aborted) {
         return client.invalidateQueries({ queryKey: adminVisitorReportsKey });
       }
     },
-    onError: (error, signal) => {
+    onError: (error, { signal }) => {
       if (!signal.aborted && (error?.status === 401 || error?.status === 403)) {
         client.removeQueries({ queryKey: adminVisitorReportsKey, type: 'inactive' });
         client.resetQueries({ queryKey: adminVisitorReportsKey });
       }
     },
   });
+
+  const setStatus = (status) => mutation.mutate({ status, signal: accountSignal(client) });
 
   return (
     <Paper component='article' withBorder radius='lg' p='md'>
@@ -46,11 +63,15 @@ export default function VisitorReportCard ({ report }) {
             {report.plotStreetAddress && (
               <Text size='sm' c='dimmed'>{report.plotStreetAddress}</Text>
             )}
+            {report.plotUncertain && (
+              <Text size='sm' c='dimmed'>Visitor wasn’t sure which garden near this location</Text>
+            )}
           </Box>
           <Group gap='xs'>
+            {report.plotUncertain && <Badge variant='light' color='yellow'>Unsure which garden</Badge>}
             {report.isSensitive && <Badge variant='light' color='orange'>Sensitive</Badge>}
             {report.plotStage === 'archived' && <Badge variant='light'>Archived</Badge>}
-            {report.status === 'handled' && <Badge variant='light' color='leaf'>Handled</Badge>}
+            {statusBadge && <Badge variant='light' color={statusBadge.color}>{statusBadge.label}</Badge>}
           </Group>
         </Group>
 
@@ -79,14 +100,19 @@ export default function VisitorReportCard ({ report }) {
           <Text>Observed: {report.observations.join(', ')}</Text>
         )}
         {report.notes && <Text className={classes.notes}>{report.notes}</Text>}
+        {report.reporterContact && (
+          <Text size='sm' className={classes.notes}>
+            <strong>Follow-up contact:</strong> {report.reporterContact}
+          </Text>
+        )}
 
         <Text size='xs' c='dimmed'>
           Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString()}</time>
         </Text>
 
-        {report.status === 'handled' && (
+        {attributionLabel && (
           <Text size='sm' c='dimmed'>
-            Handled by {report.handledBy?.displayName || 'Staff'}
+            {attributionLabel} {report.handledBy?.displayName || 'Staff'}
             {report.handledAt && (
               <> · <time dateTime={report.handledAt}>{new Date(report.handledAt).toLocaleString()}</time></>
             )}
@@ -95,14 +121,41 @@ export default function VisitorReportCard ({ report }) {
 
         {mutation.isError && (
           <Alert color='red' role='alert'>
-            {errorMessage(mutation.error, 'Unable to mark this report as handled. Please try again.')}
+            {errorMessage(mutation.error, 'Unable to update this report. Please try again.')}
           </Alert>
         )}
 
         <Group gap='xs' pt={4}>
+          {canResolve && (
+            <Button
+              size='sm'
+              loading={mutation.isPending && mutation.variables?.status === 'done'}
+              disabled={mutation.isPending}
+              onClick={() => setStatus('done')}
+            >
+              Mark as done
+            </Button>
+          )}
           {report.status === 'pending' && (
-            <Button size='sm' loading={mutation.isPending} onClick={() => mutation.mutate(accountSignal(client))}>
-              Mark as handled
+            <Button
+              size='sm'
+              variant='light'
+              loading={mutation.isPending && mutation.variables?.status === 'followup'}
+              disabled={mutation.isPending}
+              onClick={() => setStatus('followup')}
+            >
+              Needs follow-up
+            </Button>
+          )}
+          {canResolve && (
+            <Button
+              size='sm'
+              variant='subtle'
+              loading={mutation.isPending && mutation.variables?.status === 'dismissed'}
+              disabled={mutation.isPending}
+              onClick={() => setStatus('dismissed')}
+            >
+              Dismiss
             </Button>
           )}
           <Button component={Link} to={gardenPath} variant='default' size='sm'>

@@ -43,21 +43,32 @@ test('payload shaping and attempt lock rules preserve retries across 429 and net
     ...newVisitorReportDraft('2026-12-26', plantId),
     observations: ['Plants look dry'],
     notes: '  Needs watering  ',
+    reporterContact: '  neighbor@example.com  ',
   };
 
   assert.deepEqual(visitorReportPayload(draft, plotId), {
     submissionId: draft.submissionId,
     plotId,
+    plotUncertain: false,
     plantId,
     observedDate: '2026-12-26',
     observations: ['Plants look dry'],
     notes: 'Needs watering',
+    reporterContact: 'neighbor@example.com',
   });
+
+  const uncertainPlant = { ...draft, plotUncertain: true, reporterContact: '   ' };
+  const uncertainPayload = visitorReportPayload(uncertainPlant, plotId);
+  assert.equal(uncertainPayload.plotUncertain, true);
+  assert.equal('plantId' in uncertainPayload, false);
+  assert.equal(uncertainPayload.reporterContact, null);
 
   const wholeGarden = { ...newVisitorReportDraft('2026-12-26', null), observations: ['Litter or dog waste'], notes: '   ' };
   const wholePayload = visitorReportPayload(wholeGarden, plotId);
   assert.equal('plantId' in wholePayload, false);
+  assert.equal(wholePayload.plotUncertain, false);
   assert.equal(wholePayload.notes, null);
+  assert.equal(wholePayload.reporterContact, null);
 
   assert.equal(shouldUnlockVisitorAttempt(undefined), false);
   assert.equal(shouldUnlockVisitorAttempt(429), false);

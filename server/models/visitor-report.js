@@ -10,23 +10,34 @@ import { ValidationError } from '#lib/validation-error.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
 export const MAX_VISITOR_REPORT_NOTES = 2000;
-const ReportStatus = z.enum(['pending', 'handled']);
+export const MAX_VISITOR_REPORT_CONTACT = 200;
+const ReportStatus = z.enum(['pending', 'followup', 'done', 'dismissed']);
+const ReportListStatus = z.enum(['pending', 'followup', 'handled', 'done', 'dismissed']);
+const ReportUpdateStatus = z.enum(['followup', 'done', 'dismissed']);
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
+const safeText = (max, message) => z.string().trim().max(max)
+  .refine(value => !value.includes('\0') && value.isWellFormed(), message)
+  .nullish();
+
 export const VisitorReportCreateSchema = z.strictObject({
   submissionId: z.uuid(),
   plotId: z.union([z.uuid(), DisplayIdSchema]),
+  plotUncertain: z.boolean().default(false),
   plantId: z.uuid().nullable().optional(),
   observedDate: DateSchema
     .refine(value => value >= '0001-01-01', 'Invalid date')
     .refine(value => value <= today(), 'Choose a date no later than today'),
   observations: ObservationsSchema.default([]),
-  notes: z.string().trim().max(MAX_VISITOR_REPORT_NOTES)
-    .refine(value => !value.includes('\0') && value.isWellFormed(), 'Remove invalid characters from your note.')
-    .nullish(),
-}).refine(body => body.observations.length > 0 || !!body.notes, {
-  path: ['notes'],
-  message: 'Select an observation or add a note',
+  notes: safeText(MAX_VISITOR_REPORT_NOTES, 'Remove invalid characters from your note.'),
+  reporterContact: safeText(MAX_VISITOR_REPORT_CONTACT, 'Remove invalid characters from your contact info.'),
+}).superRefine((body, ctx) => {
+  if (!body.observations.length && !body.notes) {
+    ctx.addIssue({ code: 'custom', path: ['notes'], message: 'Select an observation or add a note' });
+  }
+  if (body.plotUncertain && body.plantId) {
+    ctx.addIssue({ code: 'custom', path: ['plantId'], message: 'Specific plant cannot be set when the garden is uncertain' });
+  }
 });
 
 export const VisitorReportReceiptSchema = z.strictObject({
@@ -40,7 +51,9 @@ export const AdminVisitorReportSchema = z.strictObject({
   observations: z.array(z.string()),
   isSensitive: z.boolean(),
   notes: z.string().nullable(),
+  reporterContact: z.string().nullable(),
   plotId: z.uuid(),
+  plotUncertain: z.boolean(),
   plotDisplayId: DisplayIdSchema,
   plotName: z.string().nullable(),
   plotStreetAddress: z.string().nullable(),
@@ -57,11 +70,11 @@ export const AdminVisitorReportSchema = z.strictObject({
 
 export const AdminVisitorReportListQuerySchema = z.strictObject({
   ...offsetPaginationFields({ defaultPageSize: 25 }),
-  status: ReportStatus.default('pending'),
+  status: ReportListStatus.default('pending'),
 });
 
 export const AdminVisitorReportUpdateSchema = z.strictObject({
-  status: z.literal('handled'),
+  status: ReportUpdateStatus,
 });
 
 export function validateVisitorReportStage (plot) {
@@ -76,10 +89,13 @@ export function validateVisitorReportStage (plot) {
 export const visitorReportSelect = {
   id: true,
   plotId: true,
+  plotUncertain: true,
   plantId: true,
   observedDate: true,
   observations: true,
   notes: true,
+  reporterContact: true,
+  status: true,
   createdAt: true,
   handledAt: true,
   plot: {
@@ -110,12 +126,14 @@ export function formatAdminVisitorReport (row) {
   const plant = row.plant;
   return {
     id: row.id,
-    status: row.handledAt ? 'handled' : 'pending',
+    status: row.status,
     observedDate: row.observedDate.toISOString().slice(0, 10),
     observations: row.observations,
     isSensitive: hasSensitiveObservation(row.observations),
     notes: row.notes,
+    reporterContact: row.reporterContact,
     plotId: row.plotId,
+    plotUncertain: row.plotUncertain,
     plotDisplayId: formatDisplayId(row.plot.displayNumber),
     plotName: row.plot.name,
     plotStreetAddress: row.plot.streetAddress,

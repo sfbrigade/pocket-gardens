@@ -98,19 +98,42 @@ it('submits an anonymous observation with Today/Yesterday/Earlier choices and re
 
   await user.click(screen.getByText('Plants look dry'));
   await user.type(screen.getByLabelText(/Anything to add/), 'Wilting near the sign');
+  await user.type(screen.getByLabelText(/Email or phone/), 'neighbor@example.com');
   await user.click(screen.getByRole('button', { name: 'Send report' }));
 
   expect(await screen.findByRole('heading', { name: 'Observation sent' })).toBeTruthy();
   expect(screen.getByText('Wilting near the sign')).toBeTruthy();
+  expect(screen.getByText(/neighbor@example.com/)).toBeTruthy();
   expect(Api.visitorReports.create).toHaveBeenCalledTimes(1);
   const [payload, , credentials] = Api.visitorReports.create.mock.calls[0];
   expect(payload).toMatchObject({
     plotId,
+    plotUncertain: false,
     observedDate: '2026-12-25',
     observations: ['Plants look dry'],
     notes: 'Wilting near the sign',
+    reporterContact: 'neighbor@example.com',
   });
   expect(credentials).toBe('omit');
+});
+
+it('supports the "I am not sure which one" garden toggle and omits plantId when uncertain', async () => {
+  const { user } = open(`/plots/${plotId}/report?plantId=${plantAId}`);
+  expect(await screen.findByText(/Reporting an observation about/)).toBeTruthy();
+
+  await user.click(screen.getByLabelText('I am not sure which one'));
+  expect(screen.queryByText(/Reporting an observation about/)).toBeNull();
+  expect(screen.getByText(/Staff will check near 400 Valencia St/)).toBeTruthy();
+
+  await user.click(screen.getByText('Plants look dry'));
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+
+  expect(await screen.findByRole('heading', { name: 'Observation sent' })).toBeTruthy();
+  expect(screen.getByText(/Not sure which exact garden/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe(`/plots/${plotId}`);
+  const [payload] = Api.visitorReports.create.mock.calls[0];
+  expect(payload.plotUncertain).toBe(true);
+  expect('plantId' in payload).toBe(false);
 });
 
 it('preserves the original attempt across a network timeout followed by 429 and replays the same submissionId', async () => {

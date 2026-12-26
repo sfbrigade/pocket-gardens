@@ -44,6 +44,7 @@ test('visitor observation reports API', async (t) => {
       observedDate: today(),
       observations: ['Plants look dry'],
       notes: '  Wilting near the curb  ',
+      reporterContact: '  passerby@example.com  ',
     });
 
     assert.equal(res.statusCode, StatusCodes.CREATED);
@@ -52,8 +53,22 @@ test('visitor observation reports API', async (t) => {
 
     const stored = await prisma.visitorObservationReport.findFirstOrThrow();
     assert.equal(stored.plotId, plot.id);
+    assert.equal(stored.plotUncertain, false);
     assert.equal(stored.plantId, PLANT_ALPHA_ID);
     assert.equal(stored.notes, 'Wilting near the curb');
+    assert.equal(stored.reporterContact, 'passerby@example.com');
+
+    const uncertain = await submit({
+      submissionId: randomUUID(),
+      plotId: plot.id,
+      plotUncertain: true,
+      observedDate: today(),
+      observations: ['Litter or dog waste'],
+    }, {}, '198.51.100.11');
+    assert.equal(uncertain.statusCode, StatusCodes.CREATED);
+    const storedUncertain = await prisma.visitorObservationReport.findFirstOrThrow({ where: { plotUncertain: true } });
+    assert.equal(storedUncertain.plotId, plot.id);
+    assert.equal(storedUncertain.plantId, null);
 
     const wrongPlant = await submit({
       submissionId: randomUUID(),
@@ -148,10 +163,10 @@ test('visitor observation reports API', async (t) => {
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${found.id}`,
       headers: adminHeaders,
-      payload: { status: 'handled' },
+      payload: { status: 'done' },
     });
     assert.equal(patchRes.statusCode, StatusCodes.OK);
-    assert.equal(patchRes.json().status, 'handled');
+    assert.equal(patchRes.json().status, 'done');
   });
 
   await t.test('rate limiting enforces onRequest for malformed payloads and bodyLimit rejects >16 KiB with 413', async () => {
@@ -208,7 +223,7 @@ test('visitor observation reports API', async (t) => {
     const reportIdPlaceholder = randomUUID();
     const adminRequests = [
       { method: 'GET', url: '/api/admin/visitor-reports' },
-      { method: 'PATCH', url: `/api/admin/visitor-reports/${reportIdPlaceholder}`, payload: { status: 'handled' } },
+      { method: 'PATCH', url: `/api/admin/visitor-reports/${reportIdPlaceholder}`, payload: { status: 'done' } },
     ];
     for (const req of adminRequests) {
       const unauth = await app.inject(req);
@@ -245,7 +260,13 @@ test('visitor observation reports API', async (t) => {
     assert.ok(before.latestVisitDate && before.history.length && before.maintenance.length);
     assert.ok(Array.isArray(before.plants));
     const payload = { plotId: plot.id, observedDate: today(), submissionId: randomUUID() };
-    const first = await submit({ ...payload, observations: ['Vandalism'], notes: 'Sign knocked over' });
+    const first = await submit({
+      ...payload,
+      plotUncertain: true,
+      observations: ['Vandalism'],
+      notes: 'Sign knocked over',
+      reporterContact: '415-555-0199',
+    });
     assert.equal(first.statusCode, StatusCodes.CREATED);
     const older = await prisma.visitorObservationReport.update({
       where: { submissionId: payload.submissionId },
@@ -266,6 +287,8 @@ test('visitor observation reports API', async (t) => {
     assert.equal(page1.json().length, 1);
     assert.equal(page1.json()[0].id, older.id);
     assert.equal(page1.json()[0].isSensitive, true);
+    assert.equal(page1.json()[0].plotUncertain, true);
+    assert.equal(page1.json()[0].reporterContact, '415-555-0199');
     assert.equal(page1.json()[0].plotDisplayId, formatDisplayId(plot.displayNumber));
 
     const page2 = await app.inject({
@@ -281,11 +304,12 @@ test('visitor observation reports API', async (t) => {
     assert.deepEqual(newer.observations, []);
 
     const [h1, h2] = await Promise.all([
-      app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: adminHeaders, payload: { status: 'handled' } }),
-      app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: secondAdminHeaders, payload: { status: 'handled' } }),
+      app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: adminHeaders, payload: { status: 'done' } }),
+      app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: secondAdminHeaders, payload: { status: 'dismissed' } }),
     ]);
     assert.equal(h1.statusCode, StatusCodes.OK);
     assert.equal(h2.statusCode, StatusCodes.OK);
+    assert.equal(h1.json().status, h2.json().status);
     assert.equal(h1.json().handledBy.id, h2.json().handledBy.id);
     assert.equal(h1.json().handledAt, h2.json().handledAt);
 
@@ -294,7 +318,7 @@ test('visitor observation reports API', async (t) => {
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${older.id}`,
       headers: originalHandler === secondAdmin.id ? adminHeaders : secondAdminHeaders,
-      payload: { status: 'handled' },
+      payload: { status: 'followup' },
     });
     assert.equal(retry.statusCode, StatusCodes.OK);
     assert.deepEqual(retry.json(), h1.json());
@@ -303,14 +327,32 @@ test('visitor observation reports API', async (t) => {
       where: { id: older.id },
       data: { handledAt: new Date('2000-01-02') },
     });
-    const handledNewer = await app.inject({
+    const flagged = await app.inject({
+      method: 'PATCH',
+      url: `/api/admin/visitor-reports/${newer.id}`,
+      headers: adminHeaders,
+      payload: { status: 'followup' },
+    });
+    assert.equal(flagged.statusCode, StatusCodes.OK);
+    assert.equal(flagged.json().status, 'followup');
+
+    const followupList = await app.inject({
+      method: 'GET',
+      url: '/api/admin/visitor-reports?status=followup',
+      headers: adminHeaders,
+    });
+    assert.equal(followupList.statusCode, StatusCodes.OK);
+    assert.deepEqual(followupList.json().map((row) => row.id), [newer.id]);
+
+    const dismissedNewer = await app.inject({
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${newer.id}`,
       headers: secondAdminHeaders,
-      payload: { status: 'handled' },
+      payload: { status: 'dismissed' },
     });
-    assert.equal(handledNewer.statusCode, StatusCodes.OK);
-    assert.equal(handledNewer.json().handledBy.id, secondAdmin.id);
+    assert.equal(dismissedNewer.statusCode, StatusCodes.OK);
+    assert.equal(dismissedNewer.json().status, 'dismissed');
+    assert.equal(dismissedNewer.json().handledBy.id, secondAdmin.id);
 
     const handledList = await app.inject({
       method: 'GET',
@@ -324,7 +366,7 @@ test('visitor observation reports API', async (t) => {
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${randomUUID()}`,
       headers: adminHeaders,
-      payload: { status: 'handled' },
+      payload: { status: 'done' },
     });
     assert.equal(missing.statusCode, StatusCodes.NOT_FOUND);
 

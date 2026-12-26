@@ -13,7 +13,7 @@ export default async function (fastify) {
   fastify.patch('/:id', {
     onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
-      description: 'Marks a visitor observation report as handled without overwriting prior handler attribution.',
+      description: 'Updates a visitor observation report review status (followup, done, or dismissed) without overwriting resolved attribution.',
       params: z.object({ id: z.uuid() }),
       body: AdminVisitorReportUpdateSchema,
       response: {
@@ -25,10 +25,13 @@ export default async function (fastify) {
     },
   }, async (request, reply) => {
     const { id } = request.params;
+    const { status } = request.body;
+    const allowedFrom = status === 'followup' ? ['pending'] : ['pending', 'followup'];
 
     await fastify.prisma.visitorObservationReport.updateMany({
-      where: { id, handledAt: null },
+      where: { id, status: { in: allowedFrom } },
       data: {
+        status,
         handledAt: new Date(),
         handledById: request.user.id,
       },

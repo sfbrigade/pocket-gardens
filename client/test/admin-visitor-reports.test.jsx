@@ -28,7 +28,9 @@ const pendingReport = {
   observations: ['Vandalism'],
   isSensitive: true,
   notes: 'Sign knocked over',
+  reporterContact: 'neighbor@example.com',
   plotId: '11111111-1111-4111-8111-111111111111',
+  plotUncertain: true,
   plotDisplayId: 'PG-0042',
   plotName: 'Valencia Street Garden',
   plotStreetAddress: '400 Valencia St',
@@ -42,12 +44,14 @@ const pendingReport = {
 
 const nullableHandledReport = {
   id: '99999999-9999-4999-8999-999999999992',
-  status: 'handled',
+  status: 'dismissed',
   observedDate: '2026-12-20',
   observations: ['Plants look dry'],
   isSensitive: false,
   notes: null,
+  reporterContact: null,
   plotId: '22222222-2222-4222-8222-222222222222',
+  plotUncertain: false,
   plotDisplayId: 'PG-0007',
   plotName: null,
   plotStreetAddress: null,
@@ -77,44 +81,67 @@ beforeEach(() => {
   vi.spyOn(queryClient, 'createQueryClient').mockReturnValue(client);
   setSession(adminProfile);
   vi.spyOn(Api.adminVisitorReports, 'index').mockImplementation(async ({ status }) => ({
-    data: status === 'handled' ? [nullableHandledReport] : [pendingReport],
+    data: status === 'handled' ? [nullableHandledReport] : status === 'followup' ? [] : [pendingReport],
     headers: {},
   }));
-  vi.spyOn(Api.adminVisitorReports, 'markHandled');
+  vi.spyOn(Api.adminVisitorReports, 'updateStatus');
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('displays pending visitor reports with Sensitive badge and marks them handled', async () => {
-  const handled = { ...pendingReport, status: 'handled', handledAt: nullableHandledReport.handledAt, handledBy: nullableHandledReport.handledBy };
-  Api.adminVisitorReports.markHandled.mockImplementation(async () => {
-    Api.adminVisitorReports.index.mockImplementation(async ({ status }) => ({
-      data: status === 'handled' ? [handled, nullableHandledReport] : [],
+it('displays pending visitor reports with contact and uncertain garden context, supports follow-up, and resolves reports', async () => {
+  const followup = { ...pendingReport, status: 'followup', handledAt: nullableHandledReport.handledAt, handledBy: nullableHandledReport.handledBy };
+  const done = { ...pendingReport, status: 'done', handledAt: nullableHandledReport.handledAt, handledBy: nullableHandledReport.handledBy };
+  Api.adminVisitorReports.updateStatus.mockImplementation(async (_id, status) => {
+    if (status === 'followup') {
+      Api.adminVisitorReports.index.mockImplementation(async ({ status: tab }) => ({
+        data: tab === 'followup' ? [followup] : tab === 'handled' ? [nullableHandledReport] : [],
+        headers: {},
+      }));
+      return { data: followup };
+    }
+    Api.adminVisitorReports.index.mockImplementation(async ({ status: tab }) => ({
+      data: tab === 'handled' ? [done, nullableHandledReport] : [],
       headers: {},
     }));
-    return { data: handled };
+    return { data: done };
   });
 
   const user = open();
   expect(await screen.findByRole('heading', { name: 'Visitor reports' })).toBeTruthy();
   expect(await screen.findByText('Valencia Street Garden')).toBeTruthy();
   expect(screen.getByText('PG-0042')).toBeTruthy();
+  expect(screen.getByText('Unsure which garden')).toBeTruthy();
   expect(screen.getByText('Sensitive')).toBeTruthy();
   expect(screen.getByText('Sign knocked over')).toBeTruthy();
+  expect(screen.getByText(/neighbor@example.com/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Lavender' }).getAttribute('href')).toBe(`/plots/${pendingReport.plotId}/plants/${pendingReport.plantId}`);
 
-  await user.click(screen.getByRole('button', { name: 'Mark as handled' }));
-  expect(Api.adminVisitorReports.markHandled).toHaveBeenCalledWith(pendingReport.id, expect.any(AbortSignal));
+  await user.click(screen.getByRole('button', { name: 'Needs follow-up' }));
+  expect(Api.adminVisitorReports.updateStatus).toHaveBeenCalledWith(pendingReport.id, 'followup', expect.any(AbortSignal));
   expect(await screen.findByText('No visitor reports waiting for review.')).toBeTruthy();
+
+  await user.click(screen.getByText('Follow-up'));
+  expect(await screen.findByText('Needs follow-up')).toBeTruthy();
+  expect(screen.getByText(/Flagged for follow-up by Dana Staff/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Needs follow-up' })).toBeNull();
+
+  await user.click(screen.getByRole('button', { name: 'Mark as done' }));
+  expect(Api.adminVisitorReports.updateStatus).toHaveBeenCalledWith(pendingReport.id, 'done', expect.any(AbortSignal));
+  expect(await screen.findByText('No visitor reports marked for follow-up.')).toBeTruthy();
 
   await user.click(screen.getByText('Handled'));
   expect(await screen.findByText('Pocket garden')).toBeTruthy();
   expect(screen.getByText('PG-0007')).toBeTruthy();
   expect(screen.getByText('Archived')).toBeTruthy();
-  expect(screen.getAllByText(/Handled by Dana Staff/).length).toBe(2);
-  expect(screen.queryByRole('button', { name: 'Mark as handled' })).toBeNull();
+  expect(screen.getByText('Done')).toBeTruthy();
+  expect(screen.getByText('Dismissed')).toBeTruthy();
+  expect(screen.getByText(/Marked done by Dana Staff/)).toBeTruthy();
+  expect(screen.getByText(/Dismissed by Dana Staff/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Mark as done' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
 });
 
 it('can return from the second pending page to the first', async () => {
@@ -139,15 +166,15 @@ it('clears the active report page when a refetch denies access', async () => {
   expect(client.getQueryData(queryKey)?.reports).toBeUndefined();
 });
 
-it('hides cached reports when Mark as handled fails with 403 after role revocation', async () => {
+it('hides cached reports when updating status fails with 403 after role revocation', async () => {
   const user = open();
   expect(await screen.findByText('Sign knocked over')).toBeTruthy();
 
   const forbidden = new ApiError('Forbidden', { status: 403 });
-  Api.adminVisitorReports.markHandled.mockRejectedValue(forbidden);
+  Api.adminVisitorReports.updateStatus.mockRejectedValue(forbidden);
   Api.adminVisitorReports.index.mockRejectedValue(forbidden);
 
-  await user.click(screen.getByRole('button', { name: 'Mark as handled' }));
+  await user.click(screen.getByRole('button', { name: 'Mark as done' }));
   expect(await screen.findByText('You do not have access to view visitor reports.')).toBeTruthy();
   expect(screen.queryByText('Sign knocked over')).toBeNull();
 });

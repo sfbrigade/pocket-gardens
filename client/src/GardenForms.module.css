@@ -12,7 +12,7 @@
   overflow-wrap: anywhere;
 }
 
-.form :is(input:not([type='file'], [type='checkbox'], [type='hidden']), textarea) {
+.form :is(input:not([type='file'], [type='checkbox'], [type='radio'], [type='hidden']), textarea) {
   min-height: var(--garden-tap);
   font-size: 1rem;
 }

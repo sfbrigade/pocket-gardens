@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Alert, Button, Checkbox, Container, Group, Loader, Paper, SegmentedControl, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Container, Group, Loader, Paper, Radio, SegmentedControl, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -23,6 +23,7 @@ import {
   clearVisitorReportDraft,
   dateChoiceFor,
   hasVisitorReportDraftContent,
+  MAX_VISITOR_REPORT_CONTACT,
   MAX_VISITOR_REPORT_NOTES,
   newVisitorReportDraft,
   OBSERVATION_ELIGIBLE_STAGES,
@@ -48,24 +49,32 @@ function ReportGarden ({ garden }) {
 }
 
 function SavedVisitorReport ({ garden, submitted, plantName, gardenLink, onReportAnother }) {
+  const showPlant = Boolean(submitted.plantId && plantName);
+  const backLink = showPlant ? gardenLink : { ...gardenLink, to: publicPlotPath(garden.id) };
   return (
     <Container size='sm' py='md'>
       <Stack>
         <Title order={1} size='h2'>Observation sent</Title>
         <Text>Thank you — your observation was sent to Pocket Gardens staff.</Text>
         <ReportGarden garden={garden} />
+        {submitted.plotUncertain && (
+          <Text size='sm' c='dimmed'>Not sure which exact garden — staff will check near this location.</Text>
+        )}
         <Stack gap='xs' className={forms.wrap}>
           <Text size='sm' c='dimmed'>Seen {formatVisitDate(submitted.observedDate)}</Text>
-          {plantName && <Text size='sm'>About plant: {plantName}</Text>}
+          {showPlant && <Text size='sm'>About plant: {plantName}</Text>}
           {!!submitted.observations.length && <Text>{submitted.observations.join(', ')}</Text>}
           {submitted.notes && <Text className={choiceClasses.notes}>{submitted.notes}</Text>}
+          {submitted.reporterContact && (
+            <Text size='sm'>Follow-up contact: {submitted.reporterContact}</Text>
+          )}
         </Stack>
         <Text size='sm' c='dimmed'>
           Only Pocket Gardens staff can see your report. Staff review incoming reports when they can.
         </Text>
         <Group className={forms.actions}>
-          <Button classNames={actionButtonClasses} component={Link} {...gardenLink}>
-            {plantName ? 'Back to plant' : 'Back to garden'}
+          <Button classNames={actionButtonClasses} component={Link} {...backLink}>
+            {showPlant ? 'Back to plant' : 'Back to garden'}
           </Button>
           <Button classNames={actionButtonClasses} variant='light' onClick={onReportAnother}>Report another observation</Button>
         </Group>
@@ -321,7 +330,31 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             What you saw is enough. You don’t need to know what caused it or what should be done.
           </Text>
           <ReportGarden garden={garden.data} />
-          {plantName && (
+          <Radio.Group
+            label='Which garden?'
+            value={draft.plotUncertain ? 'unsure' : 'this'}
+            onChange={value => setFieldValue('plotUncertain', value === 'unsure')}
+          >
+            <Stack gap='xs' mt='xs'>
+              <Radio
+                value='this'
+                disabled={locked}
+                label={plotAddress(garden.data) ? `${plotDisplayName(garden.data)} — ${plotAddress(garden.data)}` : plotDisplayName(garden.data)}
+              />
+              <Radio
+                value='unsure'
+                disabled={locked}
+                label='I am not sure which one'
+              />
+            </Stack>
+          </Radio.Group>
+          {draft.plotUncertain && (
+            <Text size='sm' c='dimmed'>
+              That’s fine. Staff will check near {plotAddress(garden.data) || plotDisplayName(garden.data)} to work out which garden you meant.
+              {plantName && ' Because you’re not sure which garden, this won’t be tied to a specific plant.'}
+            </Text>
+          )}
+          {plantName && !draft.plotUncertain && (
             <Alert color='leaf'>
               <Stack gap='xs'>
                 <Text size='sm'>
@@ -410,8 +443,16 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
               />
             )}
           </Stack>
+          <TextInput
+            label='Email or phone (optional)'
+            placeholder='you@example.com or (415) 555-0199'
+            description='Only so staff can ask a follow-up question — like which garden you meant, or whether it’s still like that. Never shown publicly, and never used for anything else. Leave it blank and your report still counts.'
+            maxLength={MAX_VISITOR_REPORT_CONTACT}
+            disabled={locked}
+            {...form.getInputProps('reporterContact')}
+          />
           <Text size='sm' c='dimmed'>
-            Only Pocket Gardens staff can see your report. Please avoid including names or personal details.
+            Only Pocket Gardens staff can see your report. Please avoid naming other people.
             For emergencies, call 911. For city street issues outside the garden, contact SF 311.
           </Text>
           {error && (

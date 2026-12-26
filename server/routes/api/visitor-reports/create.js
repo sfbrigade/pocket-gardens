@@ -52,7 +52,7 @@ export default async function (fastify) {
     const fingerprint = jsonFingerprint(request.body);
     if (await replayVisitorReportCreate(fastify.prisma, request, reply, fingerprint)) return reply;
 
-    const { plotId, plantId, observedDate, observations, notes, submissionId } = request.body;
+    const { plotId, plotUncertain, plantId, observedDate, observations, notes, reporterContact, submissionId } = request.body;
 
     try {
       const outcome = await fastify.prisma.$transaction(async (tx) => {
@@ -74,12 +74,14 @@ export default async function (fastify) {
         await tx.visitorObservationReport.create({
           data: {
             plotId: plot.id,
+            plotUncertain,
             plantId: plantId ?? null,
             submissionId,
             submissionFingerprint: fingerprint,
             observedDate: new Date(`${observedDate}T00:00:00.000Z`),
             observations,
             notes: notes || null,
+            reporterContact: reporterContact || null,
           },
         });
         return StatusCodes.CREATED;
