@@ -228,6 +228,28 @@ test('garden history loads on the History tab and preserves the selected garden'
     assert.deepEqual(create.mock.calls[0].arguments[0], attempt);
   });
 
+  await t.test('an archived garden lets a user discard a failed previous save attempt', async (t) => {
+    const plot = { id: 'recPlotArchivedFail', stage: 'archived', plants: [] };
+    const draft = { ...newMaintenanceDraft('2026-11-15'), notes: 'Uncommitted draft' };
+    const attempt = { submissionId: draft.submissionId, plotId: plot.id, date: draft.date, notes: draft.notes };
+    const key = draftKey(testAccount, plot.id);
+    t.mock.method(Api.plots, 'history', async () => ({ data: [], headers: {} }));
+    t.mock.method(Api.maintenance, 'create', async () => {
+      throw new ApiError('Archived gardens are read-only.', { status: 422, issues: [{ path: 'plotId', message: 'Archived gardens are read-only.' }] });
+    });
+    dom.window.sessionStorage.setItem(key, JSON.stringify({ ...draft, attempt }));
+    const view = await mount(t, {
+      initialEntry: `/plots/${plot.id}/updates/new`, showHome: true, queryData: [[['plot', plot.id], plot]],
+    });
+    await waitFor(() => assert.ok(view.button('Check previous save')));
+    await view.click('Check previous save');
+    await waitFor(() => assert.match(view.container.textContent, /Archived gardens are read-only/));
+    await waitFor(() => assert.equal(view.container.textContent.includes('Check previous save'), false));
+    await view.click('Discard local draft');
+    await view.click('Discard draft');
+    await waitFor(() => assert.equal(dom.window.sessionStorage.getItem(key), null));
+  });
+
   await t.test('a deleted edit draft can be opened from history and discarded', async (t) => {
     const plot = { id: 'recPlotDeletedDraft', stage: 'active', plants: [] };
     const record = { kind: 'visit', id: 'deleted-record', version: 1, plotId: plot.id, date: null, notes: 'Original note', activity: [], observations: [], photos: [], plants: [], credit: 'Contributor', createdAt: '2026-11-15T00:00:00Z' };

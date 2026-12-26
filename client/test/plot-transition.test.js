@@ -247,6 +247,13 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     assert.equal(get.mock.calls.length, 0);
   });
 
+  await t.test('a forbidden stage info read shows the access error instead of a refresh prompt', async t => {
+    t.mock.method(Api.plots, 'stage', async () => { throw new ApiError('Forbidden', { status: 403 }); });
+    const view = await mountGarden(t);
+    await waitFor(() => assert.match(view.container.textContent, /no longer have access/));
+    assert.doesNotMatch(view.container.textContent, /Refresh garden|Move to Preparing/);
+  });
+
   await t.test('a stage response cannot initialize the editor before its garden read finishes', async (t) => {
     const editorRead = Promise.withResolvers();
     const stageResponse = Promise.withResolvers();

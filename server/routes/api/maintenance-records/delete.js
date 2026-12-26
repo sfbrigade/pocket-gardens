@@ -1,4 +1,5 @@
 import { visibleMaintenancePlotWhere } from '#lib/plot-lifecycle.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import {
@@ -41,6 +42,7 @@ export default async function (fastify) {
         });
       });
     } catch (error) {
+      if (error instanceof ValidationError) throw error;
       writeError = error;
     }
     if (changed?.count) return reply.code(StatusCodes.NO_CONTENT).send();

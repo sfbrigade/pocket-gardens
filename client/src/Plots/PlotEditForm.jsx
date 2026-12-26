@@ -213,15 +213,15 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   });
   const mutation = useMutation({
     mutationKey,
-    onMutate: () => accountSignal(client),
+    onMutate: () => ({ signal: accountSignal(client), accountId: user.id }),
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
-    onSuccess: async ({ data }, { changes, snapshot }, signal) => {
+    onSuccess: async ({ data }, { changes, snapshot }, { signal, accountId }) => {
       if (signal.aborted) return;
       try {
         if (snapshot !== null && readDraft(storageKey) === snapshot) window.sessionStorage.removeItem(storageKey);
       } catch { /* Saving is independent of browser storage. */ }
       const changedPublicFields = Object.keys(publicFieldValues(changes));
-      if (changedPublicFields.length) await cacheUpdatedPlot(client, data, changedPublicFields, routeId, user.id, signal);
+      if (changedPublicFields.length) await cacheUpdatedPlot(client, data, changedPublicFields, routeId, accountId, signal);
       client.invalidateQueries({ queryKey: ['plot-edit-access', plot.id] });
     },
   });

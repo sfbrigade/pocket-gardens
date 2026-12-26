@@ -1,4 +1,4 @@
-import { allowedTransitions, archivedMessage } from '#lib/plot-lifecycle.js';
+import { allowedTransitions, archivedMessage, firstPlantedIssue } from '#lib/plot-lifecycle.js';
 import { today, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects } from '#lib/photos.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -19,6 +19,7 @@ import {
 async function transition (tx, id, { expectedStage, stage, note, pauseReason }, createdById) {
   // NO KEY UPDATE serializes stage changes without blocking child row inserts during uploads.
   const [current] = await tx.$queryRaw`SELECT stage, "activeSince" FROM "Plot" WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+  if (!current) return null;
   if (current.stage === 'archived') return { code: 'ARCHIVED', message: archivedMessage };
   if (current.stage !== expectedStage) return { message: 'The garden stage has changed. Reload the garden to see its current stage.' };
   if (!allowedTransitions(current.stage).includes(stage)) throw new ValidationError('stage', 'Unsupported garden stage change.');
@@ -74,6 +75,7 @@ export default async function (fastify, opts) {
     if (existing.stage === 'archived') return reply.code(StatusCodes.CONFLICT).send({ code: 'ARCHIVED', message: archivedMessage });
     if (request.body.stage) {
       const result = await fastify.prisma.$transaction(tx => transition(tx, existing.id, request.body, request.user.id));
+      if (!result) return reply.code(StatusCodes.NOT_FOUND).send();
       if (result.message) return reply.code(StatusCodes.CONFLICT).send(result);
       return reply.code(StatusCodes.OK).send(formatPlot(result));
     }
@@ -93,7 +95,7 @@ export default async function (fastify, opts) {
     let record;
     try {
       record = await fastify.prisma.$transaction(async tx => {
-        if (Photos) {
+        if (Photos !== undefined) {
           await syncPlotPhotos(tx, existing.id, Photos, {
             retainUpload: true,
             onCopyTarget: key => copied.push(key),
@@ -101,12 +103,16 @@ export default async function (fastify, opts) {
           });
         }
         const [current] = await tx.$queryRaw`SELECT stage FROM "Plot" WHERE id = ${existing.id}::uuid FOR NO KEY UPDATE`;
+        if (!current) return null;
         if (current.stage === 'archived') throw Object.assign(new Error(archivedMessage), { statusCode: StatusCodes.CONFLICT, code: 'ARCHIVED' });
+        if (changes.firstPlanted !== undefined) {
+          const issue = firstPlantedIssue(current.stage, changes.firstPlanted);
+          if (issue) throw new ValidationError(issue.path[0], issue.message);
+        }
         if (Object.keys(data).length) {
           const { count } = await tx.plot.updateMany({
             where: {
               id: existing.id,
-              stage: existing.stage,
               AND: [plotNotePreconditions(changes, existing), plotFieldsFromBody(expectedValues)],
             },
             data,
@@ -121,6 +127,10 @@ export default async function (fastify, opts) {
       await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
       if (error.statusCode === StatusCodes.CONFLICT) return reply.code(StatusCodes.CONFLICT).send({ message: error.message, code: error.code });
       throw error;
+    }
+    if (!record) {
+      await cleanupPhotoObjects(copied, request.log);
+      return reply.code(StatusCodes.NOT_FOUND).send();
     }
     await cleanupPhotoObjects([...removed, ...copied.map(key => `_uploads/${key.split('/').at(-1)}`)], request.log);
     return reply.code(StatusCodes.OK).send(formatPlot(record));

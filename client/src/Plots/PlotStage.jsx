@@ -6,7 +6,7 @@ import { v4 as uuid } from 'uuid';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { maintenanceHistoryKey } from 'src/Maintenance/maintenance-queries';
-import { cacheUpdatedPlot, plotDisplayName, plotStageLabel } from 'src/plots';
+import { cacheUpdatedPlot, plotDetailQueries, plotDisplayName, plotStageLabel } from 'src/plots';
 import classes from './PlotDetails.module.css';
 
 function stageVerificationOptions (accountId, plotId) {
@@ -134,7 +134,8 @@ export default function PlotStage ({ plot, accountId }) {
     },
   });
   const uncertain = needsVerification(attempt?.error);
-  const error = uncertain ? verification?.error : attempt?.error;
+  const infoBlocked = info.isError && [401, 403, 404].includes(info.error?.status);
+  const error = (uncertain ? verification?.error : attempt?.error) ?? (infoBlocked ? info.error : undefined);
   const status = error?.status;
   const blocked = [401, 403, 404].includes(status);
   const saving = attempt?.status === 'pending';
@@ -152,7 +153,7 @@ export default function PlotStage ({ plot, accountId }) {
 
   function refreshGarden () {
     info.refetch();
-    client.invalidateQueries({ queryKey: ['plot', routeId] });
+    client.invalidateQueries(plotDetailQueries(plot.id, routeId, accountId));
   }
 
   function confirmMove (fields) {

@@ -33,23 +33,28 @@ async function loadHistory (tx, publicId, viewer, { skip, take }) {
       FROM "PlotStageChange" WHERE "plotId" = ${plot.id}::uuid
     ORDER BY date DESC NULLS LAST, "createdAt" DESC, kind, id
     LIMIT ${take} OFFSET ${skip}`;
-  const ids = kind => rows.filter(row => row.kind === kind).map(row => row.id);
-  const visits = await tx.maintenanceRecord.findMany({
-    where: { id: { in: ids('visit') } },
-    select: maintenanceRecordSelect(viewer),
-  });
-  const changes = await tx.plotStageChange.findMany({
-    where: { id: { in: ids('stageChange') } },
-    select: {
-      id: true,
-      fromStage: true,
-      toStage: true,
-      date: true,
-      createdAt: true,
-      note: true,
-      staffPauseReason: canViewSensitiveMaintenance(viewer),
-    },
-  });
+  const visitIds = rows.filter(row => row.kind === 'visit').map(row => row.id);
+  const changeIds = rows.filter(row => row.kind === 'stageChange').map(row => row.id);
+  const visits = visitIds.length
+    ? await tx.maintenanceRecord.findMany({
+      where: { id: { in: visitIds } },
+      select: maintenanceRecordSelect(viewer),
+    })
+    : [];
+  const changes = changeIds.length
+    ? await tx.plotStageChange.findMany({
+      where: { id: { in: changeIds } },
+      select: {
+        id: true,
+        fromStage: true,
+        toStage: true,
+        date: true,
+        createdAt: true,
+        note: true,
+        staffPauseReason: canViewSensitiveMaintenance(viewer),
+      },
+    })
+    : [];
   const byVisit = new Map(visits.map(visit => [visit.id, formatMaintenanceRecord(visit, viewer)]));
   const byChange = new Map(changes.map(change => [change.id, {
     ...change,

@@ -138,6 +138,35 @@ test('garden lifecycle', async t => {
     assert.ok(await assetExists('_uploads/' + files[1]));
   });
 
+  await t.test('ordinary detail edits tolerate concurrent non-archive moves while enforcing live firstPlanted rules', async t => {
+    const admin = await staff();
+    const plot = await prisma.plot.create({ data: { name: 'Live edit', stage: 'active' } });
+    const url = '/api/plots/' + plot.id;
+    const files = [crypto.randomUUID() + '.jpg', crypto.randomUUID() + '.jpg'];
+    await upload(files.map(file => ['640x480.jpg', file]));
+    const copy = s3.copyObject;
+    let move;
+    t.mock.method(s3, 'copyObject', async (source, target, etag) => {
+      await copy(source, target, etag);
+      if (move) {
+        const next = move;
+        move = null;
+        assert.equal((await patch(url, admin, next)).statusCode, 200);
+      }
+    });
+    move = { expectedStage: 'active', stage: 'paused', pauseReason: 'Temporary hold' };
+    const updated = await patch(url, admin, { 'Pocket Garden Name': 'Renamed during pause', Photos: [files[0]] });
+    assert.equal(updated.statusCode, 200, updated.body);
+    assert.equal(updated.json().stage, 'paused');
+    assert.equal(updated.json()['Pocket Garden Name'], 'Renamed during pause');
+
+    await prisma.plot.update({ where: { id: plot.id }, data: { stage: 'active' } });
+    move = { expectedStage: 'active', stage: 'paused', pauseReason: 'Paused before firstPlanted' };
+    const invalid = await patch(url, admin, { firstPlanted: '2026-10-01', Photos: [files[1]] });
+    assert.equal(invalid.statusCode, 422, invalid.body);
+    assert.equal(invalid.json().errors[0].path, 'firstPlanted');
+  });
+
   await t.test('archive is terminal from every named stage and protects visits, photos, and discovery', async () => {
     const admin = await staff();
     const regular = await member();

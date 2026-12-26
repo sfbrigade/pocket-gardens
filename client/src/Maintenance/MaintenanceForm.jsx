@@ -11,6 +11,7 @@ import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
 import { plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import SavedMaintenanceUpdate from './SavedMaintenanceUpdate';
@@ -43,6 +44,7 @@ export default function MaintenanceForm () {
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
+  if (garden.data === null) return <Container py='md'><UnavailableGarden>This garden link is unavailable.</UnavailableGarden></Container>;
   if (!garden.data) return <Container><Alert color='red'>Unable to load this garden. <Button onClick={() => garden.refetch()}>Try again</Button></Alert></Container>;
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
 
@@ -197,7 +199,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
 
   function discard () {
     if (saving || reloading) return;
-    if (editing && conflicted) { loadLatest(); return; }
+    if (editing && conflicted && !archived) { loadLatest(); return; }
     modals.openConfirmModal({
       modalId: draftModalId,
       title: 'Discard this local draft?',
@@ -276,6 +278,9 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           {error && <Alert role='alert' color='red'>{error}</Alert>}
           {draft.attempt && !conflicted && status !== 422 && (
             <Button loading={saving} onClick={() => saveAttempt(draft)}>Check previous save</Button>
+          )}
+          {hasDraftContent && (
+            <Button variant='subtle' color='red' disabled={saving} onClick={discard}>Discard local draft</Button>
           )}
           <Button component={Link} {...updatesLink}>Back to updates</Button>
         </Stack>
