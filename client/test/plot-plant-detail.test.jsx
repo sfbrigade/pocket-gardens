@@ -18,7 +18,7 @@ vi.mock('components/GardenMap', () => ({ default: () => null }));
 const id = '11111111-1111-4111-8111-111111111111';
 const plantId = 'a2222222-2222-4222-8222-222222222222';
 const plannedId = 'a3333333-3333-4333-8333-333333333333';
-const garden = { id, name: 'Oak Garden', address: '100 Oak St', stage: 'active', gardenCareNote: 'Water on Mondays' };
+const garden = { id, displayId: 'PG-0001', name: 'Oak Garden', address: '100 Oak St', stage: 'active', gardenCareNote: 'Water on Mondays' };
 const planting = { plantId, quantity: null, state: 'current', notes: 'Water at the base' };
 const plant = {
   id: plantId,
@@ -59,6 +59,7 @@ beforeEach(() => {
   vi.spyOn(Api.plots, 'get').mockResolvedValue({
     data: {
       id,
+      displayId: 'PG-0001',
       stage: 'active',
       'Pocket Garden Name': garden.name,
       plants: [
@@ -83,6 +84,8 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
   row.focus();
   await user.keyboard('{Enter}');
   await screen.findByRole('heading', { name: 'Lavender' });
+  expect(screen.getByText('PG-0001')).toBeTruthy();
+  expect(screen.queryByText(id)).toBeNull();
   expect(Api.plots.getPlant).toHaveBeenCalledWith(id, plantId, expect.any(AbortSignal));
   await user.click(screen.getByRole('link', { name: 'Back to plants' }));
   const returned = await screen.findByRole('link', { name: /Lavender/ });
@@ -97,14 +100,19 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
 });
 
 it('expands other garden links without carrying the original garden focus marker', async () => {
-  const otherGardens = Array.from({ length: 9 }, (_, i) => ({ id: 'other-' + i, name: 'Rose Garden' }));
-  Api.plots.get.mockResolvedValue({ data: { id: 'other-8', 'Pocket Garden Name': 'Rose Garden', plants: [] } });
+  const otherGardens = Array.from({ length: 9 }, (_, i) => ({
+    id: 'other-' + i,
+    displayId: `PG-${String(i + 10).padStart(4, '0')}`,
+    name: 'Rose Garden',
+  }));
+  Api.plots.get.mockResolvedValue({ data: { id: 'other-8', displayId: 'PG-0018', 'Pocket Garden Name': 'Rose Garden', plants: [] } });
   Api.plots.getPlant.mockResolvedValue({ data: { ...detail, otherGardens } });
   const user = open({ pathname: path, state: { gardenReturnKey: 'old', exploreReturn: { key: 'results', path: '/?view=list', backSteps: 2 } } });
   await screen.findByText('Also recorded at 9 other gardens');
+  expect(screen.queryByText('PG-0018')).toBeNull();
   expect(screen.queryByText('other-8')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'Show all 9 gardens' }));
-  const link = screen.getByRole('link', { name: /Rose Garden other-8/ });
+  const link = screen.getByRole('link', { name: /Rose Garden PG-0018/ });
   const collapse = screen.getByRole('button', { name: 'Show fewer' });
   expect(document.activeElement).toBe(link);
   expect(collapse.closest('ul')).toBeNull();
@@ -115,6 +123,7 @@ it('expands other garden links without carrying the original garden focus marker
   await user.keyboard('{Enter}');
   await screen.findByText('No planned or current plants recorded.');
   expect(screen.getByText('Rose Garden')).toBeTruthy();
+  expect(screen.getByText('PG-0018')).toBeTruthy();
   expect(JSON.parse(screen.getByTestId('state').textContent)).toEqual({ exploreReturn: { key: 'results', path: '/?view=list', backSteps: 3 } });
 });
 

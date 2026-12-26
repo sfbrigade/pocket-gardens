@@ -125,7 +125,7 @@ const detail = {
   commonName: ' Poppy ',
   characteristics: 'Yellow petals\nFine leaves',
   careInstructions: 'Full sun',
-  gardens: [{ plotId: ALPHA_PLOT_ID, name: 'Alpha Garden', state: 'current' }],
+  gardens: [{ plotId: ALPHA_PLOT_ID, displayId: 'PG-0001', name: 'Alpha Garden', state: 'current' }],
 };
 const editPath = '/admin/plants/' + POPPY_ID + '/edit';
 const field = name => screen.getByRole('textbox', { name });
@@ -189,6 +189,8 @@ it('hides cached plant details when access is denied on refresh', async () => {
     .mockRejectedValueOnce(new ApiError('Request failed', { status: 403 }));
   const { queryClient } = renderPlants('/admin/plants/' + POPPY_ID);
   await screen.findByText('Alpha Garden');
+  expect(screen.getByText('PG-0001')).toBeTruthy();
+  expect(screen.queryByText(ALPHA_PLOT_ID)).toBeNull();
   await act(async () => queryClient.invalidateQueries({ queryKey: ['admin-plants'] }));
   await screen.findByText('Unable to load plant record.');
   expect(screen.queryByText('Alpha Garden')).toBeNull();

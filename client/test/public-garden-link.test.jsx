@@ -22,6 +22,7 @@ vi.mock('../src/Components/GardenMap', () => ({ default: () => <div>Explore map<
 
 const plot = {
   id: '11111111-1111-4111-8111-111111111111',
+  displayId: 'PG-0001',
   stage: 'active',
   'Pocket Garden Name': 'Oak Street Garden',
   'Street Address': '100 Oak Street',
@@ -126,15 +127,19 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
-it('shares the UUID garden URL when opened from a legacy ID with a tab and a fragment', async () => {
-  const alias = 'recGarden';
-  navigator.share = vi.fn().mockResolvedValue(undefined);
-  const user = openGarden(`/plots/${alias}?tab=updates#details`);
+it('shares the UUID garden URL when opened from a legacy ID or Display ID alias with a tab and a fragment', async () => {
+  for (const alias of ['recGarden', 'pg-0001']) {
+    navigator.share = vi.fn().mockResolvedValue(undefined);
+    const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
-  await user.click(await screen.findByRole('button', { name: 'Share' }));
-  expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
-  expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
-  expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
+    await user.click(await screen.findByRole('button', { name: 'Share' }));
+    expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
+    expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
+    expect(screen.getByText(plot.displayId)).toBeTruthy();
+    expect(screen.queryByText(plot.id)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
+    cleanup();
+  }
 });
 
 it('offers a selectable link and copies it when native sharing is unavailable', async () => {
@@ -176,6 +181,9 @@ it('opens a one-garden sign from the public garden page and prints it on request
   await waitFor(() => expect(document.head.textContent).toMatch(zeroMargins));
 
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(screen.getByText(plot.displayId)).toBeTruthy();
+  expect(screen.getByText(`Scan or search ${plot.displayId}`)).toBeTruthy();
+  expect(screen.queryByText(plot.id)).toBeNull();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
   expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
   expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe(`/plots/${plot.id}?tab=updates`);
@@ -196,19 +204,22 @@ it('keeps the QR pattern stable across title, address, and incoming URL changes'
   Api.plots.get.mockResolvedValue({
     data: { ...plot, 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' },
   });
-  openGarden(`/plots/${plot.id}/sign?source=test`);
+  openGarden('/plots/pg-0001/sign?source=test');
   const after = await screen.findByRole('img', { name: 'QR code for this garden' });
   expect(after.outerHTML).toBe(before.outerHTML);
   expect(screen.getByRole('heading', { level: 1, name: 'Renamed Garden' })).toBeTruthy();
+  expect(screen.getByText('PG-0001')).toBeTruthy();
   expect(screen.getByText('101 Oak Street, San Francisco')).toBeTruthy();
   expect(screen.queryByText(plot['Street Address'])).toBeNull();
   cleanup();
 
   const otherId = '22222222-2222-4222-8222-222222222222';
-  Api.plots.get.mockResolvedValue({ data: { ...plot, id: otherId } });
+  Api.plots.get.mockResolvedValue({ data: { ...plot, id: otherId, displayId: 'PG-10000' } });
   openGarden(`/plots/${otherId}/sign`);
   const other = await screen.findByRole('img', { name: 'QR code for this garden' });
   expect(other.outerHTML).not.toBe(before.outerHTML);
+  expect(screen.getByText('PG-10000')).toBeTruthy();
+  expect(screen.getByText('Scan or search PG-10000')).toBeTruthy();
 });
 
 it('shows an unavailable sign without a print action or a QR code', async () => {

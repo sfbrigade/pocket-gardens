@@ -5,6 +5,7 @@ import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 const garden = {
   id: 'recBalboa',
+  displayId: 'PG-0001',
   'Pocket Garden Name': 'Balboa Garden',
   'Street Address': '10 Balboa Street',
   Latitude: 37.775,
@@ -14,6 +15,7 @@ const garden = {
 
 const unpinned = {
   id: 'recUnpinned',
+  displayId: 'PG-0002',
   'Pocket Garden Name': 'Garden without a pin',
   'Street City Address (for Maps)': '20 Balboa Street, San Francisco',
 };
@@ -53,7 +55,7 @@ test('Explore garden results and navigation', async (t) => {
   });
 
   await t.test('shares global results and paging between views and restores result focus', async (t) => {
-    const next = { ...garden, id: 'recNext', 'Pocket Garden Name': 'Next Garden' };
+    const next = { ...garden, id: 'recNext', displayId: 'PG-10000', 'Pocket Garden Name': 'Next Garden' };
     const index = t.mock.method(Api.plots, 'index', async ({ search, offset, north }) => {
       if (north !== undefined) return plotResponse([]);
       assert.equal(search, 'Balboa');
@@ -70,6 +72,9 @@ test('Explore garden results and navigation', async (t) => {
 
     await interact(() => view.field('List').click());
     assert.deepEqual(resultIds(view), [garden.id, unpinned.id]);
+    assert.match(view.container.textContent, /PG-0001/);
+    assert.match(view.container.textContent, /PG-0002/);
+    assert.doesNotMatch(view.container.textContent, /recBalboa|recUnpinned/);
     assert.match(view.container.textContent, /20 Balboa Street, San Francisco/);
     assert.equal(searchCalls().length, 1);
 

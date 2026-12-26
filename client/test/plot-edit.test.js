@@ -5,6 +5,7 @@ import { interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 const garden = {
   id: 'recGarden',
+  displayId: 'PG-0001',
   stage: 'potential',
   'Pocket Garden Name': 'Original name',
   'Location Description': 'Near the corner',
@@ -70,6 +71,8 @@ test('garden editing uses an authorized Info action and separate draft', async (
     const first = await mount(t, { initialEntry: gardenPath, user: admin, queryData, showHome: true });
     await first.click('Edit garden details');
     await waitFor(() => assert.equal(first.field('Garden title').value, 'Original name'));
+    assert.match(first.container.textContent, /PG-0001/);
+    assert.doesNotMatch(first.container.textContent, /recGarden/);
     await first.change('Garden title', 'Revised name');
     await first.change('Environmental notes', '');
     assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey)), {
