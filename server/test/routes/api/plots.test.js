@@ -558,7 +558,6 @@ test('/api/plots', async (t) => {
     assert.equal(byUuid.displayId, 'PG-0001');
     assert.equal(byUuid.displayNumber, undefined);
 
-    // Direct canonical lookup (case-insensitive) across detail, photos, edit-access, edit, and PATCH.
     for (const alias of ['PG-0001', 'pg-0001', 'Pg-0001']) {
       const detail = await app.inject({ url: `/api/plots/${alias}` });
       assert.equal(detail.statusCode, StatusCodes.OK, alias);
@@ -573,18 +572,15 @@ test('/api/plots', async (t) => {
     assert.equal(patched.statusCode, StatusCodes.OK);
     assert.equal(patched.json().displayId, 'PG-0001');
 
-    // Invalid, under-padded, over-padded, and INT4-overflow Display IDs return 404 on direct lookup.
     for (const invalid of ['PG-0000', 'PG-1', 'PG-001', 'PG-00001', 'PG-2147483648', 'PG-9999999999', 'PG-9999']) {
       assert.equal((await app.inject({ url: `/api/plots/${invalid}` })).statusCode, StatusCodes.NOT_FOUND, invalid);
     }
 
-    // Client-supplied displayId or displayNumber is rejected on POST and PATCH.
     for (const extra of [{ displayId: 'PG-9999' }, { displayNumber: 9999 }]) {
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
       assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers, payload: extra })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     }
 
-    // Exact-ID precedence over a similarly named garden, shorter prefixed forms, nearby distance, and pagination.
     const decoy = await prisma.plot.create({
       data: { name: 'Near PG-0001 corner', streetAddress: '0001 Market St', latitude: 37.78, longitude: -122.42, mapCoordinates: '37.78, -122.42' },
     });
@@ -605,12 +601,16 @@ test('/api/plots', async (t) => {
       assert.equal(nearbyRes.json()[0].displayId, 'PG-0001');
       assert.equal(typeof nearbyRes.json()[0].distanceMetres, 'number');
     }
+    for (const invalidSearch of ['PG-0000', 'PG-9999999999']) {
+      const res = await app.inject({ url: '/api/plots', query: { search: invalidSearch } });
+      assert.equal(res.statusCode, StatusCodes.OK, invalidSearch);
+      assert.deepEqual(res.json(), [], invalidSearch);
+    }
 
     // Bare numbers stay ordinary text search so street addresses are not shadowed.
     const bareNumber = await app.inject({ url: '/api/plots', query: { search: '0001' } });
     assert.deepEqual(bareNumber.json().map((p) => p.id), [decoy.id]);
 
-    // Concurrent independent creates receive unique sequential Display IDs and deletions never recycle numbers.
     const created = await Promise.all([1, 2, 3].map((i) => app.inject({
       method: 'POST',
       url: '/api/plots',
@@ -618,9 +618,10 @@ test('/api/plots', async (t) => {
       payload: { ...validPlot, 'Location Description': `Concurrent plot ${i}` },
     })));
     assert.ok(created.every((r) => r.statusCode === StatusCodes.CREATED));
-    const displayIds = created.map((r) => r.json().displayId).sort();
-    assert.equal(new Set(displayIds).size, 3);
-    const highest = created.find((r) => r.json().displayId === displayIds.at(-1)).json();
+    const displayNum = (plot) => Number(plot.displayId.slice(3));
+    const sorted = created.map((r) => r.json()).sort((a, b) => displayNum(a) - displayNum(b));
+    assert.equal(new Set(sorted.map((p) => p.displayId)).size, 3);
+    const highest = sorted.at(-1);
     await prisma.plot.delete({ where: { id: highest.id } });
     const afterDelete = await app.inject({
       method: 'POST',
@@ -629,7 +630,7 @@ test('/api/plots', async (t) => {
       payload: { ...validPlot, 'Location Description': 'After delete' },
     });
     assert.equal(afterDelete.statusCode, StatusCodes.CREATED);
-    assert.notEqual(afterDelete.json().displayId, highest.displayId);
+    assert.ok(displayNum(afterDelete.json()) > displayNum(highest));
   });
 
   await t.test('anonymous creation requires an explicit development setting and stays disabled in production', async () => {

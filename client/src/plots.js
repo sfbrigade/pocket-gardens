@@ -8,7 +8,7 @@ export const EXPLORE_PAGE_SIZE = 25;
 const CANONICAL_DISPLAY_ID = /^PG-(\d{4,})$/i;
 const MAX_DISPLAY_NUMBER = 2147483647;
 
-export function isGardenDisplayId (value) {
+function isGardenDisplayId (value) {
   if (typeof value !== 'string') return false;
   const match = CANONICAL_DISPLAY_ID.exec(value);
   if (!match) return false;
@@ -23,6 +23,10 @@ export function normalizePlotRouteKey (id) {
   if (isUuid(id)) return id.toLowerCase();
   if (isGardenDisplayId(id)) return id.toUpperCase();
   return id;
+}
+
+function plotRouteKeys (id, routeId, displayId) {
+  return new Set([id, routeId, displayId].filter(Boolean).map(normalizePlotRouteKey));
 }
 
 export const plotStageLabels = {
@@ -141,32 +145,20 @@ export function isReservedPlotId (id) {
 }
 
 export function plotDetailQueries (id, routeId = id, displayId) {
-  const canonicalId = normalizePlotRouteKey(id);
-  const routeKey = normalizePlotRouteKey(routeId);
-  const displayKey = displayId ? normalizePlotRouteKey(displayId) : undefined;
+  const keys = plotRouteKeys(id, routeId, displayId);
   return {
     queryKey: ['plot'],
-    predicate: ({ queryKey, state }) => queryKey.length === 2 && (
-      queryKey[1] === routeKey ||
-      queryKey[1] === canonicalId ||
-      (displayKey !== undefined && queryKey[1] === displayKey) ||
-      state.data?.id === id
-    ),
+    predicate: ({ queryKey, state }) => queryKey.length === 2 && (keys.has(queryKey[1]) || state.data?.id === id),
   };
 }
 
 export function plotPlantQueriesForPlot (id, routeId = id, displayId) {
-  const canonicalId = normalizePlotRouteKey(id);
-  const routeKey = normalizePlotRouteKey(routeId);
-  const displayKey = displayId ? normalizePlotRouteKey(displayId) : undefined;
+  const keys = plotRouteKeys(id, routeId, displayId);
   return {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
       // Unresolved non-UUID (legacy or Display ID) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
-      return plotId === canonicalId ||
-        plotId === routeKey ||
-        (displayKey !== undefined && plotId === displayKey) ||
-        state.data?.garden?.id === id ||
+      return keys.has(plotId) || state.data?.garden?.id === id ||
         (state.data === undefined && !isUuid(plotId));
     },
   };
