@@ -36,6 +36,7 @@ it('provides account, admin and logout actions in the mobile navigation', async 
   expect(navigation.getByRole('link', { name: 'Users' }).getAttribute('href')).toBe('/admin/users');
   expect(navigation.getByRole('link', { name: 'People' }).getAttribute('href')).toBe('/admin/people');
   expect(navigation.getByRole('link', { name: 'Plant Library' }).getAttribute('href')).toBe('/admin/plants');
+  expect(navigation.getByRole('link', { name: 'Visitor reports' }).getAttribute('href')).toBe('/admin/visitor-reports');
   await user.click(navigation.getByRole('button', { name: 'Log out' }));
   expect(await screen.findByRole('heading', { name: 'Home', exact: true })).toBeTruthy();
   await user.click(await screen.findByRole('button', { name: 'Open navigation' }));
@@ -80,6 +81,7 @@ it('finishes logout after the mobile drawer closes while the request is pending'
 it.each([
   ['/admin/plants', { emailVerified: false, banned: false }],
   ['/admin/plants/new', { emailVerified: true, banned: true }],
+  ['/admin/visitor-reports', { emailVerified: false, banned: false }],
 ])('hides admin navigation and redirects inactive administrators away from %s', async (path, status) => {
   setSession({ id: 'admin', firstName: 'Admin', isAdmin: true, ...status });
   render(
@@ -95,5 +97,6 @@ it.each([
   const navigation = within(screen.getByRole('navigation', { name: 'Mobile navigation' }));
   expect(navigation.queryByRole('link', { name: 'Plant Library' })).toBeNull();
   expect(navigation.queryByRole('link', { name: 'Users' })).toBeNull();
+  expect(navigation.queryByRole('link', { name: 'Visitor reports' })).toBeNull();
   expect(navigation.getByRole('link', { name: 'Log in' })).toBeTruthy();
 });
