@@ -85,6 +85,16 @@ export function plotEditorOptions (id, accountId, isStaff) {
   });
 }
 
+export function plotPlantsEditorOptions (id, accountId) {
+  return queryOptions({
+    queryKey: ['plot-plants-editor', accountId, normalizePlotRouteKey(id)],
+    queryFn: ({ signal }) => Api.plots.get(id, signal, 'same-origin').then(({ data }) => data),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function plotEditAccessOptions (id, accountId) {
   return queryOptions({
     queryKey: ['plot-edit-access', normalizePlotRouteKey(id), accountId],
@@ -235,6 +245,96 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id,
   }
   if (affectsMap) updateGardenReferences(client, account, plot.id, mapChanges);
   for (const query of queries) client.invalidateQueries(query);
+}
+
+function countsAsOtherGarden (planting) {
+  return !!planting && planting.state === 'current' && planting.quantity !== 0;
+}
+
+export async function syncPlotPlantCaches (client, plot, {
+  routeId = plot.id,
+  accountId = 'anonymous',
+  signal,
+  previousPlants = [],
+  updates = [],
+  additions = [],
+  createdNewPlant = false,
+} = {}) {
+  await cacheUpdatedPlot(client, plot, ['plants'], routeId, accountId, signal);
+  if (signal?.aborted) return;
+
+  const beforeById = new Map(previousPlants.map(plant => [plant.plantId, plant]));
+  const afterById = new Map((plot.plants ?? []).map(plant => [plant.plantId, plant]));
+  const addedIds = [...afterById.keys()].filter(id => !beforeById.has(id));
+  const updatedIds = updates.map(entry => entry.plantId);
+  const affectedIds = [...new Set([...updatedIds, ...addedIds])];
+
+  const thisGardenPlants = plotPlantQueriesForPlot(plot.id, routeId, plot.displayId);
+  const queriesToCancel = [thisGardenPlants];
+  const queriesToInvalidate = [thisGardenPlants];
+
+  const otherGardenAffectedIds = affectedIds.filter(plantId => (
+    countsAsOtherGarden(beforeById.get(plantId)) !== countsAsOtherGarden(afterById.get(plantId))
+  ));
+  for (const plantId of otherGardenAffectedIds) {
+    const query = { queryKey: ['plot-plant', plantId.toLowerCase()] };
+    queriesToCancel.push(query);
+    queriesToInvalidate.push(query);
+  }
+
+  const hasAdditions = addedIds.length > 0 || additions.length > 0;
+  if (hasAdditions) {
+    const explore = { queryKey: ['plots', 'explore'] };
+    const adminList = { queryKey: ['admin-plants', 'list'] };
+    queriesToCancel.push(explore, adminList);
+    queriesToInvalidate.push(explore, adminList);
+  }
+
+  const adminDetailIds = affectedIds.filter(plantId => {
+    const before = beforeById.get(plantId);
+    const after = afterById.get(plantId);
+    return !before || before.state !== after?.state;
+  });
+  for (const plantId of adminDetailIds) {
+    const detail = { queryKey: ['admin-plants', 'detail', plantId] };
+    const edit = { queryKey: ['admin-plants', 'edit', plantId] };
+    queriesToCancel.push(detail, edit);
+    queriesToInvalidate.push(detail, edit);
+  }
+
+  if (createdNewPlant) {
+    const directory = { queryKey: ['plant-directory'] };
+    queriesToCancel.push(directory);
+    queriesToInvalidate.push(directory);
+  }
+
+  await Promise.all(queriesToCancel.map(query => client.cancelQueries(query)));
+  if (signal?.aborted) return;
+
+  // Patch cached plant-detail records for this garden directly so returning
+  // immediately displays saved values even if connectivity drops right after save.
+  client.setQueriesData({
+    ...thisGardenPlants,
+    predicate: query => thisGardenPlants.predicate(query) && query.queryKey.at(-1) === accountId,
+  }, cached => {
+    if (!cached?.planting) return cached;
+    const next = afterById.get(cached.planting.plantId);
+    if (!next) return cached;
+    return {
+      ...cached,
+      planting: {
+        plantId: next.plantId,
+        state: next.state,
+        quantity: next.quantity,
+        notes: next.notes,
+      },
+    };
+  });
+
+  for (const query of queriesToInvalidate) client.invalidateQueries(query);
+  if (createdNewPlant) {
+    client.invalidateQueries({ queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
+  }
 }
 
 export function hasCoordinates ({ Latitude, Longitude }) {
