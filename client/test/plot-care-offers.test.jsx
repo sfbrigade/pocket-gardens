@@ -1,0 +1,328 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { MantineProvider } from '@mantine/core';
+import { QueryClientProvider } from '@tanstack/react-query';
+
+import Api from 'src/Api';
+import { ApiError } from 'src/api-error';
+import { AuthContext } from 'src/AuthContext';
+import { clearAccountQueries } from 'src/auth-session';
+import PlotDetails from 'src/Plots/PlotDetails';
+import { plotQueryOptions } from 'src/plots';
+import { createQueryClient } from 'src/query-client';
+
+afterEach(() => vi.restoreAllMocks());
+
+const PLOT_ID = '11111111-1111-4111-8111-111111111111';
+const OFFER_ID = '22222222-2222-4222-8222-222222222222';
+const MEMBER = { id: 'member-1', firstName: 'Maya', lastName: 'Lin', emailVerified: true, banned: false, isAdmin: false };
+const OTHER_MEMBER = { id: 'member-2', firstName: 'Sam', lastName: 'Lee', emailVerified: true, banned: false, isAdmin: false };
+const ADMIN = { id: 'admin-1', firstName: 'Alex', lastName: 'Admin', emailVerified: true, banned: false, isAdmin: true };
+
+const basePlot = {
+  id: PLOT_ID,
+  displayId: 'PG-0001',
+  stage: 'active',
+  'Pocket Garden Name': 'Clement Tree Well',
+  permissionStatus: 'confirmed',
+  assignedVolunteers: [{ id: 'person-existing', displayName: 'Existing Carer' }],
+  plants: [],
+};
+
+const modalTheme = {
+  components: {
+    Modal: { defaultProps: { transitionProps: { duration: 0 } } },
+  },
+};
+
+function renderPlotDetails ({
+  plot = basePlot,
+  user = MEMBER,
+  initialEntry = `/plots/${plot.id}`,
+  refetchProfile = vi.fn(),
+  queryClient = createQueryClient({ queries: { retry: false } }),
+} = {}) {
+  const userAgent = userEvent.setup();
+  let currentUser = user;
+  let currentPlot = plot;
+
+  const ui = (u, p) => (
+    <QueryClientProvider client={queryClient}>
+      <MantineProvider theme={modalTheme}>
+        <AuthContext value={{ user: u, isPending: false, refetchProfile }}>
+          <MemoryRouter initialEntries={[initialEntry]}>
+            <Routes>
+              <Route
+                path='/plots/:plotId'
+                element={<PlotDetails plot={p} editAccess={{ staffAccountId: u?.isAdmin && p.stage !== 'archived' ? u.id : undefined, canEditCareNote: false }} formLink={{}} />}
+              />
+            </Routes>
+          </MemoryRouter>
+        </AuthContext>
+      </MantineProvider>
+    </QueryClientProvider>
+  );
+
+  const rendered = render(ui(currentUser, currentPlot));
+
+  return {
+    ...rendered,
+    user: userAgent,
+    queryClient,
+    refetchProfile,
+    setUser (nextUser) {
+      currentUser = nextUser;
+      clearAccountQueries(queryClient);
+      rendered.rerender(ui(currentUser, currentPlot));
+    },
+    setPlot (nextPlot) {
+      currentPlot = nextPlot;
+      rendered.rerender(ui(currentUser, currentPlot));
+    },
+  };
+}
+
+describe('PlotDetails care offers (member and per-garden staff review)', () => {
+  it('shows login prompt to signed-out visitors on eligible gardens and hides it on archived gardens', () => {
+    const first = renderPlotDetails({ user: null });
+    const loginLink = screen.getByRole('link', { name: 'Log in' });
+    expect(loginLink.getAttribute('href')).toContain('/login?from=');
+    expect(loginLink.getAttribute('href')).toContain(PLOT_ID);
+    first.unmount();
+
+    renderPlotDetails({ user: null, plot: { ...basePlot, stage: 'archived' } });
+    expect(screen.queryByRole('link', { name: 'Log in' })).toBeNull();
+  });
+
+  it('lets a signed-in member send an offer, see pending status, and withdraw it', async () => {
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null },
+    });
+    const createSpy = vi.spyOn(Api.plots, 'createCareOffer').mockResolvedValue({
+      data: {
+        plotId: PLOT_ID,
+        isAssignedCarer: false,
+        canOffer: false,
+        offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
+      },
+    });
+    const withdrawSpy = vi.spyOn(Api.plots, 'withdrawCareOffer').mockResolvedValue({
+      data: {
+        plotId: PLOT_ID,
+        isAssignedCarer: false,
+        canOffer: true,
+        offer: { id: OFFER_ID, status: 'withdrawn', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: '2026-12-25T18:05:00.000Z' },
+      },
+    });
+
+    const { user } = renderPlotDetails();
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    const offerDialog = await screen.findByRole('dialog');
+    expect(offerDialog.textContent).toContain('your name will appear in this garden’s list of carers');
+    await user.click(within(offerDialog).getByRole('button', { name: 'Send offer' }));
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(createSpy.mock.calls[0][1].submissionId).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(await screen.findByText('Your offer is awaiting staff review.')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Withdraw offer' }));
+    const withdrawDialog = await screen.findByRole('dialog');
+    await user.click(within(withdrawDialog).getByRole('button', { name: 'Withdraw offer' }));
+
+    expect(withdrawSpy).toHaveBeenCalledWith(PLOT_ID, OFFER_ID, expect.any(AbortSignal));
+    expect(await screen.findByText('You withdrew your previous offer.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Offer again' })).toBeTruthy();
+  });
+
+  it('shows declined, assigned, and assigned-with-pending states accurately', async () => {
+    const getSpy = vi.spyOn(Api.plots, 'getCareOffer');
+    getSpy.mockResolvedValueOnce({
+      data: {
+        plotId: PLOT_ID,
+        isAssignedCarer: false,
+        canOffer: true,
+        offer: { id: OFFER_ID, status: 'declined', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: '2026-12-25T19:00:00.000Z', withdrawnAt: null },
+      },
+    });
+
+    const first = renderPlotDetails();
+    expect(await screen.findByText('Your previous offer was not confirmed.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Offer again' })).toBeTruthy();
+    first.unmount();
+
+    getSpy.mockResolvedValueOnce({
+      data: {
+        plotId: PLOT_ID,
+        isAssignedCarer: true,
+        canOffer: false,
+        offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
+      },
+    });
+
+    renderPlotDetails();
+    expect(await screen.findByText('You are a carer for this garden.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Withdraw pending offer' })).toBeTruthy();
+  });
+
+  it('closes open offer dialogs and drops private state when switching accounts', async () => {
+    const getSpy = vi.spyOn(Api.plots, 'getCareOffer')
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } })
+      .mockResolvedValueOnce({
+        data: {
+          plotId: PLOT_ID,
+          isAssignedCarer: true,
+          canOffer: false,
+          offer: null,
+        },
+      });
+
+    const { user, setUser } = renderPlotDetails({ user: MEMBER });
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+
+    act(() => setUser(OTHER_MEMBER));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByText('You are a carer for this garden.')).toBeTruthy();
+    });
+    expect(getSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('recovers from a lost submission response by verifying current status without double-sending', async () => {
+    const getSpy = vi.spyOn(Api.plots, 'getCareOffer')
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } })
+      .mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }))
+      .mockResolvedValueOnce({
+        data: {
+          plotId: PLOT_ID,
+          isAssignedCarer: false,
+          canOffer: false,
+          offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
+        },
+      });
+    vi.spyOn(Api.plots, 'createCareOffer').mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }));
+
+    const { user } = renderPlotDetails();
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Send offer' }));
+
+    const checkBtn = await screen.findByRole('button', { name: 'Check status' });
+    expect(screen.getByRole('button', { name: 'Offer to help care' }).disabled).toBe(true);
+    await user.click(checkBtn);
+
+    expect(await screen.findByText('Your care offer was received and is awaiting staff review.')).toBeTruthy();
+    expect(getSpy).toHaveBeenCalledTimes(3);
+  });
+
+  it('refreshes plot details when a returning member status flips to assigned carer', async () => {
+    const queryClient = createQueryClient({ queries: { retry: false } });
+    const plotKey = plotQueryOptions(PLOT_ID, MEMBER.id).queryKey;
+    queryClient.setQueryData(plotKey, basePlot);
+
+    let call = 0;
+    vi.spyOn(Api.plots, 'getCareOffer').mockImplementation(async () => {
+      call += 1;
+      return {
+        data: call === 1
+          ? {
+              plotId: PLOT_ID,
+              isAssignedCarer: false,
+              canOffer: false,
+              offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
+            }
+          : {
+              plotId: PLOT_ID,
+              isAssignedCarer: true,
+              canOffer: false,
+              offer: { id: OFFER_ID, status: 'confirmed', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: '2026-12-25T19:00:00.000Z', withdrawnAt: null },
+            },
+      };
+    });
+
+    renderPlotDetails({ queryClient });
+    expect(await screen.findByText('Your offer is awaiting staff review.')).toBeTruthy();
+    expect(queryClient.getQueryState(plotKey).isInvalidated).toBe(false);
+
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['plot-care-offer', PLOT_ID, MEMBER.id] });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('You are a carer for this garden.')).toBeTruthy();
+      expect(queryClient.getQueryState(plotKey).isInvalidated).toBe(true);
+    });
+  });
+
+  it('lets staff confirm offers on active gardens and decline pending offers on archived gardens', async () => {
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: null },
+    });
+    const pendingOffer = {
+      id: OFFER_ID,
+      status: 'pending',
+      createdAt: '2026-12-25T18:00:00.000Z',
+      reviewedAt: null,
+      withdrawnAt: null,
+      plot: { id: PLOT_ID, displayId: 'PG-0001', name: 'Clement Tree Well', stage: 'active' },
+      member: { id: MEMBER.id, displayName: 'Maya Lin', email: 'maya@example.com', linkedPersonId: null },
+      canConfirm: true,
+      confirmationBlockReason: null,
+    };
+    const indexSpy = vi.spyOn(Api.adminCareOffers, 'index')
+      .mockResolvedValueOnce({ data: [pendingOffer], headers: {} })
+      .mockResolvedValue({ data: [], headers: {} });
+    const reviewSpy = vi.spyOn(Api.adminCareOffers, 'review').mockResolvedValue({
+      data: { ...pendingOffer, status: 'confirmed', reviewedAt: '2026-12-25T19:00:00.000Z', canConfirm: false },
+    });
+
+    const queryClient = createQueryClient({ queries: { retry: false } });
+    const plotKey = plotQueryOptions(PLOT_ID, ADMIN.id).queryKey;
+    queryClient.setQueryData(plotKey, basePlot);
+
+    const first = renderPlotDetails({ user: ADMIN, queryClient });
+    expect(await screen.findByText('Pending care offers')).toBeTruthy();
+    expect(screen.getByText('Existing Carer')).toBeTruthy();
+    await first.user.click(screen.getByRole('button', { name: 'Confirm carer' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    expect(confirmDialog.textContent).toContain('Any carers already assigned to this garden will remain assigned');
+    await first.user.click(within(confirmDialog).getByRole('button', { name: 'Confirm carer' }));
+
+    expect(reviewSpy).toHaveBeenCalledWith(OFFER_ID, 'confirm', expect.any(AbortSignal));
+    expect(await screen.findByText('Maya Lin confirmed as a carer.')).toBeTruthy();
+    expect(queryClient.getQueryState(plotKey).isInvalidated).toBe(true);
+    first.unmount();
+
+    // Archived garden still renders pending offers for staff with Confirm disabled and Decline enabled.
+    indexSpy.mockReset();
+    indexSpy.mockResolvedValueOnce({
+      data: [{
+        ...pendingOffer,
+        plot: { ...pendingOffer.plot, stage: 'archived' },
+        canConfirm: false,
+        confirmationBlockReason: 'Archived gardens cannot accept new carer assignments. Decline this offer instead.',
+      }],
+      headers: {},
+    });
+    renderPlotDetails({ user: ADMIN, plot: { ...basePlot, stage: 'archived' } });
+    expect(await screen.findByText('Archived gardens cannot accept new carer assignments. Decline this offer instead.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm carer' }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Decline' }).disabled).toBe(false);
+  });
+
+  it('hides cached applicant info and refreshes profile when staff loses administrator access (403)', async () => {
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: null },
+    });
+    vi.spyOn(Api.adminCareOffers, 'index').mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
+    const refetchProfile = vi.fn();
+
+    renderPlotDetails({ user: ADMIN, refetchProfile });
+
+    expect(await screen.findByText('You no longer have access to review care offers.')).toBeTruthy();
+    expect(refetchProfile).toHaveBeenCalled();
+  });
+});
