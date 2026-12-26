@@ -56,16 +56,15 @@ export default function MaintenanceForm () {
 
   const draftAccount = recordId ? viewerKey : account;
   const storageKey = draftKey(draftAccount, gardenId, recordId);
-  const previousKey = plotId !== gardenId ? draftKey(draftAccount, plotId, recordId) : null;
   const recordUnavailable = !!(recordId && record.isError && record.error.status === 404);
   if (recordId && !record.data) {
-    if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} />;
+    if (recordUnavailable) return <UnavailableMaintenanceUpdate key={storageKey} updatesLink={updatesLink} storageKey={storageKey} />;
     return <Container><Alert color='red'>Unable to load the saved update. <Button onClick={() => record.refetch()}>Try again</Button></Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
   }
-  return <MaintenanceComposer key={storageKey} viewerKey={viewerKey} plotId={gardenId} updatesLink={updatesLink} garden={garden} capabilities={capabilities} recordId={recordId} record={record} recordUnavailable={recordUnavailable} storageKey={storageKey} previousKey={previousKey} />;
+  return <MaintenanceComposer key={storageKey} viewerKey={viewerKey} plotId={gardenId} updatesLink={updatesLink} garden={garden} capabilities={capabilities} recordId={recordId} record={record} recordUnavailable={recordUnavailable} storageKey={storageKey} />;
 }
 
-function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey, previousKey }) {
+function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabilities, recordId, record, recordUnavailable, storageKey }) {
   const editing = !!recordId;
   const initialRecord = editing ? record.data : null;
   const { today, sensitiveObservations, observations, canManageSensitive } = capabilities.data;
@@ -79,7 +78,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   const quickRequested = searchParams.get('quick') === 'photo';
   const client = useQueryClient();
   const [initialDraft] = useState(() => (
-    readMaintenanceDraft(storageKey) ?? readMaintenanceDraft(previousKey) ??
+    readMaintenanceDraft(storageKey) ??
     (initialRecord ? draftFromRecord(initialRecord) : newMaintenanceDraft(today))
   ));
   const form = useForm({ initialValues: initialDraft });
@@ -102,14 +101,13 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   const persistDraft = useCallback((value) => {
     try {
       window.sessionStorage.setItem(storageKey, JSON.stringify(value));
-      clearMaintenanceDraft(previousKey, value.submissionId);
       setStorageError(false);
       return true;
     } catch {
       setStorageError(true);
       return false;
     }
-  }, [previousKey, storageKey]);
+  }, [storageKey]);
   const mutationKey = ['maintenance-save', storageKey];
   const saveFilter = { mutationKey, exact: true };
   const mutation = useMutation({
@@ -121,7 +119,6 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
     onSuccess: ({ data }, { submissionId, payload }, account) => {
       clearMaintenanceDraft(storageKey, submissionId);
-      clearMaintenanceDraft(previousKey, submissionId);
       if (!account.aborted) client.setQueryData(maintenanceRecordOptions(data.id, viewerKey).queryKey, data);
       return refreshMaintenance(client, plotId, { editedVisit: editing && payload.photos ? data : undefined });
     },
@@ -147,14 +144,13 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     }
     if (!hasDraftContent) {
       clearMaintenanceDraft(storageKey, draft.submissionId);
-      clearMaintenanceDraft(previousKey, draft.submissionId);
       if (editing && draft.version !== initialRecord.version && getValues() === draft) {
         replaceDraft(draftFromRecord(initialRecord));
       }
       return;
     }
     persistDraft({ ...draft, uploadsPending });
-  }, [archived, conflicted, deleted, draft, editing, getValues, hasDraftContent, initialRecord, persistDraft, previousKey, recordUnavailable, replaceDraft, saved, saving, setFieldValue, status, storageKey, uploadsPending]);
+  }, [archived, conflicted, deleted, draft, editing, getValues, hasDraftContent, initialRecord, persistDraft, recordUnavailable, replaceDraft, saved, saving, setFieldValue, status, storageKey, uploadsPending]);
 
   function submit (draft) {
     if (!canSubmit || client.isMutating(saveFilter)) return;
@@ -208,7 +204,6 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
       confirmProps: { color: 'red' },
       onConfirm: () => {
         clearMaintenanceDraft(storageKey, draft.submissionId);
-        clearMaintenanceDraft(previousKey, draft.submissionId);
         replaceDraft(initialRecord ? draftFromRecord(initialRecord) : newMaintenanceDraft(today));
         setFormError('');
       },
@@ -245,7 +240,6 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
         try {
           const { data: latest } = await record.refetch({ throwOnError: true });
           clearMaintenanceDraft(storageKey, draft.submissionId);
-          clearMaintenanceDraft(previousKey, draft.submissionId);
           replaceDraft(draftFromRecord(latest));
           setFormError('');
         } catch {
@@ -255,7 +249,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     });
   }
   if (editing && initialRecord.plotId !== plotId) return <Container><Alert>This update is no longer available in this garden.</Alert><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
-  if (editing && (deleted || recordUnavailable)) return <UnavailableMaintenanceUpdate updatesLink={updatesLink} storageKey={storageKey} previousKey={previousKey} currentDraft={draft} />;
+  if (editing && (deleted || recordUnavailable)) return <UnavailableMaintenanceUpdate updatesLink={updatesLink} storageKey={storageKey} currentDraft={draft} />;
   if (deleted) return <Container>{refreshGuard}<Alert>This update is no longer available in this garden.</Alert><Button variant='light' onClick={discard}>Discard local draft</Button><Button component={Link} {...updatesLink}>Back to updates</Button></Container>;
   if (saved) {
     return (

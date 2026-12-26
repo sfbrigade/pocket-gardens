@@ -102,7 +102,7 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 
 export const MaintenanceRecordListQuerySchema = z.strictObject({
   ...offsetPaginationFields(),
-  plotId: z.union([z.uuid(), DisplayIdSchema, z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
+  plotId: z.union([z.uuid(), DisplayIdSchema]).optional(),
   volunteerId: z.uuid().optional(),
   from: DateSchema.optional(),
   to: DateSchema.optional(),

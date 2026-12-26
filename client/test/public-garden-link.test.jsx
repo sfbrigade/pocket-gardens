@@ -33,7 +33,7 @@ const plot = {
 };
 const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
-function openGarden (path = '/plots/recGarden', resolved = false) {
+function openGarden (path = '/plots/PG-0001', resolved = false) {
   render(
     <StaticContext value={{ authContext: { session: null, resolved }, env: {} }}>
       <UnheadProvider head={createHead()}>
@@ -129,7 +129,8 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
-it.each(['recGarden', 'pg-0001'])('shares the UUID garden URL from alias %s with a tab and fragment', async alias => {
+it('shares the UUID garden URL from a Display ID alias with a tab and fragment', async () => {
+  const alias = 'pg-0001';
   navigator.share = vi.fn().mockResolvedValue(undefined);
   const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
@@ -172,7 +173,7 @@ it('keeps the link selectable after sharing fails with AbortError and clipboard 
 it('opens a one-garden sign from the public garden page and prints it on request', async () => {
   const zeroMargins = /@page\s*\{\s*margin:\s*0;?\s*\}/;
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-  const user = openGarden('/plots/recGarden?tab=updates');
+  const user = openGarden('/plots/PG-0001?tab=updates');
   const sign = await screen.findByRole('link', { name: 'Print sign' });
   expect(sign.getAttribute('href')).toBe(`/plots/${plot.id}/sign`);
   expect(document.head.textContent).not.toMatch(zeroMargins);
@@ -286,7 +287,7 @@ it('discards a staff gallery and refreshes its count on a role change', async ()
   Api.plots.photos.mockResolvedValueOnce({ data: { visits: [photoVisit] } });
   const record = { kind: 'visit', ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
   Api.plots.history.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
-  const user = openGarden('/plots/recGarden?tab=updates');
+  const user = openGarden('/plots/PG-0001?tab=updates');
   const thumbnail = await screen.findByRole('button', { name: /View visit photo/ });
   expect(await screen.findByRole('button', { name: 'View photo (1)' })).toBeTruthy();
   await user.click(thumbnail);

@@ -284,7 +284,7 @@ export async function findPlotByPublicId (prisma, id, { select, include, allowSe
   if (displayNumber !== null) {
     return prisma.plot.findUnique({ where: { displayNumber }, ...options });
   }
-  return prisma.plot.findUnique({ where: { airtableId: id }, ...options });
+  return null;
 }
 
 /**

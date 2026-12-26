@@ -156,17 +156,14 @@ test('/api/maintenance-records', async (t) => {
   await t.test('public garden IDs resolve and hidden records/photos stay out of history', async () => {
     await prisma.maintenanceRecord.update({ where: { id: RECORD_BETA_ID }, data: { deletedAt: new Date() } });
     await prisma.maintenanceRecordPhoto.create({ data: { maintenanceRecordId: RECORD_ALPHA_ID, file: 'hidden.jpg', pendingRemovalAt: new Date() } });
-    const response = await app.inject({ url: '/api/maintenance-records?plotId=recPlotAlpha' });
+    const response = await app.inject({ url: '/api/maintenance-records?plotId=pg-0001' });
     assert.strictEqual(response.statusCode, 200);
     const data = JSON.parse(response.payload);
     assert.deepStrictEqual(data.map(({ id }) => id), [RECORD_ALPHA_ID]);
     assert.strictEqual(data[0].plotId, PLOT_ALPHA_ID);
     assert.strictEqual(data[0].plotDisplayId, 'PG-0001');
     assert.strictEqual(data[0].gardenId, undefined);
-    const byDisplayId = await app.inject({ url: '/api/maintenance-records?plotId=pg-0001' });
-    assert.strictEqual(byDisplayId.statusCode, 200);
-    assert.deepStrictEqual(byDisplayId.json(), data);
-    for (const invalid of ['PG-001', 'PG-2147483648']) {
+    for (const invalid of ['PG-001', 'PG-2147483648', 'recPlotAlpha', `pg_${PLOT_ALPHA_ID}`]) {
       const bad = await app.inject({ url: `/api/maintenance-records?plotId=${invalid}` });
       assert.strictEqual(bad.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid);
     }

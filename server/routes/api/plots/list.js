@@ -80,7 +80,7 @@ export default async function (fastify) {
   fastify.get('/', {
     onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, Display ID (e.g., PG-0001), UUID, or legacy ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
+      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, Display ID (e.g., PG-0001), or UUID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
       querystring: ListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(PlotSchema),

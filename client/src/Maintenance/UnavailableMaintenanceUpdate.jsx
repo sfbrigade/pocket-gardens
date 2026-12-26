@@ -6,8 +6,8 @@ import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { clearMaintenanceDraft, hasMaintenanceChanges, readMaintenanceDraft } from './maintenance-draft';
 import classes from './MaintenanceForm.module.css';
 
-export default function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, previousKey, currentDraft }) {
-  const [draft, setDraft] = useState(() => currentDraft ?? readMaintenanceDraft(storageKey) ?? readMaintenanceDraft(previousKey));
+export default function UnavailableMaintenanceUpdate ({ updatesLink, storageKey, currentDraft }) {
+  const [draft, setDraft] = useState(() => currentDraft ?? readMaintenanceDraft(storageKey));
   const modalId = useId();
   useEffect(() => () => modals.close(modalId), [modalId]);
 
@@ -19,7 +19,6 @@ export default function UnavailableMaintenanceUpdate ({ updatesLink, storageKey,
       confirmProps: { color: 'red' },
       onConfirm: () => {
         clearMaintenanceDraft(storageKey, draft.submissionId);
-        clearMaintenanceDraft(previousKey, draft.submissionId);
         setDraft(null);
       },
     });

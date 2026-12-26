@@ -183,8 +183,8 @@ export function plotPlantQueriesForPlot (id, routeId, displayId) {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
       if (keys.has(plotId) || state.data?.garden?.id === id) return true;
-      // A pending legacy alias can still resolve to this garden. A different known Display ID cannot.
-      return state.data === undefined && !isUuid(plotId) && !(displayId && isGardenDisplayId(plotId));
+      // Only a pending Display ID read can still resolve to this garden when displayId is unknown.
+      return state.data === undefined && !displayId && isGardenDisplayId(plotId);
     },
   };
 }
