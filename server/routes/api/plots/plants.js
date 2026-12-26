@@ -1,4 +1,4 @@
-import { canViewPlot } from '#lib/plot-lifecycle.js';
+import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
@@ -70,7 +70,7 @@ export default async function (fastify) {
         plotId: { not: plot.id },
         state: 'current',
         OR: [{ quantity: null }, { quantity: { gt: 0 } }],
-        plot: { OR: [{ stage: null }, { stage: { not: 'archived' } }] },
+        plot: visiblePlotWhere(null),
       },
       orderBy: [{ plot: { name: { sort: 'asc', nulls: 'last' } } }, { plotId: 'asc' }],
       select: { plot: { select: gardenSelect } },
