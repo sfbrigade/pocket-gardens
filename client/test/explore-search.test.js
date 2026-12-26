@@ -37,7 +37,7 @@ test('Explore garden results and navigation', async (t) => {
 
   await t.test('keeps cached garden details visible and shows a retry when refreshing fails', async (t) => {
     const get = t.mock.method(Api.plots, 'get', async () => { throw new Error('Temporary connection failure'); });
-    const queryKey = ['plot', garden.id];
+    const queryKey = ['plot', garden.id, 'anonymous'];
     const view = await mount(t, {
       initialEntry: `/plots/${garden.id}`, showHome: true, user: null, queryData: [[queryKey, garden]],
     });

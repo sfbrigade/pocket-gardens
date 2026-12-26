@@ -51,7 +51,7 @@ export default function PlotStage ({ plot, accountId }) {
       account.throwIfAborted();
       const data = await client.fetchQuery(stageVerificationOptions(accountId, plot.id));
       account.throwIfAborted();
-      await cacheUpdatedPlot(client, data, ['stage'], routeId);
+      await cacheUpdatedPlot(client, data, ['stage'], routeId, accountId, account);
       return data.stage;
     },
   });
@@ -66,7 +66,7 @@ export default function PlotStage ({ plot, accountId }) {
     mutationKey: moveKey,
     gcTime: Infinity,
     mutationFn: () => Api.plots.update(plot.id, { stage: 'preparing', expectedStage: 'potential' }),
-    onSuccess: ({ data }, { routeId }) => cacheUpdatedPlot(client, data, ['stage'], routeId),
+    onSuccess: ({ data }, { routeId, account }) => cacheUpdatedPlot(client, data, ['stage'], routeId, accountId, account),
     onError: (error, variables) => {
       if (needsVerification(error)) checkStage(variables);
     },

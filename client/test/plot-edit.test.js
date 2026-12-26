@@ -106,9 +106,9 @@ test('garden editing uses an authorized Info action and separate draft', async (
     await waitFor(() => assert.equal(view.path, gardenPath));
     assert.deepEqual(patch.mock.calls[1].arguments[1], { 'Pocket Garden Name': 'Revised name', environmentalNotes: '' });
     assert.equal(dom.window.sessionStorage.getItem(draftKey), null);
-    assert.equal(view.client.getQueryData(['plot', garden.id])['Pocket Garden Name'], 'Revised name');
-    assert.equal(view.client.getQueryData(['plots', 'viewport', bounds])[0]['Pocket Garden Name'], 'Revised name');
-    assert.equal(view.client.getQueryState(['plots', 'viewport', bounds]).isInvalidated, true);
+    assert.equal(view.client.getQueryData(['plot', garden.id, admin.id])['Pocket Garden Name'], 'Revised name');
+    assert.equal(view.client.getQueryData(['plots', 'viewport', bounds, admin.id])[0]['Pocket Garden Name'], 'Revised name');
+    assert.equal(view.client.getQueryState(['plots', 'viewport', bounds, admin.id]).isInvalidated, true);
     assert.match(view.container.textContent, /Garden details saved/);
   });
 
@@ -137,7 +137,7 @@ test('garden editing uses an authorized Info action and separate draft', async (
     await view.submit();
     await waitFor(() => assert.equal(view.path, gardenPath));
     assert.deepEqual(patch.mock.calls[0].arguments[1], { staffPermissionNotes: 'Updated private note', gardenCareNote: 'Water weekly' });
-    assert.equal(view.client.getQueryData(['plot', garden.id]).staffPermissionNotes, undefined);
+    assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]).staffPermissionNotes, undefined);
     assert.doesNotMatch(view.container.textContent, /Imported permission note|Updated private note/);
   });
 

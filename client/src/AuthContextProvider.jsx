@@ -9,7 +9,7 @@ import { useStaticContext } from './StaticContext';
 import { clearAccountQueries, isActiveUser } from './auth-session';
 
 function AuthContextProvider ({ children }) {
-  const initialSession = useStaticContext().authContext?.session;
+  const { session: initialSession, resolved } = useStaticContext().authContext ?? {};
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [isNavigatingHome, startLogoutNavigation] = useTransition();
@@ -55,7 +55,7 @@ function AuthContextProvider ({ children }) {
   }), [mutate, reset, error, loggingOut, isNavigatingHome]);
 
   const user = changingIdentity ? null : activeUser;
-  const isPending = signOut.isPending || changingIdentity || (session.isPending && !signedOut && !user);
+  const isPending = signOut.isPending || changingIdentity || (session.isPending && !signedOut && !user && !(initial && resolved));
   const profileError = signedOut ? null : session.error;
   const refetchProfile = session.refetch;
   const value = useMemo(() => ({

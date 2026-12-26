@@ -1,3 +1,4 @@
+import { useAuthContext } from 'src/AuthContext';
 import { Button, Container, Group, Stack } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 import { useQuery } from '@tanstack/react-query';
@@ -21,15 +22,16 @@ export default function PlotSign () {
   const navigate = useNavigate();
   const invalidLink = isReservedPlotId(plotId);
   const mounted = useMounted();
+  const { user, isPending } = useAuthContext();
   const navigationState = mounted ? state : null;
   const origin = exploreOrigin(navigationState);
   const plotQuery = useQuery({
-    ...plotQueryOptions(plotId),
-    enabled: mounted && !invalidLink,
+    ...plotQueryOptions(plotId, user?.id),
+    enabled: mounted && !isPending && !invalidLink,
     retry: false,
   });
   const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
-  const plot = unavailable ? undefined : plotQuery.data;
+  const plot = isPending || unavailable ? undefined : plotQuery.data;
   const url = publicPlotUrl(plot?.id);
   const address = plot && plotAddress(plot);
   const backLink = unavailable

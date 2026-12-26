@@ -129,7 +129,7 @@ describe('passwordless login', () => {
     const publicGarden = { id: 'garden', stage: 'potential' };
     let completeGarden;
     const pendingGarden = user.queryClient.fetchQuery({
-      queryKey: ['plot', 'garden'],
+      queryKey: ['plot', 'garden', previous.id],
       queryFn: () => new Promise(resolve => { completeGarden = resolve; }),
     }).catch(() => {});
     let complete;
@@ -148,7 +148,7 @@ describe('passwordless login', () => {
     expect(user.queryClient.getQueryData(['users', previous.id])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot-capabilities'])).toBeUndefined();
     expect(user.queryClient.getQueryData(['plot-editor', previous.id, 'garden', true])).toBeUndefined();
-    expect(user.queryClient.getQueryData(['plot', 'garden'])).toEqual(publicGarden);
+    expect(user.queryClient.getQueryData(['plot', 'garden', previous.id])).toBeUndefined();
     expect(user.queryClient.getQueryData(['people', 'private-person'])).toBeUndefined();
     expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
   });

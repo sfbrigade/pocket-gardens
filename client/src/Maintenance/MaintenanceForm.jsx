@@ -37,7 +37,7 @@ export default function MaintenanceForm () {
   useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
   const { account, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
-  const garden = useQuery(plotQueryOptions(plotId));
+  const garden = useQuery({ ...plotQueryOptions(plotId, account), enabled: !authPending });
   const record = useQuery({
     ...maintenanceRecordOptions(recordId, viewerKey),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,

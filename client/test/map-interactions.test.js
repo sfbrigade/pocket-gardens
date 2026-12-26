@@ -512,7 +512,7 @@ test('map viewport interactions', async (t) => {
     const center = map.getCenter();
     const originalMap = map;
     await view.click('Add an update');
-    view.client.removeQueries({ queryKey: ['plot', alias], exact: true });
+    view.client.removeQueries({ queryKey: ['plot', alias, testAccount], exact: true });
     await view.navigate(-1);
     await waitFor(() => assert.notStrictEqual(map, originalMap));
     await waitFor(() => assert.equal(get.mock.calls.length, 1));
@@ -565,7 +565,7 @@ test('map viewport interactions', async (t) => {
     assert.equal(list.mock.calls.length, 2, 'save invalidation must refresh unchanged coverage');
     assert.strictEqual(marker(), originalMarker);
 
-    const coverageKey = ['plots', 'viewport', { north: coverage.north, south: coverage.south, east: coverage.east, west: coverage.west }];
+    const coverageKey = ['plots', 'viewport', { north: coverage.north, south: coverage.south, east: coverage.east, west: coverage.west }, testAccount];
     await interact(() => view.client.setQueryData(coverageKey, [garden], { updatedAt: Date.now() - 31_000 }));
     await waitFor(() => assert.equal(view.client.getQueryCache().find({ queryKey: coverageKey }).isStale(), true));
     await interact(() => map.fire('moveend'));

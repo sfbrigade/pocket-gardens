@@ -119,7 +119,10 @@ export async function setupPlotTests (t) {
   async function mount (test, { queryData = [], initialEntry = '/plots/new', showHome = false, canCreatePlot = true, canAssignCarers = canCreatePlot, account = testAccount, user = account ? { id: account } : null, profileError, refetchProfile, staleTime = Infinity } = {}) {
     const client = createQueryClient({ queries: { retry: false, staleTime, gcTime: Infinity }, mutations: { gcTime: Infinity } });
     client.setQueryData(['plot-capabilities'], { canCreatePlot, canAssignCarers });
-    for (const [key, data] of queryData) client.setQueryData(key, data);
+    for (const [key, data] of queryData) {
+      const garden = (key[0] === 'plot' && key.length === 2) || (key[1] === 'viewport' && key.length === 3);
+      client.setQueryData(garden ? [...key, user?.id ?? 'anonymous'] : key, data);
+    }
     const container = dom.window.document.createElement('div');
     dom.window.document.body.appendChild(container);
     const root = createRoot(container);

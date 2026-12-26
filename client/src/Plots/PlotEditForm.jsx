@@ -7,6 +7,7 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { useHead } from '@unhead/react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import Api from 'src/Api';
+import { accountSignal } from 'src/auth-session';
 import { useAuthContext } from 'src/AuthContext';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
@@ -152,6 +153,7 @@ function GardenDetailsDraft ({ plot, routeId, storageKey }) {
 
 function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const client = useQueryClient();
+  const { user } = useAuthContext();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [searchParams] = useSearchParams();
@@ -210,13 +212,15 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   });
   const mutation = useMutation({
     mutationKey,
+    onMutate: () => accountSignal(client),
     mutationFn: ({ changes }) => Api.plots.update(plot.id, changes, Object.fromEntries(Object.keys(changes).map((field) => [field, plot[field] ?? null]))),
-    onSuccess: async ({ data }, { changes, snapshot }) => {
+    onSuccess: async ({ data }, { changes, snapshot }, signal) => {
+      if (signal.aborted) return;
       try {
         if (snapshot !== null && readDraft(storageKey) === snapshot) window.sessionStorage.removeItem(storageKey);
       } catch { /* Saving is independent of browser storage. */ }
       const changedPublicFields = Object.keys(publicFieldValues(changes));
-      if (changedPublicFields.length) await cacheUpdatedPlot(client, data, changedPublicFields, routeId);
+      if (changedPublicFields.length) await cacheUpdatedPlot(client, data, changedPublicFields, routeId, user.id, signal);
       client.invalidateQueries({ queryKey: ['plot-edit-access', plot.id] });
     },
   });

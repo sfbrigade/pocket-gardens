@@ -2,9 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthContext } from '../AuthContext';
 import { canAdministerPlots, canContributeToPlots, plotEditAccessOptions } from '../plots';
 
-export function usePlotEditAccess (plotId) {
+export function usePlotEditAccess (plot) {
+  const plotId = plot?.id;
   const { user, isPending } = useAuthContext();
-  const eligible = !isPending && canContributeToPlots(user);
+  const eligible = plot?.stage !== 'archived' && !isPending && canContributeToPlots(user);
   const isStaff = eligible && canAdministerPlots(user);
   const { data } = useQuery({
     ...plotEditAccessOptions(plotId, user?.id),

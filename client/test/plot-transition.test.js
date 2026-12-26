@@ -72,7 +72,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await waitFor(() => staff.button('Edit garden details'));
     await confirmMove(staff);
     await waitFor(() => assert.match(doc.body.textContent, /Garden moved to Preparing/));
-    assert.equal(staff.client.getQueryData(['plot', garden.id]).permissionStatus, 'needed');
+    assert.equal(staff.client.getQueryData(['plot', garden.id, admin.id]).permissionStatus, 'needed');
     assert.equal(patch.mock.calls.length, 1);
     assert.equal(visits.length, 1);
     assert.equal(dom.window.sessionStorage.getItem(draftKey(admin.id, garden.id)), visitDraft);
@@ -105,7 +105,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     assert.equal(attempts, 1);
 
     const otherGarden = { ...garden, id: 'recAnotherGarden' };
-    view.client.setQueryData(['plot', otherGarden.id], otherGarden);
+    view.client.setQueryData(['plot', otherGarden.id, admin.id], otherGarden);
     await view.navigate(`/plots/${otherGarden.id}`);
     await waitFor(() => view.button('Move to Preparing'));
     assert.doesNotMatch(view.container.textContent, /Check garden stage/);
@@ -114,7 +114,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
 
     await view.click('Check garden stage');
     await waitFor(() => assert.match(doc.body.textContent, /already Preparing/));
-    assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'preparing');
+    assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]).stage, 'preparing');
     assert.equal(patch.mock.calls.length, 1);
   });
 
@@ -129,8 +129,8 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await waitFor(() => assert.match(view.container.textContent, /Checking garden stage/));
     await view.navigate('/');
     await interact(() => checking.resolve({ ...garden, stage: 'active' }));
-    await waitFor(() => assert.equal(view.client.getQueryData(['plot', alias]).stage, 'active'));
-    assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'active');
+    await waitFor(() => assert.equal(view.client.getQueryData(['plot', alias, admin.id]).stage, 'active'));
+    assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]).stage, 'active');
     assert.equal(get.mock.calls.length, 1);
 
     await view.navigate(gardenPath);
@@ -179,7 +179,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
         await interact(() => pending.resolve({ data: { ...garden, stage: 'active' } }));
       }
       await waitFor(() => assert.equal(view.client.getMutationCache().getAll().length, 0));
-      assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'potential');
+      assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]), undefined);
       assert.equal(patch.mock.calls.length, 1);
       assert.equal(get.mock.calls.length, phase === 'move' ? 0 : 1);
     });
@@ -211,7 +211,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await view.click('Edit garden details');
     await waitFor(() => assert.equal(get.mock.calls.length, 1));
     await interact(() => stageResponse.resolve(saved));
-    await waitFor(() => assert.equal(view.client.getQueryData(['plot', garden.id]).stage, 'preparing'));
+    await waitFor(() => assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]).stage, 'preparing'));
     assert.equal(view.container.querySelector('form'), null);
 
     await interact(() => editorRead.resolve(saved));
@@ -236,8 +236,8 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       return { data: saved };
     });
     const alias = '22222222-2222-4222-8222-222222222222';
-    const detailKeys = [['plot', garden.id], ['plot', alias], ['plot', 'other-alias']];
-    const viewportKey = ['plots', 'viewport', { north: 10, south: 0, east: 10, west: 0 }];
+    const detailKeys = [garden.id, alias, 'other-alias'].map(id => ['plot', id, admin.id]);
+    const viewportKey = ['plots', 'viewport', { north: 10, south: 0, east: 10, west: 0 }, admin.id];
     const view = await mount(t, {
       initialEntry: `/plots/${alias}`,
       user: admin,
