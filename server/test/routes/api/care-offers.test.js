@@ -82,6 +82,7 @@ test('member care offers and staff confirmation', async (t) => {
     assert.deepEqual(initial.json(), {
       plotId: plot.id,
       isAssignedCarer: false,
+      assignedPersonId: null,
       canOffer: true,
       offer: null,
     });
@@ -104,6 +105,9 @@ test('member care offers and staff confirmation', async (t) => {
     const crossUser = await submit(otherPlot.id, other, winningId);
     assert.equal(crossUser.statusCode, 201, crossUser.body);
 
+    const foreignStatus = await app.inject({ url: `/api/plots/${plot.id}/care-offer`, headers: other });
+    assert.equal(foreignStatus.statusCode, 200);
+    assert.equal(foreignStatus.json().offer, null);
     const foreignWithdraw = await withdraw(plot.id, first.json().offer.id, other);
     assert.equal(foreignWithdraw.statusCode, 404);
 
@@ -124,7 +128,7 @@ test('member care offers and staff confirmation', async (t) => {
     }
 
     const secondSubmissionId = crypto.randomUUID();
-    const second = await submit(plot.id, member, secondSubmissionId, first.json().offer.id);
+    const second = await submit(plot.id, member, secondSubmissionId, first.json().offer.id.toUpperCase());
     assert.equal(second.statusCode, 201);
     const secondId = second.json().offer.id;
     assert.notEqual(secondId, first.json().offer.id);
@@ -198,6 +202,7 @@ test('member care offers and staff confirmation', async (t) => {
 
     const memberStatus = await app.inject({ url: `/api/plots/${plot.id}/care-offer`, headers: member });
     assert.equal(memberStatus.json().isAssignedCarer, true);
+    assert.equal(memberStatus.json().assignedPersonId, linkedPerson.id);
     assert.equal(memberStatus.json().canOffer, false);
     const blocked = await submit(plot.id);
     assert.equal(blocked.statusCode, 409);
@@ -249,20 +254,9 @@ test('member care offers and staff confirmation', async (t) => {
     assert.equal(assignedCount3, cw1.statusCode === 200 ? 1 : 0);
 
     const plot4 = await prisma.plot.create({ data: { name: 'Rollback Garden', stage: 'active' } });
-    const offer4 = await submit(plot4.id);
-    await prisma.$executeRawUnsafe(`
-      CREATE OR REPLACE FUNCTION fail_test_assignment() RETURNS trigger AS $$
-      BEGIN
-        IF NEW."plotId" = '${plot4.id}'::uuid THEN
-          RAISE EXCEPTION 'simulated assignment failure';
-        END IF;
-        RETURN NEW;
-      END;
-      $$ LANGUAGE plpgsql;
-      CREATE TRIGGER fail_test_assignment_trigger
-        BEFORE INSERT ON "PlotAssignedVolunteer"
-        FOR EACH ROW EXECUTE FUNCTION fail_test_assignment();
-    `);
+    const offer4 = await submit(plot4.id, other);
+    // Fail only new assignments, after the offer and new Person have been written.
+    await prisma.$executeRaw`ALTER TABLE "PlotAssignedVolunteer" ADD CONSTRAINT fail_assignment CHECK (false) NOT VALID`;
     try {
       const failed = await review(offer4.json().offer.id, 'confirm');
       assert.equal(failed.statusCode, 500);
@@ -270,11 +264,9 @@ test('member care offers and staff confirmation', async (t) => {
       assert.equal(rolledBack.status, 'pending');
       assert.equal(rolledBack.reviewedAt, null);
       assert.equal(rolledBack.reviewedById, null);
+      assert.equal(await prisma.person.count({ where: { userId: anotherId } }), 0);
     } finally {
-      await prisma.$executeRawUnsafe(`
-        DROP TRIGGER IF EXISTS fail_test_assignment_trigger ON "PlotAssignedVolunteer";
-        DROP FUNCTION IF EXISTS fail_test_assignment();
-      `);
+      await prisma.$executeRaw`ALTER TABLE "PlotAssignedVolunteer" DROP CONSTRAINT fail_assignment`;
     }
   });
 
@@ -282,7 +274,8 @@ test('member care offers and staff confirmation', async (t) => {
     const archivedPlot = await prisma.plot.create({ data: { name: 'Archived Garden', stage: 'active' } });
     const unrecordedPlot = await prisma.plot.create({ data: { name: 'No Stage Garden', stage: null } });
 
-    const pendingBeforeArchive = await submit(archivedPlot.id);
+    const originalId = crypto.randomUUID();
+    const pendingBeforeArchive = await submit(archivedPlot.id, member, originalId);
     const pendingForDecline = await submit(archivedPlot.id, other);
     assert.equal(pendingBeforeArchive.statusCode, 201);
     assert.equal(pendingForDecline.statusCode, 201);
@@ -311,6 +304,9 @@ test('member care offers and staff confirmation', async (t) => {
     assert.equal(archivedWithdraw.statusCode, 200);
     assert.equal(archivedWithdraw.json().canOffer, false);
     assert.equal((await submit(archivedPlot.id)).statusCode, 422);
+    const replay = await submit(archivedPlot.id, member, originalId);
+    assert.equal(replay.statusCode, 200);
+    assert.deepEqual(replay.json(), archivedWithdraw.json());
 
     const verified = await app.inject({
       url: `/api/admin/care-offers/${pendingForDecline.json().offer.id}`,

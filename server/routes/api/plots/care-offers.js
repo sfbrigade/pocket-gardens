@@ -35,7 +35,7 @@ export default async function (fastify) {
   fastify.post('/:id/care-offers', {
     onRequest: [privateMaintenanceResponse, fastify.requireContributor],
     schema: {
-      description: 'Submits an ongoing care offer for a garden, safely replaying the same submission ID.',
+      description: 'Submit an offer with a new submission ID. Include previousOfferId when offering again. Retries and stale attempts return the current status.',
       params: plotParams,
       body: CareOfferCreateSchema,
       response: {

@@ -6,16 +6,18 @@ import { useParams } from 'react-router';
 import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
+import { errorMessage } from 'src/api-error';
 import { useAuthContext } from 'src/AuthContext';
 import LoginLink from 'src/LoginLink';
 import { accountSignal } from 'src/auth-session';
 import {
-  canGuestSeeCareOfferPrompt,
+  isCareOfferStage,
   isAuthLostError,
   isUncertainCareOfferError,
   memberCareOfferKey,
   memberCareOfferOptions,
   refreshPlotDetailsForCareOffer,
+  saveOrVerifyCareOffer,
 } from 'src/care-offers';
 import { canContributeToPlots, publicPlotPath } from 'src/plots';
 
@@ -32,6 +34,8 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const authLost = denied || isAuthLostError(query.error);
   const data = query.data;
   const offer = data?.offer;
+  const canOffer = data?.canOffer && isCareOfferStage(plot);
+  const missingCarer = data?.isAssignedCarer && !plot.assignedVolunteers?.some(person => person.id === data.assignedPersonId);
 
   useEffect(() => {
     if (!authLost) return;
@@ -42,26 +46,21 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
 
   useEffect(() => {
     if (!data || authLost) return;
-    if (previousAssigned.current !== undefined && previousAssigned.current !== data.isAssignedCarer) {
+    const changed = previousAssigned.current !== undefined && previousAssigned.current !== data.isAssignedCarer;
+    if (changed || (previousAssigned.current === undefined && missingCarer)) {
       refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
     }
     previousAssigned.current = data.isAssignedCarer;
-  }, [data, authLost, client, plot.id, plot.displayId, routeId, accountId]);
+  }, [data, missingCarer, authLost, client, plot.id, plot.displayId, routeId, accountId]);
 
   const action = useMutation({
-    mutationFn: async ({ account, offerId, submission, verify }) => {
-      if (!verify) {
-        try {
-          const response = offerId
-            ? await Api.plots.withdrawCareOffer(plot.id, offerId, account)
-            : await Api.plots.createCareOffer(plot.id, submission, account);
-          return response.data;
-        } catch (error) {
-          if (account.aborted || !isUncertainCareOfferError(error)) throw error;
-        }
-      }
-      return (await Api.plots.getCareOffer(plot.id, account)).data;
-    },
+    mutationFn: variables => saveOrVerifyCareOffer(
+      variables,
+      () => variables.offerId
+        ? Api.plots.withdrawCareOffer(plot.id, variables.offerId, variables.account)
+        : Api.plots.createCareOffer(plot.id, variables.submission, variables.account),
+      () => Api.plots.getCareOffer(plot.id, variables.account)
+    ),
     onSuccess: async (status, { account, submission }) => {
       if (account.aborted) return;
       // A focus or reconnect read may have started before the write committed.
@@ -89,21 +88,28 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const uncertain = isUncertainCareOfferError(action.error);
   const isPendingOffer = offer?.status === 'pending';
   const withdrawing = dialog?.type === 'withdraw';
-  const currentDialog = dialog && dialog.offerId === offer?.id && (withdrawing ? isPendingOffer : data?.canOffer);
+  const currentDialog = dialog && dialog.offerId === offer?.id && (withdrawing ? isPendingOffer : canOffer);
 
   function confirm () {
     if (!currentDialog || busy || uncertain) return;
+    setDialog(null);
+    const account = accountSignal(client);
+    if (withdrawing) {
+      action.mutate({ account, offerId: offer.id });
+      return;
+    }
     const previousOfferId = offer?.id ?? null;
     const submission = retrySubmission.current?.previousOfferId === previousOfferId
       ? retrySubmission.current
       : { submissionId: uuid(), previousOfferId };
-    setDialog(null);
-    action.mutate({ account: accountSignal(client), ...(withdrawing ? { offerId: offer.id } : { submission }) });
+    action.mutate({ submission, account });
   }
 
   if (authLost) {
     return <Alert color='red' role='alert' mt='sm'>Unable to access your care status. Sign in again to continue.</Alert>;
   }
+
+  if (query.isPending && query.isPaused) return <Text role='status' size='sm'>Waiting for a connection to check your care status…</Text>;
 
   if (query.isPending) {
     return (
@@ -114,7 +120,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
     );
   }
 
-  if (query.isError && !data) {
+  if (query.isError && (!data || query.error.status === 404)) {
     return (
       <Alert color='red' role='alert' mt='sm'>
         <Group justify='space-between' gap='xs'>
@@ -136,7 +142,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   if (currentResult && !data.isAssignedCarer) {
     if (withdrawal && withdrawal === offer?.id && isPendingOffer) message = 'Your offer is still pending. Try withdrawing it again.';
     if (!withdrawal && isPendingOffer) message = 'Your care offer was received and is awaiting staff review.';
-    if (!withdrawal && data.canOffer && (offer?.id ?? null) === action.variables.submission.previousOfferId) {
+    if (!withdrawal && canOffer && (offer?.id ?? null) === action.variables.submission.previousOfferId) {
       message = 'Your offer was not received. Try sending it again.';
     }
   }
@@ -160,7 +166,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
                 {plot.stage === 'archived' && <Text size='sm'>This garden is archived and cannot accept new carer assignments.</Text>}
                 <Group>
                   <Button
-                    variant='default' disabled={busy || uncertain} loading={busy && Boolean(withdrawal)}
+                    variant='default' mih='var(--garden-tap-compact)' disabled={busy || uncertain} loading={busy && Boolean(withdrawal)}
                     onClick={() => setDialog({ type: 'withdraw', offerId: offer.id })}
                   >
                     {data.isAssignedCarer ? 'Withdraw pending offer' : 'Withdraw offer'}
@@ -172,18 +178,18 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         </Paper>
       )}
 
-      {!data.isAssignedCarer && !isPendingOffer && (
+      {!data.isAssignedCarer && !isPendingOffer && (offer || canOffer) && (
         <Text size='sm' c='dimmed' role='status'>
           {offer?.status === 'declined' && 'Your previous offer was not confirmed.'}
           {offer?.status === 'withdrawn' && 'You withdrew your previous offer.'}
           {offer?.status === 'confirmed' && 'Your previous offer was confirmed.'}
-          {!offer && data.canOffer && 'Interested in helping care for this garden?'}
+          {!offer && canOffer && 'Interested in helping care for this garden?'}
         </Text>
       )}
-      {data.canOffer && (
+      {canOffer && (
         <Group>
           <Button
-            variant='light' disabled={busy || uncertain} loading={busy && !withdrawal}
+            variant='light' mih='var(--garden-tap-compact)' disabled={busy || uncertain} loading={busy && !withdrawal}
             onClick={() => setDialog({ type: 'offer', offerId: offer?.id })}
           >
             {offer ? 'Offer again' : 'Offer to help care'}
@@ -203,7 +209,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
                 </Button>
               </Stack>
               )
-            : action.error.message}
+            : errorMessage(action.error, 'Unable to update your care offer. Please try again.')}
         </Alert>
       )}
 
@@ -236,7 +242,7 @@ export default function PlotCareOffer ({ plot }) {
   if (!mounted || isPending) return null;
 
   if (!user) {
-    if (!canGuestSeeCareOfferPrompt(plot)) return null;
+    if (!isCareOfferStage(plot)) return null;
     return (
       <Text size='sm' c='dimmed' mt='sm'>
         Interested in caring for this garden?{' '}

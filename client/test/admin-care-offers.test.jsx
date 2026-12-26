@@ -66,7 +66,7 @@ describe('AdminCareOffersList', () => {
       data: { ...sampleOffer, status: 'declined', reviewedAt: '2026-12-25T19:00:00.000Z', canConfirm: false },
     });
 
-    const { user } = renderQueue();
+    const { user, queryClient } = renderQueue();
 
     expect(await screen.findByText('PG-0001')).toBeTruthy();
     expect(screen.getByText('Dec 25, 2026')).toBeTruthy();
@@ -80,6 +80,11 @@ describe('AdminCareOffersList', () => {
     expect(reviewSpy).toHaveBeenCalledWith(OFFER_ID, 'decline', expect.any(AbortSignal));
     expect(await screen.findByText('Care offer from Maya Lin was declined.')).toBeTruthy();
     expect(await screen.findByText('You’re all caught up.')).toBeTruthy();
+
+    Api.adminCareOffers.index.mockRejectedValueOnce(new ApiError('Forbidden', { status: 403 }));
+    await act(() => queryClient.refetchQueries());
+    await screen.findByText('You no longer have access to review care offers.');
+    expect(screen.queryByText(/Maya Lin/)).toBeNull();
   });
 
   it('verifies a lost confirmation response via single-offer GET and recovers cleanly', async () => {

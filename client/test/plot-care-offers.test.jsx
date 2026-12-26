@@ -224,6 +224,45 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['member-person', 'person-existing'])('checks initial assignment %s against a populated Carers list', async assignedPersonId => {
+    const queryClient = createQueryClient();
+    const key = plotQueryOptions(PLOT_ID, MEMBER.id).queryKey;
+    queryClient.setQueryData(key, basePlot);
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, isAssignedCarer: true, assignedPersonId, canOffer: false, offer: null },
+    });
+    renderPlotDetails({ queryClient });
+    await screen.findByText('You are a carer for this garden.');
+    expect(queryClient.getQueryState(key).isInvalidated).toBe(assignedPersonId !== 'person-existing');
+  });
+
+  it('keeps a submission ID for an uncommitted retry and drops it after a verified decline', async () => {
+    const initial = { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null };
+    vi.spyOn(Api.plots, 'getCareOffer')
+      .mockResolvedValueOnce({ data: initial })
+      .mockResolvedValueOnce({ data: initial })
+      .mockResolvedValueOnce({ data: { ...initial, offer: { id: OFFER_ID, status: 'declined' } } });
+    const send = vi.spyOn(Api.plots, 'createCareOffer')
+      .mockRejectedValueOnce(new ApiError('Network error'))
+      .mockRejectedValueOnce(new ApiError('Network error'))
+      .mockResolvedValueOnce({ data: { ...initial, offer: { id: 'new-offer', status: 'pending' }, canOffer: false } });
+    const { user } = renderPlotDetails();
+    async function submit (name) {
+      await user.click(await screen.findByRole('button', { name }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send offer' }));
+    }
+    await submit('Offer to help care');
+    await screen.findByText(/Try sending it again/);
+    await submit('Offer to help care');
+    await screen.findByText('Your previous offer was not confirmed.');
+    await submit('Offer again');
+    await screen.findByText('Your offer is awaiting staff review.');
+    const [first, retry, next] = send.mock.calls.map(([, body]) => body);
+    expect(retry).toEqual(first);
+    expect(next.previousOfferId).toBe(OFFER_ID);
+    expect(next.submissionId).not.toEqual(first.submissionId);
+  });
+
   it('refreshes plot details when a returning member status flips to assigned carer', async () => {
     const queryClient = createQueryClient({ queries: { retry: false } });
     const plotKey = plotQueryOptions(PLOT_ID, MEMBER.id).queryKey;
@@ -263,7 +302,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     });
   });
 
-  it('lets staff confirm offers on active gardens and decline pending offers on archived gardens', async () => {
+  it('lets staff confirm active garden offers and restricts archived gardens to decline', async () => {
     vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
       data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: null },
     });

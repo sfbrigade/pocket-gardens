@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
 import {
   adminCareOffersOptions,
-  canGuestSeeCareOfferPrompt,
+  isCareOfferStage,
   isAuthLostError,
   isUncertainCareOfferError,
   memberCareOfferKey,
@@ -18,12 +18,12 @@ const PLOT_ID = '11111111-1111-4111-8111-111111111111';
 const DISPLAY_ID = 'PG-0001';
 const OFFER_ID = '22222222-2222-4222-8222-222222222222';
 
-test('canGuestSeeCareOfferPrompt allows active lifecycle stages and hides archived or unrecorded stages', () => {
+test('isCareOfferStage allows active lifecycle stages and hides archived or unrecorded stages', () => {
   for (const stage of ['potential', 'preparing', 'active', 'paused']) {
-    assert.equal(canGuestSeeCareOfferPrompt({ stage }), true, stage);
+    assert.equal(isCareOfferStage({ stage }), true, stage);
   }
   for (const stage of ['archived', null, undefined]) {
-    assert.equal(canGuestSeeCareOfferPrompt({ stage }), false, String(stage));
+    assert.equal(isCareOfferStage({ stage }), false, String(stage));
   }
 });
 
@@ -52,14 +52,19 @@ test('refreshAfterCareOfferReview invalidates UUID and Display ID plot caches, p
   const peopleKey = ['people', 1, ''];
 
   client.setQueryData(uuidPlotKey, { id: PLOT_ID, displayId: DISPLAY_ID, assignedVolunteers: [] });
-  client.setQueryData(displayPlotKey, { id: PLOT_ID, displayId: DISPLAY_ID, assignedVolunteers: [] });
+  client.setQueryData(displayPlotKey, null);
   client.setQueryData(memberKey, { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } });
   client.setQueryData(queueKey, { offers: [{ id: OFFER_ID }], hasMore: false });
   client.setQueryData(peopleKey, { people: [], lastPage: 1 });
 
   const otherQueue = adminCareOffersOptions('admin-2').queryKey;
   client.setQueryData(otherQueue, { offers: [] });
-  await refreshAfterCareOfferReview(client, 'admin-1', { id: PLOT_ID, displayId: DISPLAY_ID }, 'confirmed', accountSignal(client));
+  await refreshAfterCareOfferReview(client, {
+    accountId: 'admin-1',
+    plot: { id: PLOT_ID, displayId: DISPLAY_ID },
+    status: 'confirmed',
+    account: accountSignal(client),
+  });
   assert.equal(client.getQueryState(otherQueue).isInvalidated, false);
 
   for (const key of [uuidPlotKey, displayPlotKey, memberKey, queueKey, peopleKey]) {

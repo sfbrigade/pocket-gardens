@@ -18,7 +18,7 @@ const CareOfferStatusSchema = z.enum(CARE_OFFER_STATUSES);
 
 export const CareOfferCreateSchema = z.strictObject({
   submissionId: z.uuid(),
-  previousOfferId: z.uuid().nullable().default(null),
+  previousOfferId: z.uuid().toLowerCase().nullable().default(null).describe('For re-offers, the latest resolved offer shown to the member.'),
 });
 
 export const CareOfferReviewSchema = z.strictObject({
@@ -41,6 +41,7 @@ const MemberCareOfferSchema = z.strictObject({
 export const MemberCareOfferStatusSchema = z.strictObject({
   plotId: z.uuid(),
   isAssignedCarer: z.boolean(),
+  assignedPersonId: z.uuid().nullable(),
   canOffer: z.boolean(),
   offer: MemberCareOfferSchema.nullable(),
 });
@@ -138,26 +139,21 @@ function formatAdminCareOffer (offer) {
   };
 }
 
-async function isUserAssignedCarer (client, plotId, userId) {
-  const assignment = await client.plotAssignedVolunteer.findFirst({
-    where: { plotId, person: { userId } },
+async function findMemberCareOfferStatus (tx, plot, userId) {
+  const assignment = await tx.plotAssignedVolunteer.findFirst({
+    where: { plotId: plot.id, person: { userId } },
     select: { personId: true },
   });
-  return Boolean(assignment);
-}
-
-async function findMemberCareOfferStatus (client, plot, userId) {
-  const [isAssignedCarer, latestOffer] = await Promise.all([
-    isUserAssignedCarer(client, plot.id, userId),
-    client.careOffer.findFirst({
-      where: { plotId: plot.id, userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: MEMBER_CARE_OFFER_SELECT,
-    }),
-  ]);
+  const latestOffer = await tx.careOffer.findFirst({
+    where: { plotId: plot.id, userId },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: MEMBER_CARE_OFFER_SELECT,
+  });
+  const isAssignedCarer = Boolean(assignment);
   return {
     plotId: plot.id,
     isAssignedCarer,
+    assignedPersonId: assignment?.personId ?? null,
     canOffer: canSubmitCareOffer(plot, { isAssignedCarer, latestOffer }),
     offer: formatMemberCareOffer(latestOffer),
   };

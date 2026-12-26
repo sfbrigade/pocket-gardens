@@ -5,11 +5,18 @@ import { useMutation, useMutationState, useQuery, useQueryClient } from '@tansta
 import { Link } from 'react-router';
 
 import Api from 'src/Api';
+import { errorMessage } from 'src/api-error';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import OffsetPagination from 'src/Admin/OffsetPagination';
 import { useAuthContext } from 'src/AuthContext';
 import { accountSignal, isActiveAdmin } from 'src/auth-session';
-import { adminCareOffersOptions, isAuthLostError, isUncertainCareOfferError, refreshAfterCareOfferReview } from 'src/care-offers';
+import {
+  adminCareOffersOptions,
+  isAuthLostError,
+  isUncertainCareOfferError,
+  refreshAfterCareOfferReview,
+  saveOrVerifyCareOffer,
+} from 'src/care-offers';
 import CareOfferReviewCard from './CareOfferReviewCard';
 
 function ReviewList ({ accountId, plotId, page }) {
@@ -36,31 +43,30 @@ function ReviewList ({ accountId, plotId, page }) {
   const attempts = useMutationState({ filters: { mutationKey } });
   const latest = new Map();
   for (const attempt of attempts) {
-    if (!attempt.variables.account.aborted && (!plotId || attempt.variables.plot.id === plotId)) {
+    if (attempt.variables && !attempt.variables.account.aborted && (!plotId || attempt.variables.plot.id === plotId)) {
       latest.set(attempt.variables.id, attempt);
     }
   }
 
   const review = useMutation({
     mutationKey,
-    mutationFn: async ({ id, decision, account, verify }) => {
-      if (!verify) {
-        try {
-          return (await Api.adminCareOffers.review(id, decision, account)).data;
-        } catch (error) {
-          if (account.aborted || !isUncertainCareOfferError(error)) throw error;
-        }
-      }
-      return (await Api.adminCareOffers.get(id, account)).data;
+    mutationFn: async variables => {
+      const { id, decision, account } = variables;
+      const { status, member } = await saveOrVerifyCareOffer(
+        variables,
+        () => Api.adminCareOffers.review(id, decision, account),
+        () => Api.adminCareOffers.get(id, account)
+      );
+      return { status, displayName: member.displayName };
     },
-    onSuccess: async ({ plot, member, status }, { account }) => {
+    onSuccess: async ({ status, displayName }, { account, plot }) => {
       if (account.aborted) return;
-      await refreshAfterCareOfferReview(client, accountId, plot, status, account);
+      await refreshAfterCareOfferReview(client, { accountId, plot, status, account });
       if (account.aborted) return;
       const messages = {
-        confirmed: `${member.displayName} confirmed as a carer.`,
-        declined: `Care offer from ${member.displayName} was declined.`,
-        withdrawn: `Care offer from ${member.displayName} was withdrawn.`,
+        confirmed: `${displayName} confirmed as a carer.`,
+        declined: `Care offer from ${displayName} was declined.`,
+        withdrawn: `Care offer from ${displayName} was withdrawn.`,
         pending: 'This care offer is still pending. Review it again when ready.',
       };
       setFeedback({ message: messages[status] });
@@ -70,9 +76,9 @@ function ReviewList ({ accountId, plotId, page }) {
       if (isAuthLostError(error)) {
         setDenied(true);
       } else if (!isUncertainCareOfferError(error)) {
-        setFeedback({ error: true, message: error.message });
+        setFeedback({ error: true, message: errorMessage(error, 'Unable to review this care offer. Please try again.') });
         if ([404, 409, 422].includes(error.status)) {
-          return refreshAfterCareOfferReview(client, accountId, plot, 'conflict', account);
+          return refreshAfterCareOfferReview(client, { accountId, plot, status: 'conflict', account });
         }
       }
     },

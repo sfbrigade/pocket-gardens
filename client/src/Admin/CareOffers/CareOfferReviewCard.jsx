@@ -54,10 +54,10 @@ export default function CareOfferReviewCard ({ offer, showGarden, pendingDecisio
         )}
 
         <Group gap='xs'>
-          <Button disabled={!offer.canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
+          <Button mih='var(--garden-tap-compact)' disabled={!offer.canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
             Confirm carer
           </Button>
-          <Button variant='default' disabled={busy} loading={pendingDecision === 'decline'} onClick={() => setDialog('decline')}>
+          <Button variant='default' mih='var(--garden-tap-compact)' disabled={busy} loading={pendingDecision === 'decline'} onClick={() => setDialog('decline')}>
             Decline
           </Button>
         </Group>
