@@ -30,7 +30,7 @@ test('plant patches identify retained rows and omit their unchanged quantities',
 test('maintenance composer recovers interrupted saves', async (t) => {
   const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   await t.test('sensitive submissions explain privacy and show only the returned public status', async (t) => {
-    const plot = { id: 'recPrivate', stage: 'active' };
+    const plot = { id: 'recPrivate', displayId: 'PG-0001', stage: 'active' };
     const summary = 'Garden damage reported. Attention needed.';
     const { data } = await Api.maintenance.capabilities();
     const filename = '55555555-aaaa-4555-8555-555555555555.jpg';
@@ -42,6 +42,8 @@ test('maintenance composer recovers interrupted saves', async (t) => {
       queryData: [[['plot', plot.id], plot], [capabilityKey, { ...data, canManage: false, canManageSensitive: false }]],
     });
     const choice = await waitFor(() => view.getByRole('checkbox', { name: 'Vandalism' }));
+    assert.match(view.container.textContent, /PG-0001/);
+    assert.doesNotMatch(view.container.textContent, /recPrivate/);
     await interact(() => choice.click());
     assert.match(view.container.textContent, /Only Pocket Gardens staff/);
     await view.change('Anything to add?', 'Private evidence');
@@ -248,22 +250,6 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
     assert.deepEqual(create.mock.calls[0].arguments[0].activity, []);
     assert.equal(create.mock.calls[0].arguments[0].notes, 'A note for the paused garden');
-  });
-
-  await t.test('a legacy garden link migrates a draft to the canonical garden ID', async (t) => {
-    const legacyId = 'recPlotAlias';
-    const plot = { id: '77777777-7777-4777-8777-777777777777', stage: 'active' };
-    const legacyKey = draftKey(legacyId);
-    const attempt = { submissionId: 'existing-draft', plotId: legacyId, notes: 'Keep this note' };
-    const draft = { ...attempt, date: '2026-11-15', activity: [], observations: [], plants: [], photos: [], attempt };
-    dom.window.sessionStorage.setItem(legacyKey, JSON.stringify(draft));
-    const queryData = [[['plot', legacyId], plot], [['plot', plot.id], plot]];
-    const view = await mount(t, { initialEntry: `/plots/${legacyId}/updates/new`, queryData });
-    await waitFor(() => assert.equal(view.field('Anything to add?').value, 'Keep this note'));
-    await view.navigate(`/plots/${plot.id}/updates/new`);
-    await waitFor(() => assert.equal(view.field('Anything to add?').value, 'Keep this note'));
-    assert.equal(dom.window.sessionStorage.getItem(legacyKey), null);
-    assert.deepEqual(JSON.parse(dom.window.sessionStorage.getItem(draftKey(plot.id))).attempt, attempt);
   });
 
   await t.test('a save that finishes after leaving refreshes History and in-flight photos and clears the draft', async (t) => {

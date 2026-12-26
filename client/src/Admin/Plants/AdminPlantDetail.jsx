@@ -6,7 +6,7 @@ import { ChevronLeft, Pencil } from 'lucide-react';
 import { validate as isUuid } from 'uuid';
 
 import { adminPlantOptions } from './plant-queries';
-import { GardenStageBadge } from 'components/GardenIdentity';
+import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import AdminPlantForm from './AdminPlantForm';
@@ -169,6 +169,7 @@ function AdminPlantDetail ({ edit = false }) {
                               <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
                                 {gardenName}
                               </Anchor>
+                              <GardenId component='div'>{garden.displayId}</GardenId>
                             </Table.Td>
                             <Table.Td>
                               {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}

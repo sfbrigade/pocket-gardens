@@ -12,6 +12,10 @@ _Avoid_: Property or address as a synonym for plot.
 The user-facing name for a plot, rather than a separate entity or collection of plots.
 _Avoid_: Garden as a separate level above plot.
 
+**Garden Display ID**:
+A permanent, human-readable public code assigned to each plot (for example, `PG-0001`), backed by a sequential database integer and shown across the app and printed signs. It works as a case-insensitive lookup alias while the plot's Postgres UUID remains its internal primary key and canonical URL identifier.
+_Avoid_: Treating the Display ID as a mutable label or replacing internal UUID keys with it.
+
 **Garden stage**:
 The lifecycle condition of a plot, such as potential, preparing, or active. It describes the garden's actual condition independently of whether permission has been confirmed.
 _Avoid_: Permission, review status, or an imported source status as a synonym for garden stage.

@@ -12,7 +12,7 @@ test('public garden planting details', async (t) => {
   const get = (garden = plotId, plant = plantId, headers) => app.inject({ url: `/api/plots/${garden}/plants/${plant}`, headers });
   const add = (data = {}) => prisma.plotPlant.create({ data: { plotId, plantId, state: 'current', ...data } });
 
-  await t.test('returns only public garden, inventory and library fields via UUID and legacy ID', async t => {
+  await t.test('returns only public garden, inventory and library fields via UUID and Display ID', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-22T07:59:59Z') });
     await add({ quantity: 0, state: 'planned', notes: 'Near the gate' });
     await prisma.plot.update({ where: { id: plotId }, data: { gardenCareNote: 'Water twice weekly', staffPermissionNotes: 'Private', streetCityAddress: '100 Test St, SF' } });
@@ -20,11 +20,11 @@ test('public garden planting details', async (t) => {
     await prisma.plantPhoto.create({ data: { plantId, position: 0, file: null } });
     await prisma.plantPhoto.create({ data: { plantId, position: 2, file: 'second.jpg' } });
     const photo = await prisma.plantPhoto.create({ data: { plantId, position: 1, file: 'first.jpg' } });
-    const response = await get('recPlotAlpha');
+    const response = await get('pg-0001');
     assert.equal(response.statusCode, 200, response.body);
     assert.deepEqual(response.json(), {
       today: '2026-12-21',
-      garden: { id: plotId, name: 'Alpha Garden', stage: 'active', address: '100 Test St, SF', gardenCareNote: 'Water twice weekly' },
+      garden: { id: plotId, displayId: 'PG-0001', name: 'Alpha Garden', stage: 'active', address: '100 Test St, SF', gardenCareNote: 'Water twice weekly' },
       planting: { plantId, quantity: 0, notes: 'Near the gate', state: 'planned' },
       plant: {
         id: plantId,
@@ -39,6 +39,7 @@ test('public garden planting details', async (t) => {
       otherGardens: [],
     });
     assert.deepEqual((await get()).json(), response.json());
+    assert.equal((await get('recPlotAlpha')).statusCode, 404);
     assert.equal((await app.inject({ url: response.json().plant.photo.url })).statusCode, 302);
   });
 
@@ -57,7 +58,9 @@ test('public garden planting details', async (t) => {
     const data = (await get()).json();
     assert.equal(data.planting.quantity, null);
     assert.equal(data.plant.photo, null);
-    assert.deepEqual(data.otherGardens.map(garden => garden.name), ['A', 'Z']);
+    assert.deepEqual(data.otherGardens.map(({ name, displayId }) => [name, displayId]), [
+      ['A', 'PG-0006'], ['Z', 'PG-0005'],
+    ]);
     assert.equal((await get(archived.id)).statusCode, 404);
     assert.equal((await get(archived.id, plantId, await authenticate(app, 'regular.user@test.com'))).statusCode, 200);
   });

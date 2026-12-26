@@ -91,7 +91,7 @@ export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
       <Box px={20} py={18} className={classes.detailIdentity}>
         <Title order={1} fz='1.625rem' mb={8}>{name}</Title>
         <Group gap='xs'>
-          <GardenId>{plot.id}</GardenId>
+          <GardenId>{plot.displayId}</GardenId>
           <GardenStageBadge stage={plot.stage} />
         </Group>
         {plot.stage === 'archived' && <Alert mt='sm'>Archived garden. This garden and its history are read-only.</Alert>}

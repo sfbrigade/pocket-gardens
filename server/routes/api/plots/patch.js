@@ -48,7 +48,7 @@ async function transition (tx, id, { expectedStage, stage, note, pauseReason }, 
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
     schema: {
-      description: 'Updates garden details or performs an admin-only guarded stage transition (expectedStage + stage, with required staff-only pauseReason when pausing or optional public note otherwise). Transitions must be saved separately from detail edits and record an immutable PlotStageChange. Archived gardens return 409 (ARCHIVED).',
+      description: 'Updates garden details by UUID or Display ID (e.g., PG-0001), or performs an admin-only guarded stage transition (expectedStage + stage, with required staff-only pauseReason when pausing or optional public note otherwise). Transitions must be saved separately from detail edits and record an immutable PlotStageChange. Archived gardens return 409 (ARCHIVED).',
       params: z.object({
         id: z.string().min(1),
       }),

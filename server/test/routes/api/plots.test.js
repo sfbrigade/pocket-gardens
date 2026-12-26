@@ -32,7 +32,7 @@ test('/api/plots', async (t) => {
     const data = JSON.parse(response.payload);
     assert.strictEqual(data.length, 2);
     assert.ok(data.every((p) => p.Latitude >= 37.75 && p.Latitude <= 37.82));
-    assert.ok(data.some((p) => p.id === alphaId));
+    assert.equal(data.find(p => p.id === alphaId)?.displayId, 'PG-0001');
     assert.ok(!data.some((p) => p.id === outsideId));
   });
 
@@ -76,7 +76,7 @@ test('/api/plots', async (t) => {
     const incident = await visit('incident', { observations: ['Vandalism', 'Plants look dry'] });
     const damage = await visit('damage', { observations: ['Plants taken or damaged by someone'] });
 
-    const response = await get(plot.airtableId);
+    const response = await get(plot.id);
     assert.strictEqual(response.statusCode, 200);
     assert.strictEqual(response.headers['cache-control'], 'private, no-store');
     const { visits } = response.json();
@@ -91,6 +91,7 @@ test('/api/plots', async (t) => {
     const member = await authenticate(app, 'regular.user@test.com');
     const staff = await authenticate(app, 'admin.user@test.com');
     assert.deepStrictEqual((await get(plot.id, member)).json(), response.json());
+    assert.deepStrictEqual((await get('pg-0004')).json(), response.json());
     const staffGallery = await get(plot.id, staff);
     assert.strictEqual(staffGallery.headers['cache-control'], 'private, no-store');
     const staffVisits = staffGallery.json().visits;
@@ -108,7 +109,7 @@ test('/api/plots', async (t) => {
       { airtableId: 'undated-visit', createdAt: new Date('2026-09-05') },
     ];
     await prisma.maintenanceRecord.createMany({ data: records.map((record) => ({ ...record, activity: [], plotId: garden.id })) });
-    const response = await app.inject({ url: '/api/plots/latest-visit-garden' });
+    const response = await app.inject({ url: `/api/plots/${garden.id}` });
     assert.equal(response.statusCode, StatusCodes.OK);
     assert.equal(response.json().latestVisitDate, '2026-08-10');
   });
@@ -206,7 +207,7 @@ test('/api/plots', async (t) => {
     assert.equal(all[0].distanceMetres, 0);
     assert.equal(Math.round(all[2].distanceMetres), 111);
     assert.ok(!('distanceMetres' in all.at(-2)) && !('distanceMetres' in all.at(-1)));
-    const exact = await nearby({ search: 'recPlotAlpha' });
+    const exact = await nearby({ search: 'PG-0001' });
     assert.deepEqual(exact.json().map(p => p.distanceMetres), [0]);
     assert.deepEqual((await nearby({ search: alphaId, offset: 1 })).json(), []);
     const area = { north: 37.761, south: 37.759, east: -122.43, west: -122.45 };
@@ -236,12 +237,14 @@ test('/api/plots', async (t) => {
     t.after(() => prisma.plot.deleteMany({ where: { airtableId: { in: [...gardens, modern].map(({ airtableId }) => airtableId) } } }));
 
     const list = (query) => app.inject({ url: `/api/plots?${new URLSearchParams(query)}` });
-    for (const search of ['  balBOA street  ', legacy.airtableId, legacyRow.id]) {
+    const legacyDisplayId = `PG-${String(legacyRow.displayNumber).padStart(4, '0')}`;
+    const modernDisplayId = `PG-${String(modernRow.displayNumber).padStart(4, '0')}`;
+    for (const search of ['  balBOA street  ', legacyDisplayId, legacyRow.id]) {
       const response = await list({ search });
       assert.equal(response.statusCode, StatusCodes.OK);
       assert.deepEqual(response.json().map(({ id }) => id), [legacyRow.id]);
     }
-    for (const search of ['geary boulevard, SAN FRANCISCO', modern.airtableId, '%_\\']) {
+    for (const search of ['geary boulevard, SAN FRANCISCO', modernDisplayId, '%_\\']) {
       const response = await list({ search });
       assert.equal(response.statusCode, StatusCodes.OK);
       assert.deepEqual(response.json().map(({ id }) => id), [modernRow.id]);
@@ -250,11 +253,13 @@ test('/api/plots', async (t) => {
       assert.equal(response.json()[0].staffPermissionNotes, undefined);
     }
     const photo = await prisma.plotPhoto.create({ data: { plotId: legacyRow.id, file: 'garden.jpg', position: 0 } });
-    const exact = await list({ search: legacy.airtableId, pageSize: 1 });
+    const exact = await list({ search: legacyDisplayId, pageSize: 1 });
     assert.equal(exact.headers['x-next-offset'], undefined);
     assert.deepEqual(exact.json()[0].Photos, [`/api/assets/plot_photos/${photo.id}/file/garden.jpg`]);
-    assert.deepEqual((await list({ search: legacy.airtableId, pageSize: 1, offset: 1 })).json(), []);
+    assert.deepEqual((await list({ search: legacyDisplayId, pageSize: 1, offset: 1 })).json(), []);
     assert.deepEqual((await list({ search: 'no matching explore garden' })).json(), []);
+    assert.deepEqual((await list({ search: legacy.airtableId })).json(), []);
+    assert.deepEqual((await list({ search: modern.airtableId })).json(), []);
 
     const first = await list({ search: sharedName, sort: 'name', pageSize: 25 });
     const sortedIds = [legacyRow, ...otherRows].map(({ id }) => id).sort();
@@ -275,7 +280,7 @@ test('/api/plots', async (t) => {
     const before = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
     const response = await app.inject({
       method: 'PATCH',
-      url: '/api/plots/recPlotAlpha',
+      url: `/api/plots/${alphaId}`,
       headers,
       payload: {
         'Map Coordinates': 'garbage',
@@ -299,7 +304,7 @@ test('/api/plots', async (t) => {
     await upload([['640x480.jpg', filename]]);
     const response = await app.inject({
       method: 'PATCH',
-      url: '/api/plots/recPlotAlpha',
+      url: `/api/plots/${alphaId}`,
       headers,
       payload: {
         Photos: [filename],
@@ -320,7 +325,7 @@ test('/api/plots', async (t) => {
     assert.ok(await assetExists(path.join('plot_photos', row.photos[0].id, 'file', filename)));
   });
 
-  await t.test('POST / accepts legacy coordinates, defaults stage and generates a name with the public ID', async () => {
+  await t.test('POST / accepts legacy coordinates, defaults stage and generates a name with the Display ID', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({
       method: 'POST',
@@ -332,9 +337,21 @@ test('/api/plots', async (t) => {
     const plot = response.json();
     assert.equal(plot.stage, 'potential');
     assert.equal(plot.permissionStatus, 'unknown');
-    assert.equal(plot['Pocket Garden Name'], `440 5th Avenue · ${plot.id}`);
+    assert.equal(plot.displayId, 'PG-0004');
+    assert.equal(plot.displayNumber, undefined);
+    assert.equal(plot['Pocket Garden Name'], '440 5th Avenue · PG-0004');
     assert.equal(plot.Latitude, 37.77);
     assert.equal(plot.Longitude, -122.43);
+
+    const addressless = await app.inject({
+      method: 'POST',
+      url: '/api/plots',
+      headers,
+      payload: { ...validPlot },
+    });
+    assert.equal(addressless.statusCode, StatusCodes.CREATED);
+    assert.equal(addressless.json().displayId, 'PG-0005');
+    assert.equal(addressless.json()['Pocket Garden Name'], undefined);
   });
 
   await t.test('invalid stage and planting combinations never create a garden', async () => {
@@ -347,11 +364,11 @@ test('/api/plots', async (t) => {
     assert.equal(await prisma.plot.count(), before);
   });
 
-  await t.test('legacy details preserve imported volunteers without exposing contacts', async () => {
+  await t.test('imported details preserve volunteers without exposing contacts', async () => {
     const person = await prisma.person.findUnique({ where: { airtableId: 'recPersonAlpha' } });
-    const plot = await prisma.plot.findUnique({ where: { airtableId: 'recPlotAlpha' } });
+    const plot = await prisma.plot.findUnique({ where: { id: alphaId } });
     await prisma.plotAssignedVolunteer.create({ data: { plotId: plot.id, personId: person.id } });
-    const response = await app.inject({ url: '/api/plots/recPlotAlpha' });
+    const response = await app.inject({ url: `/api/plots/${alphaId}` });
     assert.equal(response.statusCode, StatusCodes.OK);
     assert.deepEqual(response.json().assignedVolunteers, [{ id: person.id, displayName: 'Alex Gardener' }]);
     assert.equal(response.json().stage, 'active');
@@ -363,7 +380,7 @@ test('/api/plots', async (t) => {
 
   await t.test('PATCH / preserves omitted values and validates stage and planting dates', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
-    const patch = (payload) => app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', headers, payload });
+    const patch = (payload) => app.inject({ method: 'PATCH', url: `/api/plots/${betaId}`, headers, payload });
     await prisma.plot.update({ where: { id: betaId }, data: { stage: 'active' } });
     assert.equal((await patch({ firstPlanted: '2026-10-01' })).statusCode, StatusCodes.OK);
     const partial = await patch({ 'Street Address': 'New address' });
@@ -384,7 +401,7 @@ test('/api/plots', async (t) => {
 
   await t.test('a guarded stage change updates only a plot that is still at the expected stage', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
-    const url = '/api/plots/recPlotBeta';
+    const url = `/api/plots/${betaId}`;
     const patch = (payload) => app.inject({ method: 'PATCH', url, headers, payload });
     await prisma.plot.update({ where: { id: betaId }, data: { stage: 'potential' } });
     const initial = await patch({ permissionStatus: 'needed' });
@@ -405,11 +422,11 @@ test('/api/plots', async (t) => {
 
   await t.test('anonymous requests cannot submit plots and existing users cannot edit unowned plots', async () => {
     assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: validPlot })).statusCode, StatusCodes.UNAUTHORIZED);
-    assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotBeta', payload: { stage: 'preparing', expectedStage: 'potential' } })).statusCode, StatusCodes.UNAUTHORIZED);
+    assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${betaId}`, payload: { stage: 'preparing', expectedStage: 'potential' } })).statusCode, StatusCodes.UNAUTHORIZED);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities' })).json(), { canCreatePlot: false, canAssignCarers: false });
     const member = await authenticate(app, 'regular.user@test.com');
     assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers: member, payload: validPlot })).statusCode, StatusCodes.CREATED);
-    assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotAlpha', headers: member, payload: { 'Pocket Garden Name': 'Not my garden' } })).statusCode, StatusCodes.FORBIDDEN);
+    assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers: member, payload: { 'Pocket Garden Name': 'Not my garden' } })).statusCode, StatusCodes.FORBIDDEN);
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: member })).json(), { canCreatePlot: true, canAssignCarers: false });
     const admin = await authenticate(app, 'admin.user@test.com');
     assert.deepEqual((await app.inject({ url: '/api/plots/capabilities', headers: admin })).json(), { canCreatePlot: true, canAssignCarers: true });
@@ -454,7 +471,7 @@ test('/api/plots', async (t) => {
 
   await t.test('editor saves compare only the fields being updated with their original values', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
-    const url = '/api/plots/recPlotAlpha';
+    const url = `/api/plots/${alphaId}`;
     const patch = (payload) => app.inject({ method: 'PATCH', url, headers, payload });
     const opened = (await app.inject({ url: `${url}/edit`, headers })).json();
     assert.equal((await patch({ environmentalNotes: 'Saved by someone else' })).statusCode, StatusCodes.OK);
@@ -540,6 +557,79 @@ test('/api/plots', async (t) => {
     });
   }
 
+  await t.test('Display IDs resolve case-insensitively, stay immutable, and support exact-first search', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const byUuid = (await app.inject({ url: `/api/plots/${alphaId}` })).json();
+    assert.equal(byUuid.displayId, 'PG-0001');
+    assert.equal(byUuid.displayNumber, undefined);
+
+    const detail = await app.inject({ url: '/api/plots/Pg-0001' });
+    assert.equal(detail.statusCode, StatusCodes.OK);
+    assert.deepStrictEqual(detail.json(), byUuid);
+    assert.equal((await app.inject({ url: '/api/plots/pg-0001/edit-access', headers })).statusCode, StatusCodes.OK);
+    const editor = await app.inject({ url: '/api/plots/pg-0001/edit', headers });
+    assert.equal(editor.statusCode, StatusCodes.OK);
+    assert.equal(editor.json().displayId, 'PG-0001');
+    const patched = await app.inject({ method: 'PATCH', url: '/api/plots/pg-0001', headers, payload: { gardenCareNote: 'Check weekly' } });
+    assert.equal(patched.statusCode, StatusCodes.OK);
+    assert.equal(patched.json().displayId, 'PG-0001');
+    assert.equal(patched.json().id, alphaId);
+    assert.equal(patched.json().gardenCareNote, 'Check weekly');
+
+    for (const invalid of ['PG-001', 'PG-2147483648', 'PG-9999', 'recPlotAlpha', `pg_${alphaId}`]) {
+      assert.equal((await app.inject({ url: `/api/plots/${invalid}` })).statusCode, StatusCodes.NOT_FOUND, invalid);
+    }
+
+    for (const extra of [{ displayId: 'PG-9999' }, { displayNumber: 9999 }]) {
+      assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers, payload: { gardenCareNote: 'New', ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+
+    const decoy = await prisma.plot.create({
+      data: { name: 'Near PG-0001 corner', streetAddress: '0001 Market St', latitude: 37.78, longitude: -122.42, mapCoordinates: '37.78, -122.42' },
+    });
+    for (const search of ['pg-0001', 'Pg-1']) {
+      const listRes = await app.inject({ url: '/api/plots', query: { search } });
+      assert.equal(listRes.statusCode, StatusCodes.OK, search);
+      assert.deepEqual(listRes.json().map((p) => p.id), [alphaId], search);
+      const page2 = await app.inject({ url: '/api/plots', query: { search, offset: '1' } });
+      assert.deepEqual(page2.json(), [], search);
+      const nearbyRes = await app.inject({
+        method: 'POST',
+        url: '/api/plots/nearby',
+        payload: { search, latitude: 37.78, longitude: -122.42 },
+      });
+      assert.equal(nearbyRes.statusCode, StatusCodes.OK, search);
+      assert.equal(nearbyRes.json().length, 1);
+      assert.equal(nearbyRes.json()[0].id, alphaId);
+      assert.equal(nearbyRes.json()[0].displayId, 'PG-0001');
+      assert.equal(nearbyRes.json()[0].distanceMetres, 0);
+    }
+    for (const invalidSearch of ['PG-0000', 'PG-9999999999']) {
+      const res = await app.inject({ url: '/api/plots', query: { search: invalidSearch } });
+      assert.equal(res.statusCode, StatusCodes.OK, invalidSearch);
+      assert.deepEqual(res.json(), [], invalidSearch);
+    }
+
+    const bareNumber = await app.inject({ url: '/api/plots', query: { search: '0001' } });
+    assert.deepEqual(bareNumber.json().map((p) => p.id), [decoy.id]);
+  });
+
+  await t.test('concurrent creations get distinct numbers and deletion does not recycle them', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const create = async () => {
+      const response = await app.inject({ method: 'POST', url: '/api/plots', headers, payload: validPlot });
+      assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
+      return response.json();
+    };
+    const plots = await Promise.all([create(), create(), create()]);
+    assert.equal(new Set(plots.map(plot => plot.displayId)).size, plots.length);
+    const highest = await prisma.plot.findFirstOrThrow({ orderBy: { displayNumber: 'desc' } });
+    await prisma.plot.delete({ where: { id: highest.id } });
+    const next = await create();
+    assert.ok(Number(next.displayId.slice(3)) > highest.displayNumber);
+  });
+
   await t.test('anonymous creation requires an explicit development setting and stays disabled in production', async () => {
     const previous = { nodeEnv: process.env.NODE_ENV, flag: process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION };
     try {
@@ -557,7 +647,7 @@ test('/api/plots', async (t) => {
       const created = await app.inject({ method: 'POST', url: '/api/plots', payload: { ...validPlot, environmentalNotes: 'Morning shade' } });
       assert.equal(created.statusCode, StatusCodes.CREATED, created.body);
       assert.equal(created.json().environmentalNotes, 'Morning shade');
-      assert.equal((await app.inject({ method: 'PATCH', url: '/api/plots/recPlotAlpha', payload: { stage: 'active' } })).statusCode, StatusCodes.UNAUTHORIZED);
+      assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, payload: { stage: 'active' } })).statusCode, StatusCodes.UNAUTHORIZED);
       process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION = 'false';
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', payload: validPlot })).statusCode, StatusCodes.UNAUTHORIZED);
     } finally {

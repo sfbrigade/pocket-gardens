@@ -140,7 +140,11 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
               if (selected) onSelect(selected);
             }}
           >
-            {colocated.map((pin) => <option key={pin.id} value={pin.id}>{plotDisplayName(pin)} · {pin.id}</option>)}
+            {colocated.map((pin) => {
+              const name = plotDisplayName(pin);
+              const label = pin.displayId && !name.endsWith(` · ${pin.displayId}`) ? `${name} · ${pin.displayId}` : name;
+              return <option key={pin.id} value={pin.id}>{label}</option>;
+            })}
           </NativeSelect>
         )}
         <GardenIdentity plot={plot} preview notice={notice} />

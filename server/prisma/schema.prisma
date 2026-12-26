@@ -198,6 +198,7 @@ model Partner {
 
 model Plot {
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  displayNumber        Int       @unique @default(autoincrement())
   /// Source record ID for imports, or the old public ID of an app-created plot.
   airtableId           String?   @unique
   name                 String?

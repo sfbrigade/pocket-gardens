@@ -10,7 +10,7 @@ import s3 from '#lib/s3.js';
 import { cleanupMaintenancePhotos } from '#lib/maintenance-photos.js';
 
 const plotId = '11111111-1111-4111-8111-111111111111';
-const draft = (extra = {}) => ({ submissionId: crypto.randomUUID(), plotId: 'recPlotAlpha', date: '2026-09-02', notes: 'A quiet visit', ...extra });
+const draft = (extra = {}) => ({ submissionId: crypto.randomUUID(), plotId, date: '2026-09-02', notes: 'A quiet visit', ...extra });
 
 test('maintenance update workflows', async (t) => {
   const app = await build(t);
@@ -27,7 +27,7 @@ test('maintenance update workflows', async (t) => {
 
     const contributor = await authenticate(app, 'regular.user@test.com');
     const post = payload => app.inject({ method: 'POST', url: '/api/maintenance-records', headers: contributor, payload });
-    assert.equal((await post(draft({ plotId: 'recPlotBeta' }))).json().authorRole, 'community');
+    assert.equal((await post(draft({ plotId: 'PG-0002' }))).json().authorRole, 'community');
     const payload = draft();
     const saved = (await post(payload)).json();
     assert.equal(saved.authorRole, 'carer');
@@ -187,7 +187,7 @@ test('maintenance update workflows', async (t) => {
       copied = target;
       const archive = await app.inject({
         method: 'PATCH',
-        url: '/api/plots/recPlotAlpha',
+        url: `/api/plots/${plotId}`,
         headers,
         payload: { expectedStage: 'active', stage: 'archived' },
       });

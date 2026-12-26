@@ -26,6 +26,8 @@ test('plot submission recovery', async (t) => {
     const retry = await create(payload);
     assert.equal(first.statusCode, 201);
     assert.equal(retry.statusCode, 200);
+    assert.match(first.json().displayId, /^PG-\d{4,}$/);
+    assert.equal(first.json().displayNumber, undefined);
     assert.deepEqual(retry.json(), first.json());
     assert.equal(await prisma.plot.count(), 4);
     assert.equal(await prisma.plant.count(), 4);
@@ -37,7 +39,9 @@ test('plot submission recovery', async (t) => {
     const payload = draft();
     const responses = await Promise.all([create(payload), create(payload), create(payload)]);
     assert.deepEqual(responses.map(({ statusCode }) => statusCode).sort(), [200, 200, 201]);
-    assert.equal(new Set(responses.map((response) => response.json().id)).size, 1);
+    const winner = responses.find(response => response.statusCode === 201).json();
+    assert.match(winner.displayId, /^PG-\d{4,}$/);
+    for (const response of responses) assert.deepEqual(response.json(), winner);
     assert.equal(await prisma.plot.count(), 4);
     assert.equal(await prisma.plant.count(), 4);
   });
@@ -51,6 +55,7 @@ test('plot submission recovery', async (t) => {
     const other = await create({ ...payload, submissionId: randomUUID() });
     assert.equal(other.statusCode, 201);
     assert.notEqual(other.json().id, first.json().id);
+    assert.notEqual(other.json().displayId, first.json().displayId);
   });
 
   await t.test('a lost commit acknowledgment preserves saved photos with a submission ID', async (t) => {

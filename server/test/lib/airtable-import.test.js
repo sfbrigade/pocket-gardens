@@ -133,9 +133,13 @@ test('Airtable import and photo migration commands', async (t) => {
     await importTables(tables, ['--dry-run']);
     assert.equal(await app.prisma.plot.count({ where: { airtableId: 'recNewKnown' } }), 0);
     await importTables(tables);
+    const created = await app.prisma.plot.findUniqueOrThrow({ where: { airtableId: 'recNewKnown' } });
+    const first = (await app.inject(`/api/plots/${created.id}`)).json();
+    assert.match(first.displayId, /^PG-\d{4,}$/);
     await importTables(tables);
     assert.equal((await app.prisma.plot.findUnique({ where: { airtableId: 'recPlotBeta' } })).stage, 'preparing');
-    const imported = (await app.inject('/api/plots/recNewKnown')).json();
+    const imported = (await app.inject(`/api/plots/${created.id}`)).json();
+    assert.equal(imported.displayId, first.displayId);
     assert.equal(imported.stage, 'active');
     assert.equal(imported.gardenCareNote, newPlot.fields["Seth's Notes"]);
     assert.equal(await app.prisma.plot.count(), 4);

@@ -42,7 +42,7 @@ npm run airtable:import:dry -- --plot-stage-resolutions=/path/to/resolutions.jso
 Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename. Asset URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
 
 Plot↔Neighborhood is many-to-many (`PlotNeighborhood`) because some Airtable plots link to multiple neighborhoods.
-The API returns the Postgres UUID as the public ID for every plot. Existing Airtable record IDs and older synthetic `pg_…` IDs still resolve. Imports match records by `Plot.airtableId`. New app-created plots leave that column null.
+The API returns the Postgres UUID (`id`) as the canonical identifier and a permanent human-readable `displayId` (e.g., `PG-0001`, expanding naturally beyond `PG-9999`) backed by `Plot.displayNumber` for every plot. Plot endpoints resolve UUIDs and case-insensitive Display IDs; Explore search also matches shorter prefixed Display IDs such as `PG-1`. Airtable imports use `Plot.airtableId` internally to match source records; new app-created plots leave that column null.
 
 ## Plot submission API
 

@@ -164,7 +164,7 @@ export default function PlotStage ({ plot, accountId }) {
 
   function refreshGarden () {
     info.refetch();
-    client.invalidateQueries(plotDetailQueries(plot.id, routeId, accountId));
+    client.invalidateQueries(plotDetailQueries(plot.id, routeId, accountId, plot.displayId));
   }
 
   function confirmMove (fields) {

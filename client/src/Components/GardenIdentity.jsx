@@ -12,7 +12,8 @@ const stageBadgeColors = {
 };
 
 export function GardenId ({ children, component }) {
-  return <Text component={component} ff='monospace' fz='0.8125rem' c='dimmed' className={classes.wrap}>{children}</Text>;
+  if (!children) return null;
+  return <Text component={component} ff='monospace' fz='0.8125rem' c='dimmed' className={classes.id}>{children}</Text>;
 }
 
 export function GardenStageBadge ({ stage }) {
@@ -58,13 +59,12 @@ export default function GardenIdentity ({ plot, preview = false, notice }) {
           ? <Title order={3} ff='var(--garden-display-font)' fw={650} fz='1.2rem' lh={1.15}>{name}</Title>
           : <Text component='span' fw={700}>{name}</Text>}
         <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
-          {!preview && <GardenId component='span'>{plot.id}</GardenId>}
+          <GardenId component='span'>{plot.displayId}</GardenId>
           <GardenStageBadge stage={plot.stage} />
           {preview && plot.locationConfirmed === false && <Text component='span' fz='0.8125rem' fw={600}>Location unconfirmed</Text>}
           {distance && <Text component='span' size='sm' fw={600}>{distance}</Text>}
         </Flex>
         {notice && <Text size='sm'>{notice}</Text>}
-        {preview && <GardenId component='span'>{plot.id}</GardenId>}
         {address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}>{address}</Text>}
         {locator && locator !== address && <Text component='span' c='dimmed' fz='0.8125rem' lineClamp={2} className={classes.wrap}><strong>Look for</strong> {locator}</Text>}
       </Stack>

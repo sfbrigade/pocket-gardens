@@ -32,7 +32,7 @@ export default async function (fastify, opts) {
   fastify.get('/:id', {
     onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Returns a Plot by its UUID or a legacy garden ID. Archived plots require an active signed-in account and return 404 otherwise.',
+      description: 'Returns a Plot by its UUID or Display ID (e.g., PG-0001). Archived plots require an active signed-in account and return 404 otherwise.',
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,

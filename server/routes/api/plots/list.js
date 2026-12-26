@@ -80,7 +80,7 @@ export default async function (fastify) {
   fastify.get('/', {
     onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, or ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
+      description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, Display ID (e.g., PG-0001), or UUID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
       querystring: ListQuerySchema,
       response: {
         [StatusCodes.OK]: z.array(PlotSchema),
@@ -91,7 +91,7 @@ export default async function (fastify) {
     const { search, sort } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
     if (search) {
-      const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE });
+      const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
       if (canViewPlot(request.user, exact)) return reply.code(StatusCodes.OK).send(skip ? [] : [formatPlotSummary(exact)]);
     }
     const records = await fastify.prisma.plot.findMany({
@@ -130,7 +130,7 @@ export default async function (fastify) {
     }
 
     const { skip, take, slice } = offsetPagination(origin);
-    const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE });
+    const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
     if (canViewPlot(request.user, exact)) {
       return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(exact) }]);
     }

@@ -1,8 +1,9 @@
 import { ApiError } from '../src/api-error.js';
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QRCodeSVG } from 'qrcode.react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
@@ -22,6 +23,7 @@ vi.mock('../src/Components/GardenMap', () => ({ default: () => <div>Explore map<
 
 const plot = {
   id: '11111111-1111-4111-8111-111111111111',
+  displayId: 'PG-0001',
   stage: 'active',
   'Pocket Garden Name': 'Oak Street Garden',
   'Street Address': '100 Oak Street',
@@ -31,7 +33,7 @@ const plot = {
 };
 const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
-function openGarden (path = '/plots/recGarden', resolved = false) {
+function openGarden (path = '/plots/PG-0001', resolved = false) {
   render(
     <StaticContext value={{ authContext: { session: null, resolved }, env: {} }}>
       <UnheadProvider head={createHead()}>
@@ -127,14 +129,16 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
-it('shares the UUID garden URL when opened from a legacy ID with a tab and a fragment', async () => {
-  const alias = 'recGarden';
+it('shares the UUID garden URL from a Display ID alias with a tab and fragment', async () => {
+  const alias = 'pg-0001';
   navigator.share = vi.fn().mockResolvedValue(undefined);
   const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
   await user.click(await screen.findByRole('button', { name: 'Share' }));
   expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal), 'omit');
   expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
+  expect(screen.getByText(plot.displayId)).toBeTruthy();
+  expect(screen.queryByText(plot.id)).toBeNull();
   expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
 });
 
@@ -169,7 +173,7 @@ it('keeps the link selectable after sharing fails with AbortError and clipboard 
 it('opens a one-garden sign from the public garden page and prints it on request', async () => {
   const zeroMargins = /@page\s*\{\s*margin:\s*0;?\s*\}/;
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
-  const user = openGarden('/plots/recGarden?tab=updates');
+  const user = openGarden('/plots/PG-0001?tab=updates');
   const sign = await screen.findByRole('link', { name: 'Print sign' });
   expect(sign.getAttribute('href')).toBe(`/plots/${plot.id}/sign`);
   expect(document.head.textContent).not.toMatch(zeroMargins);
@@ -177,6 +181,9 @@ it('opens a one-garden sign from the public garden page and prints it on request
   await waitFor(() => expect(document.head.textContent).toMatch(zeroMargins));
 
   expect(await screen.findByRole('heading', { level: 1, name: plot['Pocket Garden Name'] })).toBeTruthy();
+  expect(screen.getByText(plot.displayId)).toBeTruthy();
+  expect(screen.getByText(`Scan or search ${plot.displayId}`)).toBeTruthy();
+  expect(screen.queryByText(plot.id)).toBeNull();
   expect(screen.getByText(plot['Street Address'])).toBeTruthy();
   expect(screen.getAllByRole('img', { name: 'QR code for this garden' })).toHaveLength(1);
   expect(screen.getByRole('link', { name: 'Back to garden' }).getAttribute('href')).toBe(`/plots/${plot.id}?tab=updates`);
@@ -189,27 +196,20 @@ it('opens a one-garden sign from the public garden page and prints it on request
   await waitFor(() => expect(document.head.textContent).not.toMatch(zeroMargins));
 });
 
-it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {
-  openGarden('/plots/recGarden/sign');
-  const before = await screen.findByRole('img', { name: 'QR code for this garden' });
-  cleanup();
-
-  Api.plots.get.mockResolvedValue({
-    data: { ...plot, 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' },
+it('encodes the canonical UUID URL on a sign opened via a Display ID', async () => {
+  const data = { ...plot, displayId: 'PG-10000', 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' };
+  Api.plots.get.mockResolvedValue({ data });
+  openGarden('/plots/pg-10000/sign?source=test');
+  const qr = await screen.findByRole('img', { name: 'QR code for this garden' });
+  const expected = render(<QRCodeSVG value={gardenUrl} level='M' marginSize={4} title='QR code for this garden' />, {
+    container: document.createElement('div'),
   });
-  openGarden(`/plots/${plot.id}/sign?source=test`);
-  const after = await screen.findByRole('img', { name: 'QR code for this garden' });
-  expect(after.outerHTML).toBe(before.outerHTML);
+  expect(qr.innerHTML).toBe(expected.container.firstChild.innerHTML);
   expect(screen.getByRole('heading', { level: 1, name: 'Renamed Garden' })).toBeTruthy();
+  expect(screen.getByText('PG-10000')).toBeTruthy();
+  expect(screen.getByText('Scan or search PG-10000')).toBeTruthy();
   expect(screen.getByText('101 Oak Street, San Francisco')).toBeTruthy();
   expect(screen.queryByText(plot['Street Address'])).toBeNull();
-  cleanup();
-
-  const otherId = '22222222-2222-4222-8222-222222222222';
-  Api.plots.get.mockResolvedValue({ data: { ...plot, id: otherId } });
-  openGarden(`/plots/${otherId}/sign`);
-  const other = await screen.findByRole('img', { name: 'QR code for this garden' });
-  expect(other.outerHTML).not.toBe(before.outerHTML);
 });
 
 it('shows an unavailable sign without a print action or a QR code', async () => {
@@ -287,7 +287,7 @@ it('discards a staff gallery and refreshes its count on a role change', async ()
   Api.plots.photos.mockResolvedValueOnce({ data: { visits: [photoVisit] } });
   const record = { kind: 'visit', ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
   Api.plots.history.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
-  const user = openGarden('/plots/recGarden?tab=updates');
+  const user = openGarden('/plots/PG-0001?tab=updates');
   const thumbnail = await screen.findByRole('button', { name: /View visit photo/ });
   expect(await screen.findByRole('button', { name: 'View photo (1)' })).toBeTruthy();
   await user.click(thumbnail);

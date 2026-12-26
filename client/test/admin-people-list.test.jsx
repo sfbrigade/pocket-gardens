@@ -214,3 +214,23 @@ it('saves a phone-only Person and preserves the filtered People link', async () 
   expect(screen.getByText(/Areas usually around: Mission/)).toBeTruthy();
   expect(screen.getByRole('link', { name: 'Back to People' }).getAttribute('href')).toBe('/admin/people?search=Ren&page=2');
 });
+
+it('displays Garden Display IDs in Assigned Plots and Participation History', async () => {
+  const person = {
+    id: 'person-1',
+    firstName: 'Alex',
+    lastName: 'Gardener',
+    assignedPlots: [{ id: '11111111-1111-4111-8111-111111111111', displayId: 'PG-0001', name: 'Alpha Garden', streetAddress: '100 Test St', stage: 'active' }],
+  };
+  vi.spyOn(Api.people, 'get').mockResolvedValue({ data: person });
+  vi.spyOn(Api.maintenance, 'index').mockResolvedValue({
+    data: [{ id: 'rec-1', date: '2026-08-20', plotId: '22222222-2222-4222-8222-222222222222', plotDisplayId: 'PG-0042', plotName: 'Beta Garden', plotStreetAddress: '200 Test St', activity: ['Watered'], notes: null }],
+    headers: {},
+  });
+  renderPeople('/admin/people/person-1');
+
+  expect(await screen.findByText('PG-0001')).toBeTruthy();
+  expect(await screen.findByText('PG-0042')).toBeTruthy();
+  expect(screen.queryByText('11111111-1111-4111-8111-111111111111')).toBeNull();
+  expect(screen.queryByText('22222222-2222-4222-8222-222222222222')).toBeNull();
+});

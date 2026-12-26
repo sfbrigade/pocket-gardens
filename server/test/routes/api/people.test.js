@@ -96,6 +96,7 @@ test('/api/people', async (t) => {
       assert.deepStrictEqual(data.assignedPlots, [
         {
           id: plot.id,
+          displayId: 'PG-0001',
           name: 'Alpha Garden',
           streetAddress: '100 Test St',
           stage: 'active',

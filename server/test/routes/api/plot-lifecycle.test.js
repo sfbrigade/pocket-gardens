@@ -79,7 +79,7 @@ test('garden lifecycle', async t => {
 
   await t.test('initial active creation is timestamped once, imports remain unknown', async () => {
     const headers = await member();
-    assert.equal((await get('/api/plots/recPlotAlpha')).json().activeSince, null);
+    assert.equal((await get('/api/plots/PG-0001')).json().activeSince, null);
     const payload = { stage: 'active', Latitude: 37, Longitude: -122, 'Location Description': 'gate', submissionId: crypto.randomUUID() };
     const create = () => app.inject({ method: 'POST', url: '/api/plots', headers, payload });
     const created = (await create()).json();
@@ -123,7 +123,7 @@ test('garden lifecycle', async t => {
 
   await t.test('archiving during a photo replacement keeps the original and rolls back the copy', async t => {
     const admin = await staff();
-    const url = '/api/plots/recPlotAlpha';
+    const url = '/api/plots/PG-0001';
     const files = [crypto.randomUUID() + '.jpg', crypto.randomUUID() + '.jpg'];
     await upload(files.map(file => ['640x480.jpg', file]));
     const saved = await patch(url, admin, { Photos: [files[0]] });

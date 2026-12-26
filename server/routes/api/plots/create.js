@@ -6,6 +6,7 @@ import { createPlotCarers } from '#models/plot-carer.js';
 import { z } from 'zod';
 import { submissionFingerprint, findSubmission } from '#lib/plot-submission.js';
 import { plotNoteAuthorChanges } from '#lib/plot-editing.js';
+import { formatDisplayId } from '#lib/plot-display-id.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 
 import {
@@ -63,6 +64,7 @@ export default async function (fastify, opts) {
         const created = await tx.plot.create({
           data: {
             ...fields,
+            name: fields.name || null,
             activeSince: fields.stage === 'active' ? new Date() : null,
             createdById,
             ...plotNoteAuthorChanges(fields, createdById),
@@ -70,8 +72,8 @@ export default async function (fastify, opts) {
             submissionFingerprint: submissionId ? fingerprint : undefined,
           },
         });
-        if (!fields.name) {
-          const name = [fields.streetAddress, created.id].filter(Boolean).join(' · ');
+        if (!created.name && created.streetAddress) {
+          const name = `${created.streetAddress} · ${formatDisplayId(created.displayNumber)}`;
           await tx.plot.update({ where: { id: created.id }, data: { name } });
         }
         await createPlotPlants(tx, created, request.body.plants);

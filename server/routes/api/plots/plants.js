@@ -7,7 +7,7 @@ import { formatPlantPhotos, PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import { formatPlantGarden, PlotPlantDetailSchema } from '#models/plot-plant.js';
 
-const gardenSelect = { id: true, name: true, streetAddress: true, streetCityAddress: true, stage: true };
+const gardenSelect = { id: true, displayNumber: true, name: true, streetAddress: true, streetCityAddress: true, stage: true };
 
 export default async function (fastify) {
   fastify.get('/:id/plants/:plantId', {
