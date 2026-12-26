@@ -131,18 +131,17 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
     ...basePlot,
     plants: [
       { ...basePlot.plants[0], quantity: 1 },
-      basePlot.plants[1],
+      { ...basePlot.plants[1], quantity: 0 },
       { plantId: sageId, plantName: 'Sage', commonName: null, latinName: 'Salvia officinalis', quantity: null, notes: null, state: 'current' },
     ],
   };
-  let currentPlot = basePlot;
-  Api.plots.get.mockImplementation(async () => ({ data: currentPlot }));
-  const updatePlants = vi.spyOn(Api.plots, 'updatePlants').mockImplementation(async (id, payload) => {
-    expect(id).toBe(plotId);
-    currentPlot = savedPlot;
+  const updatePlants = vi.spyOn(Api.plots, 'updatePlants').mockImplementation(async () => {
+    onlineManager.setOnline(false);
     return { data: savedPlot };
   });
 
+  const related = plotPlantQueryOptions('PG-0002', lavenderId, adminUser.id).queryKey;
+  client.setQueryData(related, { garden: { id: 'other-garden' }, otherGardens: [basePlot] });
   const bounds = { north: 10, south: 0, east: 10, west: 0 };
   client.setQueryData(plotQueryOptions(plotId, adminUser.id).queryKey, basePlot);
   client.setQueryData(plotQueryOptions(displayId, adminUser.id).queryKey, basePlot);
@@ -165,6 +164,7 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
   await user.click(screen.getByRole('button', { name: 'Increase quantity for California Poppy' }));
   expect(screen.getByText('Previously unknown → 1')).toBeTruthy();
 
+  await user.type(screen.getByLabelText('Quantity for Lavender'), '0');
   const search = screen.getByLabelText('Find a plant');
   await user.type(search, 'Poppy');
   await user.click(await screen.findByText('California Poppy', { selector: '[role="option"] *' }));
@@ -179,14 +179,20 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
 
   await screen.findByText('Plant inventory saved.');
   expect(updatePlants).toHaveBeenCalledWith(plotId, {
-    updates: [{ plantId: poppyId, expectedValues: { quantity: null }, changes: { quantity: 1 } }],
+    updates: [
+      { plantId: poppyId, expectedValues: { quantity: null }, changes: { quantity: 1 } },
+      { plantId: lavenderId, expectedValues: { quantity: null }, changes: { quantity: 0 } },
+    ],
     expectedStage: 'active',
     additions: [{ plantId: sageId, quantity: null, state: 'current' }],
   });
 
-  expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey).plants).toHaveLength(3);
+  expect(screen.getByText('× 0')).toBeTruthy();
+  expect(screen.getByText('Sage')).toBeTruthy();
+  expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey).plants).toEqual(savedPlot.plants);
   expect(client.getQueryData(plotQueryOptions(displayId, adminUser.id).queryKey).plants).toHaveLength(3);
   expect(client.getQueryState(exploreQueryOptions({ query: 'Sage', page: 1 }, null, adminUser.id).queryKey).isInvalidated).toBe(true);
+  expect(client.getQueryState(related).isInvalidated).toBe(true);
   expect(client.getQueryState(['admin-plants', 'list', '', 1]).isInvalidated).toBe(true);
   expect(client.getQueryState(['admin-plants', 'detail', sageId]).isInvalidated).toBe(true);
   expect(client.getQueryState(plotsQueryOptions(bounds, adminUser.id).queryKey).isInvalidated).toBe(false);
@@ -239,7 +245,8 @@ it('requires explicit Current/Planned selection when adding plants to a paused g
     data: { ...pausedPlot, plants: [{ plantId: sageId, plantName: 'Sage', quantity: null, notes: null, state: 'planned' }] },
   });
 
-  const user = open(`/plots/${plotId}/plants/edit`, adminUser);
+  const user = open(`/plots/${plotId}?tab=plants`);
+  await user.click(await screen.findByRole('link', { name: 'Edit plants' }));
   const search = await screen.findByLabelText('Find a plant');
   await user.type(search, 'Sage');
   await user.click(await screen.findByText('Sage', { selector: '[role="option"] *' }));
@@ -279,12 +286,18 @@ it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and s
 
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
   await screen.findByText('Inventory changed on the server');
+  Api.plots.get.mockRejectedValueOnce(new ApiError('Offline'));
+  await user.click(screen.getByRole('button', { name: 'Reload latest inventory' }));
+  await screen.findByText(/Unable to reload/);
+  expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('1');
   await user.click(screen.getByRole('button', { name: 'Reload latest inventory' }));
 
   await screen.findByText('Saved inventory changed');
   expect(screen.getByText(/California Poppy \(quantity\)/)).toBeTruthy();
   expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('1');
 
+  expect(screen.getByRole('button', { name: 'Save plant inventory' }).disabled).toBe(true);
+  await user.click(screen.getByRole('checkbox', { name: 'I reviewed the latest saved values' }));
   const deferred = Promise.withResolvers();
   vi.spyOn(Api.plots, 'updatePlants').mockImplementationOnce(() => deferred.promise);
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
@@ -302,4 +315,18 @@ it('does not open a collection endpoint as a garden', async () => {
   open('/plots/capabilities/plants/edit');
   await screen.findByText('Garden not found.');
   expect(Api.plots.get).not.toHaveBeenCalled();
+});
+
+it('keeps unknown quantities blank on ArrowDown and rejects invalid pasted counts without changing them', async () => {
+  const save = vi.spyOn(Api.plots, 'updatePlants');
+  const user = open(`/plots/${plotId}/plants/edit`);
+  const input = await screen.findByLabelText('Quantity for California Poppy');
+  await user.click(input);
+  await user.keyboard('{ArrowDown}');
+  expect(input.value).toBe('');
+  await user.paste('2.5');
+  await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
+  expect(screen.getByText(/Enter a whole number between/)).toBeTruthy();
+  expect(input.value).toBe('2.5');
+  expect(save).not.toHaveBeenCalled();
 });

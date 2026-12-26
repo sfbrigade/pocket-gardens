@@ -28,12 +28,11 @@ function quantityToInput (quantity) {
 }
 
 export function parseQuantityInput (input) {
-  if (input === '' || input == null) return { valid: true, value: null };
-  const text = String(input).trim();
+  const text = String(input ?? '').trim();
   if (!text) return { valid: true, value: null };
   if (!/^\d+$/.test(text)) return { valid: false, value: null };
   const number = Number(text);
-  if (!Number.isSafeInteger(number) || number < 0 || number > maxPlantQuantity) {
+  if (number > maxPlantQuantity) {
     return { valid: false, value: null };
   }
   return { valid: true, value: number };
@@ -108,18 +107,10 @@ export function diffInventory (state, baselinePlants, stage) {
   });
 
   const hasNewPlant = additions.some(entry => Boolean(entry.newPlant));
-  const payload = {
+  return {
     ...(updates.length ? { updates } : {}),
     ...(additions.length ? { additions, expectedStage: stage } : {}),
     ...(hasNewPlant ? { expectedPlantIds: baselinePlants.map(plant => plant.plantId) } : {}),
-  };
-
-  return {
-    payload,
-    updates,
-    additions,
-    hasNewPlant,
-    hasChanges: updates.length > 0 || additions.length > 0,
   };
 }
 
@@ -204,7 +195,8 @@ export function reconcileInventoryDraft (baselinePlants, stored, stage) {
     }
     if (!entry.plantId && !entry.newPlant?.plantName) continue;
     const addition = { ...entry };
-    if (stored.stage !== stage) addition.state = defaultAdditionStateForStage(stage);
+    if (stored.stage !== stage && requiresExplicitAdditionState(stage)) addition.state = '';
+    else if (!addition.state) addition.state = defaultAdditionStateForStage(stage);
     // Inline creations have no server ID until the response arrives. Names alone cannot identify a lost save.
     if (entry.newPlant && membershipChanged) addition.reviewCreation = true;
     state.additions.push(addition);
@@ -254,16 +246,4 @@ export function quantityStatusLabel (quantityInput, baselineQuantity, isAddition
   if (baselineQuantity === parsed.value) return `${parsed.value} recorded`;
   if (baselineQuantity == null) return `Previously unknown → ${parsed.value}`;
   return `Previously ${baselineQuantity} → ${parsed.value}`;
-}
-
-export function inventorySaveError (error) {
-  if (!error) return '';
-  if (error.code === 'ARCHIVED') return error.message || 'Archived gardens are read-only and cannot be edited.';
-  return {
-    401: 'Sign in again to continue editing.',
-    403: 'Only staff can edit a garden’s plant inventory.',
-    404: 'This garden is no longer available.',
-    409: 'The plant inventory changed while you were editing.',
-    422: error.issues?.[0]?.message || error.message || 'Check the plant inventory changes and try again.',
-  }[error.status] || 'Unable to save plant inventory. Try again.';
 }
