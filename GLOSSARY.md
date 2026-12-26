@@ -56,6 +56,10 @@ _Avoid_: An imported contact detail as a synonym for a platform account.
 An account of what happened or was observed at one garden, containing one or more activities, observations, photos, or a note. “Update” is the user-facing name for the same record; a photo update is not a separate kind of record.
 _Avoid_: Separate records for each activity or photo from the same update.
 
+**Visitor report**:
+An observation about one garden submitted without signing in and held privately for staff review until handled. It is distinct from a maintenance record and does not appear in public garden history or change garden inventory on its own.
+_Avoid_: Treating an unreviewed visitor report as a maintenance record or public update.
+
 **Activity**:
 Something someone did at a garden, such as watering, weeding, or planting.
 _Avoid_: Observation as a synonym for work performed.

@@ -16,6 +16,7 @@ datasource db {
 model User {
   createdMaintenanceRecords MaintenanceRecord[] @relation("MaintenanceCreatedBy")
   changedMaintenanceRecords MaintenanceRecord[] @relation("MaintenanceChangedBy")
+  handledVisitorObservationReports VisitorObservationReport[] @relation("VisitorObservationHandledBy")
   plotStageChanges PlotStageChange[]
   createdPlots Plot[] @relation("PlotCreator")
   gardenCareNotes Plot[] @relation("GardenCareNoteAuthor")
@@ -181,6 +182,7 @@ model Plant {
   photos                  PlantPhoto[]
   maintenanceRecordPlants MaintenanceRecordPlant[]
   plots                   PlotPlant[]
+  visitorObservationReports VisitorObservationReport[]
 }
 
 model Partner {
@@ -254,6 +256,7 @@ model Plot {
   assignedVolunteers   PlotAssignedVolunteer[]
   maintenanceRecords   MaintenanceRecord[]
   plants               PlotPlant[]
+  visitorObservationReports VisitorObservationReport[]
 
   @@index([latitude, longitude])
   @@index([zipCodeId])
@@ -401,4 +404,27 @@ model MaintenanceRecordPhoto {
   maintenanceRecord MaintenanceRecord @relation(fields: [maintenanceRecordId], references: [id], onDelete: Cascade)
 
   @@index([maintenanceRecordId])
+}
+
+model VisitorObservationReport {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plotId                String    @db.Uuid
+  plantId               String?   @db.Uuid
+  submissionId          String    @unique @db.Uuid
+  submissionFingerprint String
+  observedDate          DateTime  @db.Date
+  observations          String[]  @default([])
+  notes                 String?
+  createdAt             DateTime  @default(now())
+  handledAt             DateTime?
+  handledById           String?   @db.Uuid
+
+  plot      Plot   @relation(fields: [plotId], references: [id], onDelete: Restrict)
+  plant     Plant? @relation(fields: [plantId], references: [id], onDelete: SetNull)
+  handledBy User?  @relation("VisitorObservationHandledBy", fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([handledAt, createdAt])
+  @@index([plotId])
+  @@index([plantId])
+  @@index([handledById])
 }
