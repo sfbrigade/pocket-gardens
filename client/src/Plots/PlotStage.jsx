@@ -88,7 +88,7 @@ export default function PlotStage ({ plot, accountId }) {
 
   async function syncStage (data, { account, routeId }) {
     if (account.aborted) return;
-    const affected = [stageKey, maintenanceHistoryKey(plot.id), ['plot-edit-access', plot.id]];
+    const affected = [stageKey, maintenanceHistoryKey(plot.id), ['plot-edit-access', plot.id], ['plot-care-offer', plot.id], ['admin-care-offers']];
     await Promise.all(affected.map(queryKey => client.cancelQueries({ queryKey })));
     await cacheUpdatedPlot(client, data, ['stage', 'activeSince'], routeId, accountId, account);
     if (account.aborted) return;

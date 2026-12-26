@@ -88,6 +88,8 @@ export async function setupPlotTests (t) {
   });
   t.mock.method(Api.plots, 'photos', async () => ({ data: { visits: [] } }));
   t.mock.method(Api.plots, 'editAccess', async () => ({ data: { canEdit: false } }));
+  t.mock.method(Api.plots, 'getCareOffer', async (id) => ({ data: { plotId: id, isAssignedCarer: false, canOffer: false, offer: null } }));
+  t.mock.method(Api.adminCareOffers, 'index', async () => ({ data: [], headers: {} }));
   const sensitiveObservations = ['Plants taken or damaged by someone', 'Vandalism'];
   t.mock.method(Api.maintenance, 'capabilities', async () => ({
     data: {
