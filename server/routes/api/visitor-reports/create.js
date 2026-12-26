@@ -34,11 +34,9 @@ export default async function (fastify) {
     cache: 10000,
     keyGenerator: (request) => request.ip,
     errorResponseBuilder (_request, context) {
-      return {
-        statusCode: StatusCodes.TOO_MANY_REQUESTS,
-        message: 'Too many reports sent recently. Please try again in a few minutes.',
-        retryAfter: Math.ceil(context.ttl / 1000),
-      };
+      const error = new Error('Too many reports sent recently. Please try again in a few minutes.');
+      error.statusCode = context.statusCode;
+      return error;
     },
   });
 
@@ -53,12 +51,11 @@ export default async function (fastify) {
         [StatusCodes.CREATED]: VisitorReportReceiptSchema,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),
-        [StatusCodes.PAYLOAD_TOO_LARGE]: z.object({ statusCode: z.number(), message: z.string() }),
+        [StatusCodes.REQUEST_TOO_LONG]: z.object({ statusCode: z.number(), message: z.string() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
         [StatusCodes.TOO_MANY_REQUESTS]: z.object({
           statusCode: z.number(),
           message: z.string(),
-          retryAfter: z.number().optional(),
         }),
       },
     },
