@@ -14,8 +14,8 @@ import { StaticContext } from '../src/StaticContext';
 
 vi.mock('../src/Api', () => ({
   default: {
-    plots: { get: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
-    maintenance: { index: vi.fn(), capabilities: vi.fn() },
+    plots: { get: vi.fn(), stage: vi.fn(), history: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
+    maintenance: { capabilities: vi.fn() },
   },
 }));
 vi.mock('../src/Components/GardenMap', () => ({ default: () => <div>Explore map</div> }));
@@ -31,9 +31,9 @@ const plot = {
 };
 const gardenUrl = `${window.location.origin}/plots/${plot.id}`;
 
-function openGarden (path = '/plots/recGarden') {
+function openGarden (path = '/plots/recGarden', resolved = false) {
   render(
-    <StaticContext value={{ authContext: { session: null }, env: {} }}>
+    <StaticContext value={{ authContext: { session: null, resolved }, env: {} }}>
       <UnheadProvider head={createHead()}>
         <MemoryRouter initialEntries={[path]}><App /></MemoryRouter>
       </UnheadProvider>
@@ -47,10 +47,11 @@ beforeEach(() => {
   setSession(null);
   Api.plots.photos.mockReset().mockResolvedValue({ data: { visits: [] } });
   Api.plots.get.mockReset().mockResolvedValue({ data: plot });
+  Api.plots.stage.mockResolvedValue({ data: { stage: 'active', allowedTransitions: ['paused', 'archived'] } });
   Api.plots.editAccess.mockResolvedValue({ data: { canEdit: false } });
   Api.plots.capabilities.mockResolvedValue({ data: { canCreatePlot: false } });
   Api.plots.index.mockResolvedValue({ data: [plot], headers: {} });
-  Api.maintenance.index.mockReset().mockResolvedValue({ data: [], headers: {} });
+  Api.plots.history.mockReset().mockResolvedValue({ data: [], headers: {} });
   Api.maintenance.capabilities.mockResolvedValue({ data: {} });
 });
 
@@ -263,7 +264,7 @@ it('opens all garden photos from the hero and navigates without loading History'
   await user.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(hero));
-  expect(Api.maintenance.index).not.toHaveBeenCalled();
+  expect(Api.plots.history).not.toHaveBeenCalled();
 });
 
 it('keeps the visit-only hero as a leaf and opens its only photo without navigation', async () => {
@@ -284,8 +285,8 @@ it('discards a staff gallery and refreshes its count on a role change', async ()
   const member = { id: 'member', emailVerified: true, firstName: 'Member', isAdmin: false };
   setSession({ ...member, isAdmin: true });
   Api.plots.photos.mockResolvedValueOnce({ data: { visits: [photoVisit] } });
-  const record = { ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
-  Api.maintenance.index.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
+  const record = { kind: 'visit', ...photoVisit, activity: [], observations: [], plants: [], createdAt: '2026-09-02T12:00:00Z' };
+  Api.plots.history.mockResolvedValueOnce({ data: [record] }).mockResolvedValue({ data: [{ ...record, photos: [] }] });
   const user = openGarden('/plots/recGarden?tab=updates');
   const thumbnail = await screen.findByRole('button', { name: /View visit photo/ });
   expect(await screen.findByRole('button', { name: 'View photo (1)' })).toBeTruthy();
@@ -296,4 +297,21 @@ it('discards a staff gallery and refreshes its count on a role change', async ()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(await screen.findByRole('article')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /View (visit )?photo/ })).toBeNull();
+});
+
+it('starts a server-confirmed anonymous garden read while session refresh is pending', async () => {
+  setSession(null, { isPending: true });
+  openGarden('/plots/recGarden', true);
+  expect(await screen.findByText('Oak Street Garden')).toBeTruthy();
+});
+
+it('drops an archived garden on logout and offers a neutral return link', async () => {
+  setSession({ id: 'member', firstName: 'Member', emailVerified: true });
+  Api.plots.get.mockResolvedValueOnce({ data: { ...plot, stage: 'archived' } }).mockRejectedValue(new ApiError('Unavailable', { status: 404 }));
+  openGarden('/plots/recGarden?tab=updates');
+  expect(await screen.findByText(/Archived garden\./)).toBeTruthy();
+  await act(() => setSession(null));
+  const notice = await screen.findByText(/This garden link is unavailable/);
+  expect(within(notice).getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/login?from=%2Fplots%2FrecGarden%3Ftab%3Dupdates');
+  expect(screen.queryByText('Oak Street Garden')).toBeNull();
 });
