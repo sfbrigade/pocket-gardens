@@ -1,8 +1,9 @@
 import { ApiError } from '../src/api-error.js';
 import { setSession } from './mock-auth-client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QRCodeSVG } from 'qrcode.react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
@@ -127,19 +128,16 @@ it('allows a visitor to retry a temporary garden load failure', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
-it('shares the UUID garden URL when opened from a legacy ID or Display ID alias with a tab and a fragment', async () => {
-  for (const alias of ['recGarden', 'pg-0001']) {
-    navigator.share = vi.fn().mockResolvedValue(undefined);
-    const user = openGarden(`/plots/${alias}?tab=updates#details`);
+it.each(['recGarden', 'pg-0001'])('shares the UUID garden URL from alias %s with a tab and fragment', async alias => {
+  navigator.share = vi.fn().mockResolvedValue(undefined);
+  const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
-    await user.click(await screen.findByRole('button', { name: 'Share' }));
-    expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
-    expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
-    expect(screen.getByText(plot.displayId)).toBeTruthy();
-    expect(screen.queryByText(plot.id)).toBeNull();
-    expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
-    cleanup();
-  }
+  await user.click(await screen.findByRole('button', { name: 'Share' }));
+  expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
+  expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
+  expect(screen.getByText(plot.displayId)).toBeTruthy();
+  expect(screen.queryByText(plot.id)).toBeNull();
+  expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
 });
 
 it('offers a selectable link and copies it when native sharing is unavailable', async () => {
@@ -196,30 +194,20 @@ it('opens a one-garden sign from the public garden page and prints it on request
   await waitFor(() => expect(document.head.textContent).not.toMatch(zeroMargins));
 });
 
-it('keeps the QR pattern stable across title, address, and incoming URL changes', async () => {
-  openGarden('/plots/recGarden/sign');
-  const before = await screen.findByRole('img', { name: 'QR code for this garden' });
-  cleanup();
-
-  Api.plots.get.mockResolvedValue({
-    data: { ...plot, 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' },
+it('encodes the canonical UUID URL on a sign opened via a Display ID', async () => {
+  const data = { ...plot, displayId: 'PG-10000', 'Pocket Garden Name': 'Renamed Garden', 'Street City Address (for Maps)': '101 Oak Street, San Francisco' };
+  Api.plots.get.mockResolvedValue({ data });
+  openGarden('/plots/pg-10000/sign?source=test');
+  const qr = await screen.findByRole('img', { name: 'QR code for this garden' });
+  const expected = render(<QRCodeSVG value={gardenUrl} level='M' marginSize={4} title='QR code for this garden' />, {
+    container: document.createElement('div'),
   });
-  openGarden('/plots/pg-0001/sign?source=test');
-  const after = await screen.findByRole('img', { name: 'QR code for this garden' });
-  expect(after.outerHTML).toBe(before.outerHTML);
+  expect(qr.innerHTML).toBe(expected.container.firstChild.innerHTML);
   expect(screen.getByRole('heading', { level: 1, name: 'Renamed Garden' })).toBeTruthy();
-  expect(screen.getByText('PG-0001')).toBeTruthy();
-  expect(screen.getByText('101 Oak Street, San Francisco')).toBeTruthy();
-  expect(screen.queryByText(plot['Street Address'])).toBeNull();
-  cleanup();
-
-  const otherId = '22222222-2222-4222-8222-222222222222';
-  Api.plots.get.mockResolvedValue({ data: { ...plot, id: otherId, displayId: 'PG-10000' } });
-  openGarden(`/plots/${otherId}/sign`);
-  const other = await screen.findByRole('img', { name: 'QR code for this garden' });
-  expect(other.outerHTML).not.toBe(before.outerHTML);
   expect(screen.getByText('PG-10000')).toBeTruthy();
   expect(screen.getByText('Scan or search PG-10000')).toBeTruthy();
+  expect(screen.getByText('101 Oak Street, San Francisco')).toBeTruthy();
+  expect(screen.queryByText(plot['Street Address'])).toBeNull();
 });
 
 it('shows an unavailable sign without a print action or a QR code', async () => {

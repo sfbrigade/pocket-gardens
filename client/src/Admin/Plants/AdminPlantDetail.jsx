@@ -169,7 +169,7 @@ function AdminPlantDetail ({ edit = false }) {
                               <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
                                 {gardenName}
                               </Anchor>
-                              {garden.displayId && <GardenId component='div'>{garden.displayId}</GardenId>}
+                              <GardenId component='div'>{garden.displayId}</GardenId>
                             </Table.Td>
                             <Table.Td>
                               {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}

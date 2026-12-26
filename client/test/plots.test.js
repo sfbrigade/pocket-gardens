@@ -1,7 +1,7 @@
 import { createQueryClient } from '../src/query-client.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cacheUpdatedPlot, exploreQueryOptions, normalizePlotRouteKey, plotDetailQueries, plotPlantQueriesForPlot, plotPlantQueryOptions, plotQueryOptions, plotsQueryOptions } from '../src/plots.js';
+import { cacheUpdatedPlot, exploreQueryOptions, plotPlantQueryOptions, plotQueryOptions, plotsQueryOptions } from '../src/plots.js';
 
 const requests = [];
 let respond;
@@ -75,41 +75,38 @@ test('permission edits refresh preview notices and invalidate Explore', async ()
 });
 
 test('route key normalization uppercases canonical Display IDs, lowercases UUIDs, and preserves legacy IDs', () => {
-  assert.equal(normalizePlotRouteKey('pg-0001'), 'PG-0001');
-  assert.equal(normalizePlotRouteKey('Pg-10000'), 'PG-10000');
-  assert.equal(normalizePlotRouteKey('pg-0000'), 'pg-0000');
-  assert.equal(normalizePlotRouteKey('pg-001'), 'pg-001');
-  assert.equal(normalizePlotRouteKey('pg-00001'), 'pg-00001');
-  assert.equal(normalizePlotRouteKey('pg-2147483648'), 'pg-2147483648');
-  assert.equal(normalizePlotRouteKey('11111111-1111-4111-8111-111111111111'), '11111111-1111-4111-8111-111111111111');
-  assert.equal(normalizePlotRouteKey('11111111-1111-4111-8111-11111111111A'), '11111111-1111-4111-8111-11111111111a');
-  assert.equal(normalizePlotRouteKey('recPlotAlpha'), 'recPlotAlpha');
-  assert.equal(normalizePlotRouteKey('pg_11111111-1111-4111-8111-111111111111'), 'pg_11111111-1111-4111-8111-111111111111');
   assert.deepEqual(plotQueryOptions('pg-0001').queryKey, ['plot', 'PG-0001']);
+  assert.deepEqual(plotQueryOptions('Pg-10000').queryKey, ['plot', 'PG-10000']);
+  const uuid = '11111111-1111-4111-8111-11111111111A';
+  assert.deepEqual(plotQueryOptions(uuid).queryKey, ['plot', uuid.toLowerCase()]);
+  for (const id of ['pg-0000', 'pg-001', 'pg-00001', 'pg-2147483648', 'recPlotAlpha', `pg_${uuid}`]) {
+    assert.deepEqual(plotQueryOptions(id).queryKey, ['plot', id]);
+  }
   assert.deepEqual(plotPlantQueryOptions('pg-0001', 'A2222222-2222-4222-8222-222222222222').queryKey, [
     'plot-plant', 'a2222222-2222-4222-8222-222222222222', 'PG-0001',
   ]);
 });
 
-test('cacheUpdatedPlot syncs and invalidates cached UUID and mixed-case Display ID entries', async () => {
+test('a UUID edit supersedes pending Display ID reads without cancelling another garden', async t => {
   const client = createQueryClient();
-  const uuid = '11111111-1111-4111-8111-111111111111';
-  const plantId = 'a2222222-2222-4222-8222-222222222222';
-  const initial = { id: uuid, displayId: 'PG-0001', 'Pocket Garden Name': 'Original', gardenCareNote: 'Old' };
-  const uuidKey = plotQueryOptions(uuid).queryKey;
-  const aliasKey = plotQueryOptions('pg-0001').queryKey;
-  const plantAliasKey = plotPlantQueryOptions('pg-0001', plantId).queryKey;
-  client.setQueryData(uuidKey, initial);
-  client.setQueryData(aliasKey, initial);
-  client.setQueryData(plantAliasKey, { garden: { id: uuid, displayId: 'PG-0001' } });
+  t.after(() => client.clear());
+  const plot = { id: '11111111-1111-4111-8111-111111111111', displayId: 'PG-0001', gardenCareNote: 'Updated' };
+  const alias = plotQueryOptions('pg-0001').queryKey;
+  const plant = plotPlantQueryOptions('pg-0001', 'plant').queryKey;
+  const other = plotPlantQueryOptions('pg-0002', 'plant').queryKey;
+  const pending = Promise.withResolvers();
+  const reads = [alias, other].map(queryKey => client.prefetchQuery({ queryKey, queryFn: () => pending.promise }));
+  client.setQueryData(plant, null);
 
-  await cacheUpdatedPlot(client, { ...initial, gardenCareNote: 'Updated' }, ['gardenCareNote'], uuid);
-  assert.equal(client.getQueryData(uuidKey).gardenCareNote, 'Updated');
-  assert.equal(client.getQueryData(aliasKey).gardenCareNote, 'Updated');
-  assert.equal(client.getQueryState(aliasKey).isInvalidated, true);
-  assert.equal(client.getQueryState(plantAliasKey).isInvalidated, true);
+  await cacheUpdatedPlot(client, plot, ['gardenCareNote']);
+  pending.resolve('old response');
+  await Promise.all(reads);
+  assert.deepEqual(client.getQueryData(alias), plot);
+  assert.ok(client.getQueryState(alias).isInvalidated);
+  assert.ok(client.getQueryState(plant).isInvalidated);
+  assert.equal(client.getQueryData(other), 'old response');
 
-  assert.equal(plotDetailQueries(uuid, 'pg-0001').predicate({ queryKey: ['plot', 'PG-0001'], state: {} }), true);
-  assert.equal(plotPlantQueriesForPlot(uuid, 'pg-0001').predicate({ queryKey: ['plot-plant', plantId, 'PG-0001'], state: { data: null } }), true);
-  client.clear();
+  await cacheUpdatedPlot(client, { ...plot, stage: 'active' }, ['stage'], 'pG-0001');
+  assert.equal(client.getQueryData(plotQueryOptions(plot.id).queryKey).stage, 'active');
+  assert.equal(client.getQueryData(alias).stage, 'active');
 });

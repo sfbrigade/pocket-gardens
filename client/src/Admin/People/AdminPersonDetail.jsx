@@ -91,7 +91,7 @@ function AdminPersonDetail () {
               <Table.Tr key={plot.id}>
                 <Table.Td>
                   {plot.name || 'Unnamed Plot'}
-                  {plot.displayId && <GardenId component='div'>{plot.displayId}</GardenId>}
+                  <GardenId component='div'>{plot.displayId}</GardenId>
                 </Table.Td>
                 <Table.Td>{plot.streetAddress || 'Not provided'}</Table.Td>
                 <Table.Td>{plot.stage || 'Not provided'}</Table.Td>
@@ -130,7 +130,7 @@ function AdminPersonDetail () {
                   <Table.Td>{record.date || 'Not provided'}</Table.Td>
                   <Table.Td>
                     {record.plotName || record.plotStreetAddress || 'Not provided'}
-                    {record.plotDisplayId && <GardenId component='div'>{record.plotDisplayId}</GardenId>}
+                    <GardenId component='div'>{record.plotDisplayId}</GardenId>
                   </Table.Td>
                   <Table.Td>{record.activity.length ? record.activity.join(', ') : 'Not provided'}</Table.Td>
                   <Table.Td>{record.notes || 'Not provided'}</Table.Td>

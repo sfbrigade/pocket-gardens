@@ -177,7 +177,7 @@ test('map viewport interactions', async (t) => {
 
   await t.test('a shared pin location offers each garden at that point and links to the chosen one', async (t) => {
     const garden = { id: 'first-id', displayId: 'PG-0001', Latitude: 37.775, Longitude: -122.42, 'Pocket Garden Name': 'First garden' };
-    const second = { ...garden, id: 'second-id', displayId: 'PG-0002', 'Pocket Garden Name': 'Second garden' };
+    const second = { ...garden, id: 'second-id', displayId: 'PG-0002', 'Pocket Garden Name': 'Second garden · PG-0002' };
     const nearby = { ...garden, id: 'nearby-id', displayId: 'PG-0003', Longitude: -122.4201 };
     t.mock.method(Api.plots, 'index', async () => ({ data: [garden, second, nearby], headers: {} }));
     const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true });
@@ -193,7 +193,6 @@ test('map viewport interactions', async (t) => {
     });
     const popup = view.container.querySelector('.maplibregl-popup');
     assert.equal(popup.querySelector('h3').textContent, 'First garden');
-    assert.match(popup.textContent, /PG-0001/);
     assert.doesNotMatch(popup.textContent, /first-id/);
     assert.equal(popup.querySelector('a').getAttribute('href'), '/plots/first-id');
     assert.strictEqual(popup.querySelector('select'), picker, 'switching colocated gardens keeps the selector mounted');
@@ -204,6 +203,7 @@ test('map viewport interactions', async (t) => {
     const nearbyPopup = view.container.querySelector('.maplibregl-popup');
     assert.equal(nearbyPopup.querySelector('a').getAttribute('href'), '/plots/nearby-id');
     assert.equal(nearbyPopup.querySelector('select'), null);
+    assert.match(nearbyPopup.textContent, /PG-0003/);
   });
 
   await t.test('clears stale preview state if refreshed search results drop and later re-add that garden', async (t) => {

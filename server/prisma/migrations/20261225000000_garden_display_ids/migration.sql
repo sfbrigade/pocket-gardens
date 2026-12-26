@@ -30,13 +30,13 @@ CREATE UNIQUE INDEX "Plot_displayNumber_key" ON "Plot"("displayNumber");
 ALTER TABLE "Plot"
   ADD CONSTRAINT "Plot_displayNumber_check" CHECK ("displayNumber" > 0);
 
--- Match the exact historical UUID fallback to preserve custom garden titles.
+-- A bare UUID can remain after staff add an address. Preserve titles outside the two generated forms.
 UPDATE "Plot"
 SET "name" = CASE
   WHEN NULLIF("streetAddress", '') IS NOT NULL
     THEN "streetAddress" || ' · PG-' || lpad("displayNumber"::text, GREATEST(4, length("displayNumber"::text)), '0')
   ELSE NULL
 END
-WHERE "name" = concat_ws(' · ', NULLIF("streetAddress", ''), "id"::text);
+WHERE "name" = "id"::text OR "name" = "streetAddress" || ' · ' || "id"::text;
 
 COMMIT;

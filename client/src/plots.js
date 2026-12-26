@@ -18,7 +18,7 @@ function isGardenDisplayId (value) {
     String(number).padStart(4, '0') === digits;
 }
 
-export function normalizePlotRouteKey (id) {
+function normalizePlotRouteKey (id) {
   if (typeof id !== 'string') return id;
   if (isUuid(id)) return id.toLowerCase();
   if (isGardenDisplayId(id)) return id.toUpperCase();
@@ -144,7 +144,7 @@ export function isReservedPlotId (id) {
   return id === 'capabilities' || id === 'carers';
 }
 
-export function plotDetailQueries (id, routeId = id, displayId) {
+export function plotDetailQueries (id, routeId, displayId) {
   const keys = plotRouteKeys(id, routeId, displayId);
   return {
     queryKey: ['plot'],
@@ -152,20 +152,20 @@ export function plotDetailQueries (id, routeId = id, displayId) {
   };
 }
 
-export function plotPlantQueriesForPlot (id, routeId = id, displayId) {
+export function plotPlantQueriesForPlot (id, routeId, displayId) {
   const keys = plotRouteKeys(id, routeId, displayId);
   return {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
-      // Unresolved non-UUID (legacy or Display ID) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
-      return keys.has(plotId) || state.data?.garden?.id === id ||
-        (state.data === undefined && !isUuid(plotId));
+      if (keys.has(plotId) || state.data?.garden?.id === id) return true;
+      // A pending legacy alias can still resolve to this garden. A different known Display ID cannot.
+      return state.data === undefined && !isUuid(plotId) && !(displayId && isGardenDisplayId(plotId));
     },
   };
 }
 
-export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
-  const ids = new Set([plot.id, routeId].map(normalizePlotRouteKey));
+export async function cacheUpdatedPlot (client, plot, fields, routeId) {
+  const ids = plotRouteKeys(plot.id, routeId, plot.displayId);
   const detail = plotDetailQueries(plot.id, routeId, plot.displayId);
   const { staffPermissionNotes, editableFields, ...publicPlot } = plot;
   const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
