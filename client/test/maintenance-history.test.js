@@ -120,6 +120,28 @@ test('garden history loads on the History tab and preserves the selected garden'
     await waitFor(() => assert.ok(!dom.window.document.querySelector('[role="dialog"]')));
   });
 
+  for (const endpoint of ['history', 'photos']) {
+    await t.test(`a denied ${endpoint} refresh hides the guest garden, its visits and its gallery`, async t => {
+      const plot = { id: 'garden', stage: 'active', 'Pocket Garden Name': 'Before archive' };
+      const visit = { ...incident, notes: 'Earlier visit', staffOnly: false, observations: [] };
+      t.mock.method(Api.plots, 'history', async () => ({ data: [visit], headers: {} }));
+      t.mock.method(Api.plots, 'photos', async () => ({ data: { visits: [visit] } }));
+      const view = await mount(t, {
+        initialEntry: '/plots/alias?tab=updates',
+        account: null,
+        showHome: true,
+        queryData: [[['plot', 'alias'], plot], [['plot', plot.id], plot]],
+      });
+      await waitFor(() => assert.match(view.container.textContent, /Earlier visit/));
+      await waitFor(() => view.button('View photo (1)'));
+      Api.plots[endpoint].mock.mockImplementation(async () => { throw new ApiError('Unavailable', { status: 404 }); });
+      await interact(() => view.client.invalidateQueries({ queryKey: ['plot-' + endpoint, plot.id] }));
+      await waitFor(() => assert.match(view.container.textContent, /This garden link is unavailable/));
+      assert.doesNotMatch(view.container.textContent, /Before archive|Earlier visit|View photo/);
+      assert.equal(view.client.getQueryData(['plot', plot.id, 'anonymous']), null);
+    });
+  }
+
   await t.test('a later History page opens the exact photo and tracks its identity across refreshes', async (t) => {
     const plot = { id: 'recGallery', Photos: ['/cover.jpg'] };
     const other = { id: 'recOther', Photos: ['/cover.jpg'] };

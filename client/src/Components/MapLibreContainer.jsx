@@ -177,6 +177,11 @@ function withSelectedPin (plots, selectedPlot) {
   return pins;
 }
 
+function insideBounds (plot, bounds) {
+  return bounds && plot.Latitude <= bounds.north && plot.Latitude >= bounds.south &&
+    plot.Longitude <= bounds.east && plot.Longitude >= bounds.west;
+}
+
 function useViewportPlots (map, enabled, openPlot, account) {
   const [bounds, setBounds] = useState(null);
   const [markerBounds, setMarkerBounds] = useState(null);
@@ -218,12 +223,11 @@ function useViewportPlots (map, enabled, openPlot, account) {
       : plots.length === 0 ? 'No gardens in this area.' : '';
 
   const visible = useMemo(() => {
-    const pins = plots.filter((plot) => plot.id === openPlot?.id || (markerBounds &&
-      plot.Latitude <= markerBounds.north && plot.Latitude >= markerBounds.south &&
-      plot.Longitude <= markerBounds.east && plot.Longitude >= markerBounds.west));
-    if (openPlot && !pins.some(({ id }) => id === openPlot.id)) pins.push(openPlot);
+    const pins = plots.filter(plot => plot.id === openPlot?.id || insideBounds(plot, markerBounds));
+    // Keep the popup across pans, but respect a refresh that omitted a garden inside its coverage.
+    if (openPlot && !insideBounds(openPlot, bounds) && !pins.some(({ id }) => id === openPlot.id)) pins.push(openPlot);
     return pins;
-  }, [plots, markerBounds, openPlot]);
+  }, [plots, bounds, markerBounds, openPlot]);
   return { visible, status };
 }
 

@@ -405,7 +405,7 @@ test('map viewport interactions', async (t) => {
     assert.strictEqual(markerAt(edge), edgeMarker);
     assert.ok(view.container.querySelector('.maplibregl-popup'));
     await interact(() => view.container.querySelector('.maplibregl-popup-close-button').click());
-    await waitFor(() => assert.equal(markerAt(edge), undefined));
+    await waitFor(() => assert.ok(!markerAt(edge)));
 
     visible = new LngLatBounds([[-122.449, 37.76], [-122.409, 37.80]]);
     await interact(() => map.fire('moveend'));
@@ -413,6 +413,12 @@ test('map viewport interactions', async (t) => {
     assert.equal(list.mock.calls.length, 1);
     assert.equal(positionUpdates.mock.calls.length, 0);
     assert.equal(view.client.getQueryCache().findAll({ queryKey: ['plots', 'viewport'] }).find(({ queryKey }) => queryKey[2] !== null).state.data.length, 4);
+
+    await interact(() => maps.pinForPlot(edge.id).click());
+    await waitFor(() => assert.ok(view.container.querySelector('.maplibregl-popup')));
+    await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'viewport'] }, rows => rows?.filter(row => row.id !== edge.id)));
+    await waitFor(() => assert.ok(!markerAt(edge)));
+    assert.equal(view.container.querySelector('.maplibregl-popup'), null);
 
     const bufferedMarker = markerAt(buffered);
     await interact(() => maps.pinForPlot(buffered.id).click());

@@ -5,8 +5,7 @@ import { useParams } from 'react-router';
 import { v4 as uuid } from 'uuid';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
-import { maintenanceHistoryKey } from 'src/Maintenance/maintenance-queries';
-import { cacheUpdatedPlot, plotDetailQueries, plotDisplayName, plotStageLabel } from 'src/plots';
+import { cacheUpdatedPlot, maintenanceHistoryKey, plotDetailQueries, plotDisplayName, plotStageLabel } from 'src/plots';
 import classes from './PlotDetails.module.css';
 
 function stageVerificationOptions (accountId, plotId) {

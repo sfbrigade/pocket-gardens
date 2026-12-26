@@ -1,10 +1,9 @@
 import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import Api from '../Api.js';
-import { gardenCredentials, plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
+import { gardenCredentials, gardenResponse, maintenanceHistoryKey, plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
 import { useAuthContext } from '../AuthContext.js';
 
 export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
-export const maintenanceHistoryKey = plotId => ['plot-history', plotId];
 export const maintenanceRecordKey = id => ['maintenance-record', id];
 
 export function maintenanceCapabilitiesOptions (viewerKey) {
@@ -45,9 +44,10 @@ export function maintenanceHistoryOptions (plotId, viewerKey) {
     queryKey: [...maintenanceHistoryKey(plotId), viewerKey],
     initialPageParam: 0,
     select: historyRecords,
-    queryFn: async ({ signal, pageParam }) => {
-      const { data, headers } = await Api.plots.history({ plotId, offset: pageParam, pageSize: 20 }, signal, gardenCredentials(viewerKey));
-      return { records: data, nextOffset: headers?.['x-next-offset'] };
+    queryFn: async context => {
+      const request = Api.plots.history({ plotId, offset: context.pageParam, pageSize: 20 }, context.signal, gardenCredentials(viewerKey));
+      const response = await gardenResponse(request, context);
+      return { records: response?.data ?? [], nextOffset: response?.headers?.['x-next-offset'] };
     },
     getNextPageParam: page => page.nextOffset,
   });

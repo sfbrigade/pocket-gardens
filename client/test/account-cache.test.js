@@ -101,9 +101,17 @@ test('guest reads omit credentials and a denied refresh clears stale garden deta
   await client.fetchInfiniteQuery(maintenanceHistoryOptions('garden', 'staff:true'));
   assert.equal(fetch.mock.calls.at(-1).arguments[1].credentials, 'same-origin');
 
-  client.setQueryData(garden.queryKey, { id: 'garden', stage: 'active' });
+  const row = { id: 'garden', stage: 'active' };
+  client.setQueryData(garden.queryKey, row);
+  client.setQueryData(viewport, [row]);
+  client.setQueryData(explore, { plots: [row, { id: 'other' }], hasNext: false });
+  const planting = plotPlantQueryOptions('alias', 'plant').queryKey;
+  client.setQueryData(planting, { garden: row });
   fetch.mock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
   assert.equal(await client.fetchQuery(garden), null);
+  assert.deepEqual(client.getQueryData(viewport), []);
+  assert.deepEqual(client.getQueryData(explore).plots, [{ id: 'other' }]);
+  assert.equal(client.getQueryData(planting), null);
   fetch.mock.mockImplementationOnce(async () => { throw new Error('Offline'); });
   await assert.rejects(client.fetchQuery(garden));
   assert.equal(client.getQueryData(garden.queryKey), null);
