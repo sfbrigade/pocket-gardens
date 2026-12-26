@@ -125,7 +125,6 @@ it('immediately hides previously displayed reports when administrator access is 
   const user = open();
   expect(await screen.findByText('Sign knocked over')).toBeTruthy();
 
-  // Revoke staff permission on the server and trigger a refresh via tab switch/refetch.
   Api.adminVisitorReports.index.mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
   await user.click(screen.getByText('Handled'));
 

@@ -2,10 +2,11 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { jsonFingerprint } from '#lib/json-fingerprint.js';
-import { hasSensitiveObservation, today } from '#lib/maintenance-policy.js';
+import { OBSERVATION_ELIGIBLE_STAGES, hasSensitiveObservation, today } from '#lib/maintenance-policy.js';
 import { ObservationsSchema } from '#lib/observations.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { DisplayIdSchema, formatDisplayId } from '#lib/plot-display-id.js';
+import { ValidationError } from '#lib/validation-error.js';
 import { derivePersonDisplayName } from '#models/person.js';
 
 export const MAX_VISITOR_REPORT_NOTES = 2000;
@@ -67,6 +68,15 @@ export const AdminVisitorReportUpdateSchema = z.strictObject({
 });
 
 export const visitorReportFingerprint = jsonFingerprint;
+
+export function validateVisitorReportStage (plot) {
+  if (plot?.stage === 'archived') {
+    throw new ValidationError('plotId', 'Archived gardens are read-only and are not accepting new observations.');
+  }
+  if (!OBSERVATION_ELIGIBLE_STAGES.includes(plot?.stage)) {
+    throw new ValidationError('plotId', 'This garden is not accepting new observations.');
+  }
+}
 
 export const visitorReportSelect = {
   id: true,

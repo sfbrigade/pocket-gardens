@@ -1,8 +1,8 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { offsetPagination } from '#lib/offset-pagination.js';
-import { privateVisitorReportResponse } from '#lib/visitor-report-policy.js';
 import {
   AdminVisitorReportListQuerySchema,
   AdminVisitorReportSchema,
@@ -12,7 +12,7 @@ import {
 
 export default async function (fastify) {
   fastify.get('/', {
-    onRequest: [privateVisitorReportResponse, fastify.requireAdmin],
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
       description: 'Returns a paginated staff list of visitor observation reports. Use X-Next-Offset for the next page.',
       querystring: AdminVisitorReportListQuerySchema,

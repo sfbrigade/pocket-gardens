@@ -61,8 +61,8 @@ test('payload shaping and attempt lock rules preserve retries across 429 and net
   assert.equal(shouldUnlockVisitorAttempt(undefined), false);
   assert.equal(shouldUnlockVisitorAttempt(429), false);
   assert.equal(shouldUnlockVisitorAttempt(503), false);
+  assert.equal(shouldUnlockVisitorAttempt(404), false);
   assert.equal(shouldUnlockVisitorAttempt(422), true);
-  assert.equal(shouldUnlockVisitorAttempt(404), true);
   assert.equal(shouldUnlockVisitorAttempt(413), true);
 
   assert.match(visitorReportError(new ApiError('Rate limited', { status: 429 })), /Too many reports/);

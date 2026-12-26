@@ -56,7 +56,6 @@ test('visitor observation reports API', async (t) => {
     assert.equal(res.headers['cache-control'], 'private, no-store');
     assert.deepEqual(res.json(), { received: true });
 
-    // Rejects a plant that is not recorded at this garden.
     const wrongPlant = await submit({
       submissionId: randomUUID(),
       plotId: plot.id,
@@ -66,7 +65,6 @@ test('visitor observation reports API', async (t) => {
     });
     assert.equal(wrongPlant.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
 
-    // Accepts paused, preparing, and potential stages; rejects null stage.
     for (const stage of ['potential', 'preparing', 'paused']) {
       await prisma.plot.update({ where: { id: plot.id }, data: { stage } });
       const stageRes = await submit({
@@ -124,22 +122,18 @@ test('visitor observation reports API', async (t) => {
 
     await prisma.plot.update({ where: { id: plot.id }, data: { stage: 'archived' } });
 
-    // Anonymous retry after archival reveals no archived garden info.
     const anonReplay = await submit(payload);
     assert.equal(anonReplay.statusCode, StatusCodes.NOT_FOUND);
     assert.equal(anonReplay.body, '');
 
-    // Anonymous fresh submit against archived garden also returns 404.
     const anonFresh = await submit({ ...payload, submissionId: randomUUID() });
     assert.equal(anonFresh.statusCode, StatusCodes.NOT_FOUND);
 
-    // Signed-in fresh submit against archived garden returns 422 read-only.
     const userHeaders = await authenticate(app, 'regular.user@test.com');
     const signedInFresh = await submit({ ...payload, submissionId: randomUUID() }, userHeaders);
     assert.equal(signedInFresh.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     assert.match(signedInFresh.body, /Archived gardens/);
 
-    // Staff can still view and handle the previously submitted report after archival.
     const listRes = await app.inject({
       method: 'GET',
       url: '/api/admin/visitor-reports?status=pending',
@@ -165,7 +159,6 @@ test('visitor observation reports API', async (t) => {
     t.after(() => { process.env.VISITOR_REPORT_RATE_LIMIT_MAX = '100'; });
 
     const ip = '198.51.100.77';
-    // Malformed submissions must count against the onRequest rate limit.
     const bad1 = await app.inject({
       method: 'POST',
       url: '/api/visitor-reports',
@@ -189,7 +182,6 @@ test('visitor observation reports API', async (t) => {
     assert.ok(Number(limited.headers['retry-after']) > 0);
     assert.match(limited.json().message, /Too many reports/i);
 
-    // Oversized body (> 16 KiB) returns 413 on a fresh IP.
     const huge = await submit({
       submissionId: randomUUID(),
       plotId: plot.id,
@@ -261,7 +253,6 @@ test('visitor observation reports API', async (t) => {
       },
     });
 
-    // Pending reports are ordered oldest first and paginate via X-Next-Offset.
     const page1 = await app.inject({
       method: 'GET',
       url: '/api/admin/visitor-reports?status=pending&pageSize=1',
@@ -284,7 +275,6 @@ test('visitor observation reports API', async (t) => {
     assert.equal(page2.headers['x-next-offset'], undefined);
     assert.equal(page2.json()[0].id, newer.id);
 
-    // Concurrent handling by two staff preserves the first handler's attribution.
     const [h1, h2] = await Promise.all([
       app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: adminHeaders, payload: { status: 'handled' } }),
       app.inject({ method: 'PATCH', url: `/api/admin/visitor-reports/${older.id}`, headers: secondAdminHeaders, payload: { status: 'handled' } }),
@@ -294,7 +284,6 @@ test('visitor observation reports API', async (t) => {
     assert.equal(h1.json().handledBy.id, h2.json().handledBy.id);
     assert.equal(h1.json().handledAt, h2.json().handledAt);
 
-    // Second handled report appears first in handled list (most recently handled first).
     await prisma.visitorObservationReport.update({
       where: { id: older.id },
       data: { handledAt: new Date('2026-12-22T09:00:00.000Z') },
@@ -316,7 +305,6 @@ test('visitor observation reports API', async (t) => {
     assert.equal(handledList.statusCode, StatusCodes.OK);
     assert.deepEqual(handledList.json().map((row) => row.id), [newer.id, older.id]);
 
-    // Missing report returns 404.
     const missing = await app.inject({
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${randomUUID()}`,
@@ -325,7 +313,6 @@ test('visitor observation reports API', async (t) => {
     });
     assert.equal(missing.statusCode, StatusCodes.NOT_FOUND);
 
-    // Submitting and handling never changes History, MaintenanceRecords, latestVisitDate, or plant inventory.
     assert.deepEqual((await app.inject({ method: 'GET', url: `/api/plots/${plot.id}/history` })).json(), beforeHistory);
     assert.deepEqual((await app.inject({ method: 'GET', url: `/api/maintenance-records?plotId=${plot.id}` })).json(), beforeMaintenance);
     const afterPlot = (await app.inject({ method: 'GET', url: `/api/plots/${plot.id}` })).json();

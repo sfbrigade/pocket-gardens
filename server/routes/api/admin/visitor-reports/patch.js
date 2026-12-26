@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { privateVisitorReportResponse } from '#lib/visitor-report-policy.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import {
   AdminVisitorReportSchema,
   AdminVisitorReportUpdateSchema,
@@ -11,7 +11,7 @@ import {
 
 export default async function (fastify) {
   fastify.patch('/:id', {
-    onRequest: [privateVisitorReportResponse, fastify.requireAdmin],
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
       description: 'Marks a visitor observation report as handled without overwriting prior handler attribution.',
       params: z.object({ id: z.uuid() }),

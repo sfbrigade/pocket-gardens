@@ -2,11 +2,12 @@ import rateLimit from '@fastify/rate-limit';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { canViewPlot } from '#lib/plot-lifecycle.js';
 import { ValidationError } from '#lib/validation-error.js';
-import { canAccessVisitorReportPlot, validateVisitorReportStage } from '#lib/visitor-report-policy.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import {
   replayVisitorReportCreate,
+  validateVisitorReportStage,
   VISITOR_REPORT_BODY_LIMIT,
   VisitorReportCreateSchema,
   visitorReportFingerprint,
@@ -68,10 +69,10 @@ export default async function (fastify) {
     try {
       const outcome = await fastify.prisma.$transaction(async (tx) => {
         const plot = await findPlotByPublicId(tx, plotId, { select: { id: true, stage: true } });
-        if (!canAccessVisitorReportPlot(request.user, plot)) return StatusCodes.NOT_FOUND;
+        if (!canViewPlot(request.user, plot)) return StatusCodes.NOT_FOUND;
 
         const [currentPlot] = await tx.$queryRaw`SELECT "stage" FROM "Plot" WHERE id = ${plot.id}::uuid FOR SHARE`;
-        if (!canAccessVisitorReportPlot(request.user, currentPlot)) return StatusCodes.NOT_FOUND;
+        if (!canViewPlot(request.user, currentPlot)) return StatusCodes.NOT_FOUND;
         validateVisitorReportStage(currentPlot);
 
         if (plantId) {

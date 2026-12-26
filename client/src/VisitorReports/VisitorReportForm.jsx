@@ -146,6 +146,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const today = capabilities.data.today || todayInPacific();
   const yesterday = yesterdayFrom(today);
   const draftModalId = useId();
+  const whenLabelId = useId();
   const navigate = useNavigate();
   const location = useLocation();
   const client = useQueryClient();
@@ -154,19 +155,18 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const [initialDraft] = useState(() => {
     const stored = readVisitorReportDraft(storageKey);
     if (!stored) return newVisitorReportDraft(today, plantId);
-    return {
-      ...stored,
-      plantId,
-      dateChoice: stored.dateChoice ?? dateChoiceFor(stored.observedDate, today),
-    };
+    return { ...stored, plantId };
   });
 
   const form = useForm({ initialValues: initialDraft });
   const { values: draft, setFieldValue, setInitialValues, reset } = form;
+  const [showEarlierPicker, setShowEarlierPicker] = useState(() => dateChoiceFor(initialDraft.observedDate, today) === 'earlier');
+  const dateChoice = showEarlierPicker ? 'earlier' : dateChoiceFor(draft.observedDate, today);
   const replaceDraft = useCallback((nextDraft) => {
+    setShowEarlierPicker(dateChoiceFor(nextDraft.observedDate, today) === 'earlier');
     setInitialValues(nextDraft);
     reset();
-  }, [setInitialValues, reset]);
+  }, [setInitialValues, reset, today]);
 
   const [formError, setFormError] = useState('');
   const [storageError, setStorageError] = useState(false);
@@ -219,14 +219,20 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   }, [draft, hasDraftContent, persistDraft, saved, saving, setFieldValue, status, storageKey]);
 
   const eligible = OBSERVATION_ELIGIBLE_STAGES.includes(garden.data.stage);
-  const locked = saving || !!draft.attempt;
+  const locked = saving || !!draft.attempt || conflicted || unavailable;
   const canSubmit = !saving && !conflicted && !unavailable && (!!draft.attempt || eligible);
 
   function selectDateChoice (choice) {
-    setFieldValue('dateChoice', choice);
-    if (choice === 'today') setFieldValue('observedDate', today);
-    else if (choice === 'yesterday') setFieldValue('observedDate', yesterday);
-    else if (draft.observedDate === today) setFieldValue('observedDate', yesterday);
+    if (choice === 'today') {
+      setShowEarlierPicker(false);
+      setFieldValue('observedDate', today);
+    } else if (choice === 'yesterday') {
+      setShowEarlierPicker(false);
+      setFieldValue('observedDate', yesterday);
+    } else {
+      setShowEarlierPicker(true);
+      if (draft.observedDate === today) setFieldValue('observedDate', yesterday);
+    }
   }
 
   function submit (values) {
@@ -397,11 +403,11 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             {...form.getInputProps('notes')}
           />
           <Stack gap='xs'>
-            <Text component='label' fw={500} size='sm'>When did you see it?</Text>
+            <Text id={whenLabelId} fw={500} size='sm'>When did you see it?</Text>
             <SegmentedControl
-              aria-label='When did you see it?'
+              aria-labelledby={whenLabelId}
               disabled={locked}
-              value={draft.dateChoice}
+              value={dateChoice}
               onChange={selectDateChoice}
               data={[
                 { label: 'Today', value: 'today' },
@@ -409,7 +415,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
                 { label: 'Earlier', value: 'earlier' },
               ]}
             />
-            {draft.dateChoice === 'earlier' && (
+            {dateChoice === 'earlier' && (
               <TextInput
                 type='date'
                 label='Date observed'

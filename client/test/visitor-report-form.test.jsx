@@ -86,13 +86,11 @@ it('submits an anonymous observation with Today/Yesterday/Earlier choices and re
   expect(screen.getByText(/Only Pocket Gardens staff can see your report/)).toBeTruthy();
   expect(screen.queryByLabelText(/Date observed/)).toBeNull();
 
-  // Selecting Earlier reveals the date picker; Yesterday sets 2026-12-25.
   await user.click(screen.getByText('Earlier'));
   expect(screen.getByLabelText(/Date observed/)).toBeTruthy();
   await user.click(screen.getByText('Yesterday'));
   expect(screen.queryByLabelText(/Date observed/)).toBeNull();
 
-  // Requires an observation or note.
   await user.click(screen.getByRole('button', { name: 'Send report' }));
   expect(await screen.findByText(/Select at least one observation or add a note/)).toBeTruthy();
   expect(Api.visitorReports.create).not.toHaveBeenCalled();
@@ -128,7 +126,6 @@ it('preserves the original attempt across a network timeout followed by 429 and 
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
   const firstId = Api.visitorReports.create.mock.calls[0][0].submissionId;
 
-  // Second try hits 429: attempt must remain locked so the third retry reuses the same submissionId.
   await user.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText(/Too many reports sent recently/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
@@ -149,16 +146,33 @@ it('isolates drafts between plants at the same garden and between anonymous and 
   });
   first.unmount();
 
-  // Opening Plant B at the same garden must not resume Plant A's draft.
   const second = open(`/plots/${plotId}/report?plantId=${plantBId}`);
   expect((await screen.findByLabelText(/Anything to add/)).value).toBe('');
   second.unmount();
 
-  // Signing into a different account must not reveal the anonymous visitor's draft.
   setSession({ id: 'member-1', firstName: 'Sam', lastName: 'Member', email: 'sam@example.com', isAdmin: false, emailVerified: true });
   Api.maintenance.capabilities.mockResolvedValue({ data: { ...anonCapabilities, canCreate: true } });
   open(`/plots/${plotId}/report?plantId=${plantAId}`);
   expect((await screen.findByLabelText(/Anything to add/)).value).toBe('');
+});
+
+it('derives Earlier and shows the date input when restoring an older draft on a later day', async () => {
+  window.sessionStorage.setItem(
+    `pocket-gardens:visitor-report:v1:anonymous:${plotId}:garden`,
+    JSON.stringify({
+      submissionId: '55555555-5555-4555-8555-555555555555',
+      observedDate: '2026-12-24',
+      plantId: null,
+      observations: ['Plants look dry'],
+      notes: 'Saved two days ago',
+      attempt: null,
+    })
+  );
+
+  open(`/plots/${plotId}/report`);
+  const dateInput = await screen.findByLabelText(/Date observed/);
+  expect(dateInput.value).toBe('2026-12-24');
+  expect(screen.getByLabelText(/Anything to add/).value).toBe('Saved two days ago');
 });
 
 it('shows Report an observation entry points on Garden Detail and Plant Detail for anonymous visitors and UnavailableGarden for archived/missing plots', async () => {
@@ -172,7 +186,6 @@ it('shows Report an observation entry points on Garden Detail and Plant Detail f
   expect(plantBtn.getAttribute('href')).toBe(`/plots/${plotId}/report?plantId=${plantAId}`);
   second.unmount();
 
-  // Archived/missing garden returns 404 -> plotQueryOptions yields null -> UnavailableGarden.
   Api.plots.get.mockRejectedValue(new ApiError('Not found', { status: 404 }));
   open(`/plots/${plotId}/report`);
   expect(await screen.findByText(/This garden link is unavailable/)).toBeTruthy();

@@ -4,12 +4,12 @@ import { test } from 'node:test';
 
 import { today } from '#lib/maintenance-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
-import { canAccessVisitorReportPlot, validateVisitorReportStage } from '#lib/visitor-report-policy.js';
 import {
   AdminVisitorReportListQuerySchema,
   AdminVisitorReportUpdateSchema,
   formatAdminVisitorReport,
   MAX_VISITOR_REPORT_NOTES,
+  validateVisitorReportStage,
   VisitorReportCreateSchema,
 } from '#models/visitor-report.js';
 
@@ -32,21 +32,17 @@ test('VisitorReportCreateSchema validates observations, notes, dates, plot IDs, 
   assert.equal(parsed.notes, 'Soil is crusty around the edges');
   assert.deepEqual(parsed.observations, ['Plants look dry']);
 
-  // Accepts case-insensitive Display ID and canonical UUID, rejects legacy Airtable/pg_ IDs.
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: 'pg-0042' }).success, true);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: randomUUID() }).success, true);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: 'recABC12345' }).success, false);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: `pg_${randomUUID()}` }).success, false);
 
-  // Accepts older calendar dates (no arbitrary 2020 floor), rejects future dates.
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '2019-06-15' }).success, true);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: nextDay(today()) }).success, false);
 
-  // Requires at least an observation or non-blank note.
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: '   ' }).success, false);
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: 'Just a note' }).success, true);
 
-  // Enforces uniqueness and "Nothing stood out" mutual exclusion via shared ObservationsSchema.
   assert.equal(
     VisitorReportCreateSchema.safeParse({ ...base, observations: ['Plants look dry', 'Plants look dry'] }).success,
     false
@@ -60,7 +56,6 @@ test('VisitorReportCreateSchema validates observations, notes, dates, plot IDs, 
     true
   );
 
-  // Enforces max note length and strict object keys.
   assert.equal(
     VisitorReportCreateSchema.safeParse({ ...base, notes: 'a'.repeat(MAX_VISITOR_REPORT_NOTES + 1) }).success,
     false
@@ -71,23 +66,13 @@ test('VisitorReportCreateSchema validates observations, notes, dates, plot IDs, 
   );
 });
 
-test('visitor-report-policy enforces ADR 0008 archived visibility and stage eligibility', () => {
-  const archived = { stage: 'archived' };
-  const active = { stage: 'active' };
-  const activeUser = { isActive: true };
-
-  assert.equal(canAccessVisitorReportPlot(null, null), false);
-  assert.equal(canAccessVisitorReportPlot(null, archived), false);
-  assert.equal(canAccessVisitorReportPlot({ isActive: false }, archived), false);
-  assert.equal(canAccessVisitorReportPlot(activeUser, archived), true);
-  assert.equal(canAccessVisitorReportPlot(null, active), true);
-
+test('validateVisitorReportStage allows non-archived named stages and rejects archived or unknown', () => {
   for (const stage of ['potential', 'preparing', 'active', 'paused']) {
     assert.doesNotThrow(() => validateVisitorReportStage({ stage }));
   }
 
   assert.throws(
-    () => validateVisitorReportStage(archived),
+    () => validateVisitorReportStage({ stage: 'archived' }),
     (error) => error instanceof ValidationError && error.path === 'plotId' && /Archived gardens/.test(error.message)
   );
   assert.throws(

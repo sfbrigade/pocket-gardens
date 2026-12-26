@@ -24,7 +24,6 @@ export function newVisitorReportDraft (today, plantId = null) {
   return {
     submissionId: crypto.randomUUID(),
     observedDate: today,
-    dateChoice: 'today',
     plantId: plantId ?? null,
     observations: [],
     notes: '',
@@ -71,7 +70,7 @@ export function visitorReportPayload (draft, plotId) {
 
 // Keep the locked attempt across network errors and 429s so a retry replays the original submissionId.
 export function shouldUnlockVisitorAttempt (status) {
-  return status === 422 || status === 404 || status === 413;
+  return status === 422 || status === 413;
 }
 
 export function visitorReportError (error) {
