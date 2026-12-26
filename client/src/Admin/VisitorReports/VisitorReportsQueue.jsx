@@ -9,11 +9,7 @@ import { adminVisitorReportsOptions } from './visitor-report-queries';
 
 export default function VisitorReportsQueue ({ status = 'pending', page = 1, getHref }) {
   const query = useQuery(adminVisitorReportsOptions({ status, page }));
-  const { isLoading, isPlaceholderData } = query;
-  // TanStack keeps stale query.data after a failed refetch; hide rows so revoked staff lose access immediately.
-  const results = query.isError ? undefined : query.data;
-  const reports = results?.reports;
-  const canGoNext = !isPlaceholderData && Boolean(results?.hasMore);
+  const reports = query.data?.reports;
   const accessDenied = query.error?.status === 401 || query.error?.status === 403;
 
   return (
@@ -24,12 +20,12 @@ export default function VisitorReportsQueue ({ status = 'pending', page = 1, get
       />
       {!query.isError && (
         <>
-          {isLoading && (
+          {query.isLoading && (
             <Group justify='center' py='lg'>
               <Loader aria-label='Loading visitor reports' />
             </Group>
           )}
-          {!isLoading && !isPlaceholderData && reports?.length === 0 && (
+          {reports?.length === 0 && (
             page > 1 && getHref
               ? (
                 <Group gap='xs'>
@@ -45,7 +41,7 @@ export default function VisitorReportsQueue ({ status = 'pending', page = 1, get
                 </Text>
                 )
           )}
-          {!isLoading && reports?.length > 0 && (
+          {reports?.length > 0 && (
             <Stack gap='md'>
               {reports.map((report) => (
                 <VisitorReportCard key={report.id} report={report} />
@@ -55,7 +51,7 @@ export default function VisitorReportsQueue ({ status = 'pending', page = 1, get
           {getHref && (
             <OffsetPagination
               page={page}
-              hasMore={canGoNext}
+              hasMore={query.data?.hasMore}
               getHref={getHref}
             />
           )}

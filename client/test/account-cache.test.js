@@ -18,7 +18,6 @@ test('identity changes abort and clear garden reads and private work', async t =
     plotPlantQueryOptions('garden', 'plant').queryKey, ['plot', 'garden', 'old'], viewport, explore,
     ['plot-capabilities'], ['plot-editor', 'old', 'garden', true],
     ['plot-edit-access', 'garden', 'old'], ['users', 'old'], ['admin-plants', 'list', '', 1],
-    adminVisitorReportsOptions({ status: 'pending', page: 1 }).queryKey,
     ['people', 'person'], ['unknown'],
   ];
   const pending = Promise.withResolvers();
@@ -26,6 +25,7 @@ test('identity changes abort and clear garden reads and private work', async t =
     ...privateKeys.map(queryKey => ({ queryKey })),
     plotPhotosOptions('garden', 'old:true'),
     maintenanceHistoryOptions('garden', 'old:true'),
+    adminVisitorReportsOptions(),
     maintenanceCapabilitiesOptions('old:true'),
     maintenanceRecordOptions('record', 'old:true'),
   ];

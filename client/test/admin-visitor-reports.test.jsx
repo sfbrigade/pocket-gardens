@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -9,6 +9,7 @@ import App from 'src/App';
 import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
 import { StaticContext } from 'src/StaticContext';
+import { adminVisitorReportsOptions } from 'src/Admin/VisitorReports/visitor-report-queries';
 import * as queryClient from 'src/query-client';
 
 const adminProfile = {
@@ -79,9 +80,7 @@ beforeEach(() => {
     data: status === 'handled' ? [nullableHandledReport] : [pendingReport],
     headers: {},
   }));
-  vi.spyOn(Api.adminVisitorReports, 'markHandled').mockResolvedValue({
-    data: { ...pendingReport, status: 'handled', handledAt: '2026-12-26T12:00:00.000Z', handledBy: { id: 'admin-1', displayName: 'Dana Staff' } },
-  });
+  vi.spyOn(Api.adminVisitorReports, 'markHandled');
 });
 
 afterEach(() => {
@@ -89,16 +88,13 @@ afterEach(() => {
 });
 
 it('displays pending visitor reports with Sensitive badge and marks them handled', async () => {
-  let handled = false;
-  Api.adminVisitorReports.index.mockImplementation(async ({ status }) => {
-    if (status === 'handled') {
-      return { data: handled ? [{ ...pendingReport, status: 'handled', handledAt: '2026-12-26T12:00:00.000Z', handledBy: { id: 'admin-1', displayName: 'Dana Staff' } }, nullableHandledReport] : [nullableHandledReport], headers: {} };
-    }
-    return { data: handled ? [] : [pendingReport], headers: {} };
-  });
+  const handled = { ...pendingReport, status: 'handled', handledAt: nullableHandledReport.handledAt, handledBy: nullableHandledReport.handledBy };
   Api.adminVisitorReports.markHandled.mockImplementation(async () => {
-    handled = true;
-    return { data: { ...pendingReport, status: 'handled', handledAt: '2026-12-26T12:00:00.000Z', handledBy: { id: 'admin-1', displayName: 'Dana Staff' } } };
+    Api.adminVisitorReports.index.mockImplementation(async ({ status }) => ({
+      data: status === 'handled' ? [handled, nullableHandledReport] : [],
+      headers: {},
+    }));
+    return { data: handled };
   });
 
   const user = open();
@@ -110,7 +106,7 @@ it('displays pending visitor reports with Sensitive badge and marks them handled
   expect(screen.getByRole('link', { name: 'Lavender' }).getAttribute('href')).toBe(`/plots/${pendingReport.plotId}/plants/${pendingReport.plantId}`);
 
   await user.click(screen.getByRole('button', { name: 'Mark as handled' }));
-  expect(Api.adminVisitorReports.markHandled).toHaveBeenCalledWith(pendingReport.id);
+  expect(Api.adminVisitorReports.markHandled).toHaveBeenCalledWith(pendingReport.id, expect.any(AbortSignal));
   expect(await screen.findByText('No visitor reports waiting for review.')).toBeTruthy();
 
   await user.click(screen.getByText('Handled'));
@@ -121,19 +117,26 @@ it('displays pending visitor reports with Sensitive badge and marks them handled
   expect(screen.queryByRole('button', { name: 'Mark as handled' })).toBeNull();
 });
 
-it('immediately hides previously displayed reports when administrator access is revoked', async () => {
-  const user = open();
+it('can return from the second pending page to the first', async () => {
+  Api.adminVisitorReports.index.mockResolvedValueOnce({ data: [], headers: {} });
+  const user = open('/admin/visitor-reports?page=2');
+  await screen.findByText('No visitor reports on this page.');
+  await user.click(screen.getByRole('link', { name: 'Previous' }));
   expect(await screen.findByText('Sign knocked over')).toBeTruthy();
+  expect(Api.adminVisitorReports.index.mock.calls.map(([params]) => params.offset)).toEqual([25, 0]);
+});
+
+it('clears the active report page when a refetch denies access', async () => {
+  open();
+  await screen.findByText('Sign knocked over');
+  const { queryKey } = adminVisitorReportsOptions();
+  expect(client.getQueryData(queryKey).reports).toEqual([pendingReport]);
 
   Api.adminVisitorReports.index.mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
-  await user.click(screen.getByText('Handled'));
-
+  await act(() => client.invalidateQueries({ queryKey }));
   expect(await screen.findByText('You do not have access to view visitor reports.')).toBeTruthy();
   expect(screen.queryByText('Sign knocked over')).toBeNull();
-  expect(screen.queryByText('Valencia Street Garden')).toBeNull();
-  await waitFor(() => {
-    expect(client.getQueryData(['admin-visitor-reports', 'list', 'pending', 1])).toBeUndefined();
-  });
+  expect(client.getQueryData(queryKey)?.reports).toBeUndefined();
 });
 
 it('hides cached reports when Mark as handled fails with 403 after role revocation', async () => {

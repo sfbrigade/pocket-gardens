@@ -1,5 +1,4 @@
 import { Alert, Anchor, Badge, Box, Button, Group, Paper, Stack, Text } from '@mantine/core';
-import { useMounted } from '@mantine/hooks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
@@ -10,24 +9,22 @@ import { accountSignal } from 'src/auth-session';
 import { publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
 import { adminVisitorReportsKey } from './visitor-report-queries';
-import classes from './VisitorReportCard.module.css';
+import classes from 'src/Maintenance/MaintenanceHistory.module.css';
 
 export default function VisitorReportCard ({ report }) {
-  const mounted = useMounted();
   const client = useQueryClient();
   const gardenPath = publicPlotPath(report.plotId);
   const gardenName = report.plotName?.trim() || 'Pocket garden';
   const relativeObserved = formatRelativeDate(report.observedDate, todayInPacific());
 
   const mutation = useMutation({
-    onMutate: () => accountSignal(client),
-    mutationFn: () => Api.adminVisitorReports.markHandled(report.id),
-    onSuccess: (_response, _variables, signal) => {
+    mutationFn: signal => Api.adminVisitorReports.markHandled(report.id, signal),
+    onSuccess: (_response, signal) => {
       if (!signal.aborted) {
-        client.invalidateQueries({ queryKey: adminVisitorReportsKey });
+        return client.invalidateQueries({ queryKey: adminVisitorReportsKey });
       }
     },
-    onError: (error, _variables, signal) => {
+    onError: (error, signal) => {
       if (!signal.aborted && (error?.status === 401 || error?.status === 403)) {
         client.removeQueries({ queryKey: adminVisitorReportsKey, type: 'inactive' });
         client.resetQueries({ queryKey: adminVisitorReportsKey });
@@ -83,16 +80,14 @@ export default function VisitorReportCard ({ report }) {
         )}
         {report.notes && <Text className={classes.notes}>{report.notes}</Text>}
 
-        {mounted && (
-          <Text size='xs' c='dimmed'>
-            Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString()}</time>
-          </Text>
-        )}
+        <Text size='xs' c='dimmed'>
+          Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString()}</time>
+        </Text>
 
         {report.status === 'handled' && (
           <Text size='sm' c='dimmed'>
             Handled by {report.handledBy?.displayName || 'Staff'}
-            {mounted && report.handledAt && (
+            {report.handledAt && (
               <> · <time dateTime={report.handledAt}>{new Date(report.handledAt).toLocaleString()}</time></>
             )}
           </Text>
@@ -106,7 +101,7 @@ export default function VisitorReportCard ({ report }) {
 
         <Group gap='xs' pt={4}>
           {report.status === 'pending' && (
-            <Button size='sm' loading={mutation.isPending} onClick={() => mutation.mutate()}>
+            <Button size='sm' loading={mutation.isPending} onClick={() => mutation.mutate(accountSignal(client))}>
               Mark as handled
             </Button>
           )}
