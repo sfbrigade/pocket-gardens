@@ -39,7 +39,7 @@ npm run airtable:import       # upsert into Postgres; photos → S3
 npm run airtable:import:dry -- --plot-stage-resolutions=/path/to/resolutions.json
 ```
 
-Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename; public URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
+Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename. Asset URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
 
 Plot↔Neighborhood is many-to-many (`PlotNeighborhood`) because some Airtable plots link to multiple neighborhoods.
 The API returns the Postgres UUID as the public ID for every plot. Existing Airtable record IDs and older synthetic `pg_…` IDs still resolve. Imports match records by `Plot.airtableId`. New app-created plots leave that column null.
@@ -48,7 +48,7 @@ The API returns the Postgres UUID as the public ID for every plot. Existing Airt
 
 `POST /api/plots` requires a verified, unbanned account with the `user` or `admin` role. To test account-free creation locally, explicitly set both `NODE_ENV=development` and `ALLOW_ANONYMOUS_PLOT_SUBMISSION=true` in the server environment. Anonymous creation stays disabled in production even if the flag is set.
 
-Plot creators can edit titles, location descriptions, and permission status, and fill blank public note fields. Contributors can edit public notes they authored. Administrators can edit any plot, including imports without a recorded author, and change its stage. Corrections preserve note authorship.
+Plot creators can edit titles, location descriptions, and permission status, and fill blank public note fields. Contributors can edit public notes they authored. Administrators can edit any non-archived plot, including imports without a recorded author. Corrections preserve note authorship.
 
 The editor sends the original value of each changed field in `expectedValues`. A mismatch returns `409`.
 
@@ -63,6 +63,26 @@ Creation requires `Location Description` and valid coordinates. `stage` defaults
 Garden care, additional permission, and environmental notes are public. Only active administrators can write `staffPermissionNotes` or read them through `GET /api/plots/:id/edit`. The [migration](prisma/migrations/20261126000000_plot_notes_and_authorship/migration.sql) renames the legacy `Seth's Notes` column to `gardenCareNote`. Airtable imports use the same destination.
 
 Map responses contain marker information and photos; detail responses add site facts and assigned volunteer display names. Private notes and volunteer contact details are excluded. `stage` replaces the legacy `Status` field, which is rejected on POST/PATCH and omitted from responses. Imported plots may have a null stage.
+
+### Garden lifecycle and History
+
+Active administrators use `GET /api/plots/:id/stage` to read the current stage, `allowedTransitions` and the current staff-only `pauseReason`. Send a separate `PATCH /api/plots/:id` with `expectedStage` and the target `stage`. Pausing requires a nonblank `pauseReason` and rejects `note`. Other moves accept an optional `note` visible to everyone who can read the garden. Both text fields have a 2,000-character limit. The general plot response never includes a pause reason.
+
+| Current stage | Allowed destinations |
+| --- | --- |
+| `potential` | `preparing`, `archived` |
+| `preparing` | `active`, `paused`, `archived` |
+| `active` | `paused`, `archived` |
+| `paused` | `active`, `preparing`, `archived` |
+| `archived` or unrecorded | None |
+
+Unsupported moves return `422`. A stale starting stage returns `409`. Check the current garden and History before retrying an interrupted transition. Each successful move writes the new stage and an immutable `PlotStageChange` together. Creation at `active` or the first observed move to `active` sets `activeSince` once. Existing dates remain unknown until that first observed activation. Neither permission nor `firstPlanted` establishes an activation date.
+
+`GET /api/plots/:id/history` pages through `visit` and `stageChange` entries using `offset`, `pageSize` and `X-Next-Offset`. Entries sort by San Francisco calendar date, newest first, then creation time, kind and ID. Undated visits appear last. Stage changes carry Staff credit and never affect `latestVisitDate`. Only active administrators receive `staffPauseReason` in History. The maintenance API continues to return visits only.
+
+Archiving is permanent. Only verified, unbanned signed-in users can read archived gardens, including their visits, plant details and photos. Other viewers receive `404` for direct reads and no results for archived gardens in lists. Garden and History responses use `Cache-Control: private, no-store`. Previously issued signed storage links can remain valid for up to 15 minutes.
+
+Archived garden edits return `409` with code `ARCHIVED`. New visits, corrections and deletions on archived gardens return `422`. An authorized retry of an already committed maintenance submission or correction can still recover its result without changing the archive.
 
 ### Convert existing plot statuses
 
@@ -104,11 +124,11 @@ To learn Fastify, check out the [Fastify documentation](https://fastify.dev/docs
 
 ### Maintenance updates
 
-Maintenance history is public. Verified, non-banned contributors can submit visits using the same account eligibility as plot submissions. The public history credits regular users as Community contributor and keeps their account IDs private. Active administrators can correct historical visits at any garden stage. Garden stages restrict new visits. Set `ALLOW_ANONYMOUS_MAINTENANCE_WRITES=true` with `NODE_ENV=development` for account-free local testing. The capabilities endpoint supplies today's date on the San Francisco calendar (`America/Los_Angeles`).
+Maintenance history follows garden visibility. Verified, non-banned contributors can submit visits using the same account eligibility as plot submissions. The public history credits regular users as Community contributor and keeps their account IDs private. Active administrators can correct historical visits until the garden is archived. Garden stages restrict new visits. Set `ALLOW_ANONYMOUS_MAINTENANCE_WRITES=true` with `NODE_ENV=development` for account-free local testing. The capabilities endpoint supplies today's date on the San Francisco calendar (`America/Los_Angeles`).
 
 Contributor roles (Staff, Carer, or Community) are recorded at submission and remain unchanged when account roles or garden assignments change.
 
-Sensitive observations restrict the entire update, including photos, to active administrators. Other viewers see a neutral summary, author credit, and dates. Removing the last sensitive observation makes all remaining content public. New plant names still enter the shared plant directory.
+Sensitive observations restrict the entire update, including photos, to active administrators. Other viewers see a neutral summary, author credit, and dates. Removing the last sensitive observation makes the remaining content visible to everyone who can read the garden. New plant names still enter the shared plant directory.
 
 Edits require the loaded `version` and a new `mutationId`. Keep that payload unchanged when retrying an uncertain save. Stale/superseded edits return 409 and require review; they never silently overwrite another edit. Imported missing/legacy fields can be preserved by omitting unchanged fields. The client offers no volunteer reassignment and never changes current garden planting inventory or care summaries.
 
