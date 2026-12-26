@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatDisplayId } from '#lib/plot-display-id.js';
 
 const collapseSpaces = value => value.replace(/\s+/g, ' ');
 const emptyToNull = value => value || null;
@@ -50,6 +51,7 @@ const PersonAccountSchema = z.object({
 
 const AssignedPlotSchema = z.object({
   id: z.uuid(),
+  displayId: z.string(),
   name: z.string().nullable(),
   streetAddress: z.string().nullable(),
   stage: z.string().nullable(),
@@ -79,6 +81,7 @@ export const PERSON_DETAIL_INCLUDE = {
       plot: {
         select: {
           id: true,
+          displayNumber: true,
           name: true,
           streetAddress: true,
           stage: true,
@@ -110,6 +113,7 @@ export function formatPerson (person) {
     account: person.user ?? null,
     assignedPlots: person.assignedPlots.map(({ plot }) => ({
       id: plot.id,
+      displayId: formatDisplayId(plot.displayNumber),
       name: plot.name,
       streetAddress: plot.streetAddress,
       stage: plot.stage,

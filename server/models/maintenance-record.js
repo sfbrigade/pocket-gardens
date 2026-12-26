@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
+import { DisplayIdSchema, formatDisplayId } from '#lib/plot-display-id.js';
 import { activities, canViewSensitiveMaintenance, maintenanceDetailsWhere, observations, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
@@ -54,6 +55,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   planting: z.string().nullable(),
   estNextVisit: DateSchema.nullable(),
   plotId: z.uuid().nullable(),
+  plotDisplayId: z.string().nullable(),
   plotName: z.string().nullable(),
   plotStreetAddress: z.string().nullable(),
   volunteerId: z.uuid().nullable(),
@@ -99,7 +101,7 @@ export const MaintenanceRecordUpdateSchema = z.strictObject({
 
 export const MaintenanceRecordListQuerySchema = z.strictObject({
   ...offsetPaginationFields(),
-  plotId: z.union([z.uuid(), z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
+  plotId: z.union([z.uuid(), DisplayIdSchema, z.string().regex(/^rec[A-Za-z0-9]+$/i), z.templateLiteral(['pg_', z.uuid()])]).optional(),
   volunteerId: z.uuid().optional(),
   from: DateSchema.optional(),
   to: DateSchema.optional(),
@@ -132,6 +134,7 @@ const recordFields = {
   plotId: true,
   plot: {
     select: {
+      displayNumber: true,
       name: true,
       streetAddress: true,
     },
@@ -215,6 +218,7 @@ export function formatMaintenanceRecord (record, viewer = null) {
     editedAt: record.editedAt ? formatTimestamp(record.editedAt) : null,
     date: formatDate(record.date),
     plotId: record.plotId,
+    plotDisplayId: record.plot?.displayNumber ? formatDisplayId(record.plot.displayNumber) : null,
     plotName: record.plot?.name ?? null,
     plotStreetAddress: record.plot?.streetAddress ?? null,
     volunteerId: publicSummary ? null : record.volunteerId,

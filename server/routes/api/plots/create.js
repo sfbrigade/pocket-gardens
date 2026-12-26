@@ -5,6 +5,7 @@ import { createPlotCarers } from '#models/plot-carer.js';
 import { z } from 'zod';
 import { submissionFingerprint, findSubmission } from '#lib/plot-submission.js';
 import { plotNoteAuthorChanges } from '#lib/plot-editing.js';
+import { formatDisplayId } from '#lib/plot-display-id.js';
 import { cleanupPhotoObjects } from '#lib/photos.js';
 
 import {
@@ -64,8 +65,10 @@ export default async function (fastify, opts) {
           },
         });
         if (!fields.name) {
-          const name = [fields.streetAddress, created.id].filter(Boolean).join(' · ');
-          await tx.plot.update({ where: { id: created.id }, data: { name } });
+          const name = fields.streetAddress ? `${fields.streetAddress} · ${formatDisplayId(created.displayNumber)}` : null;
+          if (name !== (created.name ?? null)) {
+            await tx.plot.update({ where: { id: created.id }, data: { name } });
+          }
         }
         await createPlotPlants(tx, created, request.body.plants);
         await createPlotCarers(tx, created.id, request.body.carerUserIds);

@@ -15,7 +15,7 @@ import {
 export default async function (fastify, opts) {
   fastify.patch('/:id', {
     schema: {
-      description: 'Updates a Plot by its UUID or a legacy garden ID.',
+      description: 'Updates a Plot by its UUID, Display ID (e.g., PG-0001), or legacy garden ID.',
       params: z.object({
         id: z.string().min(1),
       }),

@@ -30,7 +30,7 @@ export default async function (fastify, opts) {
 
   fastify.get('/:id', {
     schema: {
-      description: 'Returns a Plot by its UUID or a legacy garden ID.',
+      description: 'Returns a Plot by its UUID, Display ID (e.g., PG-0001), or legacy garden ID.',
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ValidationError } from '#lib/validation-error.js';
 
 import { parseMapCoordinates } from '#lib/airtable-schema.js';
+import { formatDisplayId, parseDisplayId, parseDisplayIdSearch } from '#lib/plot-display-id.js';
 import { today as maintenanceToday } from '#lib/maintenance-policy.js';
 import { firstPlantedIssue, PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { plotEditorFields } from '#lib/plot-editing.js';
@@ -18,6 +19,7 @@ const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']
 
 export const PlotSchema = z.strictObject({
   id: z.uuid(),
+  displayId: z.string(),
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -140,6 +142,7 @@ export function formatPlotSummary (plot) {
     : (plot.createdTime || plot.createdAt);
   return {
     id: plot.id,
+    displayId: formatDisplayId(plot.displayNumber),
     createdTime,
     Latitude: plot.latitude ?? undefined,
     Longitude: plot.longitude ?? undefined,
@@ -243,11 +246,15 @@ export function isUuid (value) {
   return typeof value === 'string' && z.regexes.guid.test(value);
 }
 
-export async function findPlotByPublicId (prisma, id, { select, include } = {}) {
+export async function findPlotByPublicId (prisma, id, { select, include, allowSearchFormat = false } = {}) {
   if (typeof id !== 'string' || !id || id.includes('\0')) return null;
   const options = select ? { select } : { include: include === undefined ? plotDetailInclude() : include };
   if (isUuid(id)) {
     return prisma.plot.findUnique({ where: { id }, ...options });
+  }
+  const displayNumber = allowSearchFormat ? parseDisplayIdSearch(id) : parseDisplayId(id);
+  if (displayNumber !== null) {
+    return prisma.plot.findUnique({ where: { displayNumber }, ...options });
   }
   return prisma.plot.findUnique({ where: { airtableId: id }, ...options });
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PLOT_STAGES } from '#lib/plot-lifecycle.js';
+import { formatDisplayId } from '#lib/plot-display-id.js';
 import { assertPlantsExist, createPlant, distinctPlantEntries, plantEntrySchema, PlantPhotoSchema } from '#models/plant.js';
 
 const PlotPlantInputSchema = plantEntrySchema({
@@ -22,6 +23,7 @@ export const PlotPlantSchema = z.strictObject({
 
 const GardenSchema = z.strictObject({
   id: z.uuid(),
+  displayId: z.string(),
   name: z.string().nullable(),
   address: z.string().nullable(),
   stage: z.enum(PLOT_STAGES).nullable(),
@@ -47,6 +49,7 @@ export const PlotPlantDetailSchema = z.strictObject({
 export function formatPlantGarden (plot) {
   return {
     id: plot.id,
+    displayId: formatDisplayId(plot.displayNumber),
     name: plot.name,
     address: plot.streetCityAddress?.trim() || plot.streetAddress?.trim() || null,
     stage: plot.stage,
