@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ValidationError } from '#lib/validation-error.js';
 
 import { parseMapCoordinates } from '#lib/airtable-schema.js';
-import { formatDisplayId, parseDisplayId, parseDisplayIdSearch } from '#lib/plot-display-id.js';
+import { DisplayIdSchema, formatDisplayId, parseDisplayId } from '#lib/plot-display-id.js';
 import { today as maintenanceToday } from '#lib/maintenance-policy.js';
 import { firstPlantedIssue, PLOT_STAGES } from '#lib/plot-lifecycle.js';
 import { plotEditorFields } from '#lib/plot-editing.js';
@@ -19,7 +19,7 @@ const SunExposureSchema = z.enum(['Full sun', 'Partial sun', 'Shade', 'Unknown']
 
 export const PlotSchema = z.strictObject({
   id: z.uuid(),
-  displayId: z.string(),
+  displayId: DisplayIdSchema,
   createdTime: z.string(),
   Latitude: z.number().optional().nullable(),
   Longitude: z.number().optional().nullable(),
@@ -252,7 +252,7 @@ export async function findPlotByPublicId (prisma, id, { select, include, allowSe
   if (isUuid(id)) {
     return prisma.plot.findUnique({ where: { id }, ...options });
   }
-  const displayNumber = allowSearchFormat ? parseDisplayIdSearch(id) : parseDisplayId(id);
+  const displayNumber = parseDisplayId(id, { allowSearchFormat });
   if (displayNumber !== null) {
     return prisma.plot.findUnique({ where: { displayNumber }, ...options });
   }

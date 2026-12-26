@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
-import { formatDisplayId } from '#lib/plot-display-id.js';
+import { DisplayIdSchema, formatDisplayId } from '#lib/plot-display-id.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { cleanupFailedPhotoCopies, cleanupPhotoObjects, syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -51,7 +51,7 @@ export const PlantDetailSchema = PlantSchema.extend(referenceFields);
 
 export const AdminPlantGardenSchema = z.strictObject({
   plotId: z.uuid(),
-  displayId: z.string(),
+  displayId: DisplayIdSchema,
   name: z.string().nullable(),
   streetAddress: z.string().nullable(),
   stage: z.string().nullable(),

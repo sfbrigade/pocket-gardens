@@ -58,8 +58,9 @@ test('public garden planting details', async (t) => {
     const data = (await get()).json();
     assert.equal(data.planting.quantity, null);
     assert.equal(data.plant.photo, null);
-    assert.deepEqual(data.otherGardens.map(garden => garden.name), ['A', 'Z']);
-    assert.ok(data.otherGardens.every(garden => /^PG-\d{4,}$/.test(garden.displayId)));
+    assert.deepEqual(data.otherGardens.map(({ name, displayId }) => [name, displayId]), [
+      ['A', 'PG-0006'], ['Z', 'PG-0005'],
+    ]);
     assert.equal((await get(archived.id)).statusCode, 200);
   });
 

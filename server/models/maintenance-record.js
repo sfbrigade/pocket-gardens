@@ -55,7 +55,7 @@ export const MaintenanceRecordSchema = z.strictObject({
   planting: z.string().nullable(),
   estNextVisit: DateSchema.nullable(),
   plotId: z.uuid().nullable(),
-  plotDisplayId: z.string().nullable(),
+  plotDisplayId: DisplayIdSchema.nullable(),
   plotName: z.string().nullable(),
   plotStreetAddress: z.string().nullable(),
   volunteerId: z.uuid().nullable(),

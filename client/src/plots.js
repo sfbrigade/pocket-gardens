@@ -5,17 +5,9 @@ import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
 
-const CANONICAL_DISPLAY_ID = /^PG-(\d{4,})$/i;
-const MAX_DISPLAY_NUMBER = 2147483647;
-
 function isGardenDisplayId (value) {
-  if (typeof value !== 'string') return false;
-  const match = CANONICAL_DISPLAY_ID.exec(value);
-  if (!match) return false;
-  const digits = match[1];
-  const number = Number(digits);
-  return Number.isInteger(number) && number >= 1 && number <= MAX_DISPLAY_NUMBER &&
-    String(number).padStart(4, '0') === digits;
+  const match = /^PG-(\d{4}|[1-9]\d{4,9})$/i.exec(value);
+  return !!match && Number(match[1]) > 0 && Number(match[1]) <= 2147483647;
 }
 
 function normalizePlotRouteKey (id) {

@@ -58,17 +58,16 @@ export default async function (fastify, opts) {
         const created = await tx.plot.create({
           data: {
             ...fields,
+            name: fields.name || null,
             createdById,
             ...plotNoteAuthorChanges(fields, createdById),
             submissionId,
             submissionFingerprint: submissionId ? fingerprint : undefined,
           },
         });
-        if (!fields.name) {
-          const name = fields.streetAddress ? `${fields.streetAddress} · ${formatDisplayId(created.displayNumber)}` : null;
-          if (name !== (created.name ?? null)) {
-            await tx.plot.update({ where: { id: created.id }, data: { name } });
-          }
+        if (!created.name && created.streetAddress) {
+          const name = `${created.streetAddress} · ${formatDisplayId(created.displayNumber)}`;
+          await tx.plot.update({ where: { id: created.id }, data: { name } });
         }
         await createPlotPlants(tx, created, request.body.plants);
         await createPlotCarers(tx, created.id, request.body.carerUserIds);

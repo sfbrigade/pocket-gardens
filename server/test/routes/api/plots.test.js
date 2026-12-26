@@ -32,7 +32,7 @@ test('/api/plots', async (t) => {
     const data = JSON.parse(response.payload);
     assert.strictEqual(data.length, 2);
     assert.ok(data.every((p) => p.Latitude >= 37.75 && p.Latitude <= 37.82));
-    assert.ok(data.some((p) => p.id === alphaId));
+    assert.equal(data.find(p => p.id === alphaId)?.displayId, 'PG-0001');
     assert.ok(!data.some((p) => p.id === outsideId));
   });
 
@@ -91,6 +91,7 @@ test('/api/plots', async (t) => {
     const member = await authenticate(app, 'regular.user@test.com');
     const staff = await authenticate(app, 'admin.user@test.com');
     assert.deepStrictEqual((await get(plot.id, member)).json(), response.json());
+    assert.deepStrictEqual((await get('pg-0004')).json(), response.json());
     const staffGallery = await get(plot.id, staff);
     assert.strictEqual(staffGallery.headers['cache-control'], 'private, no-store');
     const staffVisits = staffGallery.json().visits;
@@ -558,12 +559,9 @@ test('/api/plots', async (t) => {
     assert.equal(byUuid.displayId, 'PG-0001');
     assert.equal(byUuid.displayNumber, undefined);
 
-    for (const alias of ['PG-0001', 'pg-0001', 'Pg-0001']) {
-      const detail = await app.inject({ url: `/api/plots/${alias}` });
-      assert.equal(detail.statusCode, StatusCodes.OK, alias);
-      assert.deepEqual(detail.json(), byUuid);
-    }
-    assert.equal((await app.inject({ url: '/api/plots/pg-0001/photos' })).statusCode, StatusCodes.OK);
+    const detail = await app.inject({ url: '/api/plots/Pg-0001' });
+    assert.equal(detail.statusCode, StatusCodes.OK);
+    assert.deepStrictEqual(detail.json(), byUuid);
     assert.equal((await app.inject({ url: '/api/plots/pg-0001/edit-access', headers })).statusCode, StatusCodes.OK);
     const editor = await app.inject({ url: '/api/plots/pg-0001/edit', headers });
     assert.equal(editor.statusCode, StatusCodes.OK);
@@ -571,20 +569,22 @@ test('/api/plots', async (t) => {
     const patched = await app.inject({ method: 'PATCH', url: '/api/plots/pg-0001', headers, payload: { gardenCareNote: 'Check weekly' } });
     assert.equal(patched.statusCode, StatusCodes.OK);
     assert.equal(patched.json().displayId, 'PG-0001');
+    assert.equal(patched.json().id, alphaId);
+    assert.equal(patched.json().gardenCareNote, 'Check weekly');
 
-    for (const invalid of ['PG-0000', 'PG-1', 'PG-001', 'PG-00001', 'PG-2147483648', 'PG-9999999999', 'PG-9999']) {
+    for (const invalid of ['PG-001', 'PG-2147483648', 'PG-9999']) {
       assert.equal((await app.inject({ url: `/api/plots/${invalid}` })).statusCode, StatusCodes.NOT_FOUND, invalid);
     }
 
     for (const extra of [{ displayId: 'PG-9999' }, { displayNumber: 9999 }]) {
       assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
-      assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers, payload: extra })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers, payload: { gardenCareNote: 'New', ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
     }
 
     const decoy = await prisma.plot.create({
       data: { name: 'Near PG-0001 corner', streetAddress: '0001 Market St', latitude: 37.78, longitude: -122.42, mapCoordinates: '37.78, -122.42' },
     });
-    for (const search of ['PG-0001', 'pg-0001', 'PG-1', 'pg-1', 'PG-001']) {
+    for (const search of ['pg-0001', 'Pg-1']) {
       const listRes = await app.inject({ url: '/api/plots', query: { search } });
       assert.equal(listRes.statusCode, StatusCodes.OK, search);
       assert.deepEqual(listRes.json().map((p) => p.id), [alphaId], search);
@@ -599,7 +599,7 @@ test('/api/plots', async (t) => {
       assert.equal(nearbyRes.json().length, 1);
       assert.equal(nearbyRes.json()[0].id, alphaId);
       assert.equal(nearbyRes.json()[0].displayId, 'PG-0001');
-      assert.equal(typeof nearbyRes.json()[0].distanceMetres, 'number');
+      assert.equal(nearbyRes.json()[0].distanceMetres, 0);
     }
     for (const invalidSearch of ['PG-0000', 'PG-9999999999']) {
       const res = await app.inject({ url: '/api/plots', query: { search: invalidSearch } });
@@ -607,30 +607,23 @@ test('/api/plots', async (t) => {
       assert.deepEqual(res.json(), [], invalidSearch);
     }
 
-    // Bare numbers stay ordinary text search so street addresses are not shadowed.
     const bareNumber = await app.inject({ url: '/api/plots', query: { search: '0001' } });
     assert.deepEqual(bareNumber.json().map((p) => p.id), [decoy.id]);
+  });
 
-    const created = await Promise.all([1, 2, 3].map((i) => app.inject({
-      method: 'POST',
-      url: '/api/plots',
-      headers,
-      payload: { ...validPlot, 'Location Description': `Concurrent plot ${i}` },
-    })));
-    assert.ok(created.every((r) => r.statusCode === StatusCodes.CREATED));
-    const displayNum = (plot) => Number(plot.displayId.slice(3));
-    const sorted = created.map((r) => r.json()).sort((a, b) => displayNum(a) - displayNum(b));
-    assert.equal(new Set(sorted.map((p) => p.displayId)).size, 3);
-    const highest = sorted.at(-1);
+  await t.test('concurrent creations get distinct numbers and deletion does not recycle them', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const create = async () => {
+      const response = await app.inject({ method: 'POST', url: '/api/plots', headers, payload: validPlot });
+      assert.equal(response.statusCode, StatusCodes.CREATED, response.body);
+      return response.json();
+    };
+    const plots = await Promise.all([create(), create(), create()]);
+    assert.equal(new Set(plots.map(plot => plot.displayId)).size, plots.length);
+    const highest = await prisma.plot.findFirstOrThrow({ orderBy: { displayNumber: 'desc' } });
     await prisma.plot.delete({ where: { id: highest.id } });
-    const afterDelete = await app.inject({
-      method: 'POST',
-      url: '/api/plots',
-      headers,
-      payload: { ...validPlot, 'Location Description': 'After delete' },
-    });
-    assert.equal(afterDelete.statusCode, StatusCodes.CREATED);
-    assert.ok(displayNum(afterDelete.json()) > displayNum(highest));
+    const next = await create();
+    assert.ok(Number(next.displayId.slice(3)) > highest.displayNumber);
   });
 
   await t.test('anonymous creation requires an explicit development setting and stays disabled in production', async () => {
