@@ -13,8 +13,8 @@ import {
   Loader,
   NumberInput,
   Paper,
+  Radio,
   SegmentedControl,
-  Select,
   Stack,
   Text,
   Textarea,
@@ -498,7 +498,8 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
       additions: diff.additions,
       hasNewPlant: diff.hasNewPlant,
     }, {
-      onSuccess: () => {
+      onSuccess: (_response, _variables, { signal }) => {
+        if (signal.aborted) return;
         navigate(backPath, {
           ...backOptions,
           state: { ...backOptions.state, plantsEdited: true },
@@ -702,15 +703,20 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
                       {explicitAdditionState
                         ? (
-                          <Select
+                          <Radio.Group
                             label={`Status for ${entry.label}`}
-                            placeholder='Choose Current or Planned'
+                            description='Choose whether this plant is currently growing or planned.'
                             required
-                            data={PLANT_STATE_OPTIONS}
-                            value={entry.state || null}
+                            value={entry.state}
                             error={fieldErrors[`additions.${entry.key}.state`]}
-                            onChange={value => updateAddition(entry.key, { state: value || '' })}
-                          />
+                            onChange={value => updateAddition(entry.key, { state: value })}
+                          >
+                            <Group mt='xs' gap='md'>
+                              {PLANT_STATE_OPTIONS.map(option => (
+                                <Radio key={option.value} value={option.value} label={option.label} disabled={saving || unavailable} />
+                              ))}
+                            </Group>
+                          </Radio.Group>
                           )
                         : (
                           <Group>
