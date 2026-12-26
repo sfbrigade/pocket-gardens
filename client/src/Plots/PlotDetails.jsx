@@ -6,6 +6,7 @@ import classes from './PlotDetails.module.css';
 
 import PocketGardensLinks from 'components/PocketGardensLinks';
 import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from 'src/plots';
+import { formatVisitDate, todayInPacific } from 'src/visit-date';
 import PlotStage from './PlotStage';
 
 function GardenFacts ({ facts }) {
@@ -69,12 +70,13 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
     ['Permission', plotPermissionLabels[plot.permissionStatus]],
     ['Additional permission note', plot.permissionAdditionalNote],
     ['First planted', plot.firstPlanted],
+    ['Active since', plot.activeSince ? formatVisitDate(todayInPacific(new Date(plot.activeSince))) : null],
     ['Bed type', plot['Bed Type']], ['Area', plot['Est. Area (Sq. Ft)'] != null ? `${plot['Est. Area (Sq. Ft)']} sq ft` : null],
     ['Sun', plot.sunExposure], ['Soil', plot['Soil Type']], ['Environmental notes', plot.environmentalNotes],
   ];
   return (
     <>
-      {staffAccountId && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
+      {staffAccountId && plot.stage && <PlotStage key={`${staffAccountId}:${plot.id}`} plot={plot} accountId={staffAccountId} />}
       {(plot.gardenCareNote || canEditCareNote) && (
         <Paper component='section' mx={20} mt={18} mb={4} p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' className={classes.careNote}>
           <Title order={2} fz='1.125rem' mb={10}>Care note</Title>

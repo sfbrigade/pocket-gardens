@@ -37,7 +37,7 @@ test('Explore garden results and navigation', async (t) => {
 
   await t.test('keeps cached garden details visible and shows a retry when refreshing fails', async (t) => {
     const get = t.mock.method(Api.plots, 'get', async () => { throw new Error('Temporary connection failure'); });
-    const queryKey = ['plot', garden.id];
+    const queryKey = ['plot', garden.id, 'anonymous'];
     const view = await mount(t, {
       initialEntry: `/plots/${garden.id}`, showHome: true, user: null, queryData: [[queryKey, garden]],
     });
@@ -191,7 +191,7 @@ test('Explore garden results and navigation', async (t) => {
   await t.test('returns through nested maintenance links to the original Explore entry', async (t) => {
     t.mock.method(Api.plots, 'index', async () => plotResponse([garden]));
     t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: [], headers: {} }));
     const view = await mount(t, { initialEntry: '/?view=list', showHome: true });
     await search(view, 'Balboa');
     await waitFor(() => assert.deepEqual(resultIds(view), [garden.id]));

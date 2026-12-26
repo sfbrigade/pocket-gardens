@@ -43,6 +43,7 @@ export const PlotDetailSchema = PlotSchema.extend({
   sunExposure: SunExposureSchema.nullable(),
   environmentalNotes: z.string().nullable(),
   firstPlanted: z.iso.date().nullable(),
+  activeSince: z.iso.datetime().nullable(),
   latestVisitDate: z.iso.date().nullable(),
   Alert: z.string().optional(),
   'Next Visit': z.string().optional(),
@@ -103,21 +104,47 @@ export const PlotCreateSchema = PlotFieldsSchema.extend({
   if (issue) ctx.addIssue(issue);
 });
 
+const transitionText = z.string().trim().max(2000);
+const transitionKeys = new Set(['stage', 'expectedStage', 'pauseReason', 'note']);
+
 export const PlotUpdateSchema = PlotFieldsSchema.extend({
   expectedStage: PlotStageSchema.optional(),
+  pauseReason: transitionText.optional(),
+  note: transitionText.optional(),
   expectedValues: z.partialRecord(z.enum(plotEditorFields), z.string().nullable()).optional(),
-}).refine(({ expectedStage, expectedValues, ...changes }) => Object.keys(changes).length > 0, {
-  message: 'At least one field is required',
-  path: ['body'],
-}).refine((body) => body.expectedStage === undefined || (body.stage !== undefined && Object.keys(body).length === 2), {
-  message: 'Expected stage can only be used with a stage-only update',
-  path: ['expectedStage'],
-}).refine(({ expectedValues, ...changes }) => expectedValues === undefined || (
-  Object.keys(changes).length > 0 && Object.keys(changes).every((field) => Object.hasOwn(expectedValues, field)) &&
-  Object.keys(expectedValues).length === Object.keys(changes).length
-), {
-  message: 'Expected values must match the fields being updated',
-  path: ['expectedValues'],
+}).superRefine((body, ctx) => {
+  const keys = Object.keys(body);
+  const isTransition = keys.some((key) => transitionKeys.has(key));
+  if (isTransition) {
+    if (keys.some((key) => !transitionKeys.has(key))) {
+      ctx.addIssue({ code: 'custom', path: ['stage'], message: 'Stage changes must be saved separately from garden details' });
+    }
+    if (body.stage === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['stage'], message: 'Target stage is required' });
+    }
+    if (body.expectedStage === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['expectedStage'], message: 'Expected stage is required' });
+    }
+    if (body.stage === 'paused') {
+      if (!body.pauseReason) ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'Enter a staff-only pause reason' });
+      if (body.note !== undefined) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Pauses only accept a staff-only reason' });
+    } else if (body.pauseReason !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'A reason is only allowed when pausing' });
+    }
+    return;
+  }
+  const { expectedValues, ...changes } = body;
+  const changedFields = Object.keys(changes);
+  if (!changedFields.length) {
+    ctx.addIssue({ code: 'custom', path: ['body'], message: 'At least one field is required' });
+    return;
+  }
+  if (expectedValues !== undefined && (
+    !changedFields.every((field) => Object.hasOwn(expectedValues, field)) ||
+    Object.keys(expectedValues).length !== changedFields.length
+  )) {
+    ctx.addIssue({ code: 'custom', path: ['expectedValues'], message: 'Expected values must match the fields being updated' });
+  }
 });
 
 export function allowsAnonymousPlotCreation (env = process.env) {
@@ -170,6 +197,7 @@ export function formatPlot (plot) {
     sunExposure: plot.sunExposure ?? null,
     environmentalNotes: plot.environmentalNotes ?? null,
     firstPlanted: plot.originalPlantDate ? new Date(plot.originalPlantDate).toISOString().slice(0, 10) : null,
+    activeSince: plot.activeSince?.toISOString() ?? null,
     latestVisitDate: latestVisit ? latestVisit.toISOString().slice(0, 10) : null,
     Alert: plot.alert ?? undefined,
     'Next Visit': plot.nextVisit ?? undefined,

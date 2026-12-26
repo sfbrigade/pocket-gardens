@@ -24,7 +24,7 @@ export function readMaintenanceEditDrafts (account, plotId) {
       .filter((key) => key.startsWith(prefix) && key !== draftKey(account, plotId))
       .flatMap((key) => {
         const draft = readMaintenanceDraft(key);
-        return draft ? [{ recordId: key.slice(prefix.length), date: draft.date }] : [];
+        return draft ? [{ recordId: key.slice(prefix.length), date: draft.date, attempted: !!draft.attempt }] : [];
       });
   } catch { return []; }
 }

@@ -241,7 +241,7 @@ it('does not restore private plant data when a save completes after logout', asy
   await act(async () => pending.resolve({ data: { ...detail, characteristics: null } }));
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   expect(queryClient.getQueriesData({ queryKey: ['admin-plants'] })).toEqual([]);
-  expect(queryClient.getQueryState(planting).isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(planting)).toBeUndefined();
 });
 
 it('opens a fresh edit session and reviews only the saved changes even if refresh fails', async () => {

@@ -1,3 +1,4 @@
+import { useAuthContext } from 'src/AuthContext';
 import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, NativeSelect } from '@mantine/core';
@@ -68,7 +69,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
   const storageKey = draftKey(account, plot.id);
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
   const hasDraft = plotUpdateLink && readMaintenanceDraft(storageKey);
-  const action = hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
+  const action = plot.stage === 'archived' ? null : hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
   const updateLink = action && plotUpdateLink?.(plot.id);
   const ready = ['confirmed', 'not_required'].includes(plot.permissionStatus);
   const notice = {
@@ -176,11 +177,16 @@ function withSelectedPin (plots, selectedPlot) {
   return pins;
 }
 
-function useViewportPlots (map, enabled, openPlot) {
+function insideBounds (plot, bounds) {
+  return bounds && plot.Latitude <= bounds.north && plot.Latitude >= bounds.south &&
+    plot.Longitude <= bounds.east && plot.Longitude >= bounds.west;
+}
+
+function useViewportPlots (map, enabled, openPlot, account) {
   const [bounds, setBounds] = useState(null);
   const [markerBounds, setMarkerBounds] = useState(null);
   const { data: plots = [], isPending, isFetching, isError, isStale, refetch } = useQuery({
-    ...plotsQueryOptions(enabled ? bounds : null), gcTime: 0,
+    ...plotsQueryOptions(enabled ? bounds : null, account), gcTime: 0,
   });
   const refreshViewport = useEffectEvent(() => {
     if (map.isMoving()) return;
@@ -217,12 +223,11 @@ function useViewportPlots (map, enabled, openPlot) {
       : plots.length === 0 ? 'No gardens in this area.' : '';
 
   const visible = useMemo(() => {
-    const pins = plots.filter((plot) => plot.id === openPlot?.id || (markerBounds &&
-      plot.Latitude <= markerBounds.north && plot.Latitude >= markerBounds.south &&
-      plot.Longitude <= markerBounds.east && plot.Longitude >= markerBounds.west));
-    if (openPlot && !pins.some(({ id }) => id === openPlot.id)) pins.push(openPlot);
+    const pins = plots.filter(plot => plot.id === openPlot?.id || insideBounds(plot, markerBounds));
+    // Keep the popup across pans, but respect a refresh that omitted a garden inside its coverage.
+    if (openPlot && !insideBounds(openPlot, bounds) && !pins.some(({ id }) => id === openPlot.id)) pins.push(openPlot);
     return pins;
-  }, [plots, markerBounds, openPlot]);
+  }, [plots, bounds, markerBounds, openPlot]);
   return { visible, status };
 }
 
@@ -238,7 +243,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
   }, []);
   const rememberLocation = useExploreCamera(map, cameraKey, searchPlots);
   const browsing = searchPlots === undefined;
-  const { visible, status } = useViewportPlots(map, browsing, popup?.plot);
+  const { visible, status } = useViewportPlots(map, browsing, popup?.plot, account);
   const pins = withSelectedPin(browsing ? visible : searchPlots ?? [], selectedPlot);
   const preview = popup && pins.find(({ id }) => id === popup.plot.id);
   useEffect(() => {
@@ -279,6 +284,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
 }
 
 export default function MapLibreContainer ({ mode = 'explore', ref, disabled, onCreatePlot, ...props }) {
+  const { user, isPending } = useAuthContext();
   const container = useRef(null);
   const [map, setMap] = useState(null);
   const [basemap, setBasemap] = useState('loading');
@@ -332,9 +338,10 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
   return (
     <>
       <div className={classes.basemap} ref={container} />
-      {map && (
+      {map && !isPending && (
         <MapContents
-          {...props} mode={mode} map={map} basemapReady={ready} disabled={disabled}
+          key={user?.id ?? 'anonymous'}
+          {...props} account={user?.id ?? 'anonymous'} mode={mode} map={map} basemapReady={ready} disabled={disabled}
           onCreatePlot={ready ? onCreatePlot : undefined}
         />
       )}

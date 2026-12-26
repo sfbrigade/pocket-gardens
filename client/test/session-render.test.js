@@ -39,7 +39,7 @@ test('server-side rendering handles session serialization and redirects', async 
     const signedOut = await render({ url: '/', urlData: () => '/', user: null }, {}, anonymous);
     assert.doesNotMatch(signedOut.html, /Demo(?:<!-- -->)?!/);
     assert.equal(anonymous.context.authContext.session, null);
-    assert.deepEqual(Object.keys(context.context.authContext), ['session']);
+    assert.deepEqual(Object.keys(context.context.authContext), ['resolved', 'session']);
     assert.equal(context.context.authContext.session.user.imageUrl, null);
     assert.doesNotMatch(JSON.stringify(context), /private-password-hash|private-ban-reason|"accounts"|"banReason"/);
   });

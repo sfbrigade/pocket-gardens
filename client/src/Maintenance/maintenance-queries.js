@@ -1,10 +1,9 @@
 import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import Api from '../Api.js';
-import { plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
+import { gardenCredentials, gardenResponse, maintenanceHistoryKey, plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
 import { useAuthContext } from '../AuthContext.js';
 
 export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
-export const maintenanceHistoryKey = plotId => ['maintenance', plotId];
 export const maintenanceRecordKey = id => ['maintenance-record', id];
 
 export function maintenanceCapabilitiesOptions (viewerKey) {
@@ -45,9 +44,10 @@ export function maintenanceHistoryOptions (plotId, viewerKey) {
     queryKey: [...maintenanceHistoryKey(plotId), viewerKey],
     initialPageParam: 0,
     select: historyRecords,
-    queryFn: async ({ signal, pageParam }) => {
-      const { data, headers } = await Api.maintenance.index({ plotId, offset: pageParam, pageSize: 20 }, signal);
-      return { records: data, nextOffset: headers?.['x-next-offset'] };
+    queryFn: async context => {
+      const request = Api.plots.history({ plotId, offset: context.pageParam, pageSize: 20 }, context.signal, gardenCredentials(viewerKey));
+      const response = await gardenResponse(request, context);
+      return { records: response?.data ?? [], nextOffset: response?.headers?.['x-next-offset'] };
     },
     getNextPageParam: page => page.nextOffset,
   });
@@ -63,9 +63,9 @@ export async function refreshMaintenance (client, plotId, { deletedId, editedVis
   if (deletedId || editedVisit) {
     // A refresh may fail offline. Remove withdrawn photos without copying private data between viewers.
     function prune (records) {
-      if (deletedId) return records.filter(record => record.id !== deletedId);
+      if (deletedId) return records.filter(record => record.kind === 'stageChange' || record.id !== deletedId);
       return records.map(record => {
-        if (record.id !== editedVisit.id) return record;
+        if (record.kind === 'stageChange' || record.id !== editedVisit.id) return record;
         const photos = record.photos.filter(photo => editedVisit.photos.some(saved => saved.id === photo.id));
         return { ...record, photos };
       });

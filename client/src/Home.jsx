@@ -1,3 +1,4 @@
+import { useAuthContext } from 'src/AuthContext';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, Button, Group, Tabs, VisuallyHidden, useMantineTheme } from '@mantine/core';
 import { useMediaQuery, useMounted } from '@mantine/hooks';
@@ -19,7 +20,7 @@ import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { maintenanceHistoryOptions, useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
-import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
@@ -27,6 +28,7 @@ import { currentMapView } from './map-view';
 export default function Home ({ unavailableLink = false }) {
   useHead({ title: 'Pocket Gardens' });
   const mounted = useMounted();
+  const { user, isPending } = useAuthContext();
   const theme = useMantineTheme();
   const desktop = useMediaQuery(`(min-width: ${theme.breakpoints.md})`, false);
   const { plotId } = useParams();
@@ -61,8 +63,8 @@ export default function Home ({ unavailableLink = false }) {
   const showMap = (!showGardenPanel || desktop) && (!showExplore || view === 'map');
   const showResults = showExplore && (showList || (showMap && filtered));
   const { origin: sortOrigin } = useExploreLocation();
-  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin), enabled: mounted && showResults });
-  const resultPlots = results.data?.plots;
+  const results = useQuery({ ...exploreQueryOptions(currentExplore, sortOrigin, user?.id), enabled: mounted && !isPending && showResults });
+  const resultPlots = isPending ? undefined : results.data?.plots;
   const mappable = useMemo(() => resultPlots?.filter((garden) => isMapPosition({ latitude: garden.Latitude, longitude: garden.Longitude })), [resultPlots]);
 
   const plotLink = useCallback((id) => {
@@ -140,14 +142,14 @@ export default function Home ({ unavailableLink = false }) {
   }
   const { data: capabilities } = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted });
   const plotQuery = useQuery({
-    ...plotQueryOptions(plotId),
-    enabled: mounted && !!plotId && !invalidLink,
-    retry: (attempt, failure) => !isUnavailableGarden(failure) && attempt < 1,
+    ...plotQueryOptions(plotId, user?.id),
+    enabled: mounted && !isPending && !!plotId && !invalidLink,
+    retry: 1,
   });
-  const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
-  const plot = unavailable ? undefined : plotQuery.data;
+  const unavailable = invalidLink || plotQuery.data === null;
+  const plot = isPending || unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
-  const editAccess = usePlotEditAccess(gardenId);
+  const editAccess = usePlotEditAccess(plot);
   const { account, viewerKey, capabilities: maintenanceCapabilities, authPending } = useMaintenanceCapabilities(mounted && (!!plot || showMap));
   const viewerReady = mounted && !!gardenId && !authPending;
   const photoQuery = useQuery({ ...plotPhotosOptions(gardenId, viewerKey), enabled: viewerReady });

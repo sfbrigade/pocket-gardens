@@ -83,7 +83,7 @@ it('opens either planting by keyboard and restores Explore and row focus on retu
   row.focus();
   await user.keyboard('{Enter}');
   await screen.findByRole('heading', { name: 'Lavender' });
-  expect(Api.plots.getPlant).toHaveBeenCalledWith(id, plantId, expect.any(AbortSignal));
+  expect(Api.plots.getPlant).toHaveBeenCalledWith(id, plantId, expect.any(AbortSignal), 'omit');
   await user.click(screen.getByRole('link', { name: 'Back to plants' }));
   const returned = await screen.findByRole('link', { name: /Lavender/ });
   await waitFor(() => expect(document.activeElement).toBe(returned));

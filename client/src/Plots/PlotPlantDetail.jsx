@@ -17,6 +17,7 @@ import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries'
 import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import { isReservedPlotId, plotPlantQueryOptions, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
+import { UnavailableGarden } from './PlotLoadStatus';
 import classes from './PlotPlantDetail.module.css';
 
 function GardenPlanting ({ detail, today }) {
@@ -168,8 +169,9 @@ export default function PlotPlantDetail () {
   const links = exploreLinkOptions(origin);
   const reserved = isReservedPlotId(plotId) || plotId.toLowerCase() === 'new';
   const invalid = reserved || !isUuid(plantId);
-  const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId), enabled: mounted && !invalid });
-  const detail = query.data;
+  const { user, isPending } = useAuthContext();
+  const query = useQuery({ ...plotPlantQueryOptions(plotId, plantId, user?.id), enabled: mounted && !isPending && !invalid });
+  const detail = isPending ? undefined : query.data;
   const refreshBlocked = query.isError || query.isPaused;
   const unavailable = invalid || (detail === null && !query.isError);
   const garden = detail?.garden;
@@ -187,7 +189,7 @@ export default function PlotPlantDetail () {
         {reserved ? (origin ? 'Back to results' : 'Back to map') : 'Back to plants'}
       </Button>
       {unavailable
-        ? <Alert color='red' role='alert'>This plant record is unavailable.</Alert>
+        ? <UnavailableGarden>This plant record is unavailable.</UnavailableGarden>
         : query.isPending && !query.isPaused && <Group justify='center'><Loader aria-label='Loading plant details' /></Group>}
       {!unavailable && refreshBlocked && (
         <Alert color={detail ? 'yellow' : 'red'} role='alert' mb='md'>

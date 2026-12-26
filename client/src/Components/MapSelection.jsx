@@ -1,3 +1,4 @@
+import { useAuthContext } from 'src/AuthContext';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ActionIcon, Button, Paper, Stack, Text } from '@mantine/core';
@@ -24,8 +25,9 @@ function sameCoordinates (position, other) {
 }
 
 function NearbyGardens ({ position }) {
+  const { user } = useAuthContext();
   const point = new LngLat(position.longitude, position.latitude);
-  const query = useQuery(plotsQueryOptions(coordinatesOf(LngLatBounds.fromLngLat(point, 220))));
+  const query = useQuery(plotsQueryOptions(coordinatesOf(LngLatBounds.fromLngLat(point, 220)), user?.id));
   const nearby = (query.data ?? []).map((plot) => ({ plot, distance: distanceMetres(position, plot.Longitude, plot.Latitude) }))
     .filter(({ distance }) => distance <= 200).sort((a, b) => a.distance - b.distance);
   return (

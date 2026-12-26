@@ -9,6 +9,7 @@ import { useHead } from '@unhead/react';
 import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
+import { accountSignal } from 'src/auth-session';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './PlotForm.module.css';
@@ -114,14 +115,16 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
   }, [location.key]);
 
   const mutation = useMutation({
+    onMutate: () => accountSignal(queryClient),
     mutationFn: ({ draft, attempt, staffPermissionNotes, checkSavedGarden }) => {
       if (checkSavedGarden) return Api.plots.getSubmission(draft.submissionId);
       const { payload } = attempt;
       return Api.plots.create(staffPermissionNotes ? { ...payload, staffPermissionNotes } : payload);
     },
     onSettled: () => { submitting.current = false; },
-    onSuccess: async ({ data }) => {
-      queryClient.setQueryData(plotQueryOptions(data.id).queryKey, data);
+    onSuccess: async ({ data }, variables, signal) => {
+      if (signal.aborted) return;
+      queryClient.setQueryData(plotQueryOptions(data.id, user?.id).queryKey, data);
       queryClient.invalidateQueries({ queryKey: ['plots'] });
       const plantQueries = (data.plants ?? [])
         .filter(plant => plant.state === 'current' && plant.quantity !== 0)
