@@ -7,8 +7,6 @@ export const PLANT_STATE_OPTIONS = [
   { value: 'planned', label: 'Planned' },
 ];
 
-export const plotPlantsDraftKey = (accountId, plotId) => `pocket-gardens:plot-plants-edit:v1:${accountId}:${plotId}`;
-
 export function canAddPlantsForStage (stage) {
   return stage !== 'potential' && stage !== 'archived';
 }
@@ -85,6 +83,20 @@ function existingRowDelta (row, baseline) {
   return Object.keys(changes).length ? { plantId: row.plantId, expectedValues, changes } : null;
 }
 
+export function hasInventoryChanges (state, baselinePlants = []) {
+  if (state.additions.length > 0) return true;
+  const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
+  return state.existing.some(row => {
+    const baseline = baselineById.get(row.plantId);
+    if (!baseline) return false;
+    const parsedQty = parseQuantityInput(row.quantityInput);
+    const quantityChanged = !parsedQty.valid || parsedQty.value !== (baseline.quantity ?? null);
+    return quantityChanged ||
+      cleanPlantValue(row.notes) !== cleanPlantValue(baseline.notes) ||
+      row.state !== baseline.state;
+  });
+}
+
 export function diffInventory (state, baselinePlants, stage) {
   const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
   const updates = [];
@@ -137,97 +149,9 @@ export function validateInventory (state, baselinePlants = [], stage) {
     if (row.key && !row.state) {
       fieldErrors[`${key}.state`] = 'Choose whether this plant is current or planned.';
     }
-    if (row.reviewCreation) formError = 'Review new library entries before saving.';
   }
 
   return { valid: !formError && !Object.keys(fieldErrors).length, fieldErrors, formError };
-}
-
-const draftFields = ['quantityInput', 'notes', 'state'];
-
-function sameInput (field, a, b) {
-  if (field === 'notes') return cleanPlantValue(a) === cleanPlantValue(b);
-  if (field !== 'quantityInput') return a === b;
-  const parsed = parseQuantityInput(a);
-  return parsed.valid && quantityToInput(parsed.value) === b;
-}
-
-export function serializeInventoryDraft (state, baselinePlants, priorDraftBaselines = {}, stage) {
-  const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
-  const edits = {};
-  for (const row of state.existing) {
-    const plant = baselineById.get(row.plantId);
-    const saved = { quantityInput: quantityToInput(plant.quantity), notes: plant.notes ?? '', state: plant.state };
-    const changes = {};
-    const baseline = {};
-    const prior = priorDraftBaselines[row.plantId] ?? {};
-    for (const field of draftFields) {
-      if (sameInput(field, row[field], saved[field])) continue;
-      changes[field] = row[field];
-      baseline[field] = Object.hasOwn(prior, field) ? prior[field] : saved[field];
-    }
-    if (Object.keys(changes).length) edits[row.plantId] = { changes, baseline };
-  }
-  if (!Object.keys(edits).length && !state.additions.length) return null;
-  return {
-    edits,
-    additions: state.additions,
-    stage,
-    ...(state.additions.some(row => row.newPlant) && { expectedPlantIds: [...baselineById.keys()] }),
-  };
-}
-
-export function reconcileInventoryDraft (baselinePlants, stored, stage) {
-  const state = createInventoryState(baselinePlants);
-  const draftBaselines = {};
-  const conflicts = [];
-  const byId = new Map(state.existing.map(row => [row.plantId, row]));
-  const edits = new Map(Object.entries(stored?.edits ?? {}));
-  const expected = stored?.expectedPlantIds;
-  const membershipChanged = !Array.isArray(expected) || expected.length !== byId.size || expected.some(id => !byId.has(id));
-
-  for (const entry of Array.isArray(stored?.additions) ? stored.additions : []) {
-    if (!entry?.key || typeof entry.label !== 'string' || typeof entry.notes !== 'string' || typeof entry.quantityInput !== 'string') continue;
-    if (byId.has(entry.plantId)) {
-      // A second staff member may have added the same species with different values.
-      edits.set(entry.plantId, { changes: entry, baseline: {} });
-      continue;
-    }
-    if (!entry.plantId && !entry.newPlant?.plantName) continue;
-    const addition = { ...entry };
-    if (stored.stage !== stage && requiresExplicitAdditionState(stage)) addition.state = '';
-    else if (!addition.state) addition.state = defaultAdditionStateForStage(stage);
-    // Inline creations have no server ID until the response arrives. Names alone cannot identify a lost save.
-    if (entry.newPlant && membershipChanged) addition.reviewCreation = true;
-    state.additions.push(addition);
-  }
-
-  for (const row of state.existing) {
-    const edit = edits.get(row.plantId);
-    if (!edit?.changes) continue;
-    const original = {};
-    for (const field of draftFields) {
-      const value = edit.changes[field];
-      if (typeof value !== 'string' || sameInput(field, value, row[field])) continue;
-      if (field === 'state' && !PLANT_STATE_OPTIONS.some(option => option.value === value)) continue;
-      const saved = row[field];
-      original[field] = edit.baseline?.[field] ?? null;
-      if (original[field] === null || !sameInput(field, original[field], saved)) {
-        const savedValue = field === 'state'
-          ? (saved === 'planned' ? 'Planned' : 'Current')
-          : (saved || (field === 'notes' ? '(blank)' : 'Quantity unknown'));
-        conflicts.push({
-          plantId: row.plantId,
-          label: row.label,
-          field: field === 'quantityInput' ? 'quantity' : field,
-          savedValue,
-        });
-      }
-      row[field] = value;
-    }
-    draftBaselines[row.plantId] = original;
-  }
-  return { state, draftBaselines, conflicts };
 }
 
 export function quantityStatusLabel (quantityInput, baselineQuantity, isAddition = false) {

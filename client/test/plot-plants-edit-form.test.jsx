@@ -13,7 +13,6 @@ import { clearAccountQueries } from 'src/auth-session';
 import { StaticContext } from 'src/StaticContext';
 import * as queryClient from 'src/query-client';
 import { exploreQueryOptions, maintenanceHistoryKey, plotPlantQueryOptions, plotQueryOptions, plotsQueryOptions } from 'src/plots';
-import { plotPlantsDraftKey } from 'src/Plots/plot-plants-edit';
 
 vi.mock('components/GardenMap', () => ({ default: () => null }));
 
@@ -189,7 +188,6 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
 
   expect(screen.getByText('× 0')).toBeTruthy();
   expect(screen.getByText('Sage')).toBeTruthy();
-  expect(window.sessionStorage.getItem(plotPlantsDraftKey(adminUser.id, plotId))).toBeNull();
   expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey).plants).toEqual(savedPlot.plants);
   expect(client.getQueryData(plotQueryOptions(displayId, adminUser.id).queryKey).plants).toHaveLength(3);
   expect(client.getQueryState(exploreQueryOptions({ query: 'Sage', page: 1 }, null, adminUser.id).queryKey).isInvalidated).toBe(true);
@@ -265,7 +263,7 @@ it('requires explicit Current/Planned selection when adding plants to a paused g
   }));
 });
 
-it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and skips cache writes after sign-out', async () => {
+it('reloads fresh inventory after a 409 CONFLICT and skips cache writes after sign-out', async () => {
   let serverPlot = basePlot;
   Api.plots.get.mockImplementation(async () => ({ data: serverPlot }));
   vi.spyOn(Api.plots, 'updatePlants').mockRejectedValueOnce(new ApiError('Conflict', { status: 409, code: 'CONFLICT' }));
@@ -274,8 +272,6 @@ it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and s
   await screen.findByText('California Poppy');
 
   await user.click(screen.getByRole('button', { name: 'Increase quantity for California Poppy' }));
-  const key = plotPlantsDraftKey(adminUser.id, plotId);
-  expect(JSON.parse(window.sessionStorage.getItem(key)).edits[poppyId].changes.quantityInput).toBe('1');
 
   serverPlot = {
     ...basePlot,
@@ -293,19 +289,17 @@ it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and s
   expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('1');
   await user.click(screen.getByRole('button', { name: 'Reload latest inventory' }));
 
-  await screen.findByText('Saved inventory changed');
-  expect(screen.getByText(/California Poppy \(quantity\)/)).toBeTruthy();
-  expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('1');
-
+  await waitFor(() => expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('9'));
   expect(screen.getByRole('button', { name: 'Save plant inventory' }).disabled).toBe(true);
-  await user.click(screen.getByRole('checkbox', { name: 'I reviewed the latest saved values' }));
+
+  await user.click(screen.getByRole('button', { name: 'Increase quantity for California Poppy' }));
   const deferred = Promise.withResolvers();
   vi.spyOn(Api.plots, 'updatePlants').mockImplementationOnce(() => deferred.promise);
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
   await waitFor(() => expect(client.isMutating()).toBe(1));
   await act(async () => { clearAccountQueries(client); });
   await act(async () => {
-    deferred.resolve({ data: { ...serverPlot, plants: [{ ...basePlot.plants[0], quantity: 1 }, basePlot.plants[1]] } });
+    deferred.resolve({ data: { ...serverPlot, plants: [{ ...basePlot.plants[0], quantity: 10 }, basePlot.plants[1]] } });
   });
   await waitFor(() => expect(client.isMutating()).toBe(0));
   expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey)).toBeUndefined();

@@ -6,11 +6,10 @@ import {
   createInventoryState,
   defaultAdditionStateForStage,
   diffInventory,
+  hasInventoryChanges,
   MAX_PLANT_NOTES_LENGTH,
   quantityStatusLabel,
-  reconcileInventoryDraft,
   requiresExplicitAdditionState,
-  serializeInventoryDraft,
   stepQuantityInput,
   validateInventory,
 } from '../src/Plots/plot-plants-edit.js';
@@ -28,8 +27,10 @@ test('sorts current plants before planned and preserves untouched unknown quanti
   const state = createInventoryState(baseline);
   assert.deepEqual(state.existing.map(row => row.plantId), [poppyId, lavenderId]);
   assert.equal(state.existing[1].quantityInput, '');
+  assert.equal(hasInventoryChanges(state, baseline), false);
 
   state.existing[0].quantityInput = '5';
+  assert.equal(hasInventoryChanges(state, baseline), true);
   const diff = diffInventory(state, baseline);
   assert.deepEqual(diff, {
     updates: [{ plantId: poppyId, expectedValues: { quantity: 3 }, changes: { quantity: 5 } }],
@@ -50,6 +51,11 @@ test('sorts current plants before planned and preserves untouched unknown quanti
     expectedValues: { quantity: 3 },
     changes: { quantity: null },
   });
+
+  // Invalid quantity text still marks the form dirty so staff can trigger validation on save.
+  state.existing[0].quantityInput = '2.5';
+  state.existing[1].notes = '';
+  assert.equal(hasInventoryChanges(state, baseline), true);
 });
 
 test('includes expectedPlantIds only when additions contain a newPlant entry', () => {
@@ -112,65 +118,4 @@ test('stepper and persistent quantity labels distinguish unknown, zero, and know
   assert.equal(quantityStatusLabel('0', 0), 'None recorded as remaining');
   assert.equal(quantityStatusLabel('0', null), 'Previously unknown → 0 (none remaining)');
   assert.equal(quantityStatusLabel('4', null), 'Previously unknown → 4');
-});
-
-test('serializes delta-only drafts, drops already-committed changes, and flags baseline conflicts', () => {
-  const state = createInventoryState(baseline);
-  state.existing[0].quantityInput = '6';
-  state.existing[1].notes = 'Water weekly';
-  state.additions.push({ key: 'add-1', plantId: sageId, label: 'Sage', quantityInput: '2', notes: '', state: 'current' });
-
-  const serialized = serializeInventoryDraft(state, baseline);
-  assert.deepEqual(Object.keys(serialized.edits).sort(), [poppyId, lavenderId].sort());
-  assert.equal(serialized.edits[poppyId].changes.quantityInput, '6');
-  assert.equal(serialized.edits[poppyId].baseline.quantityInput, '3');
-
-  const latestServer = [
-    { ...baseline[0], notes: 'Water weekly' },
-    { ...baseline[1], quantity: 9 },
-    { plantId: sageId, plantName: 'Sage', latinName: null, quantity: 2, notes: null, state: 'current' },
-  ];
-  const reconciled = reconcileInventoryDraft(latestServer, serialized);
-  assert.equal(reconciled.state.additions.length, 0);
-  assert.equal(reconciled.state.existing.find(r => r.plantId === poppyId).quantityInput, '6');
-  assert.equal(reconciled.conflicts.length, 1);
-  assert.deepEqual(reconciled.conflicts[0], {
-    plantId: poppyId,
-    label: 'California Poppy',
-    field: 'quantity',
-    savedValue: '9',
-  });
-});
-
-test('reloading a lost inline save requires review even after reopening the draft', () => {
-  const state = createInventoryState([]);
-  state.additions.push({ key: 'new', newPlant: { plantName: 'Sage' }, label: 'Sage', quantityInput: '2', notes: '', state: 'current' });
-  const draft = serializeInventoryDraft(state, [], {}, 'active');
-  const saved = [{ plantId: sageId, plantName: 'Sage', quantity: 2, notes: null, state: 'current' }];
-  const restored = reconcileInventoryDraft(saved, draft, 'active');
-  assert.match(validateInventory(restored.state, saved, 'active').formError, /Review/);
-  const reopened = reconcileInventoryDraft(saved, serializeInventoryDraft(restored.state, saved, {}, 'active'), 'active');
-  assert.equal(validateInventory(reopened.state, saved, 'active').valid, false);
-  reopened.state.additions = [];
-  assert.deepEqual(diffInventory(reopened.state, saved, 'active'), {});
-});
-
-test('concurrent additions retain differing staff input and a newly paused garden requires a choice', () => {
-  const state = createInventoryState([]);
-  state.additions.push({ key: 'add', plantId: sageId, label: 'Sage', quantityInput: '7', notes: 'Sunny', state: 'current' });
-  const draft = serializeInventoryDraft(state, [], {}, 'active');
-  const paused = reconcileInventoryDraft([], draft, 'paused');
-  assert.equal(paused.state.additions[0].state, '');
-  assert.equal(validateInventory(paused.state, [], 'paused').valid, false);
-
-  const saved = [{ plantId: sageId, plantName: 'Sage', quantity: 1, notes: null, state: 'planned' }];
-  const restored = reconcileInventoryDraft(saved, draft, 'active');
-  assert.deepEqual(restored.conflicts, [
-    { plantId: sageId, label: 'Sage', field: 'quantity', savedValue: '1' },
-    { plantId: sageId, label: 'Sage', field: 'notes', savedValue: '(blank)' },
-    { plantId: sageId, label: 'Sage', field: 'state', savedValue: 'Planned' },
-  ]);
-  assert.deepEqual(diffInventory(restored.state, saved, 'active'), {
-    updates: [{ plantId: sageId, expectedValues: { quantity: 1, notes: null, state: 'planned' }, changes: { quantity: 7, notes: 'Sunny', state: 'current' } }],
-  });
 });

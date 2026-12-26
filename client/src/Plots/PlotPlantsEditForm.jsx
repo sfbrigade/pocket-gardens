@@ -6,11 +6,9 @@ import {
   Badge,
   Box,
   Button,
-  Checkbox,
   Container,
   Fieldset,
   Group,
-  List,
   Loader,
   Paper,
   Radio,
@@ -23,7 +21,7 @@ import {
 } from '@mantine/core';
 import { useDisclosure, useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -50,30 +48,20 @@ import PlantPicker from './PlantPicker';
 import { UnavailableGarden } from './PlotLoadStatus';
 import {
   canAddPlantsForStage,
+  createInventoryState,
   defaultAdditionStateForStage,
   diffInventory,
+  hasInventoryChanges,
   MAX_PLANT_NOTES_LENGTH,
   parseQuantityInput,
   PLANT_STATE_OPTIONS,
-  plotPlantsDraftKey,
   quantityStatusLabel,
-  reconcileInventoryDraft,
   requiresExplicitAdditionState,
-  serializeInventoryDraft,
   stepQuantityInput,
   validateInventory,
 } from './plot-plants-edit';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
-import classes from './PlotEditForm.module.css';
-
-function readDraft (key) {
-  try {
-    return window.sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
 
 function QuantityControls ({ label, value, disabled, error, inputRef, onChange }) {
   const parsed = parseQuantityInput(value);
@@ -152,14 +140,6 @@ function InventoryRow ({ row, baseline, focused, disabled, requireState, errors,
             </Button>
           )}
         </Group>
-        {row.reviewCreation && (
-          <Alert color='yellow' role='alert'>
-            The inventory changed. Check whether {row.label} was already saved. Remove this draft if it was.
-            <Button type='button' variant='subtle' classNames={actionButtonClasses} onClick={() => onChange('reviewCreation', false)}>
-              Create a separate library entry
-            </Button>
-          </Alert>
-        )}
         {adding && requireState
           ? (
             <Radio.Group
@@ -232,15 +212,11 @@ export default function PlotPlantsEditForm () {
   const backPath = publicPlotPath(plotId, 'plants');
   const backOptions = gardenReturnOptions(location.state);
   const reserved = isReservedPlotId(plotId) || plotId.toLowerCase() === 'new';
-  const [reloadDraft, setReloadDraft] = useState();
   const isStaff = !isPending && canAdministerPlots(user);
   const garden = useQuery({
     ...plotPlantsEditorOptions(plotId, isStaff ? user.id : undefined),
     enabled: mounted && isStaff && !reserved,
   });
-  useEffect(() => {
-    setReloadDraft(undefined);
-  }, [garden.dataUpdatedAt, plotId]);
 
   if (reserved) return <Container py='md'><UnavailableGarden>Garden not found.</UnavailableGarden></Container>;
   if (!mounted || isPending || (isStaff && garden.isPending && !garden.isPaused)) {
@@ -313,46 +289,20 @@ export default function PlotPlantsEditForm () {
     );
   }
 
-  const storageKey = plotPlantsDraftKey(user.id, plot.id);
   return (
-    <PlotPlantsDraft
-      key={`${storageKey}:${garden.dataUpdatedAt}`}
-      reloadDraft={reloadDraft?.key === storageKey ? reloadDraft.value : undefined}
+    <PlotPlantsFields
+      key={`${user.id}:${plot.id}:${garden.dataUpdatedAt}`}
       plot={plot}
       routeId={plotId}
       accountId={user.id}
-      storageKey={storageKey}
       reloading={garden.isFetching}
       reloadFailed={garden.isRefetchError}
-      onReload={draft => {
-        setReloadDraft({ key: storageKey, value: draft });
-        garden.refetch();
-      }}
+      onReload={() => garden.refetch()}
     />
   );
 }
 
-function PlotPlantsDraft ({ plot, storageKey, ...props }) {
-  const mutationKey = ['plot-plants-edit', storageKey];
-  const saves = useMutationState({
-    filters: { mutationKey, exact: true },
-    select: ({ mutationId, state }) => ({
-      id: mutationId,
-      status: state.status,
-      savedPlot: state.data?.data,
-    }),
-  });
-  const latestSave = saves.at(-1);
-  const [priorSaveId] = useState(() => latestSave?.status === 'pending' ? latestSave.id : null);
-  const priorSave = saves.find(({ id }) => id === priorSaveId);
-  if (priorSave?.status === 'pending') {
-    return <Container py='md'><Loader aria-label='Finishing plant inventory save' /></Container>;
-  }
-
-  return <PlotPlantsFields {...props} plot={priorSave?.savedPlot ?? plot} storageKey={storageKey} mutationKey={mutationKey} />;
-}
-
-function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, reloading, reloadFailed, reloadDraft, onReload }) {
+function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, onReload }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state: navState } = useLocation();
@@ -364,26 +314,13 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
   const backPath = returnToDetail
     ? `${publicPlotPath(routeId)}/plants/${encodeURIComponent(focusedPlantId)}`
     : publicPlotPath(plot.id, 'plants');
-  const plantsTabPath = publicPlotPath(plot.id, 'plants');
 
-  // A reopened editor can outlive the previous save in the mutation cache.
-  const [baselinePlants] = useState(plot.plants);
+  const baselinePlants = plot.plants;
   const baselineById = useMemo(() => new Map(baselinePlants.map(plant => [plant.plantId, plant])), [baselinePlants]);
-  const [initialDraft] = useState(() => {
-    let stored = reloadDraft;
-    if (stored === undefined) {
-      try {
-        stored = JSON.parse(readDraft(storageKey));
-      } catch { /* A damaged draft must not block corrections. */ }
-    }
-    return reconcileInventoryDraft(baselinePlants, stored, plot.stage);
-  });
-  const [inventory, setInventory] = useState(initialDraft.state);
-  const [reviewed, setReviewed] = useState(false);
+  const [inventory, setInventory] = useState(() => createInventoryState(baselinePlants));
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [pickerNotice, setPickerNotice] = useState('');
-  const [storageFailed, setStorageFailed] = useState(false);
 
   const quantityInputRefs = useRef(new Map());
   const errorRef = useRef(null);
@@ -392,27 +329,11 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
     quantityInputRefs.current.get(focusedPlantId)?.scrollIntoView?.({ block: 'center' });
   }, [focusedPlantId]);
 
-  const draft = useMemo(() => serializeInventoryDraft(inventory, baselinePlants, initialDraft.draftBaselines, plot.stage),
-    [inventory, baselinePlants, initialDraft, plot.stage]);
-  useEffect(() => {
-    try {
-      if (draft) window.sessionStorage.setItem(storageKey, JSON.stringify(draft));
-      else window.sessionStorage.removeItem(storageKey);
-      setStorageFailed(false);
-    } catch {
-      setStorageFailed(true);
-    }
-  }, [draft, storageKey]);
-
   const mutation = useMutation({
-    mutationKey,
     onMutate: () => ({ signal: accountSignal(client), accountId }),
-    mutationFn: ({ payload }) => Api.plots.updatePlants(plot.id, payload),
-    onSuccess: async ({ data }, { snapshot, payload }, { signal, accountId: mutAccountId }) => {
+    mutationFn: payload => Api.plots.updatePlants(plot.id, payload),
+    onSuccess: async ({ data }, payload, { signal, accountId: mutAccountId }) => {
       if (signal.aborted) return;
-      try {
-        if (snapshot !== null && readDraft(storageKey) === snapshot) window.sessionStorage.removeItem(storageKey);
-      } catch { /* Saving is independent of browser storage. */ }
       await syncPlotPlantCaches(client, data, {
         routeId,
         accountId: mutAccountId,
@@ -433,11 +354,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
   const archived = mutation.error?.code === 'ARCHIVED';
   const unavailable = archived || status === 401 || status === 403 || status === 404;
   const stale = !archived && status === 409;
-  const dirty = Boolean(draft);
-  const conflicts = initialDraft.conflicts.filter(({ plantId, field }) =>
-    Object.hasOwn(draft?.edits[plantId]?.changes ?? {}, field === 'quantity' ? 'quantityInput' : field)
-  );
-  const needsReview = conflicts.length > 0 && !reviewed;
+  const dirty = useMemo(() => hasInventoryChanges(inventory, baselinePlants), [inventory, baselinePlants]);
 
   function updateRow (row, field, value) {
     const scope = row.key ? 'additions' : 'existing';
@@ -473,13 +390,12 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
     }
 
     setPickerNotice('');
-    const key = uuid();
     setInventory(current => ({
       ...current,
       additions: [
         ...current.additions,
         {
-          key,
+          key: uuid(),
           ...(plant.plantId ? { plantId: plant.plantId } : { newPlant: plant.newPlant }),
           label: plant.label,
           quantityInput: '',
@@ -492,7 +408,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
   function handleSubmit (event) {
     event.preventDefault();
-    if (saving || needsReview || unavailable || stale || client.isMutating({ mutationKey, exact: true })) return;
+    if (saving || unavailable || stale) return;
     const validation = validateInventory(inventory, baselinePlants, plot.stage);
     if (!validation.valid) {
       setFieldErrors(validation.fieldErrors);
@@ -505,10 +421,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
     setFieldErrors({});
     setFormError('');
 
-    mutation.mutate({
-      payload: diffInventory(inventory, baselinePlants, plot.stage),
-      snapshot: draft ? JSON.stringify(draft) : null,
-    }, {
+    mutation.mutate(diffInventory(inventory, baselinePlants, plot.stage), {
       onSuccess: (_response, _variables, { signal }) => {
         if (signal.aborted) return;
         navigate(backPath, {
@@ -528,12 +441,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
       modalId,
       title: 'Discard your plant inventory changes?',
       labels: { confirm: 'Discard changes', cancel: 'Keep editing' },
-      onConfirm: () => {
-        try {
-          window.sessionStorage.removeItem(storageKey);
-        } catch { /* Cancel must also work when storage is unavailable. */ }
-        navigate(backPath, backOptions);
-      },
+      onConfirm: () => navigate(backPath, backOptions),
     });
   }
 
@@ -547,7 +455,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
   }[status] || errorMessage(mutation.error, 'Unable to save plant inventory. Try again.')));
 
   return (
-    <Container size='sm' py='md' data-garden-form className={`${forms.form} ${classes.editor}`}>
+    <Container size='sm' py='md' data-garden-form className={`${forms.form} ${forms.editor}`}>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={handleSubmit} noValidate>
         <Stack flex={1} gap='md'>
@@ -565,30 +473,15 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
             )}
           </Alert>
 
-          {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {saveError && <Alert ref={errorRef} color='red' role='alert'>{saveError}</Alert>}
 
           {stale && (
             <Alert ref={errorRef} color='yellow' title='Inventory changed on the server' role='alert'>
-              <Text size='sm'>Reload to compare your draft with the latest inventory before saving.</Text>
-              {reloadFailed && <Text>Unable to reload. Check your connection and try again.</Text>}
+              <Text size='sm'>Reload the latest inventory before reapplying your changes.</Text>
+              {reloadFailed && <Text size='sm' mt={4}>Unable to reload. Check your connection and try again.</Text>}
               <Group mt='xs'>
-                <Button type='button' size='sm' variant='default' loading={reloading} onClick={() => onReload(draft)}>Reload latest inventory</Button>
+                <Button type='button' size='sm' variant='default' loading={reloading} onClick={onReload}>Reload latest inventory</Button>
               </Group>
-            </Alert>
-          )}
-
-          {conflicts.length > 0 && (
-            <Alert color='yellow' title='Saved inventory changed' role='alert'>
-              Review these latest saved values before replacing them with your draft.
-              <List size='sm' mt={4}>
-                {conflicts.map(conflict => (
-                  <List.Item key={`${conflict.plantId}:${conflict.field}`}>
-                    <strong>{conflict.label} ({conflict.field})</strong> — {conflict.savedValue}
-                  </List.Item>
-                ))}
-              </List>
-              <Checkbox mt='xs' label='I reviewed the latest saved values' checked={reviewed} onChange={event => setReviewed(event.currentTarget.checked)} />
             </Alert>
           )}
 
@@ -642,21 +535,13 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
             </Stack>
           </Fieldset>
 
-          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${classes.editorActions}`}>
-            <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || needsReview || unavailable || stale}>
+          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${forms.editorActions}`}>
+            <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || unavailable || stale}>
               Save plant inventory
             </Button>
-            {stale && !storageFailed
-              ? (
-                <Button classNames={actionButtonClasses} component={Link} to={plantsTabPath} {...backOptions} variant='subtle'>
-                  Back to plants and keep draft
-                </Button>
-                )
-              : (
-                <Button classNames={actionButtonClasses} type='button' variant='subtle' disabled={saving} onClick={cancel}>
-                  {unavailable ? 'Back to plants' : 'Cancel'}
-                </Button>
-                )}
+            <Button classNames={actionButtonClasses} type='button' variant='subtle' disabled={saving} onClick={cancel}>
+              {unavailable ? 'Back to plants' : 'Cancel'}
+            </Button>
           </Group>
         </Stack>
       </form>
