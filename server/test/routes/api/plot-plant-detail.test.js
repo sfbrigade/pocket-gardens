@@ -24,7 +24,7 @@ test('public garden planting details', async (t) => {
     assert.equal(response.statusCode, 200, response.body);
     assert.deepEqual(response.json(), {
       today: '2026-12-21',
-      garden: { id: plotId, name: 'Alpha Garden', stage: 'active', address: '100 Test St, SF', gardenCareNote: 'Water twice weekly' },
+      garden: { id: plotId, displayId: 'PG-0001', name: 'Alpha Garden', stage: 'active', address: '100 Test St, SF', gardenCareNote: 'Water twice weekly' },
       planting: { plantId, quantity: 0, notes: 'Near the gate', state: 'planned' },
       plant: {
         id: plantId,
@@ -39,6 +39,7 @@ test('public garden planting details', async (t) => {
       otherGardens: [],
     });
     assert.deepEqual((await get()).json(), response.json());
+    assert.deepEqual((await get('pg-0001')).json(), response.json());
     assert.equal((await app.inject({ url: response.json().plant.photo.url })).statusCode, 302);
   });
 
@@ -58,6 +59,7 @@ test('public garden planting details', async (t) => {
     assert.equal(data.planting.quantity, null);
     assert.equal(data.plant.photo, null);
     assert.deepEqual(data.otherGardens.map(garden => garden.name), ['A', 'Z']);
+    assert.ok(data.otherGardens.every(garden => /^PG-\d{4,}$/.test(garden.displayId)));
     assert.equal((await get(archived.id)).statusCode, 200);
   });
 

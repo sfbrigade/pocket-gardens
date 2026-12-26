@@ -320,7 +320,7 @@ test('/api/plots', async (t) => {
     assert.ok(await assetExists(path.join('plot_photos', row.photos[0].id, 'file', filename)));
   });
 
-  await t.test('POST / accepts legacy coordinates, defaults stage and generates a name with the public ID', async () => {
+  await t.test('POST / accepts legacy coordinates, defaults stage and generates a name with the Display ID', async () => {
     const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({
       method: 'POST',
@@ -332,9 +332,21 @@ test('/api/plots', async (t) => {
     const plot = response.json();
     assert.equal(plot.stage, 'potential');
     assert.equal(plot.permissionStatus, 'unknown');
-    assert.equal(plot['Pocket Garden Name'], `440 5th Avenue · ${plot.id}`);
+    assert.equal(plot.displayId, 'PG-0004');
+    assert.equal(plot.displayNumber, undefined);
+    assert.equal(plot['Pocket Garden Name'], '440 5th Avenue · PG-0004');
     assert.equal(plot.Latitude, 37.77);
     assert.equal(plot.Longitude, -122.43);
+
+    const addressless = await app.inject({
+      method: 'POST',
+      url: '/api/plots',
+      headers,
+      payload: { ...validPlot },
+    });
+    assert.equal(addressless.statusCode, StatusCodes.CREATED);
+    assert.equal(addressless.json().displayId, 'PG-0005');
+    assert.equal(addressless.json()['Pocket Garden Name'], undefined);
   });
 
   await t.test('invalid stage and planting combinations never create a garden', async () => {
@@ -539,6 +551,86 @@ test('/api/plots', async (t) => {
       assert.equal(response.statusCode, StatusCodes.FORBIDDEN);
     });
   }
+
+  await t.test('Display IDs resolve case-insensitively, stay immutable, and support exact-first search', async () => {
+    const headers = await authenticate(app, 'admin.user@test.com');
+    const byUuid = (await app.inject({ url: `/api/plots/${alphaId}` })).json();
+    assert.equal(byUuid.displayId, 'PG-0001');
+    assert.equal(byUuid.displayNumber, undefined);
+
+    // Direct canonical lookup (case-insensitive) across detail, photos, edit-access, edit, and PATCH.
+    for (const alias of ['PG-0001', 'pg-0001', 'Pg-0001']) {
+      const detail = await app.inject({ url: `/api/plots/${alias}` });
+      assert.equal(detail.statusCode, StatusCodes.OK, alias);
+      assert.deepEqual(detail.json(), byUuid);
+    }
+    assert.equal((await app.inject({ url: '/api/plots/pg-0001/photos' })).statusCode, StatusCodes.OK);
+    assert.equal((await app.inject({ url: '/api/plots/pg-0001/edit-access', headers })).statusCode, StatusCodes.OK);
+    const editor = await app.inject({ url: '/api/plots/pg-0001/edit', headers });
+    assert.equal(editor.statusCode, StatusCodes.OK);
+    assert.equal(editor.json().displayId, 'PG-0001');
+    const patched = await app.inject({ method: 'PATCH', url: '/api/plots/pg-0001', headers, payload: { gardenCareNote: 'Check weekly' } });
+    assert.equal(patched.statusCode, StatusCodes.OK);
+    assert.equal(patched.json().displayId, 'PG-0001');
+
+    // Invalid, under-padded, over-padded, and INT4-overflow Display IDs return 404 on direct lookup.
+    for (const invalid of ['PG-0000', 'PG-1', 'PG-001', 'PG-00001', 'PG-2147483648', 'PG-9999999999', 'PG-9999']) {
+      assert.equal((await app.inject({ url: `/api/plots/${invalid}` })).statusCode, StatusCodes.NOT_FOUND, invalid);
+    }
+
+    // Client-supplied displayId or displayNumber is rejected on POST and PATCH.
+    for (const extra of [{ displayId: 'PG-9999' }, { displayNumber: 9999 }]) {
+      assert.equal((await app.inject({ method: 'POST', url: '/api/plots', headers, payload: { ...validPlot, ...extra } })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+      assert.equal((await app.inject({ method: 'PATCH', url: `/api/plots/${alphaId}`, headers, payload: extra })).statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    }
+
+    // Exact-ID precedence over a similarly named garden, shorter prefixed forms, nearby distance, and pagination.
+    const decoy = await prisma.plot.create({
+      data: { name: 'Near PG-0001 corner', streetAddress: '0001 Market St', latitude: 37.78, longitude: -122.42, mapCoordinates: '37.78, -122.42' },
+    });
+    for (const search of ['PG-0001', 'pg-0001', 'PG-1', 'pg-1', 'PG-001']) {
+      const listRes = await app.inject({ url: '/api/plots', query: { search } });
+      assert.equal(listRes.statusCode, StatusCodes.OK, search);
+      assert.deepEqual(listRes.json().map((p) => p.id), [alphaId], search);
+      const page2 = await app.inject({ url: '/api/plots', query: { search, offset: '1' } });
+      assert.deepEqual(page2.json(), [], search);
+      const nearbyRes = await app.inject({
+        method: 'POST',
+        url: '/api/plots/nearby',
+        payload: { search, latitude: 37.78, longitude: -122.42 },
+      });
+      assert.equal(nearbyRes.statusCode, StatusCodes.OK, search);
+      assert.equal(nearbyRes.json().length, 1);
+      assert.equal(nearbyRes.json()[0].id, alphaId);
+      assert.equal(nearbyRes.json()[0].displayId, 'PG-0001');
+      assert.equal(typeof nearbyRes.json()[0].distanceMetres, 'number');
+    }
+
+    // Bare numbers stay ordinary text search so street addresses are not shadowed.
+    const bareNumber = await app.inject({ url: '/api/plots', query: { search: '0001' } });
+    assert.deepEqual(bareNumber.json().map((p) => p.id), [decoy.id]);
+
+    // Concurrent independent creates receive unique sequential Display IDs and deletions never recycle numbers.
+    const created = await Promise.all([1, 2, 3].map((i) => app.inject({
+      method: 'POST',
+      url: '/api/plots',
+      headers,
+      payload: { ...validPlot, 'Location Description': `Concurrent plot ${i}` },
+    })));
+    assert.ok(created.every((r) => r.statusCode === StatusCodes.CREATED));
+    const displayIds = created.map((r) => r.json().displayId).sort();
+    assert.equal(new Set(displayIds).size, 3);
+    const highest = created.find((r) => r.json().displayId === displayIds.at(-1)).json();
+    await prisma.plot.delete({ where: { id: highest.id } });
+    const afterDelete = await app.inject({
+      method: 'POST',
+      url: '/api/plots',
+      headers,
+      payload: { ...validPlot, 'Location Description': 'After delete' },
+    });
+    assert.equal(afterDelete.statusCode, StatusCodes.CREATED);
+    assert.notEqual(afterDelete.json().displayId, highest.displayId);
+  });
 
   await t.test('anonymous creation requires an explicit development setting and stays disabled in production', async () => {
     const previous = { nodeEnv: process.env.NODE_ENV, flag: process.env.ALLOW_ANONYMOUS_PLOT_SUBMISSION };

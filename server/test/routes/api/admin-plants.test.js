@@ -190,6 +190,7 @@ test('/api/admin/plants', async (t) => {
     assert.deepEqual(data.gardens, [
       {
         plotId: alphaPlot.id,
+        displayId: 'PG-0001',
         name: 'Alpha Garden',
         streetAddress: '100 Test St',
         stage: 'active',
@@ -197,6 +198,7 @@ test('/api/admin/plants', async (t) => {
       },
       {
         plotId: betaPlot.id,
+        displayId: 'PG-0002',
         name: 'Beta Garden',
         streetAddress: betaPlot.streetAddress ?? betaPlot.streetCityAddress ?? null,
         stage: betaPlot.stage,
@@ -204,6 +206,7 @@ test('/api/admin/plants', async (t) => {
       },
       {
         plotId: unnamedPlot.id,
+        displayId: 'PG-0004',
         name: null,
         streetAddress: '999 Fallback Ave, SF',
         stage: 'preparing',
