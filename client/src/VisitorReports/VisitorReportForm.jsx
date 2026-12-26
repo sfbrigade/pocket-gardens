@@ -68,7 +68,9 @@ function SavedVisitorReport ({ garden, submitted, plantName, gardenLink, onRepor
           Only Pocket Gardens staff can see your report. Staff review incoming reports when they can.
         </Text>
         <Group className={forms.actions}>
-          <Button classNames={actionButtonClasses} component={Link} {...gardenLink}>Back to garden</Button>
+          <Button classNames={actionButtonClasses} component={Link} {...gardenLink}>
+            {plantName ? 'Back to plant' : 'Back to garden'}
+          </Button>
           <Button classNames={actionButtonClasses} variant='light' onClick={onReportAnother}>Report another observation</Button>
         </Group>
       </Stack>
@@ -223,6 +225,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const canSubmit = !saving && !conflicted && !unavailable && (!!draft.attempt || eligible);
 
   function selectDateChoice (choice) {
+    setFormError('');
     if (choice === 'today') {
       setShowEarlierPicker(false);
       setFieldValue('observedDate', today);
@@ -401,6 +404,10 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             autosize
             minRows={3}
             {...form.getInputProps('notes')}
+            onChange={(event) => {
+              setFormError('');
+              setFieldValue('notes', event.currentTarget.value);
+            }}
           />
           <Stack gap='xs'>
             <Text id={whenLabelId} fw={500} size='sm'>When did you see it?</Text>
@@ -423,6 +430,10 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
                 max={today}
                 disabled={locked}
                 {...form.getInputProps('observedDate')}
+                onChange={(event) => {
+                  setFormError('');
+                  setFieldValue('observedDate', event.currentTarget.value);
+                }}
               />
             )}
           </Stack>

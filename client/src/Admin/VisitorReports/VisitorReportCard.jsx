@@ -29,7 +29,8 @@ export default function VisitorReportCard ({ report }) {
     },
     onError: (error, _variables, signal) => {
       if (!signal.aborted && (error?.status === 401 || error?.status === 403)) {
-        client.removeQueries({ queryKey: adminVisitorReportsKey });
+        client.removeQueries({ queryKey: adminVisitorReportsKey, type: 'inactive' });
+        client.resetQueries({ queryKey: adminVisitorReportsKey });
       }
     },
   });

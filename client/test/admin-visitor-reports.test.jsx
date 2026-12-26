@@ -135,3 +135,16 @@ it('immediately hides previously displayed reports when administrator access is 
     expect(client.getQueryData(['admin-visitor-reports', 'list', 'pending', 1])).toBeUndefined();
   });
 });
+
+it('hides cached reports when Mark as handled fails with 403 after role revocation', async () => {
+  const user = open();
+  expect(await screen.findByText('Sign knocked over')).toBeTruthy();
+
+  const forbidden = new ApiError('Forbidden', { status: 403 });
+  Api.adminVisitorReports.markHandled.mockRejectedValue(forbidden);
+  Api.adminVisitorReports.index.mockRejectedValue(forbidden);
+
+  await user.click(screen.getByRole('button', { name: 'Mark as handled' }));
+  expect(await screen.findByText('You do not have access to view visitor reports.')).toBeTruthy();
+  expect(screen.queryByText('Sign knocked over')).toBeNull();
+});

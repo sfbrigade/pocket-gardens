@@ -10,7 +10,7 @@ import { adminVisitorReportsOptions } from './visitor-report-queries';
 export default function VisitorReportsQueue ({ status = 'pending', page = 1, getHref }) {
   const query = useQuery(adminVisitorReportsOptions({ status, page }));
   const { isLoading, isPlaceholderData } = query;
-  // Explicitly hide cached rows on any authorization or load failure.
+  // TanStack keeps stale query.data after a failed refetch; hide rows so revoked staff lose access immediately.
   const results = query.isError ? undefined : query.data;
   const reports = results?.reports;
   const canGoNext = !isPlaceholderData && Boolean(results?.hasMore);
