@@ -281,7 +281,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
             <Text size='sm' c='dimmed'>Updating</Text>
             <Text fw={700}>{plotDisplayName(garden.data)}</Text>
-            <GardenId>{plotId}</GardenId>
+            <GardenId>{garden.data.displayId}</GardenId>
           </Paper>
           {!eligible && <Alert>This garden is not accepting new updates.{draft.attempt && ' Retry the prior save to check whether it succeeded.'}</Alert>}
           {paused && <Text>This garden is paused. You can record observations, notes, and photos.</Text>}

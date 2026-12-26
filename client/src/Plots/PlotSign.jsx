@@ -51,9 +51,10 @@ export default function PlotSign () {
         {url && (
           <article data-garden-sign className={classes.sign}>
             <h1>{plotDisplayName(plot)}</h1>
+            {plot.displayId && <p className={classes.signId}>{plot.displayId}</p>}
             {address && <p className={classes.signAddress}>{address}</p>}
             <QRCodeSVG value={url} title='QR code for this garden' role='img' size={288} level='M' marginSize={4} />
-            <p className={classes.signCaption}>Scan to view this garden</p>
+            <p className={classes.signCaption}>{plot.displayId ? `Scan or search ${plot.displayId}` : 'Scan to view this garden'}</p>
           </article>
         )}
       </Stack>

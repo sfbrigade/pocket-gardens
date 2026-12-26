@@ -277,7 +277,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
           <Title order={1}>Edit garden details</Title>
           <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
             <Text fw={700}>{plotDisplayName(plot)}</Text>
-            <GardenId>{plot.id}</GardenId>
+            <GardenId>{plot.displayId}</GardenId>
           </Paper>
           {storageFailed && <Alert color='yellow' role='status'>This browser could not store your changes for later.</Alert>}
           {mutation.isError && <Alert color='red' role='alert'>{errorMessage}</Alert>}

@@ -133,7 +133,7 @@ function OtherGardens ({ gardens, linkOptions }) {
               <Group wrap='nowrap' gap='sm' mih='var(--garden-tap)' py='xs'>
                 <Box flex={1} miw={0}>
                   <Text component='span' fw={600}>{garden.name?.trim() || 'Pocket garden'}</Text>
-                  <GardenId component='div'>{garden.id}</GardenId>
+                  <GardenId component='div'>{garden.displayId}</GardenId>
                   {garden.address && <Text component='span' display='block' size='sm' c='dimmed'>{garden.address}</Text>}
                 </Box>
                 <ChevronRight size={18} aria-hidden='true' />
@@ -202,7 +202,7 @@ export default function PlotPlantDetail () {
           <header>
             <Title ff='var(--garden-display-font)' fw={650}>{title}</Title>
             <Text fw={600} mt={4}>{gardenName}</Text>
-            <GardenId>{garden.id}</GardenId>
+            <GardenId>{garden.displayId}</GardenId>
             {garden.address && <Text c='dimmed' size='sm'>{garden.address}</Text>}
           </header>
           <GardenPlanting detail={detail} today={refreshBlocked ? undefined : detail.today} />

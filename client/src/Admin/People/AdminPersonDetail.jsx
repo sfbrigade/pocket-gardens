@@ -3,6 +3,7 @@ import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@m
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import { GardenId } from 'components/GardenIdentity';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { participationOptions, personQueryOptions } from './people-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
@@ -88,7 +89,10 @@ function AdminPersonDetail () {
               </Table.Tr>}
             {person.assignedPlots.map((plot) => (
               <Table.Tr key={plot.id}>
-                <Table.Td>{plot.name || 'Unnamed Plot'}</Table.Td>
+                <Table.Td>
+                  {plot.name || 'Unnamed Plot'}
+                  {plot.displayId && <GardenId component='div'>{plot.displayId}</GardenId>}
+                </Table.Td>
                 <Table.Td>{plot.streetAddress || 'Not provided'}</Table.Td>
                 <Table.Td>{plot.stage || 'Not provided'}</Table.Td>
               </Table.Tr>
@@ -124,7 +128,10 @@ function AdminPersonDetail () {
               {maintenanceRecords.records.map((record) => (
                 <Table.Tr key={record.id}>
                   <Table.Td>{record.date || 'Not provided'}</Table.Td>
-                  <Table.Td>{record.plotName || record.plotStreetAddress || 'Not provided'}</Table.Td>
+                  <Table.Td>
+                    {record.plotName || record.plotStreetAddress || 'Not provided'}
+                    {record.plotDisplayId && <GardenId component='div'>{record.plotDisplayId}</GardenId>}
+                  </Table.Td>
                   <Table.Td>{record.activity.length ? record.activity.join(', ') : 'Not provided'}</Table.Td>
                   <Table.Td>{record.notes || 'Not provided'}</Table.Td>
                 </Table.Tr>

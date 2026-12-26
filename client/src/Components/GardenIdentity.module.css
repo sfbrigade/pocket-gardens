@@ -2,6 +2,10 @@
   overflow: hidden;
 }
 
+.id {
+  white-space: nowrap;
+}
+
 .wrap {
   overflow-wrap: anywhere;
 }

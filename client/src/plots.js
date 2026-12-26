@@ -5,6 +5,26 @@ import { isActiveAdmin, isActiveUser } from './auth-session.js';
 
 export const EXPLORE_PAGE_SIZE = 25;
 
+const CANONICAL_DISPLAY_ID = /^PG-(\d{4,})$/i;
+const MAX_DISPLAY_NUMBER = 2147483647;
+
+export function isGardenDisplayId (value) {
+  if (typeof value !== 'string') return false;
+  const match = CANONICAL_DISPLAY_ID.exec(value);
+  if (!match) return false;
+  const digits = match[1];
+  const number = Number(digits);
+  return Number.isInteger(number) && number >= 1 && number <= MAX_DISPLAY_NUMBER &&
+    String(number).padStart(4, '0') === digits;
+}
+
+export function normalizePlotRouteKey (id) {
+  if (typeof id !== 'string') return id;
+  if (isUuid(id)) return id.toLowerCase();
+  if (isGardenDisplayId(id)) return id.toUpperCase();
+  return id;
+}
+
 export const plotStageLabels = {
   potential: 'Potential site', preparing: 'Preparing', active: 'Active', paused: 'Paused', archived: 'Archived',
 };
@@ -61,7 +81,7 @@ export function plotCapabilitiesOptions () {
 
 export function plotEditorOptions (id, accountId, isStaff) {
   return queryOptions({
-    queryKey: ['plot-editor', accountId, id, isStaff],
+    queryKey: ['plot-editor', accountId, normalizePlotRouteKey(id), isStaff],
     queryFn: ({ signal }) => Api.plots.getForEdit(id, signal).then(({ data }) => data),
     gcTime: 0,
     staleTime: Infinity,
@@ -71,7 +91,7 @@ export function plotEditorOptions (id, accountId, isStaff) {
 
 export function plotEditAccessOptions (id, accountId) {
   return queryOptions({
-    queryKey: ['plot-edit-access', id, accountId],
+    queryKey: ['plot-edit-access', normalizePlotRouteKey(id), accountId],
     queryFn: ({ signal }) => Api.plots.editAccess(id, signal).then(({ data }) => data),
     retry: false,
   });
@@ -79,7 +99,7 @@ export function plotEditAccessOptions (id, accountId) {
 
 export function plotQueryOptions (id) {
   return queryOptions({
-    queryKey: ['plot', id],
+    queryKey: ['plot', normalizePlotRouteKey(id)],
     meta: { public: true },
     queryFn: ({ signal }) => Api.plots.get(id, signal).then(({ data }) => data),
   });
@@ -100,7 +120,7 @@ export function isUnavailableGarden (error) {
 
 export function plotPlantQueryOptions (plotId, plantId) {
   return queryOptions({
-    queryKey: ['plot-plant', plantId.toLowerCase(), isUuid(plotId) ? plotId.toLowerCase() : plotId],
+    queryKey: ['plot-plant', plantId.toLowerCase(), normalizePlotRouteKey(plotId)],
     retry: 1,
     queryFn: async ({ signal }) => {
       try {
@@ -120,27 +140,41 @@ export function isReservedPlotId (id) {
   return id === 'capabilities' || id === 'carers';
 }
 
-export function plotDetailQueries (id, routeId = id) {
+export function plotDetailQueries (id, routeId = id, displayId) {
+  const canonicalId = normalizePlotRouteKey(id);
+  const routeKey = normalizePlotRouteKey(routeId);
+  const displayKey = displayId ? normalizePlotRouteKey(displayId) : undefined;
   return {
     queryKey: ['plot'],
-    predicate: ({ queryKey, state }) => queryKey.length === 2 && (queryKey[1] === routeId || queryKey[1] === id || state.data?.id === id),
+    predicate: ({ queryKey, state }) => queryKey.length === 2 && (
+      queryKey[1] === routeKey ||
+      queryKey[1] === canonicalId ||
+      (displayKey !== undefined && queryKey[1] === displayKey) ||
+      state.data?.id === id
+    ),
   };
 }
 
-export function plotPlantQueriesForPlot (id, routeId = id) {
+export function plotPlantQueriesForPlot (id, routeId = id, displayId) {
+  const canonicalId = normalizePlotRouteKey(id);
+  const routeKey = normalizePlotRouteKey(routeId);
+  const displayKey = displayId ? normalizePlotRouteKey(displayId) : undefined;
   return {
     queryKey: ['plot-plant'],
     predicate: ({ queryKey: [, , plotId], state }) => {
-      // Unresolved non-UUID (legacy) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
-      return plotId === id || plotId === routeId || state.data?.garden?.id === id ||
+      // Unresolved non-UUID (legacy or Display ID) plotIds have not mapped to a canonical UUID yet, so they might still resolve to this garden.
+      return plotId === canonicalId ||
+        plotId === routeKey ||
+        (displayKey !== undefined && plotId === displayKey) ||
+        state.data?.garden?.id === id ||
         (state.data === undefined && !isUuid(plotId));
     },
   };
 }
 
 export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id) {
-  const ids = new Set([plot.id, routeId]);
-  const detail = plotDetailQueries(plot.id, routeId);
+  const ids = new Set([plot.id, routeId].map(normalizePlotRouteKey));
+  const detail = plotDetailQueries(plot.id, routeId, plot.displayId);
   const { staffPermissionNotes, editableFields, ...publicPlot } = plot;
   const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description', 'permissionStatus'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
@@ -150,7 +184,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id)
   const identity = ['Pocket Garden Name', 'Street Address', 'Street City Address (for Maps)', 'stage'];
   // Other gardens' plant detail pages list this garden by name, address, and archive status.
   if (identity.some(field => Object.hasOwn(changes, field))) queries.push({ queryKey: ['plot-plant'] });
-  else if (Object.hasOwn(changes, 'gardenCareNote')) queries.push(plotPlantQueriesForPlot(plot.id, routeId));
+  else if (Object.hasOwn(changes, 'gardenCareNote')) queries.push(plotPlantQueriesForPlot(plot.id, routeId, plot.displayId));
   // Cancel reads that may have started before the save, including empty caches.
   await Promise.all(queries.map((query) => client.cancelQueries(query)));
   const current = client.getQueryData(plotQueryOptions(plot.id).queryKey) ?? client.getQueriesData(detail).find(([, cached]) => cached)?.[1] ?? publicPlot;
