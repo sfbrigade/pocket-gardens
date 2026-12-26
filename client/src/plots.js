@@ -77,10 +77,22 @@ export function plotEditAccessOptions (id, accountId) {
   });
 }
 
+// A cookie can change in another tab before the session refreshes here.
+export const gardenCredentials = account => account === 'anonymous' ? 'omit' : 'same-origin';
+
 export function plotQueryOptions (id, account = 'anonymous') {
   return queryOptions({
     queryKey: ['plot', id, account],
-    queryFn: ({ signal }) => Api.plots.get(id, signal).then(({ data }) => data),
+    queryFn: async ({ signal }) => {
+      try {
+        const { data } = await Api.plots.get(id, signal, gardenCredentials(account));
+        return data;
+      } catch (error) {
+        // Replace a previously public garden so a later offline retry cannot surface it.
+        if (isUnavailableGarden(error)) return null;
+        throw error;
+      }
+    },
   });
 }
 
@@ -89,11 +101,11 @@ export const plotPhotosKey = plotId => ['plot-photos', plotId];
 export function plotPhotosOptions (plotId, viewerKey) {
   return queryOptions({
     queryKey: [...plotPhotosKey(plotId), viewerKey],
-    queryFn: ({ signal }) => Api.plots.photos(plotId, signal).then(({ data }) => data),
+    queryFn: ({ signal }) => Api.plots.photos(plotId, signal, gardenCredentials(viewerKey)).then(({ data }) => data),
   });
 }
 
-export function isUnavailableGarden (error) {
+function isUnavailableGarden (error) {
   return [403, 404, 410].includes(error?.status);
 }
 
@@ -103,7 +115,7 @@ export function plotPlantQueryOptions (plotId, plantId, account = 'anonymous') {
     retry: 1,
     queryFn: async ({ signal }) => {
       try {
-        const { data } = await Api.plots.getPlant(plotId, plantId, signal);
+        const { data } = await Api.plots.getPlant(plotId, plantId, signal, gardenCredentials(account));
         return data;
       } catch (error) {
         // Return null instead of throwing so TanStack Query clears stale cached data; otherwise a later network error would resurface it.
@@ -145,7 +157,7 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id,
   const changes = Object.fromEntries(fields.filter(field => Object.hasOwn(publicPlot, field)).map(field => [field, publicPlot[field]]));
   const mapChanges = Object.fromEntries(['Pocket Garden Name', 'stage', 'Location Description', 'permissionStatus'].filter((field) => Object.hasOwn(changes, field)).map((field) => [field, changes[field]]));
   const affectsMap = Object.keys(mapChanges).length > 0;
-  const viewports = { queryKey: ['plots', 'viewport'], predicate: query => query.queryKey.at(-1) === account };
+  const forAccount = query => query.queryKey.at(-1) === account;
   const queries = affectsMap ? [detail, { queryKey: ['plots'] }] : [detail];
   const identity = ['Pocket Garden Name', 'Street Address', 'Street City Address (for Maps)', 'stage'];
   // Other gardens' plant detail pages list this garden by name, address, and archive status.
@@ -161,7 +173,20 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id,
     if (client.getQueryData(key) === undefined) client.setQueryData(key, { ...current, ...changes });
   }
   if (affectsMap) {
-    client.setQueriesData(viewports, (rows) => rows?.map((row) => row.id === plot.id ? { ...row, ...mapChanges } : row));
+    const updateRows = rows => rows.map(row => row.id === plot.id ? { ...row, ...mapChanges } : row);
+    client.setQueriesData({ queryKey: ['plots', 'viewport'], predicate: forAccount }, rows => rows && updateRows(rows));
+    client.setQueriesData({ queryKey: ['plots', 'explore'], predicate: forAccount }, page => page && { ...page, plots: updateRows(page.plots) });
+  }
+  if (changes.stage) {
+    client.setQueriesData({ queryKey: ['plot-plant'], predicate: forAccount }, data => {
+      if (!data) return data;
+      if (data.garden.id === plot.id) return { ...data, garden: { ...data.garden, stage: changes.stage } };
+      if (!data.otherGardens?.some(row => row.id === plot.id)) return data;
+      const otherGardens = changes.stage === 'archived'
+        ? data.otherGardens.filter(row => row.id !== plot.id)
+        : data.otherGardens.map(row => row.id === plot.id ? { ...row, stage: changes.stage } : row);
+      return { ...data, otherGardens };
+    });
   }
   for (const query of queries) client.invalidateQueries(query);
 }
@@ -199,7 +224,7 @@ export function plotsQueryOptions (bounds, account = 'anonymous') {
       const plots = [];
       let offset;
       do {
-        const response = await Api.plots.index({ ...bounds, offset, pageSize: 100 }, signal);
+        const response = await Api.plots.index({ ...bounds, offset, pageSize: 100 }, signal, gardenCredentials(account));
         plots.push(...response.data);
         offset = response.headers?.['x-next-offset'];
       } while (offset);
@@ -222,8 +247,8 @@ export function exploreQueryOptions ({ query, area, page }, origin, account = 'a
         pageSize: EXPLORE_PAGE_SIZE,
       };
       const response = origin
-        ? await Api.plots.nearby({ ...params, ...origin }, signal)
-        : await Api.plots.index({ ...params, sort: 'name' }, signal);
+        ? await Api.plots.nearby({ ...params, ...origin }, signal, gardenCredentials(account))
+        : await Api.plots.index({ ...params, sort: 'name' }, signal, gardenCredentials(account));
       return { plots: response.data, hasNext: Boolean(response.headers?.['x-next-offset']) };
     },
   });

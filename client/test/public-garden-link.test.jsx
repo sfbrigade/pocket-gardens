@@ -133,7 +133,7 @@ it('shares the UUID garden URL when opened from a legacy ID with a tab and a fra
   const user = openGarden(`/plots/${alias}?tab=updates#details`);
 
   await user.click(await screen.findByRole('button', { name: 'Share' }));
-  expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal));
+  expect(Api.plots.get).toHaveBeenCalledWith(alias, expect.any(AbortSignal), 'omit');
   expect(navigator.share).toHaveBeenCalledWith({ title: plot['Pocket Garden Name'], url: gardenUrl });
   expect(screen.queryByRole('textbox', { name: 'Garden link' })).toBeNull();
 });

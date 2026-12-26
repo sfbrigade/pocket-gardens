@@ -103,11 +103,11 @@ const Api = {
     stage (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/stage`, { signal });
     },
-    history ({ plotId, ...params }, signal) {
-      return request(`/api/plots/${encodeURIComponent(plotId)}/history`, { params, signal });
+    history ({ plotId, ...params }, signal, credentials) {
+      return request(`/api/plots/${encodeURIComponent(plotId)}/history`, { params, signal, credentials });
     },
-    photos (id, signal) {
-      return request(`/api/plots/${encodeURIComponent(id)}/photos`, { signal });
+    photos (id, signal, credentials) {
+      return request(`/api/plots/${encodeURIComponent(id)}/photos`, { signal, credentials });
     },
     carers (params, signal) {
       return request('/api/plots/carers', { params, signal });
@@ -115,11 +115,11 @@ const Api = {
     capabilities (signal) {
       return request('/api/plots/capabilities', { signal });
     },
-    get (id, signal) {
-      return request(`/api/plots/${encodeURIComponent(id)}`, { signal });
+    get (id, signal, credentials) {
+      return request(`/api/plots/${encodeURIComponent(id)}`, { signal, credentials });
     },
-    getPlant (plotId, plantId, signal) {
-      return request(`/api/plots/${encodeURIComponent(plotId)}/plants/${encodeURIComponent(plantId)}`, { signal });
+    getPlant (plotId, plantId, signal, credentials) {
+      return request(`/api/plots/${encodeURIComponent(plotId)}/plants/${encodeURIComponent(plantId)}`, { signal, credentials });
     },
     getForEdit (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
@@ -141,13 +141,14 @@ const Api = {
     create (data, signal) {
       return request('/api/plots', { method: 'POST', data, signal });
     },
-    nearby (data, signal) {
-      return request('/api/plots/nearby', { method: 'POST', data, signal });
+    nearby (data, signal, credentials) {
+      return request('/api/plots/nearby', { method: 'POST', data, signal, credentials });
     },
-    index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal) {
+    index ({ north, south, east, west, offset, search, sort, pageSize = 100 }, signal, credentials) {
       return request('/api/plots', {
         params: { north, south, east, west, offset, pageSize, search, sort },
         signal,
+        credentials,
       });
     },
   },

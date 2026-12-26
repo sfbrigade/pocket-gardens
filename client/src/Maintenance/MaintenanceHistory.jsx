@@ -3,6 +3,8 @@ import { Alert, AspectRatio, Badge, Button, Center, Group, Image, Loader, Simple
 import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useIsMutating } from '@tanstack/react-query';
+import { useAuthContext } from 'src/AuthContext';
+import { isActiveAdmin } from 'src/auth-session';
 import { visitPhotos } from 'src/Plots/garden-photos';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
@@ -42,13 +44,13 @@ function VisitDate ({ date, today }) {
   );
 }
 
-function HistoryContent ({ record, onOpenPhoto }) {
+function HistoryContent ({ record, onOpenPhoto, isStaff }) {
   if (record.kind === 'stageChange') {
     return (
       <>
         <Text fw={600}>{plotStageLabel(record.fromStage)} → {plotStageLabel(record.toStage)}</Text>
         {record.note && <Text className={classes.notes}>{record.note}</Text>}
-        {record.staffPauseReason && (
+        {isStaff && record.staffPauseReason && (
           <Alert color='orange' title='Staff only · Reason for pause'>
             <Text className={classes.notes}>{record.staffPauseReason}</Text>
           </Alert>
@@ -93,6 +95,7 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink, inl
 export default function MaintenanceHistory ({ plot, query, viewerKey, capabilities, formLink, onOpenPhoto }) {
   const mounted = useMounted();
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
+  const { user } = useAuthContext();
   const records = query.data ?? [];
   const archived = plot.stage === 'archived';
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(viewerKey, plot.id) : [];
@@ -122,7 +125,7 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
               {record.staffOnly && <Badge variant='light' color='orange'>Staff only</Badge>}
             </Group>
             <VisitDate date={record.date} today={capabilities?.today} />
-            <HistoryContent record={record} onOpenPhoto={onOpenPhoto} />
+            <HistoryContent isStaff={isActiveAdmin(user)} record={record} onOpenPhoto={onOpenPhoto} />
             {!archived && record.kind === 'visit' && capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>

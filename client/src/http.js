@@ -13,7 +13,7 @@ async function send (url, options) {
   }
 }
 
-export async function request (path, { method = 'GET', params, data, signal, allowMissing = false } = {}) {
+export async function request (path, { method = 'GET', params, data, signal, credentials = 'same-origin', allowMissing = false } = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value != null) query.set(key, value);
@@ -21,7 +21,7 @@ export async function request (path, { method = 'GET', params, data, signal, all
   const headers = { Accept: 'application/json' };
   if (data !== undefined) headers['Content-Type'] = 'application/json';
   const response = await send(query.size ? `${path}?${query}` : path, {
-    method, headers, signal, credentials: 'same-origin', body: JSON.stringify(data),
+    method, headers, signal, credentials, body: JSON.stringify(data),
   });
   const { status, statusText } = response;
   if (status === 401 && !path.startsWith('/api/auth/') && typeof window !== 'undefined') {

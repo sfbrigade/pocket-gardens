@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions, useQuery } from '@tanstack/react-query';
 import Api from '../Api.js';
-import { plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
+import { gardenCredentials, plotDetailQueries, plotPhotosKey, plotPlantQueriesForPlot } from '../plots.js';
 import { useAuthContext } from '../AuthContext.js';
 
 export const maintenanceViewerKey = user => user ? `${user.id}:${Boolean(user.isAdmin)}` : 'anonymous';
@@ -46,7 +46,7 @@ export function maintenanceHistoryOptions (plotId, viewerKey) {
     initialPageParam: 0,
     select: historyRecords,
     queryFn: async ({ signal, pageParam }) => {
-      const { data, headers } = await Api.plots.history({ plotId, offset: pageParam, pageSize: 20 }, signal);
+      const { data, headers } = await Api.plots.history({ plotId, offset: pageParam, pageSize: 20 }, signal, gardenCredentials(viewerKey));
       return { records: data, nextOffset: headers?.['x-next-offset'] };
     },
     getNextPageParam: page => page.nextOffset,

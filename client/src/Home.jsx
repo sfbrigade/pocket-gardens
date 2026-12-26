@@ -20,7 +20,7 @@ import PlotLoadStatus from './Plots/PlotLoadStatus';
 import { usePlotEditAccess } from './Plots/plot-edit-access';
 import MaintenanceHistory, { MaintenanceActions } from './Maintenance/MaintenanceHistory';
 import { maintenanceHistoryOptions, useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
-import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, isUnavailableGarden, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
+import { exploreQueryOptions, gardenDetailTab, isReservedPlotId, plotPhotosOptions, plotQueryOptions, plotCapabilitiesOptions, publicPlotPath } from './plots';
 import { exploreBackLink, exploreLinkOptions, exploreOrigin, exploreParams, explorePath, plainLinkClick, readExploreSnapshot, readGardenReturn, saveExploreSnapshot } from './explore';
 import { isMapPosition } from './map-location';
 import { currentMapView } from './map-view';
@@ -144,9 +144,9 @@ export default function Home ({ unavailableLink = false }) {
   const plotQuery = useQuery({
     ...plotQueryOptions(plotId, user?.id),
     enabled: mounted && !isPending && !!plotId && !invalidLink,
-    retry: (attempt, failure) => !isUnavailableGarden(failure) && attempt < 1,
+    retry: 1,
   });
-  const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
+  const unavailable = invalidLink || plotQuery.data === null;
   const plot = isPending || unavailable ? undefined : plotQuery.data;
   const gardenId = plot?.id;
   const editAccess = usePlotEditAccess(plot);

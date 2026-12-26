@@ -7,7 +7,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import classes from './PlotSign.module.css';
 
-import { isReservedPlotId, isUnavailableGarden, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
+import { isReservedPlotId, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath, publicPlotUrl } from '../plots';
 import { exploreBackLink, exploreOrigin, gardenReturnOptions } from '../explore';
 import PlotLoadStatus from './PlotLoadStatus';
 
@@ -30,7 +30,7 @@ export default function PlotSign () {
     enabled: mounted && !isPending && !invalidLink,
     retry: false,
   });
-  const unavailable = invalidLink || isUnavailableGarden(plotQuery.error);
+  const unavailable = invalidLink || plotQuery.data === null;
   const plot = isPending || unavailable ? undefined : plotQuery.data;
   const url = publicPlotUrl(plot?.id);
   const address = plot && plotAddress(plot);

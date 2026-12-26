@@ -118,7 +118,7 @@ export default function PlotEditForm () {
 
   const message = {
     401: 'Sign in again to edit garden details.',
-    403: 'You can edit gardens and notes you submitted. Staff can edit any garden.',
+    403: 'You can edit gardens and notes you submitted. Staff can edit any garden that hasn’t been archived.',
     404: 'Garden not found.',
     409: garden.error?.message,
   }[garden.error?.status];
