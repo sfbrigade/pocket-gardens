@@ -70,7 +70,7 @@ export default async function (fastify) {
   fastify.get('/:id/history', {
     onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Garden visits and stage changes in calendar order. Use X-Next-Offset for the next page.',
+      description: 'Returns visits and immutable stage changes ordered by San Francisco calendar date (newest first, undated last), creation time, kind, and ID. Use X-Next-Offset for the next page. Only active administrators receive staffPauseReason; archived gardens require an active signed-in account.',
       params: z.object({ id: z.string().min(1) }),
       querystring: z.strictObject(offsetPaginationFields({ defaultPageSize: 20 })),
       response: {

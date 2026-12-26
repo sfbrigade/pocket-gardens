@@ -64,26 +64,6 @@ Garden care, additional permission, and environmental notes are public. Only act
 
 Map responses contain marker information and photos; detail responses add site facts and assigned volunteer display names. Private notes and volunteer contact details are excluded. `stage` replaces the legacy `Status` field, which is rejected on POST/PATCH and omitted from responses. Imported plots may have a null stage.
 
-### Garden lifecycle and History
-
-Active administrators use `GET /api/plots/:id/stage` to read the current stage, `allowedTransitions` and the current staff-only `pauseReason`. Send a separate `PATCH /api/plots/:id` with `expectedStage` and the target `stage`. Pausing requires a nonblank `pauseReason` and rejects `note`. Other moves accept an optional `note` visible to everyone who can read the garden. Both text fields have a 2,000-character limit. The general plot response never includes a pause reason.
-
-| Current stage | Allowed destinations |
-| --- | --- |
-| `potential` | `preparing`, `archived` |
-| `preparing` | `active`, `paused`, `archived` |
-| `active` | `paused`, `archived` |
-| `paused` | `active`, `preparing`, `archived` |
-| `archived` or unrecorded | None |
-
-Unsupported moves return `422`. A stale starting stage returns `409`. Check the current garden and History before retrying an interrupted transition. Each successful move writes the new stage and an immutable `PlotStageChange` together. Creation at `active` or the first observed move to `active` sets `activeSince` once. Existing dates remain unknown until that first observed activation. Neither permission nor `firstPlanted` establishes an activation date.
-
-`GET /api/plots/:id/history` pages through `visit` and `stageChange` entries using `offset`, `pageSize` and `X-Next-Offset`. Entries sort by San Francisco calendar date, newest first, then creation time, kind and ID. Undated visits appear last. Stage changes carry Staff credit and never affect `latestVisitDate`. Only active administrators receive `staffPauseReason` in History. The maintenance API continues to return visits only.
-
-Archiving is permanent. Only verified, unbanned signed-in users can read archived gardens, including their visits, plant details and photos. Other viewers receive `404` for direct reads and no results for archived gardens in lists. Garden and History responses use `Cache-Control: private, no-store`. Previously issued signed storage links can remain valid for up to 15 minutes.
-
-Archived garden edits return `409` with code `ARCHIVED`. New visits, corrections and deletions on archived gardens return `422`. An authorized retry of an already committed maintenance submission or correction can still recover its result without changing the archive.
-
 ### Convert existing plot statuses
 
 Back up the target database, including the source statuses, and stop application writers before deployment. The single `20261024000000_plot_submission_fields` migration adds the new fields, converts statuses, and removes `status` in one transaction. Fresh empty databases apply the same migration chain.

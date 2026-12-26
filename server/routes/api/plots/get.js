@@ -32,7 +32,7 @@ export default async function (fastify, opts) {
   fastify.get('/:id', {
     onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Returns a Plot by its UUID or a legacy garden ID.',
+      description: 'Returns a Plot by its UUID or a legacy garden ID. Archived plots require an active signed-in account and return 404 otherwise.',
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
@@ -50,6 +50,7 @@ export default async function (fastify, opts) {
   fastify.get('/:id/stage', {
     onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
+      description: 'Returns the current stage, allowed lifecycle destinations, and current staff-only pause reason (when paused) for active administrators.',
       params,
       response: {
         [StatusCodes.OK]: z.strictObject({
