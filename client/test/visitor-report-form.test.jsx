@@ -1,0 +1,180 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { createHead, UnheadProvider } from '@unhead/react/client';
+
+import { setSession } from './mock-auth-client';
+import App from 'src/App';
+import Api from 'src/Api';
+import { ApiError } from 'src/api-error';
+import { StaticContext } from 'src/StaticContext';
+import * as queryClient from 'src/query-client';
+
+vi.mock('components/GardenMap', () => ({ default: () => null }));
+
+const plotId = '11111111-1111-4111-8111-111111111111';
+const plantAId = 'a1111111-1111-4111-8111-111111111111';
+const plantBId = 'a2222222-2222-4222-8222-222222222222';
+
+const basePlot = {
+  id: plotId,
+  displayId: 'PG-0042',
+  stage: 'active',
+  'Pocket Garden Name': 'Valencia Street Garden',
+  'Street Address': '400 Valencia St',
+  plants: [
+    { plantId: plantAId, plantName: 'Lavender', state: 'current', quantity: 2, notes: null },
+    { plantId: plantBId, plantName: 'Rosemary', state: 'current', quantity: 1, notes: null },
+  ],
+};
+
+const anonCapabilities = {
+  canCreate: false,
+  canManage: false,
+  canManageSensitive: false,
+  allowAnonymous: false,
+  activities: ['Watered'],
+  observations: ['Nothing stood out', 'Plants look dry', 'Gaps, or plants missing', 'Vandalism'],
+  sensitiveObservations: ['Vandalism'],
+  today: '2026-12-26',
+};
+
+function open (entry) {
+  const rendered = render(
+    <StaticContext value={{ authContext: { session: null }, env: {} }}>
+      <UnheadProvider head={createHead()}>
+        <MemoryRouter initialEntries={[entry]}><App /></MemoryRouter>
+      </UnheadProvider>
+    </StaticContext>
+  );
+  return { user: userEvent.setup(), unmount: rendered.unmount };
+}
+
+beforeEach(() => {
+  const client = queryClient.createQueryClient({ queries: { retry: false } });
+  vi.spyOn(queryClient, 'createQueryClient').mockReturnValue(client);
+  setSession(null);
+  vi.spyOn(Api.plots, 'get').mockResolvedValue({ data: basePlot });
+  vi.spyOn(Api.plots, 'photos').mockResolvedValue({ data: { visits: [] } });
+  vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: { canCreatePlot: false } });
+  vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
+  vi.spyOn(Api.plots, 'getPlant').mockResolvedValue({
+    data: {
+      garden: { id: plotId, displayId: 'PG-0042', name: 'Valencia Street Garden', address: '400 Valencia St', stage: 'active', gardenCareNote: null },
+      planting: { plantId: plantAId, quantity: 2, state: 'current', notes: null },
+      plant: { id: plantAId, plantName: 'Lavender', commonName: null, latinName: null, characteristics: null, careInstructions: null, photo: null },
+      today: '2026-12-26',
+      lastRecordedPlantingDate: null,
+      otherGardens: [],
+    },
+  });
+  vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({ data: anonCapabilities });
+  vi.spyOn(Api.visitorReports, 'create').mockResolvedValue({ data: { received: true }, status: 201 });
+});
+
+afterEach(() => {
+  window.sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+it('submits an anonymous observation with Today/Yesterday/Earlier choices and renders local confirmation', async () => {
+  const { user } = open(`/plots/${plotId}/report`);
+
+  expect(await screen.findByRole('heading', { name: 'Report an observation' })).toBeTruthy();
+  expect(screen.getByText('PG-0042')).toBeTruthy();
+  expect(screen.getByText(/Only Pocket Gardens staff can see your report/)).toBeTruthy();
+  expect(screen.queryByLabelText(/Date observed/)).toBeNull();
+
+  // Selecting Earlier reveals the date picker; Yesterday sets 2026-12-25.
+  await user.click(screen.getByText('Earlier'));
+  expect(screen.getByLabelText(/Date observed/)).toBeTruthy();
+  await user.click(screen.getByText('Yesterday'));
+  expect(screen.queryByLabelText(/Date observed/)).toBeNull();
+
+  // Requires an observation or note.
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+  expect(await screen.findByText(/Select at least one observation or add a note/)).toBeTruthy();
+  expect(Api.visitorReports.create).not.toHaveBeenCalled();
+
+  await user.click(screen.getByText('Plants look dry'));
+  await user.type(screen.getByLabelText(/Anything to add/), 'Wilting near the sign');
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+
+  expect(await screen.findByRole('heading', { name: 'Observation sent' })).toBeTruthy();
+  expect(screen.getByText('Wilting near the sign')).toBeTruthy();
+  expect(Api.visitorReports.create).toHaveBeenCalledTimes(1);
+  const [payload, , credentials] = Api.visitorReports.create.mock.calls[0];
+  expect(payload).toMatchObject({
+    plotId,
+    observedDate: '2026-12-25',
+    observations: ['Plants look dry'],
+    notes: 'Wilting near the sign',
+  });
+  expect(credentials).toBe('omit');
+});
+
+it('preserves the original attempt across a network timeout followed by 429 and replays the same submissionId', async () => {
+  Api.visitorReports.create
+    .mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }))
+    .mockRejectedValueOnce(new ApiError('Rate limited', { status: 429 }))
+    .mockResolvedValueOnce({ data: { received: true }, status: 200 });
+
+  const { user } = open(`/plots/${plotId}/report`);
+  await screen.findByRole('heading', { name: 'Report an observation' });
+  await user.click(screen.getByText('Plants look dry'));
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+  const firstId = Api.visitorReports.create.mock.calls[0][0].submissionId;
+
+  // Second try hits 429: attempt must remain locked so the third retry reuses the same submissionId.
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByText(/Too many reports sent recently/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+
+  await user.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('heading', { name: 'Observation sent' })).toBeTruthy();
+  expect(Api.visitorReports.create.mock.calls[1][0].submissionId).toBe(firstId);
+  expect(Api.visitorReports.create.mock.calls[2][0].submissionId).toBe(firstId);
+});
+
+it('isolates drafts between plants at the same garden and between anonymous and signed-in accounts', async () => {
+  const first = open(`/plots/${plotId}/report?plantId=${plantAId}`);
+  expect(await screen.findByText(/Reporting an observation about/)).toBeTruthy();
+  expect(screen.getByText('Lavender')).toBeTruthy();
+  await first.user.type(screen.getByLabelText(/Anything to add/), 'Lavender stem snapped');
+  await waitFor(() => {
+    expect(window.sessionStorage.getItem(`pocket-gardens:visitor-report:v1:anonymous:${plotId}:${plantAId}`)).toContain('Lavender stem snapped');
+  });
+  first.unmount();
+
+  // Opening Plant B at the same garden must not resume Plant A's draft.
+  const second = open(`/plots/${plotId}/report?plantId=${plantBId}`);
+  expect((await screen.findByLabelText(/Anything to add/)).value).toBe('');
+  second.unmount();
+
+  // Signing into a different account must not reveal the anonymous visitor's draft.
+  setSession({ id: 'member-1', firstName: 'Sam', lastName: 'Member', email: 'sam@example.com', isAdmin: false, emailVerified: true });
+  Api.maintenance.capabilities.mockResolvedValue({ data: { ...anonCapabilities, canCreate: true } });
+  open(`/plots/${plotId}/report?plantId=${plantAId}`);
+  expect((await screen.findByLabelText(/Anything to add/)).value).toBe('');
+});
+
+it('shows Report an observation entry points on Garden Detail and Plant Detail for anonymous visitors and UnavailableGarden for archived/missing plots', async () => {
+  const first = open(`/plots/${plotId}`);
+  const gardenBtn = await screen.findByRole('link', { name: 'Report an observation' });
+  expect(gardenBtn.getAttribute('href')).toBe(`/plots/${plotId}/report`);
+  first.unmount();
+
+  const second = open(`/plots/${plotId}/plants/${plantAId}`);
+  const plantBtn = await screen.findByRole('link', { name: 'Report an observation' });
+  expect(plantBtn.getAttribute('href')).toBe(`/plots/${plotId}/report?plantId=${plantAId}`);
+  second.unmount();
+
+  // Archived/missing garden returns 404 -> plotQueryOptions yields null -> UnavailableGarden.
+  Api.plots.get.mockRejectedValue(new ApiError('Not found', { status: 404 }));
+  open(`/plots/${plotId}/report`);
+  expect(await screen.findByText(/This garden link is unavailable/)).toBeTruthy();
+  expect(screen.getByText(/Archived gardens require an account/)).toBeTruthy();
+});

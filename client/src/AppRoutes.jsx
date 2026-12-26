@@ -10,6 +10,7 @@ import PlotEditForm from './Plots/PlotEditForm';
 import PlotSign from './Plots/PlotSign';
 import PlotPlantDetail from 'src/Plots/PlotPlantDetail';
 import MaintenanceForm from './Maintenance/MaintenanceForm';
+import VisitorReportForm from './VisitorReports/VisitorReportForm';
 import Login from './Login';
 import EmailLink from './EmailLink';
 import Register from './Register';
@@ -38,6 +39,7 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/plots/:plotId/sign' element={<PlotSign />} />
     <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
     <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
+    <Route path='/plots/:plotId/report' element={<VisitorReportForm />} />
     <Route path='/plots/:plotId/plants/:plantId' element={<PlotPlantDetail />} />
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>

@@ -8,6 +8,7 @@ import { isActiveAdmin } from 'src/auth-session';
 import { visitPhotos } from 'src/Plots/garden-photos';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
+import { OBSERVATION_ELIGIBLE_STAGES, readVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
 import classes from './MaintenanceHistory.module.css';
@@ -75,21 +76,37 @@ function HistoryContent ({ record, onOpenPhoto, isStaff }) {
   );
 }
 
-export function MaintenanceActions ({ plot, account, capabilities, formLink, inline = false }) {
+export function MaintenanceActions ({ plot, plantId = null, account, capabilities, formLink, inline = false }) {
   const mounted = useMounted();
-  const eligible = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
+  const eligible = OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage);
   const storageKey = draftKey(account, plot.id);
+  const reportKey = visitorReportDraftKey(account, plot.id, plantId);
   // A save can clear the stored draft after the composer has closed.
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
+  const reportSaving = useIsMutating({ mutationKey: ['visitor-report-save', reportKey], exact: true }) > 0;
   const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(storageKey);
-  if (!capabilities?.canCreate || (!eligible && !resumeCreate?.attempt)) return null;
-  const updatePath = `${publicPlotPath(plot.id)}/updates`;
-  return (
-    <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={saving || undefined}>
-      {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
-      <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{!eligible ? 'Check previous save' : resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
-    </Group>
-  );
+  if (capabilities?.canCreate) {
+    if (!eligible && !resumeCreate?.attempt) return null;
+    const updatePath = `${publicPlotPath(plot.id)}/updates`;
+    return (
+      <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={saving || undefined}>
+        {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
+        <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{!eligible ? 'Check previous save' : resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
+      </Group>
+    );
+  }
+  if (account === 'anonymous' && capabilities && !capabilities.canCreate && eligible) {
+    const resumeReport = mounted && readVisitorReportDraft(reportKey);
+    const reportPath = `${publicPlotPath(plot.id)}/report${plantId ? `?plantId=${encodeURIComponent(plantId)}` : ''}`;
+    return (
+      <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={reportSaving || undefined}>
+        <Button component={Link} to={reportPath} {...formLink} data-garden-action='report'>
+          {resumeReport ? 'Resume observation draft' : 'Report an observation'}
+        </Button>
+      </Group>
+    );
+  }
+  return null;
 }
 
 export default function MaintenanceHistory ({ plot, query, viewerKey, capabilities, formLink, onOpenPhoto }) {

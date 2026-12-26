@@ -187,6 +187,13 @@ export default function Home ({ unavailableLink = false }) {
       onClick: plotLink(id).onClick,
     };
   }
+  function plotReportLink (id) {
+    return {
+      to: `${publicPlotPath(id)}/report`,
+      ...createOptions,
+      onClick: plotLink(id).onClick,
+    };
+  }
   const backLink = exploreBackLink(navigate, origin);
   const createProps = capabilities?.canCreatePlot ? { to: '/plots/new', ...createOptions } : undefined;
 
@@ -310,7 +317,9 @@ export default function Home ({ unavailableLink = false }) {
             )}
             <GardenMap
               key={account} ref={mapRef}
-              account={account} plotUpdateLink={maintenanceAccess?.canCreate ? plotUpdateLink : undefined}
+              account={account}
+              plotUpdateLink={maintenanceAccess?.canCreate ? plotUpdateLink : undefined}
+              plotReportLink={!authPending && account === 'anonymous' && maintenanceAccess && !maintenanceAccess.canCreate ? plotReportLink : undefined}
               selectedPlot={plot} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}

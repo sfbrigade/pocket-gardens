@@ -15,6 +15,7 @@ import { isMapPosition } from '../map-location';
 import { currentMapView, isMapView } from '../map-view';
 import { readExploreSnapshot, readGardenReturn } from '../explore';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
+import { OBSERVATION_ELIGIBLE_STAGES, readVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
 import GardenIdentity from './GardenIdentity';
 import MapSelection from './MapSelection';
 import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZoom, viewportBounds } from './useExploreCamera';
@@ -62,15 +63,22 @@ const PlotMarker = memo(function PlotMarker ({ map, plot, selected, restoreFocus
   );
 });
 
-function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, trigger, onSelect, onClose }) {
+function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, plotReportLink, account, trigger, onSelect, onClose }) {
   const [content] = useState(() => document.createElement('div'));
   const popupElement = useRef(null);
   const detailsLink = plotLink?.(plot.id);
   const storageKey = draftKey(account, plot.id);
+  const reportKey = visitorReportDraftKey(account, plot.id, null);
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
+  const reportSaving = useIsMutating({ mutationKey: ['visitor-report-save', reportKey], exact: true }) > 0;
   const hasDraft = plotUpdateLink && readMaintenanceDraft(storageKey);
   const action = plot.stage === 'archived' ? null : hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
   const updateLink = action && plotUpdateLink?.(plot.id);
+  const canReport = !updateLink && plotReportLink && OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage);
+  const reportAction = canReport ? (readVisitorReportDraft(reportKey) ? 'Resume observation draft' : 'Report an observation') : null;
+  const secondaryLink = updateLink || (canReport && plotReportLink(plot.id));
+  const secondaryAction = updateLink ? action : reportAction;
+  const secondaryBusy = updateLink ? saving : reportSaving;
   const ready = ['confirmed', 'not_required'].includes(plot.permissionStatus);
   const notice = {
     potential: ready
@@ -127,7 +135,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
   useLayoutEffect(() => {
     keepVisible();
-  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, updateLink?.to, action]);
+  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, secondaryLink?.to, secondaryAction]);
 
   return createPortal(
     <div className={classes.previewContent}>
@@ -160,12 +168,12 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
           View garden details
         </Button>
       )}
-      {updateLink && (
+      {secondaryLink && (
         <Button
-          component={Link} {...updateLink} aria-busy={saving || undefined} variant='default' size='sm' fullWidth mt='xs'
-          onClick={event => updateLink.onClick?.(event, { camera: { ...currentMapView(map), size: mapSize(map) } })}
+          component={Link} {...secondaryLink} aria-busy={secondaryBusy || undefined} variant='default' size='sm' fullWidth mt='xs'
+          onClick={event => secondaryLink.onClick?.(event, { camera: { ...currentMapView(map), size: mapSize(map) } })}
         >
-          {action}
+          {secondaryAction}
         </Button>
       )}
     </div>, content
@@ -235,7 +243,7 @@ function useViewportPlots (map, enabled, openPlot, account) {
   return { visible, status };
 }
 
-function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, account, focusId, restoreFocus, ...selection }) {
+function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot, plotLink, plotUpdateLink, plotReportLink, account, focusId, restoreFocus, ...selection }) {
   const { key, state } = useLocation();
   const [popup, setPopup] = useState(null);
   const close = useCallback(() => setPopup(null), []);
@@ -278,7 +286,7 @@ function MapContents ({ map, basemapReady, cameraKey, searchPlots, selectedPlot,
       {preview && (
         <GardenPreview
           map={map} plot={preview} pins={pins} trigger={popup.trigger}
-          plotLink={plotLink} plotUpdateLink={plotUpdateLink} account={account} onSelect={select} onClose={close}
+          plotLink={plotLink} plotUpdateLink={plotUpdateLink} plotReportLink={plotReportLink} account={account} onSelect={select} onClose={close}
         />
       )}
       {basemapReady && browsing && status && <div role='status' aria-live='polite' className={classes.mapStatus}>{status}</div>}

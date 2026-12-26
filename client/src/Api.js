@@ -171,6 +171,23 @@ const Api = {
       return request('/api/plants', { params, signal });
     },
   },
+  visitorReports: {
+    create (data, signal, credentials) {
+      return request('/api/visitor-reports', { method: 'POST', data, signal, credentials });
+    },
+  },
+  adminVisitorReports: {
+    index (params, signal) {
+      return request('/api/admin/visitor-reports', { params, signal });
+    },
+    markHandled (id, signal) {
+      return request(`/api/admin/visitor-reports/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        data: { status: 'handled' },
+        signal,
+      });
+    },
+  },
   users: {
     index (page = 1, signal) {
       return request('/api/users', { params: { page }, signal });
