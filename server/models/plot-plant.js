@@ -55,6 +55,7 @@ const PlotPlantAdditionSchema = plantEntrySchema({
 export const PlotPlantsPatchSchema = z.strictObject({
   updates: z.array(PlotPlantUpdateSchema).default([]),
   additions: distinctPlantEntries(PlotPlantAdditionSchema, 'This plant is already being added').default([]),
+  expectedStage: z.enum(PLOT_STAGES).nullable().optional(),
   expectedPlantIds: z.array(PlantId).optional(),
 }).superRefine(({ updates, additions, expectedPlantIds }, ctx) => {
   if (!updates.length && !additions.length) {
@@ -143,7 +144,8 @@ export async function createPlotPlants (tx, plot, entries = []) {
   if (plantings.length) await tx.plotPlant.createMany({ data: plantings });
 }
 
-export async function applyPlotPlantsChanges (tx, plot, { updates = [], additions = [], expectedPlantIds }) {
+export async function applyPlotPlantsChanges (tx, plot, { updates = [], additions = [], expectedPlantIds, expectedStage }) {
+  if (additions.length && expectedStage !== undefined && expectedStage !== plot.stage) return { conflict: true };
   if (plot.stage === 'potential' && additions.length) {
     throw new ValidationError('additions', 'Move this garden to Preparing before adding plants.');
   }

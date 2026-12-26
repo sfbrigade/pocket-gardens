@@ -1,6 +1,6 @@
-import { plantDisplayTitle } from '../plants.js';
+import { cleanPlantValue, plantDisplayTitle } from '../plants.js';
+import { maxPlantQuantity } from './plot-form.js';
 
-export const MAX_PLANT_QUANTITY = 2147483647;
 export const MAX_PLANT_NOTES_LENGTH = 2000;
 export const PLANT_STATE_OPTIONS = [
   { value: 'current', label: 'Current' },
@@ -23,33 +23,17 @@ export function defaultAdditionStateForStage (stage) {
   return '';
 }
 
-export function canAddMaintenanceUpdateForStage (stage) {
-  return ['potential', 'preparing', 'active', 'paused'].includes(stage);
-}
-
-export function sortInventoryPlants (plants = []) {
-  const current = plants.filter(plant => plant.state !== 'planned');
-  const planned = plants.filter(plant => plant.state === 'planned');
-  return [...current, ...planned];
-}
-
-export function quantityToInput (quantity) {
+function quantityToInput (quantity) {
   return quantity == null ? '' : String(quantity);
 }
 
 export function parseQuantityInput (input) {
   if (input === '' || input == null) return { valid: true, value: null };
-  if (typeof input === 'number') {
-    if (Number.isSafeInteger(input) && input >= 0 && input <= MAX_PLANT_QUANTITY) {
-      return { valid: true, value: input };
-    }
-    return { valid: false, value: null };
-  }
   const text = String(input).trim();
   if (!text) return { valid: true, value: null };
   if (!/^\d+$/.test(text)) return { valid: false, value: null };
   const number = Number(text);
-  if (!Number.isSafeInteger(number) || number < 0 || number > MAX_PLANT_QUANTITY) {
+  if (!Number.isSafeInteger(number) || number < 0 || number > maxPlantQuantity) {
     return { valid: false, value: null };
   }
   return { valid: true, value: number };
@@ -59,25 +43,21 @@ export function stepQuantityInput (input, delta) {
   const parsed = parseQuantityInput(input);
   if (!parsed.valid) return input;
   if (parsed.value == null) return delta > 0 ? '1' : '';
-  const next = Math.min(MAX_PLANT_QUANTITY, Math.max(0, parsed.value + delta));
+  const next = Math.min(maxPlantQuantity, Math.max(0, parsed.value + delta));
   return String(next);
 }
 
-export function normalizeNotesInput (notes) {
-  if (typeof notes !== 'string') return null;
-  const trimmed = notes.trim();
-  return trimmed || null;
-}
-
 export function createInventoryState (plants = []) {
+  const current = plants.filter(plant => plant.state === 'current');
+  const planned = plants.filter(plant => plant.state === 'planned');
   return {
-    existing: sortInventoryPlants(plants).map(plant => ({
+    existing: [...current, ...planned].map(plant => ({
       plantId: plant.plantId,
       label: plantDisplayTitle(plant, 'Plant name not recorded'),
       latinName: plant.latinName ?? null,
       quantityInput: quantityToInput(plant.quantity),
       notes: plant.notes ?? '',
-      state: plant.state === 'planned' ? 'planned' : 'current',
+      state: plant.state,
     })),
     additions: [],
   };
@@ -93,27 +73,20 @@ function existingRowDelta (row, baseline) {
     expectedValues.quantity = baseline.quantity ?? null;
   }
 
-  // Only inspect/send notes when the user changed the raw input string,
-  // so legacy imported notes over the max length never block quantity edits.
-  if (row.notes !== (baseline.notes ?? '')) {
-    const nextNotes = normalizeNotesInput(row.notes);
-    const baseNotes = normalizeNotesInput(baseline.notes);
-    if (nextNotes !== baseNotes) {
-      changes.notes = nextNotes;
-      expectedValues.notes = baseline.notes ?? null;
-    }
+  const notes = cleanPlantValue(row.notes);
+  if (notes !== cleanPlantValue(baseline.notes)) {
+    changes.notes = notes;
+    expectedValues.notes = baseline.notes;
   }
-
-  const baseState = baseline.state === 'planned' ? 'planned' : 'current';
-  if (row.state !== baseState) {
+  if (row.state !== baseline.state) {
     changes.state = row.state;
-    expectedValues.state = baseState;
+    expectedValues.state = baseline.state;
   }
 
   return Object.keys(changes).length ? { plantId: row.plantId, expectedValues, changes } : null;
 }
 
-export function diffInventory (state, baselinePlants = []) {
+export function diffInventory (state, baselinePlants, stage) {
   const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
   const updates = [];
   for (const row of state.existing) {
@@ -125,7 +98,7 @@ export function diffInventory (state, baselinePlants = []) {
 
   const additions = state.additions.map(entry => {
     const parsedQty = parseQuantityInput(entry.quantityInput);
-    const notes = normalizeNotesInput(entry.notes);
+    const notes = cleanPlantValue(entry.notes);
     return {
       ...(entry.plantId ? { plantId: entry.plantId } : { newPlant: entry.newPlant }),
       quantity: parsedQty.valid ? parsedQty.value : null,
@@ -137,7 +110,7 @@ export function diffInventory (state, baselinePlants = []) {
   const hasNewPlant = additions.some(entry => Boolean(entry.newPlant));
   const payload = {
     ...(updates.length ? { updates } : {}),
-    ...(additions.length ? { additions } : {}),
+    ...(additions.length ? { additions, expectedStage: stage } : {}),
     ...(hasNewPlant ? { expectedPlantIds: baselinePlants.map(plant => plant.plantId) } : {}),
   };
 
@@ -155,207 +128,111 @@ export function validateInventory (state, baselinePlants = [], stage) {
   const fieldErrors = {};
   let formError = '';
 
-  const quantityMessage = `Enter a whole number between 0 and ${MAX_PLANT_QUANTITY.toLocaleString('en-US')}, or leave blank if unknown.`;
+  const quantityMessage = `Enter a whole number between 0 and ${maxPlantQuantity.toLocaleString('en-US')}, or leave blank if unknown.`;
   const notesLengthMessage = `Enter at most ${MAX_PLANT_NOTES_LENGTH.toLocaleString('en-US')} characters.`;
-
-  for (const row of state.existing) {
-    const baseline = baselineById.get(row.plantId);
-    const parsedQty = parseQuantityInput(row.quantityInput);
-    if (!parsedQty.valid) {
-      fieldErrors[`existing.${row.plantId}.quantity`] = quantityMessage;
-    }
-    if (baseline && row.notes !== (baseline.notes ?? '')) {
-      const trimmed = row.notes.trim();
-      if (trimmed.includes('\0')) {
-        fieldErrors[`existing.${row.plantId}.notes`] = 'Remove the invalid character.';
-      } else if (trimmed.length > MAX_PLANT_NOTES_LENGTH) {
-        fieldErrors[`existing.${row.plantId}.notes`] = notesLengthMessage;
-      }
-    }
-  }
 
   if (state.additions.length && !canAddPlantsForStage(stage)) {
     formError = 'Move this garden to Preparing before adding plants.';
   }
-
-  for (const entry of state.additions) {
-    const parsedQty = parseQuantityInput(entry.quantityInput);
-    if (!parsedQty.valid) {
-      fieldErrors[`additions.${entry.key}.quantity`] = quantityMessage;
+  for (const row of [...state.existing, ...state.additions]) {
+    const key = row.key ? `additions.${row.key}` : `existing.${row.plantId}`;
+    if (!parseQuantityInput(row.quantityInput).valid) fieldErrors[`${key}.quantity`] = quantityMessage;
+    const original = row.key ? null : baselineById.get(row.plantId)?.notes;
+    const notes = cleanPlantValue(row.notes);
+    if (notes !== cleanPlantValue(original)) {
+      if (notes?.includes('\0')) fieldErrors[`${key}.notes`] = 'Remove the invalid character.';
+      else if (notes?.length > MAX_PLANT_NOTES_LENGTH) fieldErrors[`${key}.notes`] = notesLengthMessage;
     }
-    const trimmed = (entry.notes ?? '').trim();
-    if (trimmed.includes('\0')) {
-      fieldErrors[`additions.${entry.key}.notes`] = 'Remove the invalid character.';
-    } else if (trimmed.length > MAX_PLANT_NOTES_LENGTH) {
-      fieldErrors[`additions.${entry.key}.notes`] = notesLengthMessage;
+    if (row.key && !row.state) {
+      fieldErrors[`${key}.state`] = 'Choose whether this plant is current or planned.';
     }
-    if (requiresExplicitAdditionState(stage) && entry.state !== 'current' && entry.state !== 'planned') {
-      fieldErrors[`additions.${entry.key}.state`] = 'Choose whether this plant is current or planned.';
-    }
+    if (row.reviewCreation) formError = 'Review new library entries before saving.';
   }
 
+  return { valid: !formError && !Object.keys(fieldErrors).length, fieldErrors, formError };
+}
+
+const draftFields = ['quantityInput', 'notes', 'state'];
+
+function sameInput (field, a, b) {
+  if (field === 'notes') return cleanPlantValue(a) === cleanPlantValue(b);
+  if (field !== 'quantityInput') return a === b;
+  const parsed = parseQuantityInput(a);
+  return parsed.valid && quantityToInput(parsed.value) === b;
+}
+
+export function serializeInventoryDraft (state, baselinePlants, priorDraftBaselines = {}, stage) {
+  const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
+  const edits = {};
+  for (const row of state.existing) {
+    const plant = baselineById.get(row.plantId);
+    const saved = { quantityInput: quantityToInput(plant.quantity), notes: plant.notes ?? '', state: plant.state };
+    const changes = {};
+    const baseline = {};
+    const prior = priorDraftBaselines[row.plantId] ?? {};
+    for (const field of draftFields) {
+      if (sameInput(field, row[field], saved[field])) continue;
+      changes[field] = row[field];
+      baseline[field] = Object.hasOwn(prior, field) ? prior[field] : saved[field];
+    }
+    if (Object.keys(changes).length) edits[row.plantId] = { changes, baseline };
+  }
+  if (!Object.keys(edits).length && !state.additions.length) return null;
   return {
-    valid: !formError && Object.keys(fieldErrors).length === 0,
-    fieldErrors,
-    formError,
+    edits,
+    additions: state.additions,
+    stage,
+    ...(state.additions.some(row => row.newPlant) && { expectedPlantIds: [...baselineById.keys()] }),
   };
 }
 
-export function serializeInventoryDraft (state, baselinePlants = [], priorDraftBaselines = {}) {
-  const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
-  const edits = {};
-
-  for (const row of state.existing) {
-    const baseline = baselineById.get(row.plantId);
-    if (!baseline) continue;
-    const changes = {};
-    const original = {};
-    const prior = priorDraftBaselines[row.plantId] ?? {};
-
-    const baseQty = quantityToInput(baseline.quantity);
-    if (row.quantityInput !== baseQty) {
-      changes.quantityInput = row.quantityInput;
-      original.quantityInput = Object.hasOwn(prior, 'quantityInput') ? prior.quantityInput : baseQty;
-    }
-
-    const baseNotes = baseline.notes ?? '';
-    if (row.notes !== baseNotes && normalizeNotesInput(row.notes) !== normalizeNotesInput(baseNotes)) {
-      changes.notes = row.notes;
-      original.notes = Object.hasOwn(prior, 'notes') ? prior.notes : baseNotes;
-    }
-
-    const baseState = baseline.state === 'planned' ? 'planned' : 'current';
-    if (row.state !== baseState) {
-      changes.state = row.state;
-      original.state = Object.hasOwn(prior, 'state') ? prior.state : baseState;
-    }
-
-    if (Object.keys(changes).length) {
-      edits[row.plantId] = { changes, baseline: original };
-    }
-  }
-
-  const additions = state.additions.map(entry => ({
-    key: entry.key,
-    ...(entry.plantId ? { plantId: entry.plantId } : { newPlant: entry.newPlant }),
-    label: entry.label,
-    quantityInput: entry.quantityInput,
-    notes: entry.notes,
-    state: entry.state,
-  }));
-
-  if (!Object.keys(edits).length && !additions.length) return null;
-  return { edits, additions };
-}
-
-export function reconcileInventoryDraft (baselinePlants = [], stored) {
+export function reconcileInventoryDraft (baselinePlants, stored, stage) {
   const state = createInventoryState(baselinePlants);
-  if (!stored || typeof stored !== 'object') {
-    return { state, draftBaselines: {}, conflicts: [], restored: false };
-  }
-
-  const baselineById = new Map(baselinePlants.map(plant => [plant.plantId, plant]));
   const draftBaselines = {};
   const conflicts = [];
-  let restored = false;
+  const byId = new Map(state.existing.map(row => [row.plantId, row]));
+  const edits = new Map(Object.entries(stored?.edits ?? {}));
+  const expected = stored?.expectedPlantIds;
+  const membershipChanged = !Array.isArray(expected) || expected.length !== byId.size || expected.some(id => !byId.has(id));
 
-  const storedEdits = stored.edits && typeof stored.edits === 'object' ? stored.edits : {};
-  state.existing = state.existing.map(row => {
-    const entry = storedEdits[row.plantId];
-    const baseline = baselineById.get(row.plantId);
-    if (!entry?.changes || !baseline) return row;
-
-    const next = { ...row };
-    const recordedBaseline = entry.baseline ?? {};
-    const keptBaselines = {};
-
-    if (typeof entry.changes.quantityInput === 'string') {
-      const currentInput = quantityToInput(baseline.quantity);
-      const parsedDraft = parseQuantityInput(entry.changes.quantityInput);
-      const alreadyCommitted = parsedDraft.valid && parsedDraft.value === (baseline.quantity ?? null);
-      if (!alreadyCommitted) {
-        next.quantityInput = entry.changes.quantityInput;
-        restored = true;
-        if (typeof recordedBaseline.quantityInput === 'string') {
-          keptBaselines.quantityInput = recordedBaseline.quantityInput;
-          if (recordedBaseline.quantityInput !== currentInput) {
-            conflicts.push({
-              plantId: row.plantId,
-              label: row.label,
-              field: 'quantity',
-              savedValue: baseline.quantity == null ? 'Quantity unknown' : String(baseline.quantity),
-            });
-          }
-        }
-      }
+  for (const entry of Array.isArray(stored?.additions) ? stored.additions : []) {
+    if (!entry?.key || typeof entry.label !== 'string' || typeof entry.notes !== 'string' || typeof entry.quantityInput !== 'string') continue;
+    if (byId.has(entry.plantId)) {
+      // A second staff member may have added the same species with different values.
+      edits.set(entry.plantId, { changes: entry, baseline: {} });
+      continue;
     }
-
-    if (typeof entry.changes.notes === 'string') {
-      const currentNotes = baseline.notes ?? '';
-      const alreadyCommitted = normalizeNotesInput(entry.changes.notes) === normalizeNotesInput(currentNotes);
-      if (!alreadyCommitted) {
-        next.notes = entry.changes.notes;
-        restored = true;
-        if (typeof recordedBaseline.notes === 'string') {
-          keptBaselines.notes = recordedBaseline.notes;
-          if (normalizeNotesInput(recordedBaseline.notes) !== normalizeNotesInput(currentNotes)) {
-            conflicts.push({
-              plantId: row.plantId,
-              label: row.label,
-              field: 'notes',
-              savedValue: normalizeNotesInput(currentNotes) ?? '(blank)',
-            });
-          }
-        }
-      }
-    }
-
-    if (entry.changes.state === 'current' || entry.changes.state === 'planned') {
-      const currentState = baseline.state === 'planned' ? 'planned' : 'current';
-      if (entry.changes.state !== currentState) {
-        next.state = entry.changes.state;
-        restored = true;
-        if (recordedBaseline.state === 'current' || recordedBaseline.state === 'planned') {
-          keptBaselines.state = recordedBaseline.state;
-          if (recordedBaseline.state !== currentState) {
-            conflicts.push({
-              plantId: row.plantId,
-              label: row.label,
-              field: 'state',
-              savedValue: currentState === 'planned' ? 'Planned' : 'Current',
-            });
-          }
-        }
-      }
-    }
-
-    if (Object.keys(keptBaselines).length) {
-      draftBaselines[row.plantId] = keptBaselines;
-    }
-    return next;
-  });
-
-  const storedAdditions = Array.isArray(stored.additions) ? stored.additions : [];
-  const seenKeys = new Set();
-  for (const entry of storedAdditions) {
-    if (!entry || typeof entry !== 'object') continue;
-    if (entry.plantId && baselineById.has(entry.plantId)) continue;
     if (!entry.plantId && !entry.newPlant?.plantName) continue;
-    const dedupeKey = entry.plantId ?? JSON.stringify(entry.newPlant);
-    if (seenKeys.has(dedupeKey)) continue;
-    seenKeys.add(dedupeKey);
-    state.additions.push({
-      key: typeof entry.key === 'string' && entry.key ? entry.key : `restored-${seenKeys.size}`,
-      ...(entry.plantId ? { plantId: entry.plantId } : { newPlant: entry.newPlant }),
-      label: typeof entry.label === 'string' && entry.label ? entry.label : (entry.newPlant?.plantName ?? 'Added plant'),
-      quantityInput: typeof entry.quantityInput === 'string' ? entry.quantityInput : '',
-      notes: typeof entry.notes === 'string' ? entry.notes : '',
-      state: entry.state === 'current' || entry.state === 'planned' ? entry.state : '',
-    });
-    restored = true;
+    const addition = { ...entry };
+    if (stored.stage !== stage) addition.state = defaultAdditionStateForStage(stage);
+    // Inline creations have no server ID until the response arrives. Names alone cannot identify a lost save.
+    if (entry.newPlant && membershipChanged) addition.reviewCreation = true;
+    state.additions.push(addition);
   }
 
-  return { state, draftBaselines, conflicts, restored };
+  for (const row of state.existing) {
+    const edit = edits.get(row.plantId);
+    if (!edit?.changes) continue;
+    const original = {};
+    for (const field of draftFields) {
+      const value = edit.changes[field];
+      if (typeof value !== 'string' || sameInput(field, value, row[field])) continue;
+      if (field === 'state' && !PLANT_STATE_OPTIONS.some(option => option.value === value)) continue;
+      const saved = row[field];
+      original[field] = edit.baseline?.[field] ?? null;
+      if (original[field] === null || !sameInput(field, original[field], saved)) {
+        conflicts.push({
+          plantId: row.plantId,
+          label: row.label,
+          field: field === 'quantityInput' ? 'quantity' : field,
+          savedValue: saved || (field === 'notes' ? '(blank)' : 'Quantity unknown'),
+        });
+      }
+      row[field] = value;
+    }
+    draftBaselines[row.plantId] = original;
+  }
+  return { state, draftBaselines, conflicts };
 }
 
 export function quantityStatusLabel (quantityInput, baselineQuantity, isAddition = false) {

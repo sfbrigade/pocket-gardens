@@ -259,6 +259,8 @@ test('staff garden plant inventory corrections', async (t) => {
     for (const stage of ['paused', null]) {
       const garden = await prisma.plot.create({ data: { name: `Stage ${stage}`, stage } });
       assert.equal((await patch(garden.id, { additions: [{ plantId: lavender }] })).statusCode, 422);
+      const stale = await patch(garden.id, { expectedStage: 'active', additions: [{ plantId: lavender, state: 'current' }] });
+      assert.equal(stale.statusCode, 409);
       const explicit = await patch(garden.id, { additions: [{ plantId: lavender, state: 'planned', quantity: 2 }] });
       assert.equal(explicit.statusCode, 200);
       assert.equal(explicit.json().plants[0].state, 'planned');

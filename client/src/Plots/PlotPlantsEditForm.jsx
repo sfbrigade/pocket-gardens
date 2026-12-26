@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ActionIcon,
   Alert,
@@ -35,23 +35,24 @@ import { authPath } from 'src/LoginDestination';
 import { gardenReturnOptions } from 'src/explore';
 import {
   canAdministerPlots,
+  isReservedPlotId,
   plotDisplayName,
   plotPlantsEditorOptions,
   publicPlotPath,
   syncPlotPlantCaches,
 } from 'src/plots';
+import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
+import { maxPlantQuantity } from './plot-form';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import PlantPicker from './PlantPicker';
 import { UnavailableGarden } from './PlotLoadStatus';
 import {
-  canAddMaintenanceUpdateForStage,
   canAddPlantsForStage,
   defaultAdditionStateForStage,
   diffInventory,
   inventorySaveError,
   MAX_PLANT_NOTES_LENGTH,
-  MAX_PLANT_QUANTITY,
   parseQuantityInput,
   PLANT_STATE_OPTIONS,
   plotPlantsDraftKey,
@@ -86,7 +87,7 @@ function parseDraft (snapshot) {
 function QuantityControls ({ label, value, disabled, error, inputRef, onChange }) {
   const parsed = parseQuantityInput(value);
   const decreaseDisabled = disabled || !parsed.valid || parsed.value == null || parsed.value <= 0;
-  const increaseDisabled = disabled || !parsed.valid || (parsed.value != null && parsed.value >= MAX_PLANT_QUANTITY);
+  const increaseDisabled = disabled || !parsed.valid || (parsed.value != null && parsed.value >= maxPlantQuantity);
 
   return (
     <Box>
@@ -108,7 +109,7 @@ function QuantityControls ({ label, value, disabled, error, inputRef, onChange }
           aria-label={`Quantity for ${label}`}
           placeholder='Unknown'
           min={0}
-          max={MAX_PLANT_QUANTITY}
+          max={maxPlantQuantity}
           allowDecimal={false}
           hideControls
           clampBehavior='none'
@@ -143,12 +144,15 @@ export default function PlotPlantsEditForm () {
   const location = useLocation();
   const backPath = publicPlotPath(plotId, 'plants');
   const backOptions = gardenReturnOptions(location.state);
+  const reserved = isReservedPlotId(plotId) || plotId.toLowerCase() === 'new';
+  const [reloadDraft, setReloadDraft] = useState();
   const isStaff = !isPending && canAdministerPlots(user);
   const garden = useQuery({
     ...plotPlantsEditorOptions(plotId, isStaff ? user.id : undefined),
-    enabled: mounted && isStaff,
+    enabled: mounted && isStaff && !reserved,
   });
 
+  if (reserved) return <Container py='md'><UnavailableGarden>Garden not found.</UnavailableGarden></Container>;
   if (!mounted || isPending || (isStaff && garden.isPending && !garden.isPaused)) {
     return <Container py='md'><Loader aria-label='Loading plant inventory editor' /></Container>;
   }
@@ -177,7 +181,7 @@ export default function PlotPlantsEditForm () {
       </Container>
     );
   }
-  if (garden.isError || !garden.data) {
+  if (!garden.data || [401, 403, 404].includes(garden.error?.status)) {
     const status = garden.error?.status;
     return (
       <Container py='md'>
@@ -228,21 +232,25 @@ export default function PlotPlantsEditForm () {
   }
 
   const storageKey = plotPlantsDraftKey(user.id, plot.id);
-  const baselineVersion = JSON.stringify((plot.plants ?? []).map(p => [p.plantId, p.quantity, p.notes, p.state]));
   return (
     <PlotPlantsDraft
-      key={`${user.id}:${plot.id}:${baselineVersion}`}
+      key={`${storageKey}:${garden.dataUpdatedAt}`}
+      reloadDraft={reloadDraft?.key === storageKey ? reloadDraft.value : undefined}
       plot={plot}
       routeId={plotId}
       accountId={user.id}
       storageKey={storageKey}
       reloading={garden.isFetching}
-      onReload={() => garden.refetch()}
+      reloadFailed={garden.isRefetchError}
+      onReload={draft => {
+        setReloadDraft({ key: storageKey, value: draft });
+        garden.refetch();
+      }}
     />
   );
 }
 
-function PlotPlantsDraft ({ plot, routeId, accountId, storageKey, reloading, onReload }) {
+function PlotPlantsDraft ({ plot, storageKey, ...props }) {
   const mutationKey = ['plot-plants-edit', storageKey];
   const saves = useMutationState({
     filters: { mutationKey, exact: true },
@@ -259,21 +267,10 @@ function PlotPlantsDraft ({ plot, routeId, accountId, storageKey, reloading, onR
     return <Container py='md'><Loader aria-label='Finishing plant inventory save' /></Container>;
   }
 
-  const activePlot = priorSave?.status === 'success' && priorSave.savedPlot ? priorSave.savedPlot : plot;
-  return (
-    <PlotPlantsFields
-      plot={activePlot}
-      routeId={routeId}
-      accountId={accountId}
-      storageKey={storageKey}
-      mutationKey={mutationKey}
-      reloading={reloading}
-      onReload={onReload}
-    />
-  );
+  return <PlotPlantsFields {...props} plot={priorSave?.savedPlot ?? plot} storageKey={storageKey} mutationKey={mutationKey} />;
 }
 
-function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, reloading, onReload }) {
+function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, reloading, reloadFailed, reloadDraft, onReload }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { state: navState } = useLocation();
@@ -281,24 +278,17 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
   const focusedPlantId = searchParams.get('plant');
   const modalId = useId();
   const backOptions = gardenReturnOptions(navState, { replace: true });
-  const returnToDetail = Boolean(navState?.returnToPlantDetail && focusedPlantId);
+  const returnToDetail = navState?.returnToPlantDetail && plot.plants.some(row => row.plantId === focusedPlantId);
   const backPath = returnToDetail
-    ? `${publicPlotPath(plot.id)}/plants/${encodeURIComponent(focusedPlantId)}`
+    ? `${publicPlotPath(routeId)}/plants/${encodeURIComponent(focusedPlantId)}`
     : publicPlotPath(plot.id, 'plants');
   const plantsTabPath = publicPlotPath(plot.id, 'plants');
 
-  const baselinePlants = useMemo(() => plot.plants ?? [], [plot.plants]);
-  const baselineById = useMemo(
-    () => new Map(baselinePlants.map(plant => [plant.plantId, plant])),
-    [baselinePlants]
-  );
-
-  const [initialDraft] = useState(() => {
-    const snapshot = readDraft(storageKey);
-    const reconciled = reconcileInventoryDraft(baselinePlants, parseDraft(snapshot));
-    return { snapshot, ...reconciled };
-  });
-
+  const baselinePlants = plot.plants;
+  const baselineById = useMemo(() => new Map(baselinePlants.map(plant => [plant.plantId, plant])), [baselinePlants]);
+  const [initialDraft] = useState(() => reconcileInventoryDraft(
+    baselinePlants, reloadDraft ?? parseDraft(readDraft(storageKey)), plot.stage
+  ));
   const [inventory, setInventory] = useState(initialDraft.state);
   const [expandedNotes, setExpandedNotes] = useState(() => {
     const open = new Set();
@@ -323,25 +313,17 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
     rowRefs.current.get(`existing:${focusedPlantId}`)?.scrollIntoView?.({ block: 'center' });
   }, [focusedPlantId]);
 
-  const persistDraft = useCallback((nextState) => {
-    const serialized = serializeInventoryDraft(nextState, baselinePlants, initialDraft.draftBaselines);
+  const draft = useMemo(() => serializeInventoryDraft(inventory, baselinePlants, initialDraft.draftBaselines, plot.stage),
+    [inventory, baselinePlants, initialDraft, plot.stage]);
+  useEffect(() => {
     try {
-      if (serialized) {
-        window.sessionStorage.setItem(storageKey, JSON.stringify(serialized));
-      } else {
-        window.sessionStorage.removeItem(storageKey);
-      }
+      if (draft) window.sessionStorage.setItem(storageKey, JSON.stringify(draft));
+      else window.sessionStorage.removeItem(storageKey);
       setStorageFailed(false);
     } catch {
       setStorageFailed(true);
     }
-  }, [baselinePlants, initialDraft.draftBaselines, storageKey]);
-
-  useEffect(() => {
-    if (initialDraft.snapshot !== null && readDraft(storageKey) === initialDraft.snapshot) {
-      persistDraft(initialDraft.state);
-    }
-  }, [initialDraft, persistDraft, storageKey]);
+  }, [draft, storageKey]);
 
   const mutation = useMutation({
     mutationKey,
@@ -366,56 +348,33 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
   useEffect(() => () => modals.close(modalId), [modalId]);
 
-  const diff = useMemo(() => diffInventory(inventory, baselinePlants), [inventory, baselinePlants]);
-  const saving = mutation.isPending;
+  const diff = useMemo(() => diffInventory(inventory, baselinePlants, plot.stage), [inventory, baselinePlants, plot.stage]);
+  const saving = mutation.isPending || reloading;
   const status = mutation.error?.status;
   const archived = mutation.error?.code === 'ARCHIVED';
   const unavailable = archived || status === 401 || status === 403 || status === 404;
   const stale = !archived && status === 409;
-  const dirty = diff.hasChanges;
+  const dirty = Boolean(draft);
 
-  function applyInventoryChange (updater) {
-    setInventory(current => {
-      const next = updater(current);
-      persistDraft(next);
-      return next;
-    });
-    if (formError) setFormError('');
-  }
-
-  function updateExisting (plantId, patch) {
-    applyInventoryChange(current => ({
+  function updateRow (row, patch) {
+    const scope = row.key ? 'additions' : 'existing';
+    setInventory(current => ({
       ...current,
-      existing: current.existing.map(row => row.plantId === plantId ? { ...row, ...patch } : row),
+      [scope]: current[scope].map(item => item === row ? { ...item, ...patch } : item),
     }));
-    const clearedKeys = Object.keys(patch).map(field => `existing.${plantId}.${field === 'quantityInput' ? 'quantity' : field}`);
-    setFieldErrors(current => {
-      if (!clearedKeys.some(key => Object.hasOwn(current, key))) return current;
-      const next = { ...current };
-      for (const key of clearedKeys) delete next[key];
-      return next;
-    });
-  }
-
-  function updateAddition (key, patch) {
-    applyInventoryChange(current => ({
-      ...current,
-      additions: current.additions.map(entry => entry.key === key ? { ...entry, ...patch } : entry),
-    }));
-    const clearedKeys = Object.keys(patch).map(field => `additions.${key}.${field === 'quantityInput' ? 'quantity' : field}`);
-    setFieldErrors(current => {
-      if (!clearedKeys.some(k => Object.hasOwn(current, k))) return current;
-      const next = { ...current };
-      for (const k of clearedKeys) delete next[k];
-      return next;
-    });
+    const field = Object.keys(patch)[0];
+    const key = `${scope}.${row.key ?? row.plantId}.${field === 'quantityInput' ? 'quantity' : field}`;
+    setFieldErrors(current => ({ ...current, [key]: undefined }));
+    setFormError('');
   }
 
   function removeAddition (key) {
-    applyInventoryChange(current => ({
+    setInventory(current => ({
       ...current,
       additions: current.additions.filter(entry => entry.key !== key),
     }));
+    setFormError('');
+    setPickerNotice('');
   }
 
   function toggleNote (noteKey) {
@@ -450,7 +409,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
     setPickerNotice('');
     const key = uuid();
-    applyInventoryChange(current => ({
+    setInventory(current => ({
       ...current,
       additions: [
         ...current.additions,
@@ -528,7 +487,8 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
   const canAddPlants = canAddPlantsForStage(plot.stage);
   const explicitAdditionState = requiresExplicitAdditionState(plot.stage);
-  const canAddUpdate = canAddMaintenanceUpdateForStage(plot.stage);
+  const { capabilities } = useMaintenanceCapabilities(plot.stage != null);
+  const canAddUpdate = plot.stage != null && capabilities.data?.canCreate;
   const saveError = formError || (mutation.isError ? inventorySaveError(mutation.error) : '');
 
   return (
@@ -566,8 +526,9 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
           {stale && (
             <Alert color='yellow' title='Inventory changed on the server' role='alert'>
               <Text size='sm'>Reload the latest inventory to review changes before saving. Your draft changes will be preserved.</Text>
+              {reloadFailed && <Text>Unable to reload. Check your connection and try again.</Text>}
               <Group mt='xs'>
-                <Button type='button' size='sm' variant='default' loading={reloading} onClick={onReload}>Reload latest inventory</Button>
+                <Button type='button' size='sm' variant='default' loading={reloading} onClick={() => onReload(draft)}>Reload latest inventory</Button>
               </Group>
             </Alert>
           )}
@@ -621,7 +582,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                           data={PLANT_STATE_OPTIONS}
                           value={row.state}
                           disabled={saving || unavailable}
-                          onChange={value => updateExisting(row.plantId, { state: value })}
+                          onChange={value => updateRow(row, { state: value })}
                         />
                       </Group>
 
@@ -634,7 +595,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                           if (node) quantityInputRefs.current.set(noteKey, node);
                           else quantityInputRefs.current.delete(noteKey);
                         }}
-                        onChange={quantityInput => updateExisting(row.plantId, { quantityInput })}
+                        onChange={quantityInput => updateRow(row, { quantityInput })}
                       />
 
                       <Text size='sm' c='dimmed'>
@@ -651,7 +612,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                             maxLength={row.notes === (baseline?.notes ?? '') ? undefined : MAX_PLANT_NOTES_LENGTH}
                             value={row.notes}
                             error={fieldErrors[`existing.${row.plantId}.notes`]}
-                            onChange={event => updateExisting(row.plantId, { notes: event.currentTarget.value })}
+                            onChange={event => updateRow(row, { notes: event.currentTarget.value })}
                           />
                           )
                         : (
@@ -701,6 +662,14 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                         </Button>
                       </Group>
 
+                      {entry.reviewCreation && (
+                        <Alert color='yellow' role='alert'>
+                          The inventory changed. Check whether {entry.label} was already saved. Remove this draft if it was.
+                          <Button type='button' variant='subtle' onClick={() => updateRow(entry, { reviewCreation: false })}>
+                            Create a separate library entry
+                          </Button>
+                        </Alert>
+                      )}
                       {explicitAdditionState
                         ? (
                           <Radio.Group
@@ -709,7 +678,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                             required
                             value={entry.state}
                             error={fieldErrors[`additions.${entry.key}.state`]}
-                            onChange={value => updateAddition(entry.key, { state: value })}
+                            onChange={value => updateRow(entry, { state: value })}
                           >
                             <Group mt='xs' gap='md'>
                               {PLANT_STATE_OPTIONS.map(option => (
@@ -726,7 +695,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                               data={PLANT_STATE_OPTIONS}
                               value={entry.state}
                               disabled={saving || unavailable}
-                              onChange={value => updateAddition(entry.key, { state: value })}
+                              onChange={value => updateRow(entry, { state: value })}
                             />
                           </Group>
                           )}
@@ -740,7 +709,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                           if (node) quantityInputRefs.current.set(noteKey, node);
                           else quantityInputRefs.current.delete(noteKey);
                         }}
-                        onChange={quantityInput => updateAddition(entry.key, { quantityInput })}
+                        onChange={quantityInput => updateRow(entry, { quantityInput })}
                       />
 
                       <Text size='sm' c='dimmed'>
@@ -757,7 +726,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
                             maxLength={MAX_PLANT_NOTES_LENGTH}
                             value={entry.notes}
                             error={fieldErrors[`additions.${entry.key}.notes`]}
-                            onChange={event => updateAddition(entry.key, { notes: event.currentTarget.value })}
+                            onChange={event => updateRow(entry, { notes: event.currentTarget.value })}
                           />
                           )
                         : (

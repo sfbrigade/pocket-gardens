@@ -100,17 +100,14 @@ afterEach(() => {
 });
 
 it('hides staff inventory edit entry points for non-staff and archived gardens, and guards direct access', async () => {
-  // Regular signed-in user sees no Edit plants link on Plants tab.
   open(`/plots/${plotId}?tab=plants`, regularUser);
   await screen.findByText('California Poppy');
   expect(screen.queryByRole('link', { name: /Edit plants/i })).toBeNull();
 
-  // Direct route access for non-staff is blocked.
   open(`/plots/${plotId}/plants/edit`, regularUser);
   await screen.findByText(/Only staff can edit a garden’s plant inventory/);
   expect(screen.queryByRole('button', { name: 'Save plant inventory' })).toBeNull();
 
-  // Archived garden hides edit buttons even for staff and renders read-only notice on direct URL.
   const archivedPlot = { ...basePlot, stage: 'archived' };
   Api.plots.get.mockResolvedValue({ data: archivedPlot });
   Api.plots.getPlant.mockResolvedValue({
@@ -146,7 +143,6 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
     return { data: savedPlot };
   });
 
-  // Pre-seed caches to verify selective invalidation & Display ID + UUID consistency.
   const bounds = { north: 10, south: 0, east: 10, west: 0 };
   client.setQueryData(plotQueryOptions(plotId, adminUser.id).queryKey, basePlot);
   client.setQueryData(plotQueryOptions(displayId, adminUser.id).queryKey, basePlot);
@@ -165,18 +161,15 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
   expect(screen.getByRole('link', { name: /Add a garden update/i }).getAttribute('href')).toBe(`/plots/${plotId}/updates/new`);
   expect(screen.getAllByText('Quantity unknown').length).toBe(2);
 
-  // Decrease button is disabled when quantity is unknown.
   expect(screen.getByRole('button', { name: 'Decrease quantity for California Poppy' }).disabled).toBe(true);
   await user.click(screen.getByRole('button', { name: 'Increase quantity for California Poppy' }));
   expect(screen.getByText('Previously unknown → 1')).toBeTruthy();
 
-  // Selecting an already-listed plant focuses it with a notice instead of duplicating.
   const search = screen.getByLabelText('Find a plant');
   await user.type(search, 'Poppy');
   await user.click(await screen.findByText('California Poppy', { selector: '[role="option"] *' }));
   expect(await screen.findByText(/California Poppy is already in this garden’s inventory/)).toBeTruthy();
 
-  // Add a missing Plant Library entry (Sage) with unknown quantity.
   await user.clear(search);
   await user.type(search, 'Sage');
   await user.click(await screen.findByText('Sage', { selector: '[role="option"] *' }));
@@ -187,10 +180,10 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
   await screen.findByText('Plant inventory saved.');
   expect(updatePlants).toHaveBeenCalledWith(plotId, {
     updates: [{ plantId: poppyId, expectedValues: { quantity: null }, changes: { quantity: 1 } }],
+    expectedStage: 'active',
     additions: [{ plantId: sageId, quantity: null, state: 'current' }],
   });
 
-  // UUID and Display ID caches both hold the updated inventory; explore & admin-plants invalidated; history & viewport untouched.
   expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey).plants).toHaveLength(3);
   expect(client.getQueryData(plotQueryOptions(displayId, adminUser.id).queryKey).plants).toHaveLength(3);
   expect(client.getQueryState(exploreQueryOptions({ query: 'Sage', page: 1 }, null, adminUser.id).queryKey).isInvalidated).toBe(true);
@@ -199,7 +192,6 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
   expect(client.getQueryState(plotsQueryOptions(bounds, adminUser.id).queryKey).isInvalidated).toBe(false);
   expect(client.getQueryState([...maintenanceHistoryKey(plotId), `${adminUser.id}:true`]).isInvalidated).toBe(false);
 
-  // Focus returns to Edit plants button on Plants tab.
   const returned = await screen.findByRole('link', { name: /Edit plants/i });
   await waitFor(() => expect(document.activeElement).toBe(returned));
 });
@@ -212,17 +204,15 @@ it('edits from PlotPlantDetail and immediately shows corrected values even if co
       { ...basePlot.plants[1], quantity: 7, notes: 'Prune after bloom' },
     ],
   };
-  vi.spyOn(Api.plots, 'updatePlants').mockImplementation(async () => {
-    // Simulate connection dropping immediately after server confirms save.
+  const updatePlants = vi.spyOn(Api.plots, 'updatePlants').mockImplementation(async () => {
     onlineManager.setOnline(false);
     return { data: savedPlot };
   });
 
-  const user = open(`/plots/${plotId}/plants/${lavenderId}`, adminUser);
+  const user = open(`/plots/${displayId}/plants/${lavenderId}`, adminUser);
   const editButton = await screen.findByRole('link', { name: /Edit planting/i });
   await user.click(editButton);
 
-  // Focused plant's care note is already expanded.
   const noteInput = await screen.findByLabelText('Care note for Lavender');
   expect(noteInput.value).toBe('Dry edge');
   await user.clear(noteInput);
@@ -233,11 +223,13 @@ it('edits from PlotPlantDetail and immediately shows corrected values even if co
 
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
 
-  // Returned to PlotPlantDetail offline: patched cache shows 7 and updated care note right away!
   await screen.findByText('Plant inventory saved.');
+  expect(updatePlants).toHaveBeenCalledWith(plotId, {
+    updates: [{ plantId: lavenderId, expectedValues: { quantity: null, notes: 'Dry edge' }, changes: { quantity: 7, notes: 'Prune after bloom' } }],
+  });
   expect(screen.getByText('7')).toBeTruthy();
   expect(screen.getByText('Prune after bloom')).toBeTruthy();
-  expect(client.getQueryData(plotPlantQueryOptions(plotId, lavenderId, adminUser.id).queryKey).planting.quantity).toBe(7);
+  expect(client.getQueryData(plotPlantQueryOptions(displayId, lavenderId, adminUser.id).queryKey).planting.quantity).toBe(7);
 });
 
 it('requires explicit Current/Planned selection when adding plants to a paused garden', async () => {
@@ -252,16 +244,15 @@ it('requires explicit Current/Planned selection when adding plants to a paused g
   await user.type(search, 'Sage');
   await user.click(await screen.findByText('Sage', { selector: '[role="option"] *' }));
 
-  // Submit without choosing Current or Planned -> blocked client-side.
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
   expect(await screen.findByText('Choose whether this plant is current or planned.')).toBeTruthy();
   expect(updatePlants).not.toHaveBeenCalled();
 
-  // Select Planned -> saves cleanly with explicit state: 'planned'.
   await user.click(screen.getByRole('radio', { name: 'Planned' }));
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
 
   await waitFor(() => expect(updatePlants).toHaveBeenCalledWith(plotId, {
+    expectedStage: 'paused',
     additions: [{ plantId: sageId, quantity: null, state: 'planned' }],
   }));
 });
@@ -278,7 +269,6 @@ it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and s
   const key = plotPlantsDraftKey(adminUser.id, plotId);
   expect(JSON.parse(window.sessionStorage.getItem(key)).edits[poppyId].changes.quantityInput).toBe('1');
 
-  // Another staff member changed poppy to 9 concurrently.
   serverPlot = {
     ...basePlot,
     plants: [
@@ -291,19 +281,25 @@ it('recovers from 409 CONFLICT by keeping draft and reconciling on reload, and s
   await screen.findByText('Inventory changed on the server');
   await user.click(screen.getByRole('button', { name: 'Reload latest inventory' }));
 
-  // Reconciled view preserves user's draft value (1) and surfaces conflict with server value (9).
   await screen.findByText('Saved inventory changed');
   expect(screen.getByText(/California Poppy \(quantity\)/)).toBeTruthy();
   expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('1');
 
-  // If account signs out while a save is in flight, accountSignal aborts post-save cache writes and navigation.
   const deferred = Promise.withResolvers();
   vi.spyOn(Api.plots, 'updatePlants').mockImplementationOnce(() => deferred.promise);
   await user.click(screen.getByRole('button', { name: 'Save plant inventory' }));
+  await waitFor(() => expect(client.isMutating()).toBe(1));
   await act(async () => { clearAccountQueries(client); });
   await act(async () => {
     deferred.resolve({ data: { ...serverPlot, plants: [{ ...basePlot.plants[0], quantity: 1 }, basePlot.plants[1]] } });
   });
+  await waitFor(() => expect(client.isMutating()).toBe(0));
   expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey)).toBeUndefined();
   expect(screen.getByRole('heading', { name: 'Correct plant inventory' })).toBeTruthy();
+});
+
+it('does not open a collection endpoint as a garden', async () => {
+  open('/plots/capabilities/plants/edit');
+  await screen.findByText('Garden not found.');
+  expect(Api.plots.get).not.toHaveBeenCalled();
 });

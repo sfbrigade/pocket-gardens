@@ -192,7 +192,7 @@ export default function PlotPlantDetail () {
   const returnOptions = gardenReturnOptions(navigationState);
   const editPlantingLink = !isPending && isActiveAdmin(user) && garden && garden.stage !== 'archived'
     ? {
-        to: `${publicPlotPath(garden.id)}/plants/edit?plant=${encodeURIComponent(detail.planting.plantId)}`,
+        to: `${publicPlotPath(plotId)}/plants/edit?plant=${encodeURIComponent(detail.planting.plantId)}`,
         ...returnOptions,
         state: { ...returnOptions.state, returnToPlantDetail: true },
       }
