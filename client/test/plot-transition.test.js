@@ -27,7 +27,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     let plot = garden;
     const visits = [];
     t.mock.method(Api.plots, 'get', async () => ({ data: plot }));
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: [...visits], headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: [...visits], headers: {} }));
     const create = t.mock.method(Api.maintenance, 'create', async (payload) => {
       const record = { ...payload, id: 'first-visit', credit: 'Contributor', createdAt: '2026-11-15T18:00:00Z' };
       visits.push(record);
@@ -85,7 +85,7 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     const { onlineManager } = await import('@tanstack/react-query');
     t.after(() => onlineManager.setOnline(true));
     const patch = t.mock.method(Api.plots, 'update', async () => { throw new Error('Response lost'); });
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: [], headers: {} }));
     let attempts = 0;
     t.mock.method(Api.plots, 'get', async () => {
       if (++attempts === 1) throw new Error('Network unavailable');

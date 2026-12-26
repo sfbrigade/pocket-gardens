@@ -4,7 +4,7 @@ import { useMounted } from '@mantine/hooks';
 import { Link } from 'react-router';
 import { useIsMutating } from '@tanstack/react-query';
 import { visitPhotos } from 'src/Plots/garden-photos';
-import { publicPlotPath } from 'src/plots';
+import { plotStageLabel, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
 import DeleteMaintenanceUpdate from './DeleteMaintenanceUpdate';
 import { draftKey, readMaintenanceDraft, readMaintenanceEditDrafts } from './maintenance-draft';
@@ -43,6 +43,19 @@ function VisitDate ({ date, today }) {
 }
 
 function HistoryContent ({ record, onOpenPhoto }) {
+  if (record.kind === 'stageChange') {
+    return (
+      <>
+        <Text fw={600}>{plotStageLabel(record.fromStage)} → {plotStageLabel(record.toStage)}</Text>
+        {record.note && <Text className={classes.notes}>{record.note}</Text>}
+        {record.staffPauseReason && (
+          <Alert color='orange' title='Staff only · Reason for pause'>
+            <Text className={classes.notes}>{record.staffPauseReason}</Text>
+          </Alert>
+        )}
+      </>
+    );
+  }
   if (record.publicSummary) return <Text>{record.publicSummary}</Text>;
   return (
     <>
@@ -67,12 +80,12 @@ export function MaintenanceActions ({ plot, account, capabilities, formLink, inl
   // A save can clear the stored draft after the composer has closed.
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
   const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(storageKey);
-  if (!capabilities?.canCreate || (!eligible && !resumeCreate)) return null;
+  if (!capabilities?.canCreate || (!eligible && !resumeCreate?.attempt)) return null;
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   return (
     <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={saving || undefined}>
       {eligible && <Button component={Link} to={`${updatePath}/new?quick=photo`} {...formLink} data-garden-action='photo' variant='default'>Photo update</Button>}
-      <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
+      <Button component={Link} to={`${updatePath}/new`} {...formLink} data-garden-action='update'>{!eligible ? 'Check previous save' : resumeCreate ? 'Resume update draft' : 'Add an update'}</Button>
     </Group>
   );
 }
@@ -81,15 +94,16 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
   const mounted = useMounted();
   const updatePath = `${publicPlotPath(plot.id)}/updates`;
   const records = query.data ?? [];
+  const archived = plot.stage === 'archived';
   const editDrafts = mounted && capabilities?.canManage ? readMaintenanceEditDrafts(viewerKey, plot.id) : [];
   return (
     <Stack gap={0}>
-      {editDrafts.filter(({ recordId }) => !records.some(({ id }) => id === recordId)).map(({ recordId, date }) => (
+      {editDrafts.filter(({ recordId, attempted }) => archived ? attempted : !records.some(entry => entry.kind === 'visit' && entry.id === recordId)).map(({ recordId, date }) => (
         <Button key={recordId} component={Link} to={`${updatePath}/${encodeURIComponent(recordId)}/edit`} {...formLink} data-garden-action={recordId} variant='light'>
-          Resume edit draft · {formatVisitDate(date)}
+          {archived ? 'Check previous save' : 'Resume edit draft'} · {formatVisitDate(date)}
         </Button>
       ))}
-      <Text size='sm' c='dimmed' className={classes.historyCaption}>Visit records describe past events. Garden care summaries and the current plant list are managed separately.</Text>
+      <Text size='sm' c='dimmed' className={classes.historyCaption}>History includes visits and garden stage changes. Garden care summaries and the current plant list are managed separately.</Text>
       {query.isPending && <Loader aria-label='Loading updates' />}
       {(query.isLoadingError || query.isRefetchError) && (
         <Alert color='red' role='alert'>
@@ -99,7 +113,7 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
       )}
       {query.isSuccess && !records.length && <Text className={classes.historyCaption}>No updates recorded yet.</Text>}
       {records.map((record) => (
-        <article key={record.id} className={classes.historyEntry}>
+        <article key={`${record.kind}:${record.id}`} className={classes.historyEntry}>
           <Stack gap='xs'>
             <Group gap='xs'>
               <Text fw={600}>{record.credit}</Text>
@@ -109,7 +123,7 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
             </Group>
             <VisitDate date={record.date} today={capabilities?.today} />
             <HistoryContent record={record} onOpenPhoto={onOpenPhoto} />
-            {capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
+            {!archived && record.kind === 'visit' && capabilities?.canManage && !record.publicSummary && <Group><Button component={Link} variant='subtle' to={`${updatePath}/${record.id}/edit`} {...formLink} data-garden-action={record.id}>{editDrafts.some(({ recordId }) => recordId === record.id) ? 'Resume edit draft' : 'Edit update'}</Button><DeleteMaintenanceUpdate record={record} plotId={plot.id} /></Group>}
             {mounted && <Text size='xs' c='dimmed'>Recorded <time dateTime={record.createdAt}>{new Date(record.createdAt).toLocaleString()}</time></Text>}
           </Stack>
         </article>

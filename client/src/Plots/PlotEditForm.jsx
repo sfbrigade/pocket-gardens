@@ -111,7 +111,7 @@ export default function PlotEditForm () {
   if (profileError && !user) {
     return <Container py='md'><Alert color='red'>Unable to check garden editing access. <Button onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
   }
-  if (canEdit && garden.data) {
+  if (canEdit && garden.data && garden.error?.code !== 'ARCHIVED') {
     const storageKey = `pocket-gardens:plot-edit:v1:${user.id}:${garden.data.id}`;
     return <GardenDetailsDraft key={`${user.id}:${plotId}:${isStaff}`} plot={garden.data} routeId={plotId} storageKey={storageKey} />;
   }
@@ -120,6 +120,7 @@ export default function PlotEditForm () {
     401: 'Sign in again to edit garden details.',
     403: 'You can edit gardens and notes you submitted. Staff can edit any garden.',
     404: 'Garden not found.',
+    409: garden.error?.message,
   }[garden.error?.status];
   return (
     <Container py='md'>
@@ -230,8 +231,9 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   const dirty = changed.length > 0;
   const conflicts = changed.filter((field) => Object.hasOwn(draft.baseline, field) && draft.baseline[field] !== baseline[field].trim());
   const status = mutation.error?.status;
-  const unavailable = status === 401 || status === 403 || status === 404;
-  const stale = status === 409;
+  const archived = mutation.error?.code === 'ARCHIVED';
+  const unavailable = archived || status === 401 || status === 403 || status === 404;
+  const stale = !archived && status === 409;
 
   function save (values) {
     if (client.isMutating({ mutationKey, exact: true }) || unavailable || stale) return;
@@ -269,7 +271,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
     401: 'Sign in again to continue editing.',
     403: 'You no longer have access to edit this garden.',
     404: 'This garden is no longer available.',
-    409: 'The garden details changed while you were editing.',
+    409: archived ? mutation.error.message : 'The garden details changed while you were editing.',
     422: 'Check the garden details and try again.',
   }[status] || 'Unable to save garden details. Try again.';
 

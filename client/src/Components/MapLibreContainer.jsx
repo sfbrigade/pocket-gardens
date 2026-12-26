@@ -69,7 +69,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, account, tr
   const storageKey = draftKey(account, plot.id);
   const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
   const hasDraft = plotUpdateLink && readMaintenanceDraft(storageKey);
-  const action = hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
+  const action = plot.stage === 'archived' ? null : hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
   const updateLink = action && plotUpdateLink?.(plot.id);
   const ready = ['confirmed', 'not_required'].includes(plot.permissionStatus);
   const notice = {

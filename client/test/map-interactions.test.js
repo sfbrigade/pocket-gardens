@@ -434,7 +434,7 @@ test('map viewport interactions', async (t) => {
     dom.window.sessionStorage.clear();
     const plot = { id: 'recGarden', stage: 'active', Latitude: 37.78, Longitude: -122.428, plants: [] };
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: [], headers: {} }));
     const view = await mount(t, {
       initialEntry: '/plots/recGarden',
       showHome: true,
@@ -501,7 +501,7 @@ test('map viewport interactions', async (t) => {
     const reload = Promise.withResolvers();
     const get = t.mock.method(Api.plots, 'get', () => reload.promise);
     t.mock.method(Api.plots, 'index', async () => ({ data: [plot], headers: {} }));
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: [], headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: [], headers: {} }));
     const view = await mount(t, {
       initialEntry: `/plots/${alias}?tab=updates`,
       showHome: true,

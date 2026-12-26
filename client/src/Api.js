@@ -100,6 +100,12 @@ const Api = {
     },
   },
   plots: {
+    stage (id, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/stage`, { signal });
+    },
+    history ({ plotId, ...params }, signal) {
+      return request(`/api/plots/${encodeURIComponent(plotId)}/history`, { params, signal });
+    },
     photos (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/photos`, { signal });
     },
