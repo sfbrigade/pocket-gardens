@@ -5,7 +5,8 @@ const DISPLAY_ID_MIN_DIGITS = 4;
 // Prisma Int maps to Postgres INT4.
 export const MAX_DISPLAY_NUMBER = 2147483647;
 
-const CANONICAL_PATTERN = /^PG-(\d{4,})$/i;
+// Use character classes instead of /i so JSON Schema / OpenAPI output stays case-insensitive.
+const CANONICAL_PATTERN = /^[Pp][Gg]-(\d{4,})$/;
 const SEARCH_PATTERN = /^PG-(\d+)$/i;
 
 function isValidDisplayNumber (number) {

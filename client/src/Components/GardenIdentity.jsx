@@ -58,7 +58,7 @@ export default function GardenIdentity ({ plot, preview = false, notice }) {
           ? <Title order={3} ff='var(--garden-display-font)' fw={650} fz='1.2rem' lh={1.15}>{name}</Title>
           : <Text component='span' fw={700}>{name}</Text>}
         <Flex align='center' wrap='wrap' rowGap={5} columnGap={8}>
-          <GardenId component='span'>{plot.displayId}</GardenId>
+          {plot.displayId && <GardenId component='span'>{plot.displayId}</GardenId>}
           <GardenStageBadge stage={plot.stage} />
           {preview && plot.locationConfirmed === false && <Text component='span' fz='0.8125rem' fw={600}>Location unconfirmed</Text>}
           {distance && <Text component='span' size='sm' fw={600}>{distance}</Text>}
