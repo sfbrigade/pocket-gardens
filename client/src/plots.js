@@ -262,7 +262,7 @@ export async function syncPlotPlantCaches (client, plot, { routeId, accountId, s
   for (const [id, row] of after) {
     const previous = before.get(id);
     if (countsAsOtherGarden(previous) !== countsAsOtherGarden(row)) {
-      queries.push({ queryKey: ['plot-plant', id] });
+      queries.push({ queryKey: ['plot-plant', id.toLowerCase()] });
     }
     if (previous?.state !== row.state) {
       queries.push({ queryKey: ['admin-plants', 'detail', id] }, { queryKey: ['admin-plants', 'edit', id] });

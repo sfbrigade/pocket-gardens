@@ -12,13 +12,13 @@ import {
   Group,
   List,
   Loader,
-  TextInput,
   Paper,
   Radio,
   SegmentedControl,
   Stack,
   Text,
   Textarea,
+  TextInput,
   Title,
 } from '@mantine/core';
 import { useDisclosure, useMounted } from '@mantine/hooks';
@@ -43,7 +43,6 @@ import {
   publicPlotPath,
   syncPlotPlantCaches,
 } from 'src/plots';
-import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import { maxPlantQuantity } from './plot-form';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
@@ -239,6 +238,9 @@ export default function PlotPlantsEditForm () {
     ...plotPlantsEditorOptions(plotId, isStaff ? user.id : undefined),
     enabled: mounted && isStaff && !reserved,
   });
+  useEffect(() => {
+    setReloadDraft(undefined);
+  }, [garden.dataUpdatedAt, plotId]);
 
   if (reserved) return <Container py='md'><UnavailableGarden>Garden not found.</UnavailableGarden></Container>;
   if (!mounted || isPending || (isStaff && garden.isPending && !garden.isPaused)) {
@@ -505,7 +507,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
     mutation.mutate({
       payload: diffInventory(inventory, baselinePlants, plot.stage),
-      snapshot: readDraft(storageKey),
+      snapshot: draft ? JSON.stringify(draft) : null,
     }, {
       onSuccess: (_response, _variables, { signal }) => {
         if (signal.aborted) return;
@@ -537,8 +539,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, storageKey, mutationKey, 
 
   const canAddPlants = canAddPlantsForStage(plot.stage);
   const explicitAdditionState = requiresExplicitAdditionState(plot.stage);
-  const { capabilities } = useMaintenanceCapabilities(plot.stage != null);
-  const canAddUpdate = plot.stage != null && capabilities.data?.canCreate;
+  const canAddUpdate = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
   const saveError = formError || (mutation.isError && !stale && ({
     401: 'Sign in again to continue editing.',
     403: 'Only staff can edit a garden’s plant inventory.',

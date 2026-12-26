@@ -163,10 +163,14 @@ test('concurrent additions retain differing staff input and a newly paused garde
   assert.equal(paused.state.additions[0].state, '');
   assert.equal(validateInventory(paused.state, [], 'paused').valid, false);
 
-  const saved = [{ plantId: sageId, plantName: 'Sage', quantity: 1, notes: null, state: 'current' }];
+  const saved = [{ plantId: sageId, plantName: 'Sage', quantity: 1, notes: null, state: 'planned' }];
   const restored = reconcileInventoryDraft(saved, draft, 'active');
-  assert.deepEqual(restored.conflicts.map(c => c.field), ['quantity', 'notes']);
+  assert.deepEqual(restored.conflicts, [
+    { plantId: sageId, label: 'Sage', field: 'quantity', savedValue: '1' },
+    { plantId: sageId, label: 'Sage', field: 'notes', savedValue: '(blank)' },
+    { plantId: sageId, label: 'Sage', field: 'state', savedValue: 'Planned' },
+  ]);
   assert.deepEqual(diffInventory(restored.state, saved, 'active'), {
-    updates: [{ plantId: sageId, expectedValues: { quantity: 1, notes: null }, changes: { quantity: 7, notes: 'Sunny' } }],
+    updates: [{ plantId: sageId, expectedValues: { quantity: 1, notes: null, state: 'planned' }, changes: { quantity: 7, notes: 'Sunny', state: 'current' } }],
   });
 });

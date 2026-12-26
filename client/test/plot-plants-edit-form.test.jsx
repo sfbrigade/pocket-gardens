@@ -189,6 +189,7 @@ it('edits multiple entries and adds a Plant Library entry from Display ID Plants
 
   expect(screen.getByText('× 0')).toBeTruthy();
   expect(screen.getByText('Sage')).toBeTruthy();
+  expect(window.sessionStorage.getItem(plotPlantsDraftKey(adminUser.id, plotId))).toBeNull();
   expect(client.getQueryData(plotQueryOptions(plotId, adminUser.id).queryKey).plants).toEqual(savedPlot.plants);
   expect(client.getQueryData(plotQueryOptions(displayId, adminUser.id).queryKey).plants).toHaveLength(3);
   expect(client.getQueryState(exploreQueryOptions({ query: 'Sage', page: 1 }, null, adminUser.id).queryKey).isInvalidated).toBe(true);
@@ -321,6 +322,7 @@ it('keeps unknown quantities blank on ArrowDown and rejects invalid pasted count
   const save = vi.spyOn(Api.plots, 'updatePlants');
   const user = open(`/plots/${plotId}/plants/edit`);
   const input = await screen.findByLabelText('Quantity for California Poppy');
+  expect(Api.maintenance.capabilities).not.toHaveBeenCalled();
   await user.click(input);
   await user.keyboard('{ArrowDown}');
   expect(input.value).toBe('');

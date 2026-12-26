@@ -213,11 +213,14 @@ export function reconcileInventoryDraft (baselinePlants, stored, stage) {
       const saved = row[field];
       original[field] = edit.baseline?.[field] ?? null;
       if (original[field] === null || !sameInput(field, original[field], saved)) {
+        const savedValue = field === 'state'
+          ? (saved === 'planned' ? 'Planned' : 'Current')
+          : (saved || (field === 'notes' ? '(blank)' : 'Quantity unknown'));
         conflicts.push({
           plantId: row.plantId,
           label: row.label,
           field: field === 'quantityInput' ? 'quantity' : field,
-          savedValue: saved || (field === 'notes' ? '(blank)' : 'Quantity unknown'),
+          savedValue,
         });
       }
       row[field] = value;
