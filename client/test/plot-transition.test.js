@@ -13,6 +13,7 @@ const transition = { stage: 'preparing', expectedStage: 'potential' };
 test('garden stage changes are distinct from visits and recover from stale or lost responses', async (t) => {
   const { Api, dom, mount, clearAccountQueries } = await setupPlotTests(t);
   const doc = dom.window.document;
+  const { within } = await import('@testing-library/react');
   t.mock.method(Api.plots, 'stage', async () => ({ data: { stage: 'potential', allowedTransitions: ['preparing', 'archived'] } }));
   const queryData = [[['plot', garden.id], garden]];
   const mountGarden = (t, user = admin, queries = queryData) => mount(t, { initialEntry: gardenPath, user, showHome: true, queryData: queries });
@@ -49,7 +50,6 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       [maintenanceCapabilitiesOptions(maintenanceViewerKey(member)).queryKey, { ...capabilities, canManage: false }],
       [['plot-edit-access', garden.id, member.id], { canEdit: false }],
     ]);
-    const { within } = await import('@testing-library/react');
     const details = contributor.getByRole('complementary', { name: 'Garden details' });
     assert.match(details.textContent, /Potential site/);
     const panel = within(details);
@@ -101,32 +101,32 @@ test('garden stage changes are distinct from visits and recover from stale or lo
       await view.click(label);
       return waitFor(() => doc.querySelector('[role="dialog"]') || assert.fail('Expected confirmation dialog'));
     }
-    async function confirm (dialog) {
-      await interact(() => [...dialog.querySelectorAll('button')].at(-1).click());
+    async function confirm (dialog, name) {
+      await interact(() => within(dialog).getByRole('button', { name }).click());
       await waitFor(() => assert.equal(doc.querySelector('[role="dialog"]'), null));
     }
     const activate = await open('Mark as Active');
     await view.change('A note about this change (optional)', ' Ready now ');
-    await confirm(activate);
+    await confirm(activate, 'Mark as Active');
     await waitFor(() => assert.match(view.container.textContent, /Dec 24, 2026/));
     assert.deepEqual(update.mock.calls[0].arguments[1], { expectedStage: 'preparing', stage: 'active', note: 'Ready now' });
     const pause = await open('Pause this garden');
     await view.change('Why is it being paused?', '   ');
     assert.ok([...pause.querySelectorAll('button')].find(button => button.textContent === 'Pause this garden').disabled);
     await view.change('Why is it being paused?', ' confidential issue ');
-    await confirm(pause);
+    await confirm(pause, 'Pause this garden');
     await waitFor(() => assert.match(view.container.textContent, /confidential issue/));
     assert.doesNotMatch(JSON.stringify(dom.window.sessionStorage), /confidential issue/);
     assert.doesNotMatch(JSON.stringify(view.client.getMutationCache().getAll().map(m => m.state)), /confidential issue/);
     assert.deepEqual(update.mock.calls[1].arguments[1], { expectedStage: 'active', stage: 'paused', pauseReason: 'confidential issue' });
     view.button('Resume as Active');
-    await confirm(await open('Resume as Preparing'));
+    await confirm(await open('Resume as Preparing'), 'Resume as Preparing');
     await waitFor(() => view.button('Mark as Active'));
     assert.doesNotMatch(view.container.textContent, /confidential issue/);
     const archive = await open('Archive');
     assert.match(archive.textContent, /permanent.*signed-in/s);
     const reads = stage.mock.calls.length;
-    await confirm(archive);
+    await confirm(archive, 'Archive permanently');
     await waitFor(() => assert.match(view.container.textContent, /Archived garden/));
     assert.equal(stage.mock.calls.length, reads);
     assert.doesNotMatch(view.container.textContent, /Manage this garden|Add an update|Edit care note/);
@@ -167,6 +167,17 @@ test('garden stage changes are distinct from visits and recover from stale or lo
     await view.click('Check garden stage');
     await waitFor(() => assert.match(doc.body.textContent, /already Preparing/));
     assert.equal(view.client.getQueryData(['plot', garden.id, admin.id]).stage, 'preparing');
+    assert.equal(patch.mock.calls.length, 1);
+  });
+
+  await t.test('a lost response with an unchanged stage confirms the original stage and allows a retry', async t => {
+    const patch = t.mock.method(Api.plots, 'update', async () => { throw new Error('Connection lost'); });
+    t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
+    const view = await mountGarden(t);
+    await confirmMove(view);
+    await waitFor(() => assert.match(view.container.textContent, /still at Potential site/));
+    assert.doesNotMatch(view.container.textContent, /stage has changed/);
+    assert.equal(view.button('Move to Preparing').disabled, false);
     assert.equal(patch.mock.calls.length, 1);
   });
 
@@ -240,10 +251,13 @@ test('garden stage changes are distinct from visits and recover from stale or lo
   await t.test('a forbidden stage change never starts verification or offers a repeat write', async t => {
     t.mock.method(Api.plots, 'update', async () => { throw new ApiError('Forbidden', { status: 403 }); });
     const get = t.mock.method(Api.plots, 'get', async () => ({ data: garden }));
-    const view = await mountGarden(t);
-    await confirmMove(view);
+    t.mock.method(Api.plots, 'stage', async () => ({ data: { stage: 'paused', pauseReason: 'Private info', allowedTransitions: ['active'] } }));
+    const view = await mountGarden(t, admin, [[['plot', garden.id], { ...garden, stage: 'paused' }]]);
+    await waitFor(() => assert.match(view.container.textContent, /Private info/));
+    await view.click('Resume as Active');
+    await interact(() => within(doc.querySelector('[role="dialog"]')).getByRole('button', { name: 'Resume as Active' }).click());
     await waitFor(() => assert.match(view.container.textContent, /no longer have access/));
-    assert.doesNotMatch(view.container.textContent, /Move to Preparing|Check garden stage/);
+    assert.doesNotMatch(view.container.textContent, /Private info|Resume as Active|Check garden stage/);
     assert.equal(get.mock.calls.length, 0);
   });
 

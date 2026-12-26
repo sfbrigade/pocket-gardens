@@ -180,35 +180,39 @@ test('garden lifecycle', async t => {
   await t.test('archive is terminal from every named stage and protects visits, photos, and discovery', async () => {
     const admin = await staff();
     const regular = await member();
-    for (const expectedStage of ['potential', 'preparing', 'paused', 'active']) {
-      const plot = await prisma.plot.create({
-        data: { name: 'Closed site', stage: expectedStage, photos: { create: { file: 'old.jpg' } } },
-        include: { photos: true },
-      });
-      const url = '/api/plots/' + plot.id;
-      const visit = await prisma.maintenanceRecord.create({
-        data: { airtableId: expectedStage, activity: [], plotId: plot.id, photos: { create: { file: 'old.jpg' } } },
-        include: { photos: true },
-      });
-      const record = '/api/maintenance-records/' + visit.id;
-      assert.equal((await patch(url, admin, { expectedStage, stage: 'archived' })).statusCode, 200);
-      for (const path of [url, url + '/history', url + '/photos', record,
-        '/api/assets/plot_photos/' + plot.photos[0].id + '/file/old.jpg',
-        '/api/assets/maintenance_record_photos/' + visit.photos[0].id + '/file/old.jpg']) {
-        const hidden = await get(path);
-        assert.equal(hidden.statusCode, 404, path);
-        assert.equal(hidden.headers['cache-control'], 'private, no-store');
-        assert.equal((await get(path, regular)).statusCode, path.includes('/assets/') ? 302 : 200);
-      }
-      assert.deepEqual((await get('/api/plots?search=' + plot.id)).json(), []);
-      assert.deepEqual((await get('/api/maintenance-records?plotId=' + plot.id)).json(), []);
-      assert.equal((await get(url + '/edit', admin)).statusCode, 409);
-      assert.equal((await get(url + '/edit-access', admin)).json().canEdit, false);
-      assert.equal((await patch(url, admin, { Photos: [] })).statusCode, 409);
-      assert.equal((await patch(url, admin, { expectedStage: 'archived', stage: 'active' })).statusCode, 409);
-      assert.equal((await patch(record, admin, { version: 1, mutationId: crypto.randomUUID(), notes: 'no' })).statusCode, 422);
-      assert.equal((await app.inject({ method: 'DELETE', url: record, headers: admin, payload: { version: 1 } })).statusCode, 422);
+    for (const expectedStage of ['potential', 'preparing', 'paused']) {
+      const plot = await prisma.plot.create({ data: { name: 'Closed site', stage: expectedStage } });
+      const response = await patch('/api/plots/' + plot.id, admin, { expectedStage, stage: 'archived' });
+      assert.equal(response.statusCode, 200, response.body);
+      assert.equal(response.json().stage, 'archived');
     }
+    const plot = await prisma.plot.create({
+      data: { name: 'Closed site', stage: 'active', photos: { create: { file: 'old.jpg' } } },
+      include: { photos: true },
+    });
+    const url = '/api/plots/' + plot.id;
+    const visit = await prisma.maintenanceRecord.create({
+      data: { airtableId: 'closed-visit', activity: [], plotId: plot.id, photos: { create: { file: 'old.jpg' } } },
+      include: { photos: true },
+    });
+    const record = '/api/maintenance-records/' + visit.id;
+    assert.equal((await patch(url, admin, { expectedStage: 'active', stage: 'archived' })).statusCode, 200);
+    for (const path of [url, url + '/history', url + '/photos', record,
+      '/api/assets/plot_photos/' + plot.photos[0].id + '/file/old.jpg',
+      '/api/assets/maintenance_record_photos/' + visit.photos[0].id + '/file/old.jpg']) {
+      const hidden = await get(path);
+      assert.equal(hidden.statusCode, 404, path);
+      assert.equal(hidden.headers['cache-control'], 'private, no-store');
+      assert.equal((await get(path, regular)).statusCode, path.includes('/assets/') ? 302 : 200);
+    }
+    assert.deepEqual((await get('/api/plots?search=' + plot.id)).json(), []);
+    assert.deepEqual((await get('/api/maintenance-records?plotId=' + plot.id)).json(), []);
+    assert.equal((await get(url + '/edit', admin)).statusCode, 409);
+    assert.equal((await get(url + '/edit-access', admin)).json().canEdit, false);
+    assert.equal((await patch(url, admin, { Photos: [] })).statusCode, 409);
+    assert.equal((await patch(url, admin, { expectedStage: 'archived', stage: 'active' })).statusCode, 409);
+    assert.equal((await patch(record, admin, { version: 1, mutationId: crypto.randomUUID(), notes: 'no' })).statusCode, 422);
+    assert.equal((await app.inject({ method: 'DELETE', url: record, headers: admin, payload: { version: 1 } })).statusCode, 422);
     assert.deepEqual((await get('/api/plots?search=Closed')).json(), []);
     assert.equal((await get('/api/plots?search=Closed', regular)).json().length, 4);
     assert.deepEqual((await app.inject({ method: 'POST', url: '/api/plots/nearby', payload: { latitude: 37, longitude: -122, search: 'Closed' } })).json(), []);

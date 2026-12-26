@@ -74,7 +74,7 @@ test('archiving updates cached Explore and plant actions before any refetch', as
   const detail = plotPlantQueryOptions('alias', 'plant', 'staff').queryKey;
   const other = plotPlantQueryOptions('other', 'plant', 'staff').queryKey;
   client.setQueryData(results, { plots: [garden], hasNext: true });
-  client.setQueryData(explore, { plots: [], hasNext: false });
+  client.setQueryData(explore, { plots: [garden], hasNext: false });
   client.setQueryData(detail, { garden });
   client.setQueryData(other, { garden: { id: 'other' }, otherGardens: [garden] });
   const archived = { ...garden, stage: 'archived' };
@@ -82,7 +82,7 @@ test('archiving updates cached Explore and plant actions before any refetch', as
   assert.deepEqual(client.getQueryData(results), { plots: [archived], hasNext: true });
   assert.deepEqual(client.getQueryData(detail).garden, archived);
   assert.deepEqual(client.getQueryData(other).otherGardens, []);
-  assert.deepEqual(client.getQueryData(explore).plots, []);
+  assert.deepEqual(client.getQueryData(explore).plots, [garden]);
 });
 
 test('guest reads omit credentials and a denied refresh clears stale garden details even offline', async t => {
@@ -96,6 +96,7 @@ test('guest reads omit credentials and a denied refresh clears stale garden deta
   await client.fetchQuery(plotPlantQueryOptions('garden', 'plant'));
   await client.fetchQuery(plotPhotosOptions('garden', 'anonymous'));
   await client.fetchInfiniteQuery(maintenanceHistoryOptions('garden', 'anonymous'));
+  assert.equal(fetch.mock.calls.length, 6);
   for (const call of fetch.mock.calls) assert.equal(call.arguments[1].credentials, 'omit');
   await client.fetchInfiniteQuery(maintenanceHistoryOptions('garden', 'staff:true'));
   assert.equal(fetch.mock.calls.at(-1).arguments[1].credentials, 'same-origin');

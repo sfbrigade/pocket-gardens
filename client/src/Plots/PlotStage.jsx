@@ -148,8 +148,20 @@ export default function PlotStage ({ plot, accountId }) {
     404: 'This garden is no longer available.',
   }[status] || (needsCheck ? 'Unable to check the current stage. Check again before moving the garden.' : 'Unable to move the garden. Try again.');
 
-  const current = info.data?.stage === plot.stage && !info.isError;
+  const current = !blocked && !info.isError && info.data?.stage === plot.stage;
   const target = attempt?.variables?.stage;
+  let outcome;
+  if (!blocked && (attempt?.status === 'success' || verified)) {
+    if (plot.stage === target) {
+      outcome = verified
+        ? `This garden is already ${plotStageLabel(target)}. Check History to confirm the change.`
+        : `Garden moved to ${plotStageLabel(target)}.`;
+    } else if (verified && plot.stage === attempt.variables.expectedStage) {
+      outcome = `This garden is still at ${plotStageLabel(plot.stage)}. Check History before trying again.`;
+    } else {
+      outcome = 'The garden stage has changed. Review its current stage above.';
+    }
+  }
 
   function refreshGarden () {
     info.refetch();
@@ -161,7 +173,7 @@ export default function PlotStage ({ plot, accountId }) {
     discardSettled(client, moveKey);
     discardSettled(client, checkKey);
     payload.current = { expectedStage: dialog.from, stage: dialog.to, ...fields };
-    move.mutate({ attemptId: uuid(), routeId, account: accountSignal(client), stage: dialog.to });
+    move.mutate({ attemptId: uuid(), routeId, account: accountSignal(client), expectedStage: dialog.from, stage: dialog.to });
     setDialog(null);
   }
 
@@ -173,7 +185,7 @@ export default function PlotStage ({ plot, accountId }) {
           <Text className={classes.careNote}>{info.data.pauseReason}</Text>
         </Alert>
       )}
-      {!blocked && !needsCheck && current && (
+      {!needsCheck && current && (
         <Group gap='xs'>
           {info.data.allowedTransitions.map(to => (
             <Button
@@ -201,13 +213,7 @@ export default function PlotStage ({ plot, accountId }) {
       {error && !checking && <Alert color='red' role='alert'>{errorMessage}</Alert>}
       {needsCheck && !checking && !blocked && <Button variant='subtle' onClick={() => checkStage(attempt.variables)}>Check garden stage</Button>}
       {checking && <Text size='sm' role='status'>Checking garden stage…</Text>}
-      {(attempt?.status === 'success' || verified) && (
-        <Alert color={plot.stage === target ? 'leaf' : 'blue'} role='status'>
-          {plot.stage === target
-            ? (verified ? `This garden is already ${plotStageLabel(target)}. Check History to confirm the change.` : `Garden moved to ${plotStageLabel(target)}.`)
-            : 'The garden stage has changed. Review its current stage above.'}
-        </Alert>
-      )}
+      {outcome && <Alert color={plot.stage === target ? 'leaf' : 'blue'} role='status'>{outcome}</Alert>}
     </Stack>
   );
 }
