@@ -21,10 +21,11 @@ test('visitorReportDraftKey isolates drafts by account, garden, and plant', () =
     visitorReportDraftKey('anonymous', plotId, null),
     visitorReportDraftKey('anonymous', plotId, plantA),
     visitorReportDraftKey('anonymous', plotId, plantB),
+    visitorReportDraftKey('anonymous', 'other-garden', null),
     visitorReportDraftKey('user-1', plotId, null),
     visitorReportDraftKey('user-1', plotId, plantA),
   ]);
-  assert.equal(keys.size, 5);
+  assert.equal(keys.size, 6);
 });
 
 test('date helpers compute yesterday and classify date choices', () => {

@@ -9,6 +9,7 @@ import App from 'src/App';
 import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
 import { StaticContext } from 'src/StaticContext';
+import { newVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
 import * as queryClient from 'src/query-client';
 
 vi.mock('components/GardenMap', () => ({ default: () => null }));
@@ -87,7 +88,7 @@ it('submits an anonymous observation with Today/Yesterday/Earlier choices and re
   expect(screen.queryByLabelText(/Date observed/)).toBeNull();
 
   await user.click(screen.getByText('Earlier'));
-  expect(screen.getByLabelText(/Date observed/)).toBeTruthy();
+  expect(screen.getByLabelText(/Date observed/).value).toBe('');
   await user.click(screen.getByText('Yesterday'));
   expect(screen.queryByLabelText(/Date observed/)).toBeNull();
 
@@ -124,7 +125,9 @@ it('preserves the original attempt across a network timeout followed by 429 and 
   await user.click(screen.getByRole('button', { name: 'Send report' }));
 
   expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
-  const firstId = Api.visitorReports.create.mock.calls[0][0].submissionId;
+  const first = Api.visitorReports.create.mock.calls[0][0];
+  expect(first.submissionId).toBeTruthy();
+  expect(screen.getByLabelText(/Anything to add/).disabled).toBe(true);
 
   await user.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByText(/Too many reports sent recently/)).toBeTruthy();
@@ -132,8 +135,8 @@ it('preserves the original attempt across a network timeout followed by 429 and 
 
   await user.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await screen.findByRole('heading', { name: 'Observation sent' })).toBeTruthy();
-  expect(Api.visitorReports.create.mock.calls[1][0].submissionId).toBe(firstId);
-  expect(Api.visitorReports.create.mock.calls[2][0].submissionId).toBe(firstId);
+  expect(Api.visitorReports.create.mock.calls.map(([payload]) => payload)).toEqual([first, first, first]);
+  expect(window.sessionStorage.getItem(visitorReportDraftKey('anonymous', plotId))).toBeNull();
 });
 
 it('isolates drafts between plants at the same garden and between anonymous and signed-in accounts', async () => {
@@ -142,7 +145,7 @@ it('isolates drafts between plants at the same garden and between anonymous and 
   expect(screen.getByText('Lavender')).toBeTruthy();
   await first.user.type(screen.getByLabelText(/Anything to add/), 'Lavender stem snapped');
   await waitFor(() => {
-    expect(window.sessionStorage.getItem(`pocket-gardens:visitor-report:v1:anonymous:${plotId}:${plantAId}`)).toContain('Lavender stem snapped');
+    expect(window.sessionStorage.getItem(visitorReportDraftKey('anonymous', plotId, plantAId))).toContain('Lavender stem snapped');
   });
   first.unmount();
 
@@ -154,20 +157,13 @@ it('isolates drafts between plants at the same garden and between anonymous and 
   Api.maintenance.capabilities.mockResolvedValue({ data: { ...anonCapabilities, canCreate: true } });
   open(`/plots/${plotId}/report?plantId=${plantAId}`);
   expect((await screen.findByLabelText(/Anything to add/)).value).toBe('');
+  expect(screen.getByRole('link', { name: 'add an update instead' })).toBeTruthy();
 });
 
 it('derives Earlier and shows the date input when restoring an older draft on a later day', async () => {
-  window.sessionStorage.setItem(
-    `pocket-gardens:visitor-report:v1:anonymous:${plotId}:garden`,
-    JSON.stringify({
-      submissionId: '55555555-5555-4555-8555-555555555555',
-      observedDate: '2026-12-24',
-      plantId: null,
-      observations: ['Plants look dry'],
-      notes: 'Saved two days ago',
-      attempt: null,
-    })
-  );
+  window.sessionStorage.setItem(visitorReportDraftKey('anonymous', plotId), JSON.stringify({
+    ...newVisitorReportDraft('2026-12-24'), notes: 'Saved two days ago',
+  }));
 
   open(`/plots/${plotId}/report`);
   const dateInput = await screen.findByLabelText(/Date observed/);
@@ -190,4 +186,48 @@ it('shows Report an observation entry points on Garden Detail and Plant Detail f
   open(`/plots/${plotId}/report`);
   expect(await screen.findByText(/This garden link is unavailable/)).toBeTruthy();
   expect(screen.getByText(/Archived gardens require an account/)).toBeTruthy();
+});
+
+it('keeps a cleared date editable on reload and clears server validation errors on edit', async () => {
+  window.sessionStorage.setItem(visitorReportDraftKey('anonymous', plotId), JSON.stringify({
+    ...newVisitorReportDraft(''), notes: 'Needs water',
+  }));
+  Api.visitorReports.create.mockRejectedValueOnce(new ApiError('Invalid character', { status: 422 }));
+  const { user } = open(`/plots/${plotId}/report`);
+  await screen.findByLabelText(/Anything to add/);
+  expect(screen.getByLabelText(/Date observed/).value).toBe('');
+  await user.click(screen.getByText('Today'));
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+  await screen.findByText('Invalid character');
+  await user.type(screen.getByLabelText(/Anything to add/), '!');
+  expect(screen.queryByText('Invalid character')).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+  await screen.findByRole('heading', { name: 'Observation sent' });
+  expect(Api.visitorReports.create.mock.lastCall[0].notes).toBe('Needs water!');
+});
+
+it('allows submission and an identical retry when the browser blocks draft storage', async () => {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage blocked'); });
+  Api.visitorReports.create.mockRejectedValueOnce(new ApiError('Timeout', { code: 'NETWORK_ERROR' }));
+  const { user } = open(`/plots/${plotId}/report?plantId=${plantAId}`);
+  await user.click(await screen.findByText('Plants look dry'));
+  await screen.findByText(/could not store your draft/);
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+  expect(Api.visitorReports.create).toHaveBeenCalledTimes(1);
+  await user.click(await screen.findByRole('button', { name: 'Try again' }));
+  await screen.findByRole('heading', { name: 'Observation sent' });
+  const [first, retry] = Api.visitorReports.create.mock.calls;
+  expect(first[0].plantId).toBe(plantAId);
+  expect(retry[0]).toEqual(first[0]);
+});
+
+it('does not silently open a whole-garden draft for an unavailable plant', async () => {
+  window.sessionStorage.setItem(visitorReportDraftKey('anonymous', plotId), JSON.stringify({
+    ...newVisitorReportDraft(anonCapabilities.today), notes: 'Garden draft',
+  }));
+  const { user } = open(`/plots/${plotId}/report?plantId=missing`);
+  await screen.findByRole('alert');
+  expect(screen.queryByLabelText(/Anything to add/)).toBeNull();
+  await user.click(screen.getByRole('link', { name: 'Report about the whole garden instead' }));
+  expect((await screen.findByLabelText(/Anything to add/)).value).toBe('Garden draft');
 });

@@ -22,7 +22,7 @@ import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import classes from './MaintenanceForm.module.css';
 
-function ChoiceCard ({ value, disabled }) {
+export function ChoiceCard ({ value, disabled }) {
   return (
     <Checkbox.Card value={value} disabled={disabled} className={classes.choiceCard} radius='md' mih='var(--garden-tap)' px={10} py={6}>
       <Group component='span' wrap='nowrap' gap={8}>

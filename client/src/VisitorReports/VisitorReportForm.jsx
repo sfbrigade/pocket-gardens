@@ -12,6 +12,7 @@ import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import Api from 'src/Api';
 import { gardenReturnOptions } from 'src/explore';
+import { ChoiceCard } from 'src/Maintenance/MaintenanceForm';
 import { selectObservations } from 'src/Maintenance/maintenance-draft';
 import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import { plantDisplayTitle } from 'src/plants';
@@ -36,14 +37,13 @@ import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 import choiceClasses from 'src/Maintenance/MaintenanceForm.module.css';
 
-function ChoiceCard ({ value, disabled }) {
+function ReportGarden ({ garden }) {
   return (
-    <Checkbox.Card value={value} disabled={disabled} className={choiceClasses.choiceCard} radius='md' mih='var(--garden-tap)' px={10} py={6}>
-      <Group component='span' wrap='nowrap' gap={8}>
-        <Checkbox.Indicator component='span' aria-hidden='true' disabled={disabled} />
-        <Text component='span' size='sm'>{value}</Text>
-      </Group>
-    </Checkbox.Card>
+    <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
+      <Text fw={700}>{plotDisplayName(garden)}</Text>
+      <GardenId>{garden.displayId}</GardenId>
+      {plotAddress(garden) && <Text size='sm' c='dimmed'>{plotAddress(garden)}</Text>}
+    </Paper>
   );
 }
 
@@ -53,12 +53,8 @@ function SavedVisitorReport ({ garden, submitted, plantName, gardenLink, onRepor
       <Stack>
         <Title order={1} size='h2'>Observation sent</Title>
         <Text>Thank you — your observation was sent to Pocket Gardens staff.</Text>
-        <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
-          <Text fw={700}>{plotDisplayName(garden)}</Text>
-          <GardenId>{garden.displayId}</GardenId>
-          {plotAddress(garden) && <Text size='sm' c='dimmed'>{plotAddress(garden)}</Text>}
-        </Paper>
-        <Stack gap='xs'>
+        <ReportGarden garden={garden} />
+        <Stack gap='xs' className={forms.wrap}>
           <Text size='sm' c='dimmed'>Seen {formatVisitDate(submitted.observedDate)}</Text>
           {plantName && <Text size='sm'>About plant: {plantName}</Text>}
           {!!submitted.observations.length && <Text>{submitted.observations.join(', ')}</Text>}
@@ -117,10 +113,22 @@ export default function VisitorReportForm () {
   }
 
   const gardenId = garden.data.id;
-  const requestedPlantId = searchParams.get('plantId');
+  const requestedPlantId = searchParams.get('plantId')?.toLowerCase();
   const matchedPlant = requestedPlantId
     ? (garden.data.plants ?? []).find((plant) => plant.plantId === requestedPlantId) ?? null
     : null;
+  if (requestedPlantId != null && !matchedPlant) {
+    return (
+      <Container py='md'>
+        <Alert color='yellow' role='alert'>
+          This plant isn’t listed at this garden.
+          <Button component={Link} to={publicPlotPath(gardenId) + '/report'} state={state} replace variant='subtle'>
+            Report about the whole garden instead
+          </Button>
+        </Alert>
+      </Container>
+    );
+  }
   const activePlantId = matchedPlant?.plantId ?? null;
   const plantName = matchedPlant ? plantDisplayTitle(matchedPlant, 'Plant name not recorded') : null;
   const storageKey = visitorReportDraftKey(account, gardenId, activePlantId);
@@ -154,33 +162,29 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const client = useQueryClient();
   const { to: backPath, ...backLinkOptions } = gardenLink;
 
-  const [initialDraft] = useState(() => {
-    const stored = readVisitorReportDraft(storageKey);
-    if (!stored) return newVisitorReportDraft(today, plantId);
-    return { ...stored, plantId };
-  });
-
-  const form = useForm({ initialValues: initialDraft });
-  const { values: draft, setFieldValue, setInitialValues, reset } = form;
-  const [showEarlierPicker, setShowEarlierPicker] = useState(() => dateChoiceFor(initialDraft.observedDate, today) === 'earlier');
-  const dateChoice = showEarlierPicker ? 'earlier' : dateChoiceFor(draft.observedDate, today);
-  const replaceDraft = useCallback((nextDraft) => {
-    setShowEarlierPicker(dateChoiceFor(nextDraft.observedDate, today) === 'earlier');
-    setInitialValues(nextDraft);
-    reset();
-  }, [setInitialValues, reset, today]);
-
+  const [initialDraft] = useState(() => readVisitorReportDraft(storageKey) ?? newVisitorReportDraft(today, plantId));
   const [formError, setFormError] = useState('');
   const [storageError, setStorageError] = useState(false);
+  const form = useForm({
+    initialValues: initialDraft,
+    onValuesChange: () => setFormError(''),
+  });
+  const { values: draft, setFieldValue } = form;
+  const dateChoice = dateChoiceFor(draft.observedDate, today);
+
+  function startOver () {
+    form.setInitialValues(newVisitorReportDraft(today, plantId));
+    form.reset();
+    setFormError('');
+    setStorageError(false);
+  }
 
   const persistDraft = useCallback((value) => {
     try {
       window.sessionStorage.setItem(storageKey, JSON.stringify(value));
       setStorageError(false);
-      return true;
     } catch {
       setStorageError(true);
-      return false;
     }
   }, [storageKey]);
 
@@ -188,7 +192,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const saveFilter = { mutationKey, exact: true };
   const mutation = useMutation({
     mutationKey,
-    mutationFn: ({ payload }) => Api.visitorReports.create(payload, undefined, gardenCredentials(account)),
+    mutationFn: payload => Api.visitorReports.create(payload, undefined, gardenCredentials(account)),
     onSuccess: (_response, { submissionId }) => {
       clearVisitorReportDraft(storageKey, submissionId);
     },
@@ -196,14 +200,14 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
 
   const saves = useMutationState({ filters: saveFilter });
   const latestSave = saves.findLast(({ variables }) => variables?.submissionId === draft.submissionId);
-  const saved = latestSave?.status === 'success' ? latestSave.variables.payload : null;
+  const saved = latestSave?.status === 'success' ? latestSave.variables : null;
   const saving = latestSave?.status === 'pending';
   const failure = latestSave?.error;
   const status = failure?.status;
   const conflicted = status === 409;
   const unavailable = status === 404;
   const hasDraftContent = hasVisitorReportDraftContent(draft, today);
-  const error = formError || (failure ? visitorReportError(failure) : '');
+  const error = formError || (failure && draft.attempt ? visitorReportError(failure) : '');
   const refreshGuard = hasDraftContent && !saved && <DraftRefreshGuard />;
 
   useEffect(() => () => modals.close(draftModalId), [draftModalId]);
@@ -211,6 +215,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
     if (saved || saving) return;
     if (draft.attempt && shouldUnlockVisitorAttempt(status)) {
       setFieldValue('attempt', null);
+      setFormError(visitorReportError(failure));
       return;
     }
     if (!hasDraftContent) {
@@ -218,25 +223,11 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
       return;
     }
     persistDraft(draft);
-  }, [draft, hasDraftContent, persistDraft, saved, saving, setFieldValue, status, storageKey]);
+  }, [draft, failure, hasDraftContent, persistDraft, saved, saving, setFieldValue, status, storageKey]);
 
   const eligible = OBSERVATION_ELIGIBLE_STAGES.includes(garden.data.stage);
-  const locked = saving || !!draft.attempt || conflicted || unavailable;
+  const locked = !eligible || saving || !!draft.attempt || conflicted || unavailable;
   const canSubmit = !saving && !conflicted && !unavailable && (!!draft.attempt || eligible);
-
-  function selectDateChoice (choice) {
-    setFormError('');
-    if (choice === 'today') {
-      setShowEarlierPicker(false);
-      setFieldValue('observedDate', today);
-    } else if (choice === 'yesterday') {
-      setShowEarlierPicker(false);
-      setFieldValue('observedDate', yesterday);
-    } else {
-      setShowEarlierPicker(true);
-      if (draft.observedDate === today) setFieldValue('observedDate', yesterday);
-    }
-  }
 
   function submit (values) {
     if (!canSubmit || client.isMutating(saveFilter)) return;
@@ -249,11 +240,10 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
       return;
     }
     const payload = values.attempt || visitorReportPayload(values, plotId);
-    const attempted = { ...values, attempt: payload };
-    if (!persistDraft(attempted)) return;
+    persistDraft({ ...values, attempt: payload });
     setFieldValue('attempt', payload);
     setFormError('');
-    mutation.mutate({ payload, submissionId: attempted.submissionId });
+    mutation.mutate(payload);
   }
 
   function discard () {
@@ -268,8 +258,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
       confirmProps: { color: 'red' },
       onConfirm: () => {
         clearVisitorReportDraft(storageKey, draft.submissionId);
-        replaceDraft(newVisitorReportDraft(today, plantId));
-        setFormError('');
+        startOver();
       },
     });
   }
@@ -283,9 +272,8 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
       title: 'Leave this report?',
       children: (
         <Text>
-          {draft.attempt
-            ? 'Your send attempt may have succeeded. You can return here to try again or discard it.'
-            : 'Your draft will be kept in this tab.'}
+          {draft.attempt && 'Your send attempt may have succeeded. '}
+          {storageError ? 'Leaving will lose this draft.' : 'Your draft will be kept in this tab.'}
         </Text>
       ),
       labels: { confirm: 'Leave page', cancel: 'Stay here' },
@@ -305,7 +293,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
         submitted={saved}
         plantName={plantName}
         gardenLink={gardenLink}
-        onReportAnother={() => replaceDraft(newVisitorReportDraft(today, plantId))}
+        onReportAnother={startOver}
       />
     );
   }
@@ -332,11 +320,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
           <Text size='sm' c='dimmed'>
             What you saw is enough. You don’t need to know what caused it or what should be done.
           </Text>
-          <Paper p={14} radius='lg' bd='1px solid var(--garden-line)' bg='var(--garden-tint)' miw={0} className={forms.wrap}>
-            <Text fw={700}>{plotDisplayName(garden.data)}</Text>
-            <GardenId>{garden.data.displayId}</GardenId>
-            {plotAddress(garden.data) && <Text size='sm' c='dimmed'>{plotAddress(garden.data)}</Text>}
-          </Paper>
+          <ReportGarden garden={garden.data} />
           {plantName && (
             <Alert color='leaf'>
               <Stack gap='xs'>
@@ -351,7 +335,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
               </Stack>
             </Alert>
           )}
-          {capabilities.data.canCreate && eligible && (
+          {account !== 'anonymous' && capabilities.data.canCreate && eligible && (
             <Alert>
               <Text size='sm'>
                 You’re signed in. To add photos or record gardening work in garden history,{' '}
@@ -371,7 +355,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
           )}
           {storageError && (
             <Alert color='yellow'>
-              This browser could not store your draft. Make browser storage available and try sending again.
+              This browser could not store your draft. You can still send it, but leaving this page may lose it.
             </Alert>
           )}
           {(garden.isRefetchError || capabilities.isRefetchError) && (
@@ -386,10 +370,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             label='What did you notice?'
             value={draft.observations}
             disabled={locked}
-            onChange={(next) => {
-              setFormError('');
-              setFieldValue('observations', (previous) => selectObservations(previous, next));
-            }}
+            onChange={next => setFieldValue('observations', previous => selectObservations(previous, next))}
           >
             <div className={choiceClasses.choiceGrid}>
               {capabilities.data.observations.map((observation) => (
@@ -404,10 +385,6 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             autosize
             minRows={3}
             {...form.getInputProps('notes')}
-            onChange={(event) => {
-              setFormError('');
-              setFieldValue('notes', event.currentTarget.value);
-            }}
           />
           <Stack gap='xs'>
             <Text id={whenLabelId} fw={500} size='sm'>When did you see it?</Text>
@@ -415,7 +392,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
               aria-labelledby={whenLabelId}
               disabled={locked}
               value={dateChoice}
-              onChange={selectDateChoice}
+              onChange={choice => setFieldValue('observedDate', choice === 'today' ? today : choice === 'yesterday' ? yesterday : '')}
               data={[
                 { label: 'Today', value: 'today' },
                 { label: 'Yesterday', value: 'yesterday' },
@@ -430,16 +407,12 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
                 max={today}
                 disabled={locked}
                 {...form.getInputProps('observedDate')}
-                onChange={(event) => {
-                  setFormError('');
-                  setFieldValue('observedDate', event.currentTarget.value);
-                }}
               />
             )}
           </Stack>
           <Text size='sm' c='dimmed'>
             Only Pocket Gardens staff can see your report. Please avoid including names or personal details.
-            For emergencies, call 911; for city street issues outside the garden, contact SF 311.
+            For emergencies, call 911. For city street issues outside the garden, contact SF 311.
           </Text>
           {error && (
             <Alert color='red' role='alert'>

@@ -95,7 +95,7 @@ export function MaintenanceActions ({ plot, plantId = null, account, capabilitie
       </Group>
     );
   }
-  if (account === 'anonymous' && capabilities && !capabilities.canCreate && eligible) {
+  if (account === 'anonymous' && capabilities && eligible) {
     const resumeReport = mounted && readVisitorReportDraft(reportKey);
     const reportPath = `${publicPlotPath(plot.id)}/report${plantId ? `?plantId=${encodeURIComponent(plantId)}` : ''}`;
     return (

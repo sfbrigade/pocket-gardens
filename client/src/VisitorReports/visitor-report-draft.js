@@ -15,7 +15,7 @@ export function yesterdayFrom (isoDate) {
 }
 
 export function dateChoiceFor (observedDate, today) {
-  if (!observedDate || observedDate === today) return 'today';
+  if (observedDate === today) return 'today';
   if (observedDate === yesterdayFrom(today)) return 'yesterday';
   return 'earlier';
 }
@@ -24,7 +24,7 @@ export function newVisitorReportDraft (today, plantId = null) {
   return {
     submissionId: crypto.randomUUID(),
     observedDate: today,
-    plantId: plantId ?? null,
+    plantId,
     observations: [],
     notes: '',
     attempt: null,
@@ -35,7 +35,9 @@ export function readVisitorReportDraft (key) {
   if (!key || typeof window === 'undefined') return null;
   try {
     const value = JSON.parse(window.sessionStorage.getItem(key));
-    return value?.submissionId ? value : null;
+    if (!value?.submissionId || !Array.isArray(value.observations) ||
+      typeof value.notes !== 'string' || typeof value.observedDate !== 'string') return null;
+    return value;
   } catch { return null; }
 }
 
@@ -74,9 +76,9 @@ export function shouldUnlockVisitorAttempt (status) {
 }
 
 export function visitorReportError (error) {
-  if (error?.status === 429) return 'Too many reports sent recently. Your draft is kept here; please try again in a few minutes.';
+  if (error?.status === 429) return 'Too many reports sent recently. Please try again in a few minutes.';
   if (error?.status === 413) return 'Your report is too large to send. Shorten your note and try again.';
   if (error?.status === 409) return 'This draft was already sent with different details. Discard this draft to start a new report.';
   if (error?.status === 404) return 'This garden is no longer available.';
-  return errorMessage(error, 'Unable to send your report. Your draft is kept here; try again.', '. ');
+  return errorMessage(error, 'Unable to send your report. Try again from this page.', '. ');
 }
