@@ -8,7 +8,7 @@ import PocketGardensLinks from 'components/PocketGardensLinks';
 import { hasCoordinates, plotAddress, plotPermissionLabels, publicPlotPath } from 'src/plots';
 import { formatVisitDate, todayInPacific } from 'src/visit-date';
 import PlotCareOffer from './PlotCareOffer';
-import PlotPendingCareOffers from './PlotPendingCareOffers';
+import PendingCareOffers from 'src/Admin/CareOffers/PendingCareOffers';
 import PlotStage from './PlotStage';
 
 function GardenFacts ({ facts }) {
@@ -105,7 +105,7 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
           ? <List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List>
           : <Text c='dimmed'>No carers assigned yet.</Text>}
         <PlotCareOffer plot={plot} />
-        <PlotPendingCareOffers plot={plot} />
+        <PendingCareOffers plotId={plot.id} />
       </section>
       <section className={classes.detailSection}>
         <Title order={2} fz='1.125rem' mb={10}>Garden information</Title>

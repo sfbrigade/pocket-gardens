@@ -15,7 +15,6 @@ import {
   isUncertainCareOfferError,
   memberCareOfferKey,
   memberCareOfferOptions,
-  memberCareOfferVerifyOptions,
   refreshPlotDetailsForCareOffer,
 } from 'src/care-offers';
 import { canContributeToPlots, publicPlotPath } from 'src/plots';
@@ -24,196 +23,86 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const { plotId: routeId } = useParams();
   const client = useQueryClient();
   const [dialog, setDialog] = useState(null);
-  const [statusMessage, setStatusMessage] = useState('');
-  const [actionError, setActionError] = useState('');
-  const [uncertainAction, setUncertainAction] = useState(null);
-  const [verifying, setVerifying] = useState(false);
-  const pendingSubmissionId = useRef(null);
-  const previousStatus = useRef(null);
-  const syncedMissingCarer = useRef(false);
+  const [denied, setDenied] = useState(false);
+  const retrySubmission = useRef(null);
+  const previousAssigned = useRef();
 
-  const query = useQuery(memberCareOfferOptions(plot.id, accountId));
-  const authLost = query.isError && isAuthLostError(query.error);
+  const key = memberCareOfferKey(plot.id, accountId);
+  const query = useQuery({ ...memberCareOfferOptions(plot.id, accountId), enabled: !denied });
+  const authLost = denied || isAuthLostError(query.error);
+  const data = query.data;
+  const offer = data?.offer;
 
   useEffect(() => {
     if (!authLost) return;
+    setDenied(true);
     client.removeQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
     refetchProfile?.();
   }, [authLost, client, plot.id, accountId, refetchProfile]);
 
   useEffect(() => {
-    const data = query.data;
     if (!data || authLost) return;
-    const prev = previousStatus.current;
-    const becameCarer = prev && (
-      (!prev.isAssignedCarer && data.isAssignedCarer) ||
-      (prev.offerStatus === 'pending' && data.offer?.status === 'confirmed')
-    );
-    const missingFromEmptyList = data.isAssignedCarer && !(plot.assignedVolunteers?.length) && !syncedMissingCarer.current;
-    if (becameCarer || missingFromEmptyList) {
-      if (missingFromEmptyList) syncedMissingCarer.current = true;
+    if (previousAssigned.current !== undefined && previousAssigned.current !== data.isAssignedCarer) {
       refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
     }
-    previousStatus.current = {
-      isAssignedCarer: data.isAssignedCarer,
-      offerStatus: data.offer?.status ?? null,
-    };
-  }, [query.data, authLost, client, plot.id, plot.displayId, plot.assignedVolunteers?.length, routeId, accountId]);
+    previousAssigned.current = data.isAssignedCarer;
+  }, [data, authLost, client, plot.id, plot.displayId, routeId, accountId]);
 
-  async function verifyCurrentStatus (action, account) {
-    if (account.aborted) return;
-    setVerifying(true);
-    setActionError('');
-    try {
-      const data = await client.fetchQuery(memberCareOfferVerifyOptions(plot.id, accountId));
-      if (account.aborted) return;
-      client.setQueryData(memberCareOfferKey(plot.id, accountId), data);
-      client.invalidateQueries({ queryKey: ['admin-care-offers'] });
-      setUncertainAction(null);
-      if (action === 'submit') {
-        if (data.offer?.status === 'pending') {
-          pendingSubmissionId.current = null;
-          setStatusMessage('Your care offer was received and is awaiting staff review.');
-        } else if (data.isAssignedCarer) {
-          pendingSubmissionId.current = null;
-          setStatusMessage('You are already a carer for this garden.');
-          refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
-        } else {
-          setStatusMessage('We checked your current care status. Try sending your offer again if you still want to help.');
+  const action = useMutation({
+    mutationFn: async ({ account, offerId, submission, verify }) => {
+      if (!verify) {
+        try {
+          const response = offerId
+            ? await Api.plots.withdrawCareOffer(plot.id, offerId, account)
+            : await Api.plots.createCareOffer(plot.id, submission, account);
+          return response.data;
+        } catch (error) {
+          if (account.aborted || !isUncertainCareOfferError(error)) throw error;
         }
-      } else if (data.offer?.status === 'withdrawn') {
-        setStatusMessage('Your care offer was withdrawn.');
-      } else if (data.offer?.status === 'confirmed') {
-        setStatusMessage('Your care offer was already confirmed by staff.');
-        refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
-      } else if (data.offer?.status === 'declined') {
-        setStatusMessage('Your care offer was already reviewed by staff.');
-      } else {
-        setStatusMessage('Your offer is still pending. Try withdrawing it again.');
       }
-    } catch (error) {
-      if (account.aborted || error?.name === 'AbortError') return;
-      if (isAuthLostError(error)) {
-        pendingSubmissionId.current = null;
-        setUncertainAction(null);
-        client.removeQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
-        refetchProfile?.();
-        setActionError('Sign in again to check your care status.');
-        return;
-      }
-      setActionError(
-        action === 'submit'
-          ? 'Unable to confirm whether your care offer was received. Check status before trying again.'
-          : 'Unable to confirm whether your care offer was withdrawn. Check status before trying again.'
-      );
-    } finally {
-      if (!account.aborted) setVerifying(false);
-    }
-  }
-
-  const submitMutation = useMutation({
-    mutationFn: ({ submissionId, account }) => Api.plots.createCareOffer(plot.id, { submissionId }, account),
-    onSuccess: ({ data }, { account }) => {
+      return (await Api.plots.getCareOffer(plot.id, account)).data;
+    },
+    onSuccess: async (status, { account, submission }) => {
       if (account.aborted) return;
-      pendingSubmissionId.current = null;
-      setUncertainAction(null);
-      setDialog(null);
-      setActionError('');
-      client.setQueryData(memberCareOfferKey(plot.id, accountId), data);
-      client.invalidateQueries({ queryKey: ['admin-care-offers'] });
-      if (data.isAssignedCarer) {
-        setStatusMessage('You are already a carer for this garden.');
-        refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
-      } else if (data.offer?.status === 'pending') {
-        setStatusMessage('Care offer sent. The Pocket Gardens team will review it.');
-      } else if (data.offer?.status === 'declined') {
-        setStatusMessage('Your previous offer was not confirmed.');
-      } else if (data.offer?.status === 'withdrawn') {
-        setStatusMessage('Your previous offer was withdrawn.');
-      } else {
-        setStatusMessage('Care status updated.');
-      }
+      // A focus or reconnect read may have started before the write committed.
+      await client.cancelQueries({ queryKey: key });
+      if (account.aborted) return;
+      retrySubmission.current = submission && status.canOffer && (status.offer?.id ?? null) === submission.previousOfferId
+        ? submission
+        : null;
+      client.setQueryData(key, status);
+      client.invalidateQueries({ queryKey: ['admin-care-offers', accountId] });
     },
     onError: (error, { account }) => {
-      if (account.aborted || error?.name === 'AbortError') return;
-      setDialog(null);
+      if (account.aborted || error.name === 'AbortError') return;
       if (isAuthLostError(error)) {
-        pendingSubmissionId.current = null;
-        setUncertainAction(null);
-        client.removeQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
-        refetchProfile?.();
-        setActionError('Sign in again to offer care for this garden.');
-        return;
-      }
-      if (isUncertainCareOfferError(error)) {
-        setUncertainAction('submit');
-        verifyCurrentStatus('submit', account);
-        return;
-      }
-      pendingSubmissionId.current = null;
-      setUncertainAction(null);
-      setActionError(error?.message || 'Unable to send your care offer. Please try again.');
-      if (error?.status === 409 || error?.status === 422) {
-        client.invalidateQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
+        setDenied(true);
+      } else if ([404, 409, 422].includes(error.status)) {
+        client.invalidateQueries({ queryKey: key });
+        client.invalidateQueries({ queryKey: ['admin-care-offers', accountId] });
         refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
       }
     },
   });
 
-  const withdrawMutation = useMutation({
-    mutationFn: ({ offerId, account }) => Api.plots.withdrawCareOffer(plot.id, offerId, account),
-    onSuccess: ({ data }, { account }) => {
-      if (account.aborted) return;
-      setUncertainAction(null);
-      setDialog(null);
-      setActionError('');
-      client.setQueryData(memberCareOfferKey(plot.id, accountId), data);
-      client.invalidateQueries({ queryKey: ['admin-care-offers'] });
-      setStatusMessage('Care offer withdrawn.');
-    },
-    onError: (error, { account }) => {
-      if (account.aborted || error?.name === 'AbortError') return;
-      setDialog(null);
-      if (isAuthLostError(error)) {
-        setUncertainAction(null);
-        client.removeQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
-        refetchProfile?.();
-        setActionError('Sign in again to withdraw your care offer.');
-        return;
-      }
-      if (isUncertainCareOfferError(error)) {
-        setUncertainAction('withdraw');
-        verifyCurrentStatus('withdraw', account);
-        return;
-      }
-      setUncertainAction(null);
-      setActionError(error?.message || 'Unable to withdraw your care offer. Please try again.');
-      if (error?.status === 409 || error?.status === 404) {
-        client.invalidateQueries({ queryKey: memberCareOfferKey(plot.id, accountId) });
-        client.invalidateQueries({ queryKey: ['admin-care-offers'] });
-        refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
-      }
-    },
-  });
-
-  const busy = submitMutation.isPending || withdrawMutation.isPending || verifying;
-  const data = authLost ? undefined : query.data;
-  const offer = data?.offer ?? null;
+  const busy = action.isPending;
+  const uncertain = isUncertainCareOfferError(action.error);
   const isPendingOffer = offer?.status === 'pending';
+  const withdrawing = dialog?.type === 'withdraw';
+  const currentDialog = dialog && dialog.offerId === offer?.id && (withdrawing ? isPendingOffer : data?.canOffer);
 
-  function handleSendOffer () {
-    if (busy || uncertainAction) return;
-    if (!pendingSubmissionId.current) pendingSubmissionId.current = uuid();
-    setStatusMessage('');
-    setActionError('');
-    submitMutation.mutate({ submissionId: pendingSubmissionId.current, account: accountSignal(client) });
+  function confirm () {
+    if (!currentDialog || busy || uncertain) return;
+    const previousOfferId = offer?.id ?? null;
+    const submission = retrySubmission.current?.previousOfferId === previousOfferId
+      ? retrySubmission.current
+      : { submissionId: uuid(), previousOfferId };
+    setDialog(null);
+    action.mutate({ account: accountSignal(client), ...(withdrawing ? { offerId: offer.id } : { submission }) });
   }
 
-  function handleWithdrawOffer () {
-    if (busy || uncertainAction || !offer?.id) return;
-    setStatusMessage('');
-    setActionError('');
-    withdrawMutation.mutate({ offerId: offer.id, account: accountSignal(client) });
+  if (authLost) {
+    return <Alert color='red' role='alert' mt='sm'>Unable to access your care status. Sign in again to continue.</Alert>;
   }
 
   if (query.isPending) {
@@ -222,14 +111,6 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         <Loader size='xs' />
         <Text size='sm' c='dimmed'>Checking your care status…</Text>
       </Group>
-    );
-  }
-
-  if (authLost) {
-    return (
-      <Alert color='red' role='alert' mt='sm'>
-        Unable to access your care status. Sign in again to continue.
-      </Alert>
     );
   }
 
@@ -248,31 +129,41 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
 
   if (!data) return null;
 
-  const canOfferAgain = data.canOffer && !uncertainAction;
-  const hasPreviousOffer = offer && ['declined', 'withdrawn', 'confirmed'].includes(offer.status);
+  const result = action.data;
+  const currentResult = result && result.offer?.id === offer?.id && result.offer?.status === offer?.status;
+  const withdrawal = action.variables?.offerId;
+  let message;
+  if (currentResult && !data.isAssignedCarer) {
+    if (withdrawal && withdrawal === offer?.id && isPendingOffer) message = 'Your offer is still pending. Try withdrawing it again.';
+    if (!withdrawal && isPendingOffer) message = 'Your care offer was received and is awaiting staff review.';
+    if (!withdrawal && data.canOffer && (offer?.id ?? null) === action.variables.submission.previousOfferId) {
+      message = 'Your offer was not received. Try sending it again.';
+    }
+  }
 
   return (
     <Stack gap='xs' mt='sm'>
-      {data.isAssignedCarer && (
+      {(data.isAssignedCarer || isPendingOffer) && (
         <Paper p='sm' radius='md' bd='1px solid var(--garden-line)' bg='var(--garden-tint)'>
           <Stack gap='xs'>
             <Group gap='xs'>
-              <Badge bg='var(--garden-accent-soft)' c='var(--garden-accent-deep)'>Carer</Badge>
-              <Text size='sm' fw={600}>You are a carer for this garden.</Text>
+              <Badge variant='light' color={data.isAssignedCarer ? 'leaf' : 'blue'}>
+                {data.isAssignedCarer ? 'Carer' : 'Offer pending'}
+              </Badge>
+              <Text size='sm' fw={600}>
+                {data.isAssignedCarer ? 'You are a carer for this garden.' : 'Your offer is awaiting staff review.'}
+              </Text>
             </Group>
             {isPendingOffer && (
               <>
-                <Text size='sm' c='dimmed'>You also have an earlier care offer still pending review.</Text>
+                {data.isAssignedCarer && <Text size='sm'>You also have an earlier care offer still pending review.</Text>}
+                {plot.stage === 'archived' && <Text size='sm'>This garden is archived and cannot accept new carer assignments.</Text>}
                 <Group>
                   <Button
-                    variant='default'
-                    size='sm'
-                    mih='var(--garden-tap-compact)'
-                    disabled={busy || Boolean(uncertainAction)}
-                    loading={withdrawMutation.isPending}
-                    onClick={() => setDialog('withdraw')}
+                    variant='default' disabled={busy || uncertain} loading={busy && Boolean(withdrawal)}
+                    onClick={() => setDialog({ type: 'withdraw', offerId: offer.id })}
                   >
-                    Withdraw pending offer
+                    {data.isAssignedCarer ? 'Withdraw pending offer' : 'Withdraw offer'}
                   </Button>
                 </Group>
               </>
@@ -281,121 +172,59 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         </Paper>
       )}
 
-      {!data.isAssignedCarer && isPendingOffer && (
-        <Paper p='sm' radius='md' bd='1px solid var(--garden-line)' bg='var(--garden-tint)'>
-          <Stack gap='xs'>
-            <Group gap='xs'>
-              <Badge variant='light' color='blue'>Offer pending</Badge>
-              <Text size='sm' fw={600}>Your offer is awaiting staff review.</Text>
-            </Group>
-            <Text size='sm' c='dimmed'>
-              {plot.stage === 'archived'
-                ? 'This garden is archived and cannot accept new carer assignments, but you can withdraw your pending offer.'
-                : 'The Pocket Gardens team will review your offer before adding you as a carer.'}
-            </Text>
-            <Group>
-              <Button
-                variant='default'
-                size='sm'
-                mih='var(--garden-tap-compact)'
-                disabled={busy || Boolean(uncertainAction)}
-                loading={withdrawMutation.isPending}
-                onClick={() => setDialog('withdraw')}
-              >
-                Withdraw offer
-              </Button>
-            </Group>
-          </Stack>
-        </Paper>
-      )}
-
       {!data.isAssignedCarer && !isPendingOffer && (
-        <>
-          {offer?.status === 'declined' && (
-            <Text size='sm' c='dimmed'>Your previous offer was not confirmed.</Text>
-          )}
-          {offer?.status === 'withdrawn' && (
-            <Text size='sm' c='dimmed'>You withdrew your previous offer.</Text>
-          )}
-          {offer?.status === 'confirmed' && (
-            <Text size='sm' c='dimmed'>Your previous offer was confirmed.</Text>
-          )}
-          {!offer && data.canOffer && (
-            <Text size='sm' c='dimmed'>Interested in helping care for this garden?</Text>
-          )}
-          {data.canOffer && (
-            <Group>
-              <Button
-                variant='light'
-                mih='var(--garden-tap-compact)'
-                disabled={!canOfferAgain || busy}
-                loading={submitMutation.isPending}
-                onClick={() => {
-                  setStatusMessage('');
-                  setActionError('');
-                  setDialog('offer');
-                }}
-              >
-                {hasPreviousOffer ? 'Offer again' : 'Offer to help care'}
-              </Button>
-            </Group>
-          )}
-        </>
+        <Text size='sm' c='dimmed' role='status'>
+          {offer?.status === 'declined' && 'Your previous offer was not confirmed.'}
+          {offer?.status === 'withdrawn' && 'You withdrew your previous offer.'}
+          {offer?.status === 'confirmed' && 'Your previous offer was confirmed.'}
+          {!offer && data.canOffer && 'Interested in helping care for this garden?'}
+        </Text>
+      )}
+      {data.canOffer && (
+        <Group>
+          <Button
+            variant='light' disabled={busy || uncertain} loading={busy && !withdrawal}
+            onClick={() => setDialog({ type: 'offer', offerId: offer?.id })}
+          >
+            {offer ? 'Offer again' : 'Offer to help care'}
+          </Button>
+        </Group>
       )}
 
-      {verifying && <Text size='sm' c='dimmed' role='status'>Checking care status…</Text>}
-      {statusMessage && !verifying && <Alert color='leaf' role='status'>{statusMessage}</Alert>}
-      {actionError && !verifying && (
+      {message && <Text role='status' size='sm'>{message}</Text>}
+      {action.isError && (
         <Alert color='red' role='alert'>
-          <Stack gap='xs'>
-            <Text size='sm'>{actionError}</Text>
-            {uncertainAction && (
-              <Group>
-                <Button variant='default' size='xs' onClick={() => verifyCurrentStatus(uncertainAction, accountSignal(client))}>
+          {uncertain
+            ? (
+              <Stack gap='xs'>
+                <Text size='sm'>Unable to confirm your care status. Check before trying again.</Text>
+                <Button variant='default' onClick={() => action.mutate({ ...action.variables, verify: true })}>
                   Check status
                 </Button>
-              </Group>
-            )}
-          </Stack>
+              </Stack>
+              )
+            : action.error.message}
         </Alert>
       )}
 
-      <Modal
-        opened={dialog === 'offer'}
-        onClose={() => !busy && setDialog(null)}
-        title='Offer to become a carer?'
-        centered
-      >
-        <Stack>
-          <Text size='sm'>
-            Carers help look after this garden over time. The Pocket Gardens team will review your offer before adding you as a carer.
-          </Text>
-          <Text size='sm' c='dimmed'>
-            If confirmed, your name will appear in this garden’s list of carers.
-          </Text>
-          <Group justify='flex-end' gap='xs'>
-            <Button variant='default' disabled={busy} onClick={() => setDialog(null)}>Cancel</Button>
-            <Button loading={submitMutation.isPending} onClick={handleSendOffer}>Send offer</Button>
-          </Group>
-        </Stack>
-      </Modal>
-
-      <Modal
-        opened={dialog === 'withdraw'}
-        onClose={() => !busy && setDialog(null)}
-        title='Withdraw your care offer?'
-        centered
-      >
-        <Stack>
-          <Text size='sm'>
-            Your offer will be removed from the team’s pending requests. You can offer again later if this garden is accepting carers.
-          </Text>
-          <Group justify='flex-end' gap='xs'>
-            <Button variant='default' disabled={busy} onClick={() => setDialog(null)}>Keep offer</Button>
-            <Button color='red' loading={withdrawMutation.isPending} onClick={handleWithdrawOffer}>Withdraw offer</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      {currentDialog && (
+        <Modal opened onClose={() => setDialog(null)} title={withdrawing ? 'Withdraw your care offer?' : 'Offer to become a carer?'} centered>
+          <Stack>
+            {withdrawing
+              ? <Text size='sm'>Your offer will be removed from the team’s pending requests. You can offer again later if this garden is accepting carers.</Text>
+              : (
+                <>
+                  <Text size='sm'>Carers help look after this garden over time. The Pocket Gardens team will review your offer before adding you as a carer.</Text>
+                  <Text size='sm' c='dimmed'>If confirmed, your name will appear in this garden’s list of carers.</Text>
+                </>
+                )}
+            <Group justify='flex-end' gap='xs'>
+              <Button variant='default' onClick={() => setDialog(null)}>{withdrawing ? 'Keep offer' : 'Cancel'}</Button>
+              <Button color={withdrawing ? 'red' : 'leaf'} onClick={confirm}>{withdrawing ? 'Withdraw offer' : 'Send offer'}</Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
     </Stack>
   );
 }

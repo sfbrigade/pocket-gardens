@@ -45,8 +45,6 @@ function renderPlotDetails ({
   queryClient = createQueryClient({ queries: { retry: false } }),
 } = {}) {
   const userAgent = userEvent.setup();
-  let currentUser = user;
-  let currentPlot = plot;
 
   const ui = (u, p) => (
     <QueryClientProvider client={queryClient}>
@@ -65,7 +63,7 @@ function renderPlotDetails ({
     </QueryClientProvider>
   );
 
-  const rendered = render(ui(currentUser, currentPlot));
+  const rendered = render(ui(user, plot));
 
   return {
     ...rendered,
@@ -73,13 +71,8 @@ function renderPlotDetails ({
     queryClient,
     refetchProfile,
     setUser (nextUser) {
-      currentUser = nextUser;
       clearAccountQueries(queryClient);
-      rendered.rerender(ui(currentUser, currentPlot));
-    },
-    setPlot (nextPlot) {
-      currentPlot = nextPlot;
-      rendered.rerender(ui(currentUser, currentPlot));
+      rendered.rerender(ui(nextUser, plot));
     },
   };
 }
@@ -117,8 +110,12 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
       },
     });
 
-    const { user } = renderPlotDetails();
+    const { user, queryClient } = renderPlotDetails();
     await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    const stale = Promise.withResolvers();
+    Api.plots.getCareOffer.mockReturnValueOnce(stale.promise);
+    const background = queryClient.refetchQueries({ queryKey: ['plot-care-offer'] });
+    expect(Api.plots.getCareOffer).toHaveBeenCalledTimes(2);
     const offerDialog = await screen.findByRole('dialog');
     expect(offerDialog.textContent).toContain('your name will appear in this garden’s list of carers');
     await user.click(within(offerDialog).getByRole('button', { name: 'Send offer' }));
@@ -127,13 +124,21 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     expect(createSpy.mock.calls[0][1].submissionId).toMatch(/^[0-9a-f-]{36}$/i);
     expect(await screen.findByText('Your offer is awaiting staff review.')).toBeTruthy();
 
+    await act(async () => {
+      stale.resolve({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } });
+      await background;
+    });
+    expect(Api.plots.getCareOffer.mock.calls[1][1].aborted).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Withdraw offer' }));
     const withdrawDialog = await screen.findByRole('dialog');
     await user.click(within(withdrawDialog).getByRole('button', { name: 'Withdraw offer' }));
 
     expect(withdrawSpy).toHaveBeenCalledWith(PLOT_ID, OFFER_ID, expect.any(AbortSignal));
     expect(await screen.findByText('You withdrew your previous offer.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Offer again' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Offer again' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send offer' }));
+    expect(createSpy.mock.calls[1][1].previousOfferId).toBe(OFFER_ID);
+    expect(createSpy.mock.calls[1][1].submissionId).not.toBe(createSpy.mock.calls[0][1].submissionId);
   });
 
   it('shows declined, assigned, and assigned-with-pending states accurately', async () => {
@@ -203,7 +208,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
           offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
         },
       });
-    vi.spyOn(Api.plots, 'createCareOffer').mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }));
+    const send = vi.spyOn(Api.plots, 'createCareOffer').mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }));
 
     const { user } = renderPlotDetails();
     await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
@@ -216,6 +221,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
 
     expect(await screen.findByText('Your care offer was received and is awaiting staff review.')).toBeTruthy();
     expect(getSpy).toHaveBeenCalledTimes(3);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes plot details when a returning member status flips to assigned carer', async () => {
@@ -296,7 +302,6 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     expect(queryClient.getQueryState(plotKey).isInvalidated).toBe(true);
     first.unmount();
 
-    // Archived garden still renders pending offers for staff with Confirm disabled and Decline enabled.
     indexSpy.mockReset();
     indexSpy.mockResolvedValueOnce({
       data: [{
@@ -317,12 +322,24 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
       data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: null },
     });
-    vi.spyOn(Api.adminCareOffers, 'index').mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
+    vi.spyOn(Api.adminCareOffers, 'index').mockResolvedValueOnce({
+      data: [{
+        id: OFFER_ID,
+        plot: basePlot,
+        member: { id: MEMBER.id, displayName: 'Maya Lin', email: 'maya@example.com' },
+        createdAt: '2026-12-25T18:00:00.000Z',
+        canConfirm: true,
+      }],
+    }).mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
     const refetchProfile = vi.fn();
 
-    renderPlotDetails({ user: ADMIN, refetchProfile });
+    const { queryClient } = renderPlotDetails({ user: ADMIN, refetchProfile });
+    expect(await screen.findByText('maya@example.com')).toBeTruthy();
+    await act(() => queryClient.refetchQueries({ queryKey: ['admin-care-offers'] }));
 
     expect(await screen.findByText('You no longer have access to review care offers.')).toBeTruthy();
     expect(refetchProfile).toHaveBeenCalled();
+    expect(screen.queryByText('maya@example.com')).toBeNull();
+    expect(queryClient.getQueriesData({ queryKey: ['admin-care-offers'] }).some(([, page]) => page?.offers.length)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { privateCareOfferResponse } from '#lib/care-offer-policy.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { offsetPagination } from '#lib/offset-pagination.js';
 import {
   AdminCareOfferListQuerySchema,
@@ -11,7 +11,7 @@ import {
 
 export default async function (fastify) {
   fastify.get('/', {
-    onRequest: [privateCareOfferResponse, fastify.requireAdmin],
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
       description: 'Returns a paginated list of pending care offers for staff review. Use X-Next-Offset for the next page.',
       querystring: AdminCareOfferListQuerySchema,

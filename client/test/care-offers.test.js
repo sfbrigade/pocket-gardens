@@ -3,11 +3,8 @@ import { test } from 'node:test';
 
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
 import {
-  adminCareOfferKey,
-  adminCareOffersKey,
   adminCareOffersOptions,
   canGuestSeeCareOfferPrompt,
-  clearAdminCareOfferCache,
   isAuthLostError,
   isUncertainCareOfferError,
   memberCareOfferKey,
@@ -34,50 +31,23 @@ test('care-offer queries are account-scoped and purged by clearAccountQueries on
   const client = createQueryClient();
   const memberKey = memberCareOfferOptions(PLOT_ID, 'member-1').queryKey;
   const adminKey = adminCareOffersOptions('admin-1', { plotId: PLOT_ID, page: 1 }).queryKey;
-  const singleKey = adminCareOfferKey('admin-1', OFFER_ID);
-  const publicKey = ['public-probe'];
-
-  client.setQueryData(memberKey, { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null });
-  client.setQueryData(adminKey, { offers: [{ id: OFFER_ID }], hasMore: false });
-  client.setQueryData(singleKey, { id: OFFER_ID, status: 'pending' });
-  client.setQueryData(publicKey, { ok: true });
-  client.getQueryCache().find({ queryKey: publicKey }).options.meta = { public: true };
-
-  const signal = accountSignal(client);
-  assert.equal(signal.aborted, false);
-
+  assert.notDeepEqual(memberKey, memberCareOfferOptions(PLOT_ID, 'member-2').queryKey);
+  assert.notDeepEqual(adminKey, adminCareOffersOptions('admin-2', { plotId: PLOT_ID }).queryKey);
+  for (const options of [memberCareOfferOptions(PLOT_ID, 'member-1'), adminCareOffersOptions('admin-1', { plotId: PLOT_ID })]) {
+    client.getQueryCache().build(client, options).setData({ private: true });
+  }
+  assert.ok(client.getQueryData(memberKey));
+  assert.ok(client.getQueryData(adminKey));
   clearAccountQueries(client);
-
-  assert.equal(signal.aborted, true);
   assert.equal(client.getQueryData(memberKey), undefined);
   assert.equal(client.getQueryData(adminKey), undefined);
-  assert.equal(client.getQueryData(singleKey), undefined);
-  assert.deepEqual(client.getQueryData(publicKey), { ok: true });
-});
-
-test('clearAdminCareOfferCache removes only the targeted staff account care-offer queries', () => {
-  const client = createQueryClient();
-  const admin1List = adminCareOffersOptions('admin-1').queryKey;
-  const admin1Item = adminCareOfferKey('admin-1', OFFER_ID);
-  const memberKey = memberCareOfferKey(PLOT_ID, 'admin-1');
-
-  client.setQueryData(admin1List, { offers: [{ id: OFFER_ID }], hasMore: false });
-  client.setQueryData(admin1Item, { id: OFFER_ID });
-  client.setQueryData(memberKey, { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null });
-
-  clearAdminCareOfferCache(client, 'admin-1');
-
-  assert.equal(client.getQueryData(admin1List), undefined);
-  assert.equal(client.getQueryData(admin1Item), undefined);
-  assert.deepEqual(client.getQueryData(adminCareOffersKey('admin-1')), undefined);
-  assert.ok(client.getQueryData(memberKey));
 });
 
 test('refreshAfterCareOfferReview invalidates UUID and Display ID plot caches, people, and offer queries', async () => {
   const client = createQueryClient();
   const uuidPlotKey = plotQueryOptions(PLOT_ID, 'admin-1').queryKey;
   const displayPlotKey = plotQueryOptions(DISPLAY_ID.toLowerCase(), 'admin-1').queryKey;
-  const memberKey = memberCareOfferKey(PLOT_ID, 'member-1');
+  const memberKey = memberCareOfferKey(PLOT_ID, 'admin-1');
   const queueKey = adminCareOffersOptions('admin-1').queryKey;
   const peopleKey = ['people', 1, ''];
 
@@ -87,14 +57,10 @@ test('refreshAfterCareOfferReview invalidates UUID and Display ID plot caches, p
   client.setQueryData(queueKey, { offers: [{ id: OFFER_ID }], hasMore: false });
   client.setQueryData(peopleKey, { people: [], lastPage: 1 });
 
-  await refreshAfterCareOfferReview(client, {
-    plotId: PLOT_ID,
-    routeId: DISPLAY_ID.toLowerCase(),
-    displayId: DISPLAY_ID,
-    accountId: 'admin-1',
-    includePlotDetails: true,
-    includePeople: true,
-  });
+  const otherQueue = adminCareOffersOptions('admin-2').queryKey;
+  client.setQueryData(otherQueue, { offers: [] });
+  await refreshAfterCareOfferReview(client, 'admin-1', { id: PLOT_ID, displayId: DISPLAY_ID }, 'confirmed', accountSignal(client));
+  assert.equal(client.getQueryState(otherQueue).isInvalidated, false);
 
   for (const key of [uuidPlotKey, displayPlotKey, memberKey, queueKey, peopleKey]) {
     assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));

@@ -4,29 +4,19 @@ import { Link } from 'react-router';
 
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import { publicPlotPath } from 'src/plots';
-import { formatVisitDate } from 'src/visit-date';
+import { formatVisitDate, todayInPacific } from 'src/visit-date';
 
-export default function CareOfferReviewCard ({
-  offer,
-  showGarden = false,
-  pendingDecision,
-  verifying = false,
-  uncertain = false,
-  onReview,
-  onVerify,
-}) {
+export default function CareOfferReviewCard ({ offer, showGarden, pendingDecision, uncertain, onReview }) {
   const [dialog, setDialog] = useState(null);
-  const busy = Boolean(pendingDecision) || verifying;
+  const busy = Boolean(pendingDecision) || uncertain;
   const gardenName = offer.plot.name || 'Pocket garden';
   const memberPath = offer.member.linkedPersonId
     ? `/admin/people/${encodeURIComponent(offer.member.linkedPersonId)}`
     : `/admin/users/${encodeURIComponent(offer.member.id)}`;
-  const submittedDate = offer.createdAt.slice(0, 10);
+  const submittedDate = todayInPacific(new Date(offer.createdAt));
 
-  function handleConfirmDialog (decision) {
-    setDialog(null);
-    onReview(offer, decision);
-  }
+  const confirm = dialog === 'confirm';
+  const blocked = busy || (confirm && !offer.canConfirm);
 
   return (
     <Paper p='sm' radius='md' bd='1px solid var(--garden-line)' bg='var(--garden-surface)'>
@@ -64,78 +54,36 @@ export default function CareOfferReviewCard ({
         )}
 
         <Group gap='xs'>
-          {uncertain
-            ? (
-              <Button
-                variant='default'
-                size='sm'
-                mih='var(--garden-tap-compact)'
-                loading={verifying}
-                onClick={() => onVerify(offer)}
-              >
-                Check status
-              </Button>
-              )
-            : (
-              <>
-                <Button
-                  color='leaf'
-                  size='sm'
-                  mih='var(--garden-tap-compact)'
-                  disabled={!offer.canConfirm || busy}
-                  loading={pendingDecision === 'confirm'}
-                  onClick={() => setDialog('confirm')}
-                >
-                  Confirm carer
-                </Button>
-                <Button
-                  variant='default'
-                  size='sm'
-                  mih='var(--garden-tap-compact)'
-                  disabled={busy}
-                  loading={pendingDecision === 'decline'}
-                  onClick={() => setDialog('decline')}
-                >
-                  Decline
-                </Button>
-              </>
-              )}
+          <Button disabled={!offer.canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
+            Confirm carer
+          </Button>
+          <Button variant='default' disabled={busy} loading={pendingDecision === 'decline'} onClick={() => setDialog('decline')}>
+            Decline
+          </Button>
         </Group>
       </Stack>
-
-      <Modal
-        opened={dialog === 'confirm'}
-        onClose={() => !busy && setDialog(null)}
-        title='Confirm carer assignment?'
-        centered
-      >
-        <Stack>
-          <Text size='sm'>
-            Add {offer.member.displayName} as a carer for {gardenName}? Any carers already assigned to this garden will remain assigned.
-          </Text>
-          <Group justify='flex-end' gap='xs'>
-            <Button variant='default' disabled={busy} onClick={() => setDialog(null)}>Cancel</Button>
-            <Button color='leaf' onClick={() => handleConfirmDialog('confirm')}>Confirm carer</Button>
-          </Group>
-        </Stack>
-      </Modal>
-
-      <Modal
-        opened={dialog === 'decline'}
-        onClose={() => !busy && setDialog(null)}
-        title='Decline care offer?'
-        centered
-      >
-        <Stack>
-          <Text size='sm'>
-            Decline {offer.member.displayName}’s offer to help care for {gardenName}? They will not be added as a carer.
-          </Text>
-          <Group justify='flex-end' gap='xs'>
-            <Button variant='default' disabled={busy} onClick={() => setDialog(null)}>Cancel</Button>
-            <Button color='red' onClick={() => handleConfirmDialog('decline')}>Decline offer</Button>
-          </Group>
-        </Stack>
-      </Modal>
+      {dialog && (
+        <Modal opened onClose={() => setDialog(null)} title={confirm ? 'Confirm carer assignment?' : 'Decline care offer?'} centered>
+          <Stack>
+            <Text size='sm'>
+              {confirm
+                ? `Add ${offer.member.displayName} as a carer for ${gardenName}? Any carers already assigned to this garden will remain assigned.`
+                : `Decline ${offer.member.displayName}’s offer to help care for ${gardenName}?`}
+            </Text>
+            <Group justify='flex-end' gap='xs'>
+              <Button variant='default' onClick={() => setDialog(null)}>Cancel</Button>
+              <Button
+                color={confirm ? 'leaf' : 'red'} disabled={blocked} onClick={() => {
+                  setDialog(null);
+                  onReview(offer, dialog);
+                }}
+              >
+                {confirm ? 'Confirm carer' : 'Decline offer'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
     </Paper>
   );
 }

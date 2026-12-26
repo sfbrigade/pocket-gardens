@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { privateCareOfferResponse } from '#lib/care-offer-policy.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import {
   AdminCareOfferSchema,
   CareOfferConflictSchema,
@@ -11,7 +11,7 @@ import {
 
 export default async function (fastify) {
   fastify.patch('/:id', {
-    onRequest: [privateCareOfferResponse, fastify.requireAdmin],
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
       description: 'Confirms or declines a pending care offer.',
       params: z.strictObject({ id: z.uuid() }),

@@ -1,7 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { privateCareOfferResponse } from '#lib/care-offer-policy.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import {
   CareOfferConflictSchema,
   CareOfferCreateSchema,
@@ -16,7 +16,7 @@ const offerParams = z.object({ id: z.string().min(1), offerId: z.uuid() });
 
 export default async function (fastify) {
   fastify.get('/:id/care-offer', {
-    onRequest: [privateCareOfferResponse, fastify.requireContributor],
+    onRequest: [privateMaintenanceResponse, fastify.requireContributor],
     schema: {
       description: 'Returns the signed-in member’s care offer status and current carer assignment for a garden.',
       params: plotParams,
@@ -33,7 +33,7 @@ export default async function (fastify) {
   });
 
   fastify.post('/:id/care-offers', {
-    onRequest: [privateCareOfferResponse, fastify.requireContributor],
+    onRequest: [privateMaintenanceResponse, fastify.requireContributor],
     schema: {
       description: 'Submits an ongoing care offer for a garden, safely replaying the same submission ID.',
       params: plotParams,
@@ -58,7 +58,7 @@ export default async function (fastify) {
   });
 
   fastify.post('/:id/care-offers/:offerId/withdraw', {
-    onRequest: [privateCareOfferResponse, fastify.requireContributor],
+    onRequest: [privateMaintenanceResponse, fastify.requireContributor],
     schema: {
       description: 'Withdraws a pending care offer submitted by the signed-in member.',
       params: offerParams,

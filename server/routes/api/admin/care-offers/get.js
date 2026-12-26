@@ -1,12 +1,12 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { privateCareOfferResponse } from '#lib/care-offer-policy.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { AdminCareOfferSchema, findAdminCareOfferById } from '#models/care-offer.js';
 
 export default async function (fastify) {
   fastify.get('/:id', {
-    onRequest: [privateCareOfferResponse, fastify.requireAdmin],
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     schema: {
       description: 'Returns a single care offer for staff review verification.',
       params: z.strictObject({ id: z.uuid() }),

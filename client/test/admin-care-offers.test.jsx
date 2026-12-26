@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { MantineProvider } from '@mantine/core';
-import { QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import Api from 'src/Api';
@@ -22,7 +22,7 @@ const ADMIN = { id: 'admin-1', firstName: 'Alex', lastName: 'Admin', emailVerifi
 const sampleOffer = {
   id: OFFER_ID,
   status: 'pending',
-  createdAt: '2026-12-25T18:00:00.000Z',
+  createdAt: '2026-12-26T01:00:00.000Z',
   reviewedAt: null,
   withdrawnAt: null,
   plot: { id: PLOT_ID, displayId: 'PG-0001', name: 'Corner Garden', stage: 'active' },
@@ -69,6 +69,7 @@ describe('AdminCareOffersList', () => {
     const { user } = renderQueue();
 
     expect(await screen.findByText('PG-0001')).toBeTruthy();
+    expect(screen.getByText('Dec 25, 2026')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Corner Garden' }).getAttribute('href')).toBe(`/plots/${PLOT_ID}`);
     expect(screen.getByRole('link', { name: 'Maya Lin' }).getAttribute('href')).toBe(`/admin/people/${PERSON_ID}`);
 
@@ -77,7 +78,7 @@ describe('AdminCareOffersList', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Decline offer' }));
 
     expect(reviewSpy).toHaveBeenCalledWith(OFFER_ID, 'decline', expect.any(AbortSignal));
-    expect(await screen.findByText('Declined care offer from Maya Lin.')).toBeTruthy();
+    expect(await screen.findByText('Care offer from Maya Lin was declined.')).toBeTruthy();
     expect(await screen.findByText('You’re all caught up.')).toBeTruthy();
   });
 
@@ -92,24 +93,26 @@ describe('AdminCareOffersList', () => {
         data: { ...sampleOffer, status: 'confirmed', reviewedAt: '2026-12-25T19:00:00.000Z', canConfirm: false },
       });
 
-    const { user } = renderQueue();
+    const { user, queryClient } = renderQueue();
     await user.click(await screen.findByRole('button', { name: 'Confirm carer' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm carer' }));
 
-    const checkBtn = await screen.findByRole('button', { name: 'Check status' });
-    await user.click(checkBtn);
+    await screen.findByRole('button', { name: 'Check status' });
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(screen.queryByText('Maya Lin')).toBeNull());
+    await user.click(screen.getByRole('button', { name: 'Check status' }));
 
     expect(getSpy).toHaveBeenCalledTimes(2);
-    expect(await screen.findByText('Maya Lin was confirmed as a carer.')).toBeTruthy();
+    expect(await screen.findByText('Maya Lin confirmed as a carer.')).toBeTruthy();
   });
 
-  it('reconciles 409/422 errors and hides cached data on 403 admin demotion', async () => {
+  it.each([409, 422])('reconciles %i conflicts and hides cached data on demotion', async status => {
     const indexSpy = vi.spyOn(Api.adminCareOffers, 'index')
       .mockResolvedValueOnce({ data: [sampleOffer], headers: {} })
       .mockRejectedValueOnce(new ApiError('Forbidden', { status: 403 }));
     vi.spyOn(Api.adminCareOffers, 'review').mockRejectedValueOnce(
-      new ApiError('Archived gardens cannot accept new carer assignments. Decline this offer instead.', { status: 422 })
+      new ApiError('Decision unavailable', { status })
     );
     const refetchProfile = vi.fn();
 
@@ -125,9 +128,22 @@ describe('AdminCareOffersList', () => {
   });
 
   it('supports pagination and empty page > 1 recovery', async () => {
-    vi.spyOn(Api.adminCareOffers, 'index').mockResolvedValueOnce({ data: [], headers: {} });
+    const index = vi.spyOn(Api.adminCareOffers, 'index').mockResolvedValueOnce({ data: [], headers: {} });
     renderQueue({ initialEntry: '/admin/care-offers?page=2' });
     expect(await screen.findByText('No pending care offers on this page.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Go to page 1' })).toBeTruthy();
+    expect(index).toHaveBeenCalledWith(expect.objectContaining({ offset: 25, pageSize: 25 }), expect.any(AbortSignal));
+    expect(screen.getByRole('link', { name: 'Go to page 1' }).getAttribute('href')).toBe('/admin/care-offers?page=1');
+  });
+
+  it('does not report an empty inbox before an offline read completes', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const view = renderQueue();
+      expect(await screen.findByText('Waiting for a connection…')).toBeTruthy();
+      expect(screen.queryByText('You’re all caught up.')).toBeNull();
+      view.unmount();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 });

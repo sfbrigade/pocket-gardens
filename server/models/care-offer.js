@@ -14,10 +14,11 @@ import { derivePersonDisplayName } from '#models/person.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import { findPlotByPublicId, PlotStageSchema } from '#models/plot.js';
 
-export const CareOfferStatusSchema = z.enum(CARE_OFFER_STATUSES);
+const CareOfferStatusSchema = z.enum(CARE_OFFER_STATUSES);
 
 export const CareOfferCreateSchema = z.strictObject({
   submissionId: z.uuid(),
+  previousOfferId: z.uuid().nullable().default(null),
 });
 
 export const CareOfferReviewSchema = z.strictObject({
@@ -29,7 +30,7 @@ export const AdminCareOfferListQuerySchema = z.strictObject({
   ...offsetPaginationFields({ defaultPageSize: 25 }),
 });
 
-export const MemberCareOfferSchema = z.strictObject({
+const MemberCareOfferSchema = z.strictObject({
   id: z.uuid(),
   status: CareOfferStatusSchema,
   createdAt: z.iso.datetime(),
@@ -45,11 +46,7 @@ export const MemberCareOfferStatusSchema = z.strictObject({
 });
 
 export const AdminCareOfferSchema = z.strictObject({
-  id: z.uuid(),
-  status: CareOfferStatusSchema,
-  createdAt: z.iso.datetime(),
-  reviewedAt: z.iso.datetime().nullable(),
-  withdrawnAt: z.iso.datetime().nullable(),
+  ...MemberCareOfferSchema.shape,
   plot: z.strictObject({
     id: z.uuid(),
     displayId: DisplayIdSchema,
@@ -109,7 +106,7 @@ function notPendingMessage (status) {
   return 'This care offer is no longer pending.';
 }
 
-export function formatMemberCareOffer (offer) {
+function formatMemberCareOffer (offer) {
   if (!offer) return null;
   return {
     id: offer.id,
@@ -120,14 +117,10 @@ export function formatMemberCareOffer (offer) {
   };
 }
 
-export function formatAdminCareOffer (offer) {
+function formatAdminCareOffer (offer) {
   const blockReason = offer.status === 'pending' ? confirmationBlockReason(offer.plot, offer.user) : null;
   return {
-    id: offer.id,
-    status: offer.status,
-    createdAt: offer.createdAt.toISOString(),
-    reviewedAt: offer.reviewedAt ? offer.reviewedAt.toISOString() : null,
-    withdrawnAt: offer.withdrawnAt ? offer.withdrawnAt.toISOString() : null,
+    ...formatMemberCareOffer(offer),
     plot: {
       id: offer.plot.id,
       displayId: formatDisplayId(offer.plot.displayNumber),
@@ -145,7 +138,7 @@ export function formatAdminCareOffer (offer) {
   };
 }
 
-export async function isUserAssignedCarer (client, plotId, userId) {
+async function isUserAssignedCarer (client, plotId, userId) {
   const assignment = await client.plotAssignedVolunteer.findFirst({
     where: { plotId, person: { userId } },
     select: { personId: true },
@@ -153,7 +146,7 @@ export async function isUserAssignedCarer (client, plotId, userId) {
   return Boolean(assignment);
 }
 
-export async function findMemberCareOfferStatus (client, plot, userId) {
+async function findMemberCareOfferStatus (client, plot, userId) {
   const [isAssignedCarer, latestOffer] = await Promise.all([
     isUserAssignedCarer(client, plot.id, userId),
     client.careOffer.findFirst({
@@ -170,60 +163,46 @@ export async function findMemberCareOfferStatus (client, plot, userId) {
   };
 }
 
-export async function getMemberCareOfferStatus (prisma, publicPlotId, user) {
-  const plot = await findPlotByPublicId(prisma, publicPlotId, { select: { id: true, stage: true } });
-  if (!canViewPlot(user, plot)) return null;
-  return findMemberCareOfferStatus(prisma, plot, user.id);
+export function getMemberCareOfferStatus (prisma, publicPlotId, user) {
+  // The assignment and offer must describe the same instant, even during confirmation.
+  return prisma.$transaction(async tx => {
+    const plot = await findPlotByPublicId(tx, publicPlotId, { select: { id: true, stage: true } });
+    if (!canViewPlot(user, plot)) return null;
+    return findMemberCareOfferStatus(tx, plot, user.id);
+  }, { isolationLevel: 'RepeatableRead' });
 }
 
-export async function submitCareOffer (prisma, publicPlotId, user, { submissionId }) {
-  const plot = await findPlotByPublicId(prisma, publicPlotId, { select: { id: true, stage: true } });
-  if (!canViewPlot(user, plot)) return { kind: 'not_found' };
+async function lockGarden (tx, id) {
+  // Lock in the same order as stage changes and before touching any offer.
+  const [plot] = await tx.$queryRaw`SELECT id, stage FROM "Plot" WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
+  return plot;
+}
 
-  const existingBySubmission = await prisma.careOffer.findUnique({
+const submissionConflict = {
+  kind: 'conflict',
+  code: 'SUBMISSION_CONFLICT',
+  message: 'This submission ID was already used for a different garden.',
+};
+
+export async function submitCareOffer (prisma, publicPlotId, user, { submissionId, previousOfferId }) {
+  const garden = await findPlotByPublicId(prisma, publicPlotId, { select: { id: true } });
+  if (!garden) return { kind: 'not_found' };
+  const submission = {
     where: { userId_submissionId: { userId: user.id, submissionId } },
-    select: { id: true, plotId: true },
-  });
-  if (existingBySubmission) {
-    if (existingBySubmission.plotId !== plot.id) {
-      return {
-        kind: 'conflict',
-        code: 'SUBMISSION_CONFLICT',
-        message: 'This submission ID was already used for a different garden.',
-      };
-    }
-    return { kind: 'ok', status: await findMemberCareOfferStatus(prisma, plot, user.id) };
-  }
+    select: { plotId: true },
+  };
 
   try {
-    return await prisma.$transaction(async (tx) => {
-      // Serialize with staff confirmations and stage transitions on the same garden.
-      const [locked] = await tx.$queryRaw`
-        SELECT id, stage
-        FROM "Plot"
-        WHERE id = ${plot.id}::uuid
-        FOR NO KEY UPDATE
-      `;
-      if (!canViewPlot(user, locked)) return { kind: 'not_found' };
+    return await prisma.$transaction(async tx => {
+      const plot = await lockGarden(tx, garden.id);
+      if (!canViewPlot(user, plot)) return { kind: 'not_found' };
+      const existing = await tx.careOffer.findUnique(submission);
+      if (existing && existing.plotId !== plot.id) return submissionConflict;
 
-      const rechecked = await tx.careOffer.findUnique({
-        where: { userId_submissionId: { userId: user.id, submissionId } },
-        select: { id: true, plotId: true },
-      });
-      if (rechecked) {
-        if (rechecked.plotId !== locked.id) {
-          return {
-            kind: 'conflict',
-            code: 'SUBMISSION_CONFLICT',
-            message: 'This submission ID was already used for a different garden.',
-          };
-        }
-        return { kind: 'ok', status: await findMemberCareOfferStatus(tx, locked, user.id) };
-      }
-
-      validateCareOfferCreation(locked);
-
-      if (await isUserAssignedCarer(tx, locked.id, user.id)) {
+      const status = await findMemberCareOfferStatus(tx, plot, user.id);
+      if (existing) return { kind: 'ok', status };
+      validateCareOfferCreation(plot);
+      if (status.isAssignedCarer) {
         return {
           kind: 'conflict',
           code: 'ALREADY_CARER',
@@ -231,86 +210,56 @@ export async function submitCareOffer (prisma, publicPlotId, user, { submissionI
         };
       }
 
-      const pending = await tx.careOffer.findFirst({
-        where: { plotId: locked.id, userId: user.id, status: 'pending' },
-        select: { id: true },
-      });
-      if (pending) {
-        return { kind: 'ok', status: await findMemberCareOfferStatus(tx, locked, user.id) };
+      // A duplicate with a different submission ID may be retried after the
+      // original offer was resolved. Only re-offer against a seen decision.
+      if (status.offer?.status === 'pending' || (status.offer?.id ?? null) !== previousOfferId) {
+        return { kind: 'ok', status };
       }
-
-      await tx.careOffer.create({
+      const offer = await tx.careOffer.create({
         data: {
           submissionId,
-          plotId: locked.id,
+          plotId: plot.id,
           userId: user.id,
-          status: 'pending',
+          // Transaction timestamps can precede an earlier writer after waiting on its lock.
+          createdAt: new Date(Math.max(Date.now(), status.offer ? Date.parse(status.offer.createdAt) + 1 : 0)),
         },
+        select: MEMBER_CARE_OFFER_SELECT,
       });
-      return { kind: 'created', status: await findMemberCareOfferStatus(tx, locked, user.id) };
+      return { kind: 'created', status: { ...status, canOffer: false, offer: formatMemberCareOffer(offer) } };
     });
   } catch (error) {
-    if (error?.code === 'P2002') {
-      const winner = await prisma.careOffer.findUnique({
-        where: { userId_submissionId: { userId: user.id, submissionId } },
-        select: { id: true, plotId: true },
-      });
-      if (winner) {
-        if (winner.plotId !== plot.id) {
-          return {
-            kind: 'conflict',
-            code: 'SUBMISSION_CONFLICT',
-            message: 'This submission ID was already used for a different garden.',
-          };
-        }
-        const currentPlot = await prisma.plot.findUnique({ where: { id: plot.id }, select: { id: true, stage: true } });
-        if (!canViewPlot(user, currentPlot)) return { kind: 'not_found' };
-        return { kind: 'ok', status: await findMemberCareOfferStatus(prisma, currentPlot, user.id) };
-      }
-      const pending = await prisma.careOffer.findFirst({
-        where: { plotId: plot.id, userId: user.id, status: 'pending' },
-        select: { id: true },
-      });
-      if (pending) {
-        const currentPlot = await prisma.plot.findUnique({ where: { id: plot.id }, select: { id: true, stage: true } });
-        if (!canViewPlot(user, currentPlot)) return { kind: 'not_found' };
-        return { kind: 'ok', status: await findMemberCareOfferStatus(prisma, currentPlot, user.id) };
-      }
-    }
+    // Different gardens have independent locks but share the account's submission IDs.
+    if (error.code !== 'P2002') throw error;
+    const winner = await prisma.careOffer.findUnique(submission);
+    if (winner && winner.plotId !== garden.id) return submissionConflict;
     throw error;
   }
 }
 
 export async function withdrawCareOffer (prisma, publicPlotId, offerId, user) {
-  const plot = await findPlotByPublicId(prisma, publicPlotId, { select: { id: true, stage: true } });
-  if (!canViewPlot(user, plot)) return { kind: 'not_found' };
-
-  return prisma.$transaction(async (tx) => {
-    const [updated] = await tx.careOffer.updateManyAndReturn({
-      where: { id: offerId, plotId: plot.id, userId: user.id, status: 'pending' },
+  const garden = await findPlotByPublicId(prisma, publicPlotId, { select: { id: true } });
+  if (!garden) return { kind: 'not_found' };
+  return prisma.$transaction(async tx => {
+    const plot = await lockGarden(tx, garden.id);
+    if (!canViewPlot(user, plot)) return { kind: 'not_found' };
+    const where = { id: offerId, plotId: plot.id, userId: user.id };
+    const { count } = await tx.careOffer.updateMany({
+      where: { ...where, status: 'pending' },
       data: { status: 'withdrawn', withdrawnAt: new Date() },
-      select: { id: true },
     });
-    if (updated) {
-      return { kind: 'ok', status: await findMemberCareOfferStatus(tx, plot, user.id) };
+    if (!count) {
+      const existing = await tx.careOffer.findFirst({ where, select: { status: true } });
+      if (!existing) return { kind: 'not_found' };
+      if (existing.status !== 'withdrawn') {
+        return {
+          kind: 'conflict',
+          code: 'OFFER_ALREADY_REVIEWED',
+          status: existing.status,
+          message: notPendingMessage(existing.status),
+        };
+      }
     }
-
-    const existing = await tx.careOffer.findFirst({
-      where: { id: offerId, plotId: plot.id, userId: user.id },
-      select: { id: true, status: true },
-    });
-    if (!existing) return { kind: 'not_found' };
-    if (existing.status === 'withdrawn') {
-      return { kind: 'ok', status: await findMemberCareOfferStatus(tx, plot, user.id) };
-    }
-    return {
-      kind: 'conflict',
-      code: 'OFFER_ALREADY_REVIEWED',
-      status: existing.status,
-      message: existing.status === 'confirmed'
-        ? 'This care offer has already been confirmed by staff.'
-        : 'This care offer has already been declined by staff.',
-    };
+    return { kind: 'ok', status: await findMemberCareOfferStatus(tx, plot, user.id) };
   });
 }
 
@@ -343,74 +292,23 @@ export async function findAdminCareOfferById (prisma, offerId) {
   return offer ? formatAdminCareOffer(offer) : null;
 }
 
-export async function reviewCareOffer (prisma, offerId, reviewerId, { decision }) {
-  return prisma.$transaction(async (tx) => {
+export function reviewCareOffer (prisma, offerId, reviewerId, { decision }) {
+  return prisma.$transaction(async tx => {
     const offer = await tx.careOffer.findUnique({
       where: { id: offerId },
-      select: { id: true, plotId: true, userId: true, status: true },
+      select: { plotId: true, userId: true },
     });
     if (!offer) return { kind: 'not_found' };
+    const plot = await lockGarden(tx, offer.plotId);
+    if (!plot) return { kind: 'not_found' };
 
-    if (decision === 'decline') {
-      const { count } = await tx.careOffer.updateMany({
-        where: { id: offer.id, status: 'pending' },
-        data: { status: 'declined', reviewedById: reviewerId, reviewedAt: new Date() },
-      });
-      if (count === 0) {
-        const latest = await tx.careOffer.findUnique({ where: { id: offer.id }, select: { status: true } });
-        if (!latest) return { kind: 'not_found' };
-        return {
-          kind: 'conflict',
-          code: 'OFFER_NOT_PENDING',
-          status: latest.status,
-          message: notPendingMessage(latest.status),
-        };
-      }
-      const saved = await tx.careOffer.findUniqueOrThrow({
-        where: { id: offer.id },
-        include: ADMIN_CARE_OFFER_INCLUDE,
-      });
-      return { kind: 'ok', offer: formatAdminCareOffer(saved) };
-    }
-
-    // Lock the garden before validating and writing carer assignments so
-    // concurrent submissions or archive transitions serialize cleanly.
-    const [lockedPlot] = await tx.$queryRaw`
-      SELECT id, stage
-      FROM "Plot"
-      WHERE id = ${offer.plotId}::uuid
-      FOR NO KEY UPDATE
-    `;
-    if (!lockedPlot) return { kind: 'not_found' };
-
-    const current = await tx.careOffer.findUnique({
-      where: { id: offer.id },
-      select: {
-        id: true,
-        plotId: true,
-        userId: true,
-        status: true,
-        user: { select: { id: true, banned: true, emailVerified: true } },
-      },
-    });
-    if (!current) return { kind: 'not_found' };
-    if (current.status !== 'pending') {
-      return {
-        kind: 'conflict',
-        code: 'OFFER_NOT_PENDING',
-        status: current.status,
-        message: notPendingMessage(current.status),
-      };
-    }
-
-    validateCareOfferConfirmation(lockedPlot, current.user);
-
+    const confirm = decision === 'confirm';
     const { count } = await tx.careOffer.updateMany({
-      where: { id: current.id, status: 'pending' },
-      data: { status: 'confirmed', reviewedById: reviewerId, reviewedAt: new Date() },
+      where: { id: offerId, status: 'pending' },
+      data: { status: confirm ? 'confirmed' : 'declined', reviewedById: reviewerId, reviewedAt: new Date() },
     });
-    if (count === 0) {
-      const latest = await tx.careOffer.findUnique({ where: { id: current.id }, select: { status: true } });
+    if (!count) {
+      const latest = await tx.careOffer.findUnique({ where: { id: offerId }, select: { status: true } });
       if (!latest) return { kind: 'not_found' };
       return {
         kind: 'conflict',
@@ -420,12 +318,11 @@ export async function reviewCareOffer (prisma, offerId, reviewerId, { decision }
       };
     }
 
-    await createPlotCarers(tx, lockedPlot.id, [current.userId], { skipDuplicates: true });
-
-    const saved = await tx.careOffer.findUniqueOrThrow({
-      where: { id: current.id },
-      include: ADMIN_CARE_OFFER_INCLUDE,
-    });
-    return { kind: 'ok', offer: formatAdminCareOffer(saved) };
+    if (confirm) {
+      const [member] = await tx.$queryRaw`SELECT banned, "emailVerified" FROM "User" WHERE id = ${offer.userId}::uuid FOR SHARE`;
+      validateCareOfferConfirmation(plot, member);
+      await createPlotCarers(tx, plot.id, [offer.userId], { skipDuplicates: true });
+    }
+    return { kind: 'ok', offer: await findAdminCareOfferById(tx, offerId) };
   });
 }
