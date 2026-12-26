@@ -104,35 +104,48 @@ export const PlotCreateSchema = PlotFieldsSchema.extend({
   if (issue) ctx.addIssue(issue);
 });
 
-const PlotEditSchema = PlotFieldsSchema.omit({ stage: true }).extend({
-  expectedValues: z.partialRecord(z.enum(plotEditorFields), z.string().nullable()).optional(),
-}).refine(({ expectedValues, ...changes }) => Object.keys(changes).length > 0, {
-  message: 'At least one field is required',
-  path: ['body'],
-}).refine(({ expectedValues, ...changes }) => expectedValues === undefined || (
-  Object.keys(changes).length > 0 && Object.keys(changes).every((field) => Object.hasOwn(expectedValues, field)) &&
-  Object.keys(expectedValues).length === Object.keys(changes).length
-), {
-  message: 'Expected values must match the fields being updated',
-  path: ['expectedValues'],
-});
-
 const transitionText = z.string().trim().max(2000);
-const PlotTransitionSchema = z.strictObject({
-  stage: PlotStageSchema,
-  expectedStage: PlotStageSchema,
-  pauseReason: transitionText.min(1, 'Enter a staff-only pause reason').optional(),
+const transitionKeys = new Set(['stage', 'expectedStage', 'pauseReason', 'note']);
+
+export const PlotUpdateSchema = PlotFieldsSchema.extend({
+  expectedStage: PlotStageSchema.optional(),
+  pauseReason: transitionText.optional(),
   note: transitionText.optional(),
-}).superRefine(({ stage, note, pauseReason }, ctx) => {
-  if (stage === 'paused') {
-    if (!pauseReason) ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'Enter a staff-only pause reason' });
-    if (note !== undefined) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Pauses only accept a staff-only reason' });
-  } else if (pauseReason !== undefined) {
-    ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'A reason is only allowed when pausing' });
+  expectedValues: z.partialRecord(z.enum(plotEditorFields), z.string().nullable()).optional(),
+}).superRefine((body, ctx) => {
+  const keys = Object.keys(body);
+  const isTransition = keys.some((key) => transitionKeys.has(key));
+  if (isTransition) {
+    if (keys.some((key) => !transitionKeys.has(key))) {
+      ctx.addIssue({ code: 'custom', path: ['stage'], message: 'Stage changes must be saved separately from garden details' });
+    }
+    if (body.stage === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['stage'], message: 'Target stage is required' });
+    }
+    if (body.expectedStage === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['expectedStage'], message: 'Expected stage is required' });
+    }
+    if (body.stage === 'paused') {
+      if (!body.pauseReason) ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'Enter a staff-only pause reason' });
+      if (body.note !== undefined) ctx.addIssue({ code: 'custom', path: ['note'], message: 'Pauses only accept a staff-only reason' });
+    } else if (body.pauseReason !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['pauseReason'], message: 'A reason is only allowed when pausing' });
+    }
+    return;
+  }
+  const { expectedValues, ...changes } = body;
+  const changedFields = Object.keys(changes);
+  if (!changedFields.length) {
+    ctx.addIssue({ code: 'custom', path: ['body'], message: 'At least one field is required' });
+    return;
+  }
+  if (expectedValues !== undefined && (
+    !changedFields.every((field) => Object.hasOwn(expectedValues, field)) ||
+    Object.keys(expectedValues).length !== changedFields.length
+  )) {
+    ctx.addIssue({ code: 'custom', path: ['expectedValues'], message: 'Expected values must match the fields being updated' });
   }
 });
-
-export const PlotUpdateSchema = z.union([PlotEditSchema, PlotTransitionSchema]);
 
 export function allowsAnonymousPlotCreation (env = process.env) {
   return env.NODE_ENV === 'development' && env.ALLOW_ANONYMOUS_PLOT_SUBMISSION === 'true';

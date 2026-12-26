@@ -103,7 +103,7 @@ export default async function (fastify, opts) {
           });
         }
         const [current] = await tx.$queryRaw`SELECT stage FROM "Plot" WHERE id = ${existing.id}::uuid FOR NO KEY UPDATE`;
-        if (!current) return null;
+        if (!current) throw Object.assign(new Error('Not found'), { statusCode: StatusCodes.NOT_FOUND });
         if (current.stage === 'archived') throw Object.assign(new Error(archivedMessage), { statusCode: StatusCodes.CONFLICT, code: 'ARCHIVED' });
         if (changes.firstPlanted !== undefined) {
           const issue = firstPlantedIssue(current.stage, changes.firstPlanted);
@@ -125,14 +125,11 @@ export default async function (fastify, opts) {
       }, { timeout: 60000 });
     } catch (error) {
       await cleanupFailedPhotoCopies(copied, request.log, { error, callbackCompleted });
+      if (error.statusCode === StatusCodes.NOT_FOUND) return reply.code(StatusCodes.NOT_FOUND).send();
       if (error.statusCode === StatusCodes.CONFLICT) return reply.code(StatusCodes.CONFLICT).send({ message: error.message, code: error.code });
       throw error;
     }
-    if (!record) {
-      await cleanupPhotoObjects(copied, request.log);
-      return reply.code(StatusCodes.NOT_FOUND).send();
-    }
-    await cleanupPhotoObjects([...removed, ...copied.map(key => `_uploads/${key.split('/').at(-1)}`)], request.log);
+    await cleanupPhotoObjects([...new Set([...removed, ...copied.map(key => `_uploads/${key.split('/').at(-1)}`)])], request.log);
     return reply.code(StatusCodes.OK).send(formatPlot(record));
   });
 }

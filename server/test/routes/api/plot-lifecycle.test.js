@@ -20,11 +20,21 @@ test('garden lifecycle', async t => {
     assert.equal((await patch(url, regular, pause)).statusCode, 403);
     assert.equal((await get(url + '/stage', regular)).statusCode, 403);
     assert.equal((await get(url + '/stage')).statusCode, 401);
-    for (const body of [
-      { stage: 'active' }, { ...pause, pauseReason: ' ' }, { ...pause, note: 'public' },
-      { ...pause, stage: 'active' }, { ...pause, pauseReason: 'x'.repeat(2001) },
-      { expectedStage: 'preparing', stage: 'potential' }, { expectedStage: 'preparing', stage: 'preparing' },
-    ]) assert.equal((await patch(url, headers, body)).statusCode, 422);
+    for (const [body, path] of [
+      [{ stage: 'active' }, 'expectedStage'],
+      [{ ...pause, pauseReason: ' ' }, 'pauseReason'],
+      [{ ...pause, note: 'public' }, 'note'],
+      [{ ...pause, stage: 'active' }, 'pauseReason'],
+      [{ ...pause, pauseReason: 'x'.repeat(2001) }, 'pauseReason'],
+      [{ expectedStage: 'preparing', stage: 'potential' }, 'stage'],
+      [{ expectedStage: 'preparing', stage: 'preparing' }, 'stage'],
+      [{ expectedStage: 'preparing', stage: 'active', 'Pocket Garden Name': 'Mixed' }, 'stage'],
+      [{ permissionStatus: 'invalid' }, 'permissionStatus'],
+    ]) {
+      const invalid = await patch(url, headers, body);
+      assert.equal(invalid.statusCode, 422);
+      assert.equal(invalid.json().errors[0].path, path);
+    }
     assert.equal(await prisma.plotStageChange.count(), 0);
     const paused = await patch(url, headers, pause);
     assert.equal(paused.statusCode, 200, paused.body);
