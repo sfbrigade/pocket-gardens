@@ -39,7 +39,7 @@ npm run airtable:import       # upsert into Postgres; photos → S3
 npm run airtable:import:dry -- --plot-stage-resolutions=/path/to/resolutions.json
 ```
 
-Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename; public URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
+Photos live on `PlotPhoto`, `PlantPhoto`, and `MaintenanceRecordPhoto` (many-to-one). Each row stores a filename. Asset URLs look like `/api/assets/plot_photos/{photoId}/file/{filename}` and are served via `GET /api/assets/*`. Plot API responses expose a single merged `Photos` array (Airtable `Photo` + `Photos`). Re-running import skips parents that already have photo rows. Plot lifecycle preflight runs before any writes in both import modes. Planted maps to active and Not Yet Planted to potential; existing stages are preserved. Other nonblank statuses require explicit per-plot stages, and Residents Declined also records permission as not granted. A dry run without DATABASE_URL validates source data only; provide DATABASE_URL to also check existing stages and permissions.
 
 Plot↔Neighborhood is many-to-many (`PlotNeighborhood`) because some Airtable plots link to multiple neighborhoods.
 The API returns the Postgres UUID (`id`) as the canonical identifier and a permanent human-readable `displayId` (e.g., `PG-0001`, expanding naturally beyond `PG-9999`) backed by `Plot.displayNumber` for every plot. Plot endpoints resolve UUIDs, case-insensitive Display IDs, existing Airtable record IDs, and older synthetic `pg_…` IDs; Explore search also matches shorter prefixed Display IDs such as `PG-1`. Imports match records by `Plot.airtableId`. New app-created plots leave that column null.
@@ -48,7 +48,7 @@ The API returns the Postgres UUID (`id`) as the canonical identifier and a perma
 
 `POST /api/plots` requires a verified, unbanned account with the `user` or `admin` role. To test account-free creation locally, explicitly set both `NODE_ENV=development` and `ALLOW_ANONYMOUS_PLOT_SUBMISSION=true` in the server environment. Anonymous creation stays disabled in production even if the flag is set.
 
-Plot creators can edit titles, location descriptions, and permission status, and fill blank public note fields. Contributors can edit public notes they authored. Administrators can edit any plot, including imports without a recorded author, and change its stage. Corrections preserve note authorship.
+Plot creators can edit titles, location descriptions, and permission status, and fill blank public note fields. Contributors can edit public notes they authored. Administrators can edit any non-archived plot, including imports without a recorded author. Corrections preserve note authorship.
 
 The editor sends the original value of each changed field in `expectedValues`. A mismatch returns `409`.
 
@@ -104,11 +104,11 @@ To learn Fastify, check out the [Fastify documentation](https://fastify.dev/docs
 
 ### Maintenance updates
 
-Maintenance history is public. Verified, non-banned contributors can submit visits using the same account eligibility as plot submissions. The public history credits regular users as Community contributor and keeps their account IDs private. Active administrators can correct historical visits at any garden stage. Garden stages restrict new visits. Set `ALLOW_ANONYMOUS_MAINTENANCE_WRITES=true` with `NODE_ENV=development` for account-free local testing. The capabilities endpoint supplies today's date on the San Francisco calendar (`America/Los_Angeles`).
+Maintenance history follows garden visibility. Verified, non-banned contributors can submit visits using the same account eligibility as plot submissions. The public history credits regular users as Community contributor and keeps their account IDs private. Active administrators can correct historical visits until the garden is archived. Garden stages restrict new visits. Set `ALLOW_ANONYMOUS_MAINTENANCE_WRITES=true` with `NODE_ENV=development` for account-free local testing. The capabilities endpoint supplies today's date on the San Francisco calendar (`America/Los_Angeles`).
 
 Contributor roles (Staff, Carer, or Community) are recorded at submission and remain unchanged when account roles or garden assignments change.
 
-Sensitive observations restrict the entire update, including photos, to active administrators. Other viewers see a neutral summary, author credit, and dates. Removing the last sensitive observation makes all remaining content public. New plant names still enter the shared plant directory.
+Sensitive observations restrict the entire update, including photos, to active administrators. Other viewers see a neutral summary, author credit, and dates. Removing the last sensitive observation makes the remaining content visible to everyone who can read the garden. New plant names still enter the shared plant directory.
 
 Edits require the loaded `version` and a new `mutationId`. Keep that payload unchanged when retrying an uncertain save. Stale/superseded edits return 409 and require review; they never silently overwrite another edit. Imported missing/legacy fields can be preserved by omitting unchanged fields. The client offers no volunteer reassignment and never changes current garden planting inventory or care summaries.
 

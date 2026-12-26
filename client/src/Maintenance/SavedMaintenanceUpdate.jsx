@@ -26,7 +26,7 @@ export default function SavedMaintenanceUpdate ({ editing, saved, updatesLink, o
             </>
             )}
         <Button component={Link} {...updatesLink}>Back to updates</Button>
-        <Button variant='light' onClick={onAddAnother}>Add another update</Button>
+        {onAddAnother && <Button variant='light' onClick={onAddAnother}>Add another update</Button>}
       </Stack>
     </Container>
   );

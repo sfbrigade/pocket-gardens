@@ -1,3 +1,4 @@
+import { visibleMaintenancePlotWhere } from '#lib/plot-lifecycle.js';
 import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
@@ -137,6 +138,7 @@ const recordFields = {
       displayNumber: true,
       name: true,
       streetAddress: true,
+      stage: true,
     },
   },
   volunteerId: true,
@@ -191,6 +193,7 @@ export async function findPlotPhotoVisits (prisma, plotId, viewer) {
     where: {
       plotId,
       ...maintenanceDetailsWhere(viewer),
+      ...visibleMaintenancePlotWhere(viewer),
       photos: { some: { pendingRemovalAt: null, file: { not: null } } },
     },
     select: { id, date, creditKind, volunteer, photos },
@@ -242,7 +245,7 @@ export function formatMaintenanceRecord (record, viewer = null) {
 
 export function findMaintenanceRecordById (prisma, id, viewer) {
   return prisma.maintenanceRecord.findFirst({
-    where: { id, deletedAt: null },
+    where: { id, deletedAt: null, ...visibleMaintenancePlotWhere(viewer) },
     select: maintenanceRecordSelect(viewer),
   });
 }

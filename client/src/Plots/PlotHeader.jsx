@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Box, Button, Group, Menu, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Alert, Box, Button, Group, Menu, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { Camera, Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from 'src/plots';
@@ -70,6 +70,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
       </Group>
       {showShareLink && (
         <Stack gap='xs' id={sharePanelId} w='100%' pt={4} pb={6}>
+          {plot.stage === 'archived' && <Text size='sm'>Only signed-in users can view this archived garden.</Text>}
           <TextInput label='Garden link' autoFocus readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
           <Group gap='xs'>
             <Button variant='default' onClick={copyLink}>Copy link</Button>
@@ -93,6 +94,8 @@ export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
           <GardenId>{plot.displayId}</GardenId>
           <GardenStageBadge stage={plot.stage} />
         </Group>
+        {plot.stage === 'archived' && <Alert mt='sm'>Archived garden. This garden and its history are read-only.</Alert>}
+        {plot.stage === 'paused' && <Alert mt='sm'>Garden work is on hold. You can still record observations, notes, and photos.</Alert>}
         {plot.latestVisitDate && (
           <Text size='sm' c='dimmed' mt='xs'>
             Last visit <time dateTime={plot.latestVisitDate}>{formatVisitDate(plot.latestVisitDate)}</time>

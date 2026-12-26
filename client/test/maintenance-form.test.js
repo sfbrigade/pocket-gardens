@@ -169,9 +169,9 @@ test('maintenance composer recovers interrupted saves', async (t) => {
       ...options,
       queryData: [[['plot', plot.id], { ...plot, stage: 'archived' }], [detailKey, { garden: plot }]],
     });
-    await waitFor(() => assert.equal(second.field('Anything to add?').value, 'No weeds today'));
-    assert.equal(second.button('Try again').disabled, false);
-    await second.click('Try again');
+    await waitFor(() => assert.equal(second.button('Check previous save').disabled, false));
+    assert.equal(second.container.querySelector('form'), null);
+    await second.click('Check previous save');
     await waitFor(() => assert.match(second.container.textContent, /Update saved/));
     await waitFor(() => assert.equal(second.client.getQueryState(detailKey).isInvalidated, true));
     assert.deepEqual(responses[0], responses[1]);
@@ -278,7 +278,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     const initialPhotos = Promise.withResolvers();
     t.after(() => initialPhotos.resolve({ data: { visits: [] } }));
     const gallery = t.mock.method(Api.plots, 'photos', async () => records.length ? { data: { visits: records } } : initialPhotos.promise);
-    t.mock.method(Api.maintenance, 'index', async () => ({ data: records, headers: {} }));
+    t.mock.method(Api.plots, 'history', async () => ({ data: records, headers: {} }));
     t.mock.method(Api.plots, 'index', async () => ({ data: [], headers: {} }));
     const view = await mount(t, {
       initialEntry: `/plots/${internalId}/updates/new`,
@@ -462,7 +462,7 @@ test('maintenance composer recovers interrupted saves', async (t) => {
   });
 
   await t.test('legacy edits submit only changed fields and preserve the undated record', async (t) => {
-    const plot = { id: 'recPlotLegacy', stage: 'archived' };
+    const plot = { id: 'recPlotLegacy', stage: 'active' };
     const record = { id: 'legacy', plotId: plot.id, version: 1, date: null, notes: null, activity: [], observations: [], photos: [], plants: [] };
     const update = t.mock.method(Api.maintenance, 'update', async (id, payload) => ({ data: { ...record, ...payload, id, version: 2 } }));
     const view = await mount(t, { initialEntry: '/plots/recPlotLegacy/updates/legacy/edit', queryData: [[['plot', plot.id], plot], [recordKey(record.id), record]] });
@@ -785,12 +785,13 @@ test('maintenance composer recovers interrupted saves', async (t) => {
     await view.submit();
     await waitFor(() => assert.equal(create.mock.calls.length, 1));
     await interact(() => clearAccountQueries(view.client));
+    await view.switchAccount(null);
+    await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
     const historyKey = maintenanceHistoryOptions(plot.id, 'anonymous').queryKey;
     view.client.setQueryData(historyKey, { pages: [{ records: [], nextOffset: undefined }], pageParams: [0] });
-    assert.equal(getPlot.mock.calls.length, 0);
     await interact(() => saving.resolve());
     await waitFor(() => assert.equal(view.client.getQueryState(historyKey).isInvalidated, true));
-    await waitFor(() => assert.equal(getPlot.mock.calls.length, 1));
+    await waitFor(() => assert.equal(getPlot.mock.calls.length, 2));
     assert.deepEqual(view.client.getQueriesData({ queryKey: maintenanceRecordKey('saved-after-auth-change') }), []);
   });
 });

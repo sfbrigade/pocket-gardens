@@ -37,7 +37,7 @@ test('garden Display IDs backfill in creation order and preserve custom titles',
   await client.connect();
 
   const migrations = new URL('../../prisma/migrations/', import.meta.url);
-  const target = '20261225000000_garden_display_ids';
+  const target = '20261225000124_garden_display_ids';
   const readMigration = name => readFile(new URL(`${name}/migration.sql`, migrations), 'utf8');
   const entries = await readdir(migrations, { withFileTypes: true });
   const prior = entries.filter(entry => entry.isDirectory() && entry.name < target).map(entry => entry.name).sort();

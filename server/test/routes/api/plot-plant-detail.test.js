@@ -61,7 +61,8 @@ test('public garden planting details', async (t) => {
     assert.deepEqual(data.otherGardens.map(({ name, displayId }) => [name, displayId]), [
       ['A', 'PG-0006'], ['Z', 'PG-0005'],
     ]);
-    assert.equal((await get(archived.id)).statusCode, 200);
+    assert.equal((await get(archived.id)).statusCode, 404);
+    assert.equal((await get(archived.id, plantId, await authenticate(app, 'regular.user@test.com'))).statusCode, 200);
   });
 
   await t.test('only public, dated Planted visits linking this plant count, including after edits and deletion', async t => {

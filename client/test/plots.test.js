@@ -47,7 +47,7 @@ test('nearby queries isolate rounded origins, post a private body and follow pag
   const params = { page: 2, area: bounds };
   const origin = { latitude: 37.77, longitude: -122.43 };
   const query = exploreQueryOptions(params, origin);
-  assert.equal(query.meta.public, false);
+  assert.ok(!query.meta?.public);
   assert.equal(query.gcTime, 0);
   assert.notDeepEqual(query.queryKey, exploreQueryOptions(params).queryKey);
   assert.notDeepEqual(query.queryKey, exploreQueryOptions(params, { ...origin, latitude: 37.78 }).queryKey);
@@ -75,15 +75,15 @@ test('permission edits refresh preview notices and invalidate Explore', async ()
 });
 
 test('route key normalization uppercases canonical Display IDs, lowercases UUIDs, and preserves legacy IDs', () => {
-  assert.deepEqual(plotQueryOptions('pg-0001').queryKey, ['plot', 'PG-0001']);
-  assert.deepEqual(plotQueryOptions('Pg-10000').queryKey, ['plot', 'PG-10000']);
+  assert.deepEqual(plotQueryOptions('pg-0001').queryKey, ['plot', 'PG-0001', 'anonymous']);
+  assert.deepEqual(plotQueryOptions('Pg-10000').queryKey, ['plot', 'PG-10000', 'anonymous']);
   const uuid = '11111111-1111-4111-8111-11111111111A';
-  assert.deepEqual(plotQueryOptions(uuid).queryKey, ['plot', uuid.toLowerCase()]);
+  assert.deepEqual(plotQueryOptions(uuid).queryKey, ['plot', uuid.toLowerCase(), 'anonymous']);
   for (const id of ['pg-0000', 'pg-001', 'pg-00001', 'pg-2147483648', 'recPlotAlpha', `pg_${uuid}`]) {
-    assert.deepEqual(plotQueryOptions(id).queryKey, ['plot', id]);
+    assert.deepEqual(plotQueryOptions(id).queryKey, ['plot', id, 'anonymous']);
   }
   assert.deepEqual(plotPlantQueryOptions('pg-0001', 'A2222222-2222-4222-8222-222222222222').queryKey, [
-    'plot-plant', 'a2222222-2222-4222-8222-222222222222', 'PG-0001',
+    'plot-plant', 'a2222222-2222-4222-8222-222222222222', 'PG-0001', 'anonymous',
   ]);
 });
 

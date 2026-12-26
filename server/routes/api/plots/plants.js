@@ -1,7 +1,8 @@
+import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { maintenanceDetailsWhere, today } from '#lib/maintenance-policy.js';
+import { maintenanceDetailsWhere, today, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { formatPlantPhotos, PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
 import { findPlotByPublicId } from '#models/plot.js';
 import { formatPlantGarden, PlotPlantDetailSchema } from '#models/plot-plant.js';
@@ -10,6 +11,7 @@ const gardenSelect = { id: true, displayNumber: true, name: true, streetAddress:
 
 export default async function (fastify) {
   fastify.get('/:id/plants/:plantId', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns a garden planting, its library reference and other gardens recording this plant.',
       params: z.object({ id: z.string().min(1), plantId: z.uuid() }),
@@ -60,7 +62,7 @@ export default async function (fastify) {
         },
       },
     });
-    if (!plot?.plants.length) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (!canViewPlot(request.user, plot) || !plot.plants.length) return reply.code(StatusCodes.NOT_FOUND).send();
 
     const others = await fastify.prisma.plotPlant.findMany({
       where: {
@@ -68,7 +70,7 @@ export default async function (fastify) {
         plotId: { not: plot.id },
         state: 'current',
         OR: [{ quantity: null }, { quantity: { gt: 0 } }],
-        plot: { OR: [{ stage: null }, { stage: { not: 'archived' } }] },
+        plot: visiblePlotWhere(null),
       },
       orderBy: [{ plot: { name: { sort: 'asc', nulls: 'last' } } }, { plotId: 'asc' }],
       select: { plot: { select: gardenSelect } },

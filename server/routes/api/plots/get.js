@@ -1,7 +1,8 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
-import { findPlotByPublicId, formatPlot, PlotDetailSchema, PlotEditorSchema } from '#models/plot.js';
+import { findPlotByPublicId, formatPlot, PlotDetailSchema, PlotEditorSchema, PlotStageSchema } from '#models/plot.js';
+import { allowedTransitions, archivedMessage, canViewPlot } from '#lib/plot-lifecycle.js';
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { findPlotPhotoVisits, PlotPhotosResponseSchema } from '#models/maintenance-record.js';
 import { editablePlotFields, plotAuthorshipSelect } from '#lib/plot-editing.js';
@@ -24,13 +25,14 @@ export default async function (fastify, opts) {
   }, async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findSubmission(fastify.prisma, request.params.submissionId);
-    if (!record || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (!canViewPlot(request.user, record) || record.createdById !== request.user.id) return reply.code(StatusCodes.NOT_FOUND).send();
     return reply.send(formatPlot(record));
   });
 
   fastify.get('/:id', {
+    onRequest: privateMaintenanceResponse,
     schema: {
-      description: 'Returns a Plot by its UUID, Display ID (e.g., PG-0001), or legacy garden ID.',
+      description: 'Returns a Plot by its UUID, Display ID (e.g., PG-0001), or legacy garden ID. Archived plots require an active signed-in account and return 404 otherwise.',
       params,
       response: {
         [StatusCodes.OK]: PlotDetailSchema,
@@ -39,10 +41,45 @@ export default async function (fastify, opts) {
     },
   }, async function (request, reply) {
     const record = await findPlotByPublicId(fastify.prisma, request.params.id);
-    if (!record) {
+    if (!canViewPlot(request.user, record)) {
       return reply.code(StatusCodes.NOT_FOUND).send();
     }
     return reply.send(formatPlot(record));
+  });
+
+  fastify.get('/:id/stage', {
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
+    schema: {
+      description: 'Returns the current stage, allowed lifecycle destinations, and current staff-only pause reason (when paused) for active administrators.',
+      params,
+      response: {
+        [StatusCodes.OK]: z.strictObject({
+          stage: PlotStageSchema.nullable(),
+          allowedTransitions: z.array(PlotStageSchema),
+          pauseReason: z.string().nullable(),
+        }),
+        ...fastify.authResponses,
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
+      },
+    },
+  }, async (request, reply) => {
+    const plot = await findPlotByPublicId(fastify.prisma, request.params.id, {
+      select: {
+        stage: true,
+        stageChanges: {
+          where: { toStage: 'paused' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: 1,
+          select: { staffPauseReason: true },
+        },
+      },
+    });
+    if (!canViewPlot(request.user, plot)) return reply.code(StatusCodes.NOT_FOUND).send();
+    return reply.code(StatusCodes.OK).send({
+      stage: plot.stage,
+      allowedTransitions: allowedTransitions(plot.stage),
+      pauseReason: plot.stage === 'paused' ? plot.stageChanges[0]?.staffPauseReason ?? null : null,
+    });
   });
 
   fastify.get('/:id/photos', {
@@ -56,8 +93,8 @@ export default async function (fastify, opts) {
       },
     },
   }, async function (request, reply) {
-    const plot = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true } });
-    if (!plot) return reply.code(StatusCodes.NOT_FOUND).send();
+    const plot = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true, stage: true } });
+    if (!canViewPlot(request.user, plot)) return reply.code(StatusCodes.NOT_FOUND).send();
     const visits = await findPlotPhotoVisits(fastify.prisma, plot.id, request.user);
     return reply.code(StatusCodes.OK).send({ visits });
   });
@@ -87,6 +124,7 @@ export default async function (fastify, opts) {
       params,
       response: {
         [StatusCodes.OK]: PlotEditorSchema,
+        [StatusCodes.CONFLICT]: z.object({ message: z.string(), code: z.string() }),
         ...fastify.authResponses,
         [StatusCodes.NOT_FOUND]: { description: 'Not found' },
       },
@@ -96,6 +134,7 @@ export default async function (fastify, opts) {
     reply.header('Cache-Control', 'private, no-store');
     const record = await findPlotByPublicId(fastify.prisma, request.params.id);
     if (!record) return reply.code(StatusCodes.NOT_FOUND).send();
+    if (record.stage === 'archived') return reply.code(StatusCodes.CONFLICT).send({ code: 'ARCHIVED', message: archivedMessage });
     const editableFields = editablePlotFields(request.user, record);
     if (!editableFields.length) return reply.code(StatusCodes.FORBIDDEN).send();
     return reply.send({

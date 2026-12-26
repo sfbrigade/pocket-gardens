@@ -28,6 +28,7 @@ export async function render (request, reply, staticContext) {
   staticContext.context = {
     ...context,
     authContext: {
+      resolved: true,
       session: request.authSession && isActiveUser(request.user)
         ? {
             user: request.user.toJSON(),

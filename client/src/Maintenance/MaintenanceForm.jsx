@@ -11,6 +11,7 @@ import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
 import { plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
 import MaintenancePhotos from './MaintenancePhotos';
 import MaintenancePlants from './MaintenancePlants';
 import SavedMaintenanceUpdate from './SavedMaintenanceUpdate';
@@ -37,12 +38,13 @@ export default function MaintenanceForm () {
   useHead({ title: recordId ? 'Edit update' : 'Add an update' });
   const { state } = useLocation();
   const { account, viewerKey, authPending, capabilities } = useMaintenanceCapabilities();
-  const garden = useQuery(plotQueryOptions(plotId));
+  const garden = useQuery({ ...plotQueryOptions(plotId, account), enabled: !authPending });
   const record = useQuery({
     ...maintenanceRecordOptions(recordId, viewerKey),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
   if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
+  if (garden.data === null) return <Container py='md'><UnavailableGarden>This garden link is unavailable.</UnavailableGarden></Container>;
   if (!garden.data) return <Container><Alert color='red'>Unable to load this garden. <Button onClick={() => garden.refetch()}>Try again</Button></Alert></Container>;
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
 
@@ -112,6 +114,9 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   const saveFilter = { mutationKey, exact: true };
   const mutation = useMutation({
     onMutate: () => accountSignal(client),
+    onError: (error, variables, account) => {
+      if (!account.aborted && error.issues?.some(issue => issue.path === 'plotId')) garden.refetch();
+    },
     mutationKey,
     mutationFn: ({ payload }) => editing ? Api.maintenance.update(recordId, payload) : Api.maintenance.create(payload),
     onSuccess: ({ data }, { submissionId, payload }, account) => {
@@ -124,6 +129,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   const saves = useMutationState({ filters: saveFilter });
   const latestSave = saves.findLast(({ variables }) => variables?.submissionId === draft.submissionId);
   const saved = latestSave?.data?.data;
+  const archived = garden.data.stage === 'archived';
   const saving = latestSave?.status === 'pending';
   const failure = latestSave?.error;
   const status = failure?.status;
@@ -134,7 +140,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   const refreshGuard = hasDraftContent && !saved && <DraftRefreshGuard />;
   useEffect(() => () => modals.close(draftModalId), [draftModalId]);
   useEffect(() => {
-    if (saved || saving || deleted || recordUnavailable) return;
+    if (saved || saving || deleted || recordUnavailable || archived) return;
     if (draft.attempt && (status === 422 || (editing && conflicted))) {
       setFieldValue('attempt', null);
       return;
@@ -148,7 +154,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
       return;
     }
     persistDraft({ ...draft, uploadsPending });
-  }, [conflicted, deleted, draft, editing, getValues, hasDraftContent, initialRecord, persistDraft, previousKey, recordUnavailable, replaceDraft, saved, saving, setFieldValue, status, storageKey, uploadsPending]);
+  }, [archived, conflicted, deleted, draft, editing, getValues, hasDraftContent, initialRecord, persistDraft, previousKey, recordUnavailable, replaceDraft, saved, saving, setFieldValue, status, storageKey, uploadsPending]);
 
   function submit (draft) {
     if (!canSubmit || client.isMutating(saveFilter)) return;
@@ -193,7 +199,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
 
   function discard () {
     if (saving || reloading) return;
-    if (editing && conflicted) { loadLatest(); return; }
+    if (editing && conflicted && !archived) { loadLatest(); return; }
     modals.openConfirmModal({
       modalId: draftModalId,
       title: 'Discard this local draft?',
@@ -257,11 +263,28 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
         editing={editing}
         saved={saved}
         updatesLink={updatesLink}
-        onAddAnother={() => {
+        onAddAnother={!archived && (() => {
           if (editing) navigate(`${publicPlotPath(plotId)}/updates/new`, exploreLink);
           else replaceDraft(newMaintenanceDraft(today));
-        }}
+        })}
       />
+    );
+  }
+  if (archived) {
+    return (
+      <Container size='sm' py='md'>
+        <Stack>
+          <Alert>Archived gardens are read-only. You can view saved updates in History.</Alert>
+          {error && <Alert role='alert' color='red'>{error}</Alert>}
+          {draft.attempt && !conflicted && status !== 422 && (
+            <Button loading={saving} onClick={() => saveAttempt(draft)}>Check previous save</Button>
+          )}
+          {hasDraftContent && (
+            <Button variant='subtle' color='red' disabled={saving} onClick={discard}>Discard local draft</Button>
+          )}
+          <Button component={Link} {...updatesLink}>Back to updates</Button>
+        </Stack>
+      </Container>
     );
   }
   const locked = saving || reloading || !!draft.attempt;

@@ -3,7 +3,7 @@ import { ApiError } from '../src/api-error.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createPlotDraft, plotDraftKey } from '../src/Plots/plot-form.js';
-import { draftStorageKey, interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
+import { testAccount, draftStorageKey, interact, setupPlotTests, waitFor } from './helpers/plot-harness.js';
 
 test('garden saves respect navigation and newer drafts', async (t) => {
   const { dom, Api, mount, readDraft } = await setupPlotTests(t);
@@ -39,7 +39,7 @@ test('garden saves respect navigation and newer drafts', async (t) => {
       const draftBeforeSuccess = dom.window.sessionStorage.getItem(draftStorageKey);
       const saved = { id: 'pg_saved-original' };
       await interact(() => saving.resolve({ data: saved }));
-      await waitFor(() => assert.deepEqual(view.client.getQueryData(['plot', saved.id]), saved));
+      await waitFor(() => assert.deepEqual(view.client.getQueryData(['plot', saved.id, testAccount]), saved));
       // Assert absence of stale UI effects only after the mutation has settled.
       await waitFor(() => assert.equal(view.client.isMutating(), 0));
       assert.equal(view.client.getQueryState(coverageKey).isInvalidated, true);

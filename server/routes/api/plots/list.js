@@ -1,3 +1,5 @@
+import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
@@ -76,6 +78,7 @@ function plotFilter (params) {
 
 export default async function (fastify) {
   fastify.get('/', {
+    onRequest: privateMaintenanceResponse,
     schema: {
       description: 'Returns a paginated list of Plots. Pass search to find a garden by name, address, location description, plant, neighborhood, Display ID (e.g., PG-0001), UUID, or legacy ID across all areas, or pass north, south, east, and west to browse a viewport. Use X-Next-Offset for the next page.',
       querystring: ListQuerySchema,
@@ -89,10 +92,10 @@ export default async function (fastify) {
     const { skip, take, slice } = offsetPagination(request.query);
     if (search) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
-      if (exact) return reply.code(StatusCodes.OK).send(skip ? [] : [formatPlotSummary(exact)]);
+      if (canViewPlot(request.user, exact)) return reply.code(StatusCodes.OK).send(skip ? [] : [formatPlotSummary(exact)]);
     }
     const records = await fastify.prisma.plot.findMany({
-      where: plotFilter(request.query),
+      where: { AND: [visiblePlotWhere(request.user), plotFilter(request.query)] },
       include: PLOT_PHOTOS_INCLUDE,
       orderBy: search || sort === 'name' ? byName : { id: 'asc' },
       skip,
@@ -128,13 +131,13 @@ export default async function (fastify) {
 
     const { skip, take, slice } = offsetPagination(origin);
     const exact = origin.search && await findPlotByPublicId(fastify.prisma, origin.search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
-    if (exact) {
+    if (canViewPlot(request.user, exact)) {
       return reply.code(StatusCodes.OK).send(skip ? [] : [{ ...formatPlotSummary(exact), distanceMetres: distanceMetres(exact) }]);
     }
 
     // Stable distance sorting retains the directory's name and ID order for ties.
     const matches = await fastify.prisma.plot.findMany({
-      where: plotFilter(origin),
+      where: { AND: [visiblePlotWhere(request.user), plotFilter(origin)] },
       select: { id: true, latitude: true, longitude: true },
       orderBy: byName,
     });
@@ -143,7 +146,7 @@ export default async function (fastify) {
     const page = slice(ranked.slice(skip, skip + take), reply);
     if (!page.length) return reply.code(StatusCodes.OK).send([]);
     const rows = await fastify.prisma.plot.findMany({
-      where: { id: { in: page.map(row => row.id) } },
+      where: { id: { in: page.map(row => row.id) }, ...visiblePlotWhere(request.user) },
       include: PLOT_PHOTOS_INCLUDE,
     });
     const byId = new Map(rows.map(row => [row.id, row]));
