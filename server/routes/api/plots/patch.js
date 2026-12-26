@@ -122,7 +122,7 @@ export default async function (fastify, opts) {
       if (error.statusCode === StatusCodes.CONFLICT) return reply.code(StatusCodes.CONFLICT).send({ message: error.message, code: error.code });
       throw error;
     }
-    await cleanupPhotoObjects([...removed, ...(Photos ?? []).map(file => `_uploads/${file}`)], request.log);
+    await cleanupPhotoObjects([...removed, ...copied.map(key => `_uploads/${key.split('/').at(-1)}`)], request.log);
     return reply.code(StatusCodes.OK).send(formatPlot(record));
   });
 }

@@ -20,6 +20,7 @@ export default async function (fastify) {
       body: MaintenanceRecordCreateSchema,
       response: {
         ...fastify.authResponses,
+        [StatusCodes.NOT_FOUND]: { description: 'Saved submission unavailable' },
         [StatusCodes.OK]: MaintenanceRecordSchema,
         [StatusCodes.CREATED]: MaintenanceRecordSchema,
         [StatusCodes.CONFLICT]: z.object({ message: z.string() }),

@@ -27,6 +27,7 @@ export default async function (fastify, opts) {
         [StatusCodes.CREATED]: PlotDetailSchema,
         [StatusCodes.OK]: PlotDetailSchema,
         ...fastify.authResponses,
+        [StatusCodes.NOT_FOUND]: { description: 'Saved submission unavailable' },
         [StatusCodes.CONFLICT]: z.strictObject({ message: z.string(), plotId: z.uuid() }),
         [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       },

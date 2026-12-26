@@ -176,6 +176,34 @@ test('maintenance update workflows', async (t) => {
     assert.equal(await assetExists(`_uploads/${filename}`), true);
   });
 
+  await t.test('an archive committed during a visit correction rolls back the edit and its photo', async t => {
+    const saved = (await create(draft())).json();
+    const filename = `${crypto.randomUUID()}.jpg`;
+    await upload([['640x480.jpg', filename]]);
+    const copy = s3.copyObject;
+    let copied;
+    t.mock.method(s3, 'copyObject', async (source, target, etag) => {
+      await copy(source, target, etag);
+      copied = target;
+      const archive = await app.inject({
+        method: 'PATCH',
+        url: '/api/plots/recPlotAlpha',
+        headers,
+        payload: { expectedStage: 'active', stage: 'archived' },
+      });
+      assert.equal(archive.statusCode, 200, archive.body);
+    });
+    const result = await edit(saved.id, { version: 1, mutationId: crypto.randomUUID(), notes: 'Correction', photos: [{ upload: filename }] });
+    assert.equal(result.statusCode, 422, result.body);
+    const current = await findMaintenanceRecordById(app.prisma, saved.id, { isActive: true, isAdmin: true });
+    assert.equal(current.version, 1);
+    assert.equal(current.notes, saved.notes);
+    assert.deepEqual(current.photos, []);
+    assert.ok(copied);
+    assert.equal(await assetExists(copied), false);
+    assert.ok(await assetExists(`_uploads/${filename}`));
+  });
+
   await t.test('failed staging cleanup never exposes a retained copy through public asset reads', async (t) => {
     const filename = `${crypto.randomUUID()}.jpg`;
     await upload([['640x480.jpg', filename]]);

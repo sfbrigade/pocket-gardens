@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { authenticate, build } from '#test/helper.js';
+import s3 from '#lib/s3.js';
+import { assetExists, authenticate, build, upload } from '#test/helper.js';
 
 test('garden lifecycle', async t => {
   const app = await build(t);
@@ -51,6 +52,21 @@ test('garden lifecycle', async t => {
     assert.equal(await prisma.plotStageChange.count(), 5);
   });
 
+  await t.test('concurrent moves from the same stage commit exactly one change', async () => {
+    const admin = await staff();
+    const plot = await prisma.plot.create({ data: { stage: 'preparing' } });
+    const url = '/api/plots/' + plot.id;
+    const replies = await Promise.all([
+      patch(url, admin, { expectedStage: 'preparing', stage: 'active' }),
+      patch(url, admin, { expectedStage: 'preparing', stage: 'paused', pauseReason: 'Awaiting approval' }),
+    ]);
+    assert.deepEqual(replies.map(reply => reply.statusCode).sort(), [200, 409]);
+    const winner = replies.find(reply => reply.statusCode === 200).json();
+    const changes = await prisma.plotStageChange.findMany({ where: { plotId: plot.id } });
+    assert.deepEqual(changes.map(change => change.toStage), [winner.stage]);
+    assert.equal(winner.activeSince, winner.stage === 'active' ? changes[0].createdAt.toISOString() : null);
+  });
+
   await t.test('initial active creation is timestamped once, imports remain unknown', async () => {
     const headers = await member();
     assert.equal((await get('/api/plots/recPlotAlpha')).json().activeSince, null);
@@ -93,6 +109,33 @@ test('garden lifecycle', async t => {
       assert.equal(rest.headers['x-next-offset'], undefined);
       assert.equal((await get('/api/maintenance-records/' + change.id, viewer)).statusCode, 404);
     }
+  });
+
+  await t.test('archiving during a photo replacement keeps the original and rolls back the copy', async t => {
+    const admin = await staff();
+    const url = '/api/plots/recPlotAlpha';
+    const files = [crypto.randomUUID() + '.jpg', crypto.randomUUID() + '.jpg'];
+    await upload(files.map(file => ['640x480.jpg', file]));
+    const saved = await patch(url, admin, { Photos: [files[0]] });
+    assert.equal(saved.statusCode, 200, saved.body);
+    const original = saved.json().Photos;
+    const copy = s3.copyObject;
+    let copied;
+    t.mock.method(s3, 'copyObject', async (source, target, etag) => {
+      await copy(source, target, etag);
+      copied = target;
+      const archived = await patch(url, admin, { expectedStage: 'active', stage: 'archived' });
+      assert.equal(archived.statusCode, 200, archived.body);
+    });
+
+    const rejected = await patch(url, admin, { Photos: [files[1]] });
+    assert.equal(rejected.statusCode, 409, rejected.body);
+    assert.equal(rejected.json().code, 'ARCHIVED');
+    assert.deepEqual((await get(url, admin)).json().Photos, original);
+    assert.ok(await assetExists(original[0].replace('/api/assets/', '')));
+    assert.ok(copied);
+    assert.equal(await assetExists(copied), false);
+    assert.ok(await assetExists('_uploads/' + files[1]));
   });
 
   await t.test('archive is terminal from every named stage and protects visits, photos, and discovery', async () => {
