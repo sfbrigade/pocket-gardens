@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import { Alert, Button, Checkbox, Container, Group, Loader, Paper, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { useDisclosure } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -88,9 +89,9 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
     reset();
   }, [setInitialValues, reset]);
   const [{ busy: photoBusy, failed: photoFailed }, setUploadState] = useState({ busy: false, failed: false });
-  const [detailsExpanded, setDetailsExpanded] = useState(() => (
+  const [detailsExpanded, { open: expandDetails }] = useDisclosure(
     !quickRequested || !!(initialDraft.notes || initialDraft.activity.length || initialDraft.observations.length || initialDraft.plants.length)
-  ));
+  );
   const quick = !editing && quickRequested && !detailsExpanded;
   const uploadsPending = !!draft.uploadsPending || photoBusy || photoFailed;
   const hasDraftContent = editing
@@ -211,7 +212,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
   }
 
   function showDetails () {
-    setDetailsExpanded(true);
+    expandDetails();
     const search = new URLSearchParams(searchParams);
     search.delete('quick');
     navigate({ pathname: location.pathname, search: search.toString(), hash: location.hash }, { replace: true, state: location.state });

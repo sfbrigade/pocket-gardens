@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Alert, Box, Button, Group, Menu, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { useClipboard, useDisclosure } from '@mantine/hooks';
 import { Camera, Pencil, Printer, Share, Navigation } from 'lucide-react';
 import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from 'src/plots';
@@ -16,15 +17,15 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
   const link = { ...actionLink, state: { ...actionLink.state, gardenTab: activeTab } };
   const url = publicPlotUrl(plot.id);
   const sharePanelId = useId();
-  const [showShareLink, setShowShareLink] = useState(false);
-  const [copyMessage, setCopyMessage] = useState('');
+  const [showShareLink, { open: openShareLink, close: closeShareLink }] = useDisclosure(false);
+  const clipboard = useClipboard();
   const name = plotDisplayName(plot);
   const destination = hasCoordinates(plot) && encodeURIComponent([plot.Latitude, plot.Longitude].join(','));
 
   async function shareGarden () {
-    setCopyMessage('');
+    clipboard.reset();
     if (showShareLink) {
-      setShowShareLink(false);
+      closeShareLink();
       return;
     }
 
@@ -36,16 +37,7 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
         // A device with no share targets can report the same error as cancellation.
       }
     }
-    setShowShareLink(true);
-  }
-
-  async function copyLink () {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopyMessage('Link copied.');
-    } catch {
-      setCopyMessage('Select and copy the garden link.');
-    }
+    openShareLink();
   }
 
   return (
@@ -73,8 +65,10 @@ export function PlotHeaderActions ({ plot, canEdit, activeTab, actionLink }) {
           {plot.stage === 'archived' && <Text size='sm'>Only signed-in users can view this archived garden.</Text>}
           <TextInput label='Garden link' autoFocus readOnly value={url} onFocus={(event) => event.currentTarget.select()} />
           <Group gap='xs'>
-            <Button variant='default' onClick={copyLink}>Copy link</Button>
-            <Text size='sm' role='status'>{copyMessage}</Text>
+            <Button variant='default' onClick={() => { clipboard.reset(); clipboard.copy(url); }}>Copy link</Button>
+            <Text size='sm' role='status'>
+              {clipboard.error ? 'Select and copy the garden link.' : clipboard.copied ? 'Link copied.' : ''}
+            </Text>
           </Group>
         </Stack>
       )}

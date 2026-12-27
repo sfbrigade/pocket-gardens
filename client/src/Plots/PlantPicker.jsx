@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Combobox, Group, Loader, Modal, Stack, Text, TextInput, useCombobox } from '@mantine/core';
-import { useDebouncedValue } from '@mantine/hooks';
+import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { isNotEmpty, useForm } from '@mantine/form';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { plantDirectoryOptions } from './directory-queries';
@@ -9,7 +9,7 @@ export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' 
   const [search, setSearch] = useState('');
   const [debounced] = useDebouncedValue(search.trim(), 300);
   const currentSearch = !!debounced && debounced === search.trim();
-  const [adding, setAdding] = useState(false);
+  const [adding, { open: openAddModal, close: closeAddModal }] = useDisclosure(false);
   const combobox = useCombobox({ onDropdownClose: () => combobox.resetSelectedOption() });
   const query = useInfiniteQuery({
     ...plantDirectoryOptions(debounced),
@@ -24,7 +24,7 @@ export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' 
       return;
     } else if (value === '__new__') {
       newPlant.setValues({ plantName: search.trim(), commonName: '', latinName: '' });
-      setAdding(true);
+      openAddModal();
     } else {
       const plant = matches.find(({ id }) => id === value);
       if (plant) onSelect({ plantId: plant.id, label: plant.plantName || plant.commonName || plant.latinName });
@@ -48,11 +48,11 @@ export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' 
           </Combobox.Options>
         </Combobox.Dropdown>
       </Combobox>
-      <Modal opened={adding} onClose={() => setAdding(false)} title='Add a new plant'>
+      <Modal opened={adding} onClose={closeAddModal} title='Add a new plant'>
         <form onSubmit={(event) => {
           event.stopPropagation(); newPlant.onSubmit((values) => {
             const plant = { plantName: values.plantName.trim(), ...(values.commonName.trim() ? { commonName: values.commonName.trim() } : {}), ...(values.latinName.trim() ? { latinName: values.latinName.trim() } : {}) };
-            onSelect({ newPlant: plant, label: plant.plantName }); setAdding(false); setSearch('');
+            onSelect({ newPlant: plant, label: plant.plantName }); closeAddModal(); setSearch('');
           })(event);
         }}
         >
@@ -61,7 +61,7 @@ export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' 
             <TextInput label='Plant name' required {...newPlant.getInputProps('plantName')} />
             <TextInput label='Common name' {...newPlant.getInputProps('commonName')} />
             <TextInput label='Scientific name' {...newPlant.getInputProps('latinName')} />
-            <Group><Button type='submit'>Add to this draft</Button><Button variant='subtle' onClick={() => setAdding(false)}>Cancel</Button></Group>
+            <Group><Button type='submit'>Add to this draft</Button><Button variant='subtle' onClick={closeAddModal}>Cancel</Button></Group>
           </Stack>
         </form>
       </Modal>
