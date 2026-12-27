@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import {
-  CARE_OFFER_STATUSES,
   canSubmitCareOffer,
   confirmationBlockReason,
   validateCareOfferConfirmation,
@@ -14,7 +13,7 @@ import { derivePersonDisplayName } from '#models/person.js';
 import { createPlotCarers } from '#models/plot-carer.js';
 import { findPlotByPublicId, PlotStageSchema } from '#models/plot.js';
 
-const CareOfferStatusSchema = z.enum(CARE_OFFER_STATUSES);
+const CareOfferStatusSchema = z.enum(['pending', 'withdrawn', 'confirmed', 'declined']);
 
 export const CareOfferCreateSchema = z.strictObject({
   submissionId: z.uuid(),
@@ -46,8 +45,7 @@ export const MemberCareOfferStatusSchema = z.strictObject({
   offer: MemberCareOfferSchema.nullable(),
 });
 
-export const AdminCareOfferSchema = z.strictObject({
-  ...MemberCareOfferSchema.shape,
+export const AdminCareOfferSchema = MemberCareOfferSchema.extend({
   plot: z.strictObject({
     id: z.uuid(),
     displayId: DisplayIdSchema,
@@ -106,16 +104,14 @@ const notPendingMessages = {
   declined: 'This care offer has already been declined.',
 };
 
-const notPendingMessage = status => notPendingMessages[status] ?? 'This care offer is no longer pending.';
-
 function formatMemberCareOffer (offer) {
   if (!offer) return null;
   return {
     id: offer.id,
     status: offer.status,
     createdAt: offer.createdAt.toISOString(),
-    reviewedAt: offer.reviewedAt ? offer.reviewedAt.toISOString() : null,
-    withdrawnAt: offer.withdrawnAt ? offer.withdrawnAt.toISOString() : null,
+    reviewedAt: offer.reviewedAt?.toISOString() ?? null,
+    withdrawnAt: offer.withdrawnAt?.toISOString() ?? null,
   };
 }
 
@@ -170,7 +166,7 @@ export function getMemberCareOfferStatus (prisma, publicPlotId, user) {
 }
 
 async function lockGarden (tx, id) {
-  // Lock in the same order as stage changes and before touching any offer.
+  // Stage changes and reviews need the same lock order to avoid deadlocks.
   const [plot] = await tx.$queryRaw`SELECT id, stage FROM "Plot" WHERE id = ${id}::uuid FOR NO KEY UPDATE`;
   return plot;
 }
@@ -252,7 +248,7 @@ export async function withdrawCareOffer (prisma, publicPlotId, offerId, user) {
           kind: 'conflict',
           code: 'OFFER_ALREADY_REVIEWED',
           status: existing.status,
-          message: notPendingMessage(existing.status),
+          message: notPendingMessages[existing.status],
         };
       }
     }
@@ -311,7 +307,7 @@ export function reviewCareOffer (prisma, offerId, reviewerId, { decision }) {
         kind: 'conflict',
         code: 'OFFER_NOT_PENDING',
         status: latest.status,
-        message: notPendingMessage(latest.status),
+        message: notPendingMessages[latest.status],
       };
     }
 

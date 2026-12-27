@@ -37,9 +37,9 @@ const modalTheme = {
   },
 };
 
-function renderQueue ({ initialEntry = '/admin/care-offers', refetchProfile = vi.fn(), queryClient = createQueryClient({ queries: { retry: false } }) } = {}) {
-  const user = userEvent.setup();
-  const rendered = render(
+function renderQueue ({ initialEntry = '/admin/care-offers', queryClient = createQueryClient({ queries: { retry: false } }) } = {}) {
+  const refetchProfile = vi.fn();
+  const { unmount } = render(
     <UnheadProvider head={createHead()}>
       <QueryClientProvider client={queryClient}>
         <MantineProvider theme={modalTheme}>
@@ -54,7 +54,7 @@ function renderQueue ({ initialEntry = '/admin/care-offers', refetchProfile = vi
       </QueryClientProvider>
     </UnheadProvider>
   );
-  return { ...rendered, user, refetchProfile, queryClient };
+  return { unmount, user: userEvent.setup(), refetchProfile, queryClient };
 }
 
 describe('AdminCareOffersList', () => {

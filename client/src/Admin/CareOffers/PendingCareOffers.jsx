@@ -87,7 +87,6 @@ function ReviewList ({ accountId, garden, page }) {
     },
     onSettled: (_, error, variables) => {
       // A long outage can outlast the mutation cache's five-minute default.
-      // Keep only the unresolved attempt or access denial until the account changes.
       const cache = client.getMutationCache();
       for (const mutation of cache.findAll({ mutationKey })) {
         const previous = mutation.state.variables;

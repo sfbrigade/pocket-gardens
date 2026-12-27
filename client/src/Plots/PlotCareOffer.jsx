@@ -25,7 +25,6 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const client = useQueryClient();
   const [dialog, setDialog] = useState(null);
   const [denied, setDenied] = useState(false);
-  const retrySubmission = useRef(null);
   const previousAssigned = useRef();
 
   const key = memberCareOfferKey(plot.id, accountId);
@@ -69,27 +68,21 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         : Api.plots.createCareOffer(plot.id, variables.submission, variables.account),
       () => Api.plots.getCareOffer(plot.id, variables.account)
     ),
-    onSuccess: async (status, { account, submission }, updates) => {
+    onSuccess: async (status, { account }, updates) => {
       if (account.aborted) return;
       // A focus or reconnect read may have started before the write committed.
       await client.cancelQueries({ queryKey: key });
       if (account.aborted) return;
-      retrySubmission.current = submission && status.canOffer && (status.offer?.id ?? null) === submission.previousOfferId
-        ? submission
-        : null;
       // A completed read may already reflect a decision made after this write.
       if (client.getQueryState(key)?.dataUpdateCount === updates) client.setQueryData(key, status);
       else client.invalidateQueries({ queryKey: key });
       client.resetQueries({ queryKey: ['admin-care-offers', accountId] });
     },
     onError: (error, { account }) => {
-      if (account.aborted || error.name === 'AbortError') return;
-      if (!isUncertainCareOfferError(error)) retrySubmission.current = null;
-      if ([404, 409, 422].includes(error.status)) {
-        client.resetQueries({ queryKey: key });
-        client.resetQueries({ queryKey: ['admin-care-offers', accountId] });
-        refreshDetail(account);
-      }
+      if (account.aborted || ![404, 409, 422].includes(error.status)) return;
+      client.resetQueries({ queryKey: key });
+      client.resetQueries({ queryKey: ['admin-care-offers', accountId] });
+      refreshDetail(account);
     },
   });
 
@@ -98,21 +91,6 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const isPendingOffer = offer?.status === 'pending';
   const withdrawing = dialog?.type === 'withdraw';
   const currentDialog = dialog && dialog.offerId === offer?.id && (withdrawing ? isPendingOffer : canOffer);
-
-  function confirm () {
-    if (!currentDialog || busy || uncertain) return;
-    setDialog(null);
-    const account = accountSignal(client);
-    if (withdrawing) {
-      mutate({ account, offerId: offer.id });
-      return;
-    }
-    const previousOfferId = offer?.id ?? null;
-    const submission = retrySubmission.current?.previousOfferId === previousOfferId
-      ? retrySubmission.current
-      : { submissionId: uuid(), previousOfferId };
-    mutate({ submission, account });
-  }
 
   if (authLost) {
     return <Alert color='red' role='alert' mt='sm'>Unable to access your care status. Sign in again to continue.</Alert>;
@@ -147,13 +125,26 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const result = attempt?.data;
   const currentResult = result && result.offer?.id === offer?.id && result.offer?.status === offer?.status;
   const withdrawal = attempt?.variables.offerId;
+  const retrySubmission = currentResult && result.canOffer && attempt.variables.submission?.previousOfferId === (offer?.id ?? null)
+    ? attempt.variables.submission
+    : null;
   let message;
   if (currentResult) {
     if (withdrawal && withdrawal === offer?.id && isPendingOffer) message = 'Your offer is still pending. Try withdrawing it again.';
     if (!withdrawal && isPendingOffer) message = 'Your care offer was received and is awaiting staff review.';
-    if (!withdrawal && canOffer && (offer?.id ?? null) === attempt.variables.submission.previousOfferId) {
-      message = 'Your offer was not received. Try sending it again.';
+    if (canOffer && retrySubmission) message = 'Your offer was not received. Try sending it again.';
+  }
+
+  function confirm () {
+    if (!currentDialog || busy || uncertain) return;
+    setDialog(null);
+    const account = accountSignal(client);
+    if (withdrawing) {
+      mutate({ account, offerId: offer.id });
+      return;
     }
+    const submission = retrySubmission ?? { submissionId: uuid(), previousOfferId: offer?.id ?? null };
+    mutate({ submission, account });
   }
 
   return (

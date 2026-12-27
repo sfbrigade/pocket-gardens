@@ -1,10 +1,7 @@
 import { ValidationError } from '#lib/validation-error.js';
 
-export const CARE_OFFER_STATUSES = ['pending', 'withdrawn', 'confirmed', 'declined'];
-const CARE_OFFER_ELIGIBLE_STAGES = ['potential', 'preparing', 'active', 'paused'];
-
 export function isPlotEligibleForCareOffer (plot) {
-  return Boolean(plot && CARE_OFFER_ELIGIBLE_STAGES.includes(plot.stage));
+  return ['potential', 'preparing', 'active', 'paused'].includes(plot?.stage);
 }
 
 export function canSubmitCareOffer (plot, { isAssignedCarer = false, latestOffer = null } = {}) {
@@ -36,6 +33,6 @@ export function validateCareOfferCreation (plot) {
 export function validateCareOfferConfirmation (plot, member) {
   const reason = confirmationBlockReason(plot, member);
   if (!reason) return;
-  const field = !isPlotEligibleForCareOffer(plot) ? 'plotId' : 'userId';
+  const field = isPlotEligibleForCareOffer(plot) ? 'userId' : 'plotId';
   throw new ValidationError(field, reason);
 }

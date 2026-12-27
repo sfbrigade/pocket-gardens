@@ -40,24 +40,22 @@ const modalTheme = {
 function renderPlotDetails ({
   plot = basePlot,
   user = MEMBER,
-  initialEntry = `/plots/${plot.id}`,
-  refetchProfile = vi.fn(),
   queryClient = createQueryClient({ queries: { retry: false } }),
 } = {}) {
-  const userAgent = userEvent.setup();
+  const refetchProfile = vi.fn();
   if (user?.isAdmin) {
     vi.spyOn(Api.plots, 'stage').mockResolvedValue({ data: { stage: plot.stage, allowedTransitions: [] } });
   }
 
-  const ui = (u, p) => (
+  const ui = viewer => (
     <QueryClientProvider client={queryClient}>
       <MantineProvider theme={modalTheme}>
-        <AuthContext value={{ user: u, isPending: false, refetchProfile }}>
-          <MemoryRouter initialEntries={[initialEntry]}>
+        <AuthContext value={{ user: viewer, isPending: false, refetchProfile }}>
+          <MemoryRouter initialEntries={[`/plots/${plot.id}`]}>
             <Routes>
               <Route
                 path='/plots/:plotId'
-                element={<PlotDetails plot={p} editAccess={{ staffAccountId: u?.isAdmin && p.stage !== 'archived' ? u.id : undefined, canEditCareNote: false }} formLink={{}} />}
+                element={<PlotDetails plot={plot} editAccess={{ staffAccountId: viewer?.isAdmin && plot.stage !== 'archived' ? viewer.id : undefined }} formLink={{}} />}
               />
             </Routes>
           </MemoryRouter>
@@ -66,16 +64,16 @@ function renderPlotDetails ({
     </QueryClientProvider>
   );
 
-  const rendered = render(ui(user, plot));
+  const { rerender, unmount } = render(ui(user));
 
   return {
-    ...rendered,
-    user: userAgent,
+    unmount,
+    user: userEvent.setup(),
     queryClient,
     refetchProfile,
     setUser (nextUser) {
       clearAccountQueries(queryClient);
-      rendered.rerender(ui(nextUser, plot));
+      rerender(ui(nextUser));
     },
   };
 }
@@ -97,20 +95,10 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
       data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null },
     });
     const createSpy = vi.spyOn(Api.plots, 'createCareOffer').mockResolvedValue({
-      data: {
-        plotId: PLOT_ID,
-        isAssignedCarer: false,
-        canOffer: false,
-        offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
-      },
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } },
     });
     const withdrawSpy = vi.spyOn(Api.plots, 'withdrawCareOffer').mockResolvedValue({
-      data: {
-        plotId: PLOT_ID,
-        isAssignedCarer: false,
-        canOffer: true,
-        offer: { id: OFFER_ID, status: 'withdrawn', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: '2026-12-25T18:05:00.000Z' },
-      },
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: { id: OFFER_ID, status: 'withdrawn' } },
     });
 
     const { user, queryClient } = renderPlotDetails();
@@ -147,12 +135,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
   it('shows declined, assigned, and assigned-with-pending states accurately', async () => {
     const getSpy = vi.spyOn(Api.plots, 'getCareOffer');
     getSpy.mockResolvedValueOnce({
-      data: {
-        plotId: PLOT_ID,
-        isAssignedCarer: false,
-        canOffer: true,
-        offer: { id: OFFER_ID, status: 'declined', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: '2026-12-25T19:00:00.000Z', withdrawnAt: null },
-      },
+      data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: { id: OFFER_ID, status: 'declined' } },
     });
 
     const first = renderPlotDetails();
@@ -161,12 +144,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     first.unmount();
 
     getSpy.mockResolvedValueOnce({
-      data: {
-        plotId: PLOT_ID,
-        isAssignedCarer: true,
-        canOffer: false,
-        offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
-      },
+      data: { plotId: PLOT_ID, isAssignedCarer: true, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } },
     });
 
     const { user } = renderPlotDetails();
@@ -235,16 +213,9 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
   it('closes open offer dialogs and drops private state when switching accounts', async () => {
     const getSpy = vi.spyOn(Api.plots, 'getCareOffer')
       .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } })
-      .mockResolvedValueOnce({
-        data: {
-          plotId: PLOT_ID,
-          isAssignedCarer: true,
-          canOffer: false,
-          offer: null,
-        },
-      });
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: true, canOffer: false, offer: null } });
 
-    const { user, setUser } = renderPlotDetails({ user: MEMBER });
+    const { user, setUser } = renderPlotDetails();
     await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
 
@@ -288,7 +259,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
           plotId: PLOT_ID,
           isAssignedCarer: false,
           canOffer: false,
-          offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
+          offer: { id: OFFER_ID, status: 'pending' },
         },
       });
     const send = vi.spyOn(Api.plots, 'createCareOffer').mockRejectedValueOnce(new ApiError('Unable to connect.', { code: 'NETWORK_ERROR' }));
@@ -351,25 +322,9 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     const plotKey = plotQueryOptions(PLOT_ID, MEMBER.id).queryKey;
     queryClient.setQueryData(plotKey, basePlot);
 
-    let call = 0;
-    vi.spyOn(Api.plots, 'getCareOffer').mockImplementation(async () => {
-      call += 1;
-      return {
-        data: call === 1
-          ? {
-              plotId: PLOT_ID,
-              isAssignedCarer: false,
-              canOffer: false,
-              offer: { id: OFFER_ID, status: 'pending', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: null, withdrawnAt: null },
-            }
-          : {
-              plotId: PLOT_ID,
-              isAssignedCarer: true,
-              canOffer: false,
-              offer: { id: OFFER_ID, status: 'confirmed', createdAt: '2026-12-25T18:00:00.000Z', reviewedAt: '2026-12-25T19:00:00.000Z', withdrawnAt: null },
-            },
-      };
-    });
+    vi.spyOn(Api.plots, 'getCareOffer')
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } } })
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: true, canOffer: false, offer: { id: OFFER_ID, status: 'confirmed' } } });
 
     renderPlotDetails({ queryClient });
     expect(await screen.findByText('Your offer is awaiting staff review.')).toBeTruthy();
@@ -445,9 +400,7 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
         canConfirm: true,
       }],
     }).mockRejectedValue(new ApiError('Forbidden', { status: 403 }));
-    const refetchProfile = vi.fn();
-
-    const { queryClient } = renderPlotDetails({ user: ADMIN, refetchProfile });
+    const { queryClient, refetchProfile } = renderPlotDetails({ user: ADMIN });
     expect(await screen.findByText('maya@example.com')).toBeTruthy();
     await act(() => queryClient.refetchQueries({ queryKey: ['admin-care-offers'] }));
 

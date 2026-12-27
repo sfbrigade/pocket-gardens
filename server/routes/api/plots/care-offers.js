@@ -12,7 +12,6 @@ import {
 } from '#models/care-offer.js';
 
 const plotParams = z.object({ id: z.string().min(1) });
-const offerParams = z.object({ id: z.string().min(1), offerId: z.uuid() });
 
 export default async function (fastify) {
   fastify.get('/:id/care-offer', {
@@ -61,7 +60,7 @@ export default async function (fastify) {
     onRequest: [privateMaintenanceResponse, fastify.requireContributor],
     schema: {
       description: 'Withdraws a pending care offer submitted by the signed-in member.',
-      params: offerParams,
+      params: plotParams.extend({ offerId: z.uuid() }),
       response: {
         [StatusCodes.OK]: MemberCareOfferStatusSchema,
         ...fastify.authResponses,
