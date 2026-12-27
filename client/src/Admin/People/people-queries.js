@@ -1,8 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from '../../Api.js';
-import { keepPageWhen } from '../admin-pagination.js';
-
-const PEOPLE_PAGE_SIZE = 25;
+import { keepPageWhen, pageParams, totalPages } from '../admin-pagination.js';
 
 export function peopleQueryOptions (page, search) {
   return queryOptions({
@@ -11,11 +9,10 @@ export function peopleQueryOptions (page, search) {
     retry: false,
     queryFn: async ({ signal }) => {
       const { data, headers } = await Api.people.index({
-        offset: (page - 1) * PEOPLE_PAGE_SIZE,
-        pageSize: PEOPLE_PAGE_SIZE,
+        ...pageParams(page),
         ...(search ? { search } : {}),
       }, signal);
-      return { people: data, lastPage: Math.ceil(Number(headers['x-total-count'] ?? 0) / PEOPLE_PAGE_SIZE) };
+      return { people: data, lastPage: totalPages(headers) };
     },
   });
 }
