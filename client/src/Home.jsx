@@ -236,10 +236,11 @@ export default function Home ({ unavailableLink = false }) {
           </Group>
           <div className={classes.detailScroll} key={plotId}>
             {!plot && <VisuallyHidden component='h1'>Garden details</VisuallyHidden>}
-            {(navigationState?.created || navigationState?.edited || !plot || plotQuery.isError) && (
+            {(navigationState?.created || navigationState?.edited || navigationState?.plantsEdited || !plot || plotQuery.isError) && (
               <div className={classes.detailMessage}>
                 {navigationState?.created && <Alert color='leaf' role='status'>Garden created. It is saved and on the map.</Alert>}
                 {navigationState?.edited && <Alert color='leaf' role='status'>Garden details saved.</Alert>}
+                {navigationState?.plantsEdited && <Alert color='leaf' role='status'>Plant inventory saved.</Alert>}
                 <PlotLoadStatus query={plotQuery} unavailable={unavailable} />
               </div>
             )}
@@ -259,7 +260,7 @@ export default function Home ({ unavailableLink = false }) {
                     <Tabs.Tab value='updates'>History</Tabs.Tab>
                   </Tabs.List>
                   <Tabs.Panel value='info'><PlotDetails plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
-                  <Tabs.Panel value='plants'><PlotPlants plot={plot} formLink={actionLink} /></Tabs.Panel>
+                  <Tabs.Panel value='plants'><PlotPlants plot={plot} editAccess={editAccess} formLink={actionLink} /></Tabs.Panel>
                   <Tabs.Panel value='updates'>
                     {!authPending && <MaintenanceHistory plot={plot} query={history} onOpenPhoto={handleHistoryPhoto} viewerKey={viewerKey} capabilities={maintenanceAccess} formLink={actionLink} />}
                   </Tabs.Panel>

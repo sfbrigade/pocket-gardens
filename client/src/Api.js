@@ -121,6 +121,9 @@ const Api = {
     getPlant (plotId, plantId, signal, credentials) {
       return request(`/api/plots/${encodeURIComponent(plotId)}/plants/${encodeURIComponent(plantId)}`, { signal, credentials });
     },
+    updatePlants (id, data, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/plants`, { method: 'PATCH', data, signal });
+    },
     getForEdit (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/edit`, { signal });
     },
