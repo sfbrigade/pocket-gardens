@@ -36,7 +36,8 @@ import {
 } from './visitor-report-draft';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
-import choiceClasses from 'src/Maintenance/MaintenanceForm.module.css';
+
+const actionButtonClassNames = { root: actionButtonClasses.root, label: actionButtonClasses.label };
 
 function ReportGarden ({ garden }) {
   return (
@@ -64,7 +65,7 @@ function SavedVisitorReport ({ garden, submitted, plantName, gardenLink, onRepor
           <Text size='sm' c='dimmed'>Seen {formatVisitDate(submitted.observedDate)}</Text>
           {showPlant && <Text size='sm'>About plant: {plantName}</Text>}
           {!!submitted.observations.length && <Text>{submitted.observations.join(', ')}</Text>}
-          {submitted.notes && <Text className={choiceClasses.notes}>{submitted.notes}</Text>}
+          {submitted.notes && <Text className={forms.notes}>{submitted.notes}</Text>}
           {submitted.reporterContact && (
             <Text size='sm'>Follow-up contact: {submitted.reporterContact}</Text>
           )}
@@ -73,10 +74,10 @@ function SavedVisitorReport ({ garden, submitted, plantName, gardenLink, onRepor
           Only Pocket Gardens staff can see your report. Staff review incoming reports when they can.
         </Text>
         <Group className={forms.actions}>
-          <Button classNames={actionButtonClasses} component={Link} {...backLink}>
+          <Button classNames={actionButtonClassNames} component={Link} {...backLink}>
             {showPlant ? 'Back to plant' : 'Back to garden'}
           </Button>
-          <Button classNames={actionButtonClasses} variant='light' onClick={onReportAnother}>Report another observation</Button>
+          <Button classNames={actionButtonClassNames} variant='light' onClick={onReportAnother}>Report another observation</Button>
         </Group>
       </Stack>
     </Container>
@@ -124,7 +125,7 @@ export default function VisitorReportForm () {
   const gardenId = garden.data.id;
   const requestedPlantId = searchParams.get('plantId')?.toLowerCase();
   const matchedPlant = requestedPlantId
-    ? (garden.data.plants ?? []).find((plant) => plant.plantId === requestedPlantId) ?? null
+    ? (garden.data.plants ?? []).find((plant) => plant.plantId.toLowerCase() === requestedPlantId) ?? null
     : null;
   if (requestedPlantId != null && !matchedPlant) {
     return (
@@ -405,7 +406,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             disabled={locked}
             onChange={next => setFieldValue('observations', previous => selectObservations(previous, next))}
           >
-            <div className={choiceClasses.choiceGrid}>
+            <div className={forms.choiceGrid}>
               {capabilities.data.observations.map((observation) => (
                 <ChoiceCard key={observation} value={observation} disabled={locked} />
               ))}
@@ -464,13 +465,13 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
             </Alert>
           )}
           <Group className={forms.actions}>
-            <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!canSubmit}>
+            <Button classNames={actionButtonClassNames} type='submit' loading={saving} disabled={!canSubmit}>
               {draft.attempt ? 'Try again' : 'Send report'}
             </Button>
-            <Button classNames={actionButtonClasses} variant='subtle' disabled={saving} onClick={cancel}>
+            <Button classNames={actionButtonClassNames} variant='subtle' disabled={saving} onClick={cancel}>
               Cancel
             </Button>
-            <Button classNames={actionButtonClasses} variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>
+            <Button classNames={actionButtonClassNames} variant='subtle' color='red' disabled={saving || !hasDraftContent} onClick={discard}>
               Discard draft
             </Button>
           </Group>

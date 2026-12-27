@@ -9,7 +9,7 @@ import { accountSignal } from 'src/auth-session';
 import { publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
 import { adminVisitorReportsKey } from './visitor-report-queries';
-import classes from 'src/Maintenance/MaintenanceHistory.module.css';
+import classes from './VisitorReportCard.module.css';
 
 const STATUS_BADGE = {
   followup: { color: 'blue', label: 'Needs follow-up' },
@@ -130,7 +130,7 @@ export default function VisitorReportCard ({ report }) {
             <Button
               size='sm'
               loading={mutation.isPending && mutation.variables?.status === 'done'}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending && mutation.variables?.status !== 'done'}
               onClick={() => setStatus('done')}
             >
               Mark as done
@@ -141,7 +141,7 @@ export default function VisitorReportCard ({ report }) {
               size='sm'
               variant='light'
               loading={mutation.isPending && mutation.variables?.status === 'followup'}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending && mutation.variables?.status !== 'followup'}
               onClick={() => setStatus('followup')}
             >
               Needs follow-up
@@ -152,7 +152,7 @@ export default function VisitorReportCard ({ report }) {
               size='sm'
               variant='subtle'
               loading={mutation.isPending && mutation.variables?.status === 'dismissed'}
-              disabled={mutation.isPending}
+              disabled={mutation.isPending && mutation.variables?.status !== 'dismissed'}
               onClick={() => setStatus('dismissed')}
             >
               Dismiss
