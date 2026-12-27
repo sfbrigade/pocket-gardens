@@ -12,7 +12,7 @@ import { derivePersonDisplayName } from '#models/person.js';
 export const MAX_VISITOR_REPORT_NOTES = 2000;
 export const MAX_VISITOR_REPORT_CONTACT = 200;
 const ReportStatus = z.enum(['pending', 'followup', 'done', 'dismissed']);
-const ReportListStatus = z.enum(['pending', 'followup', 'handled', 'done', 'dismissed']);
+const ReportListStatus = z.enum(['pending', 'followup', 'handled']);
 const ReportUpdateStatus = z.enum(['followup', 'done', 'dismissed']);
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });

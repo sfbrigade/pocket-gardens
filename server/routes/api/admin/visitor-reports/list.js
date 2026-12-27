@@ -25,14 +25,12 @@ export default async function (fastify) {
   }, async (request, reply) => {
     const { status } = request.query;
     const { skip, take, slice } = offsetPagination(request.query);
-    const open = status === 'pending' || status === 'followup';
-
     const records = await fastify.prisma.visitorObservationReport.findMany({
       where: status === 'handled' ? { status: { in: ['done', 'dismissed'] } } : { status },
       select: visitorReportSelect,
-      orderBy: open
-        ? [{ createdAt: 'asc' }, { id: 'asc' }]
-        : [{ handledAt: 'desc' }, { id: 'asc' }],
+      orderBy: status === 'handled'
+        ? [{ handledAt: 'desc' }, { id: 'asc' }]
+        : [{ createdAt: 'asc' }, { id: 'asc' }],
       skip,
       take,
     });

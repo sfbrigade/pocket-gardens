@@ -88,10 +88,11 @@ test('validateVisitorReportStage allows non-archived named stages and rejects ar
 
 test('admin schemas and formatter handle review statuses, contact, uncertain garden, sensitive flags, and nullable associations', () => {
   assert.deepEqual(AdminVisitorReportListQuerySchema.parse({}), { offset: 0, pageSize: 25, status: 'pending' });
-  for (const status of ['pending', 'followup', 'handled', 'done', 'dismissed']) {
+  for (const status of ['pending', 'followup', 'handled']) {
     assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status }).success, true);
   }
   assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status: 'all' }).success, false);
+  assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status: 'done' }).success, false);
 
   for (const status of ['followup', 'done', 'dismissed']) {
     assert.equal(AdminVisitorReportUpdateSchema.safeParse({ status }).success, true);

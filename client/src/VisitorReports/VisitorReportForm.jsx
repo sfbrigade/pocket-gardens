@@ -218,7 +218,6 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const unavailable = status === 404;
   const hasDraftContent = hasVisitorReportDraftContent(draft, today);
   const error = formError || (failure && draft.attempt ? visitorReportError(failure) : '');
-  const refreshGuard = hasDraftContent && !saved && <DraftRefreshGuard />;
 
   useEffect(() => () => modals.close(draftModalId), [draftModalId]);
   useEffect(() => {
@@ -291,11 +290,6 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
     });
   }
 
-  function switchToWholeGarden () {
-    if (saving) return;
-    navigate(`${publicPlotPath(plotId)}/report`, { replace: true, state: location.state });
-  }
-
   if (saved) {
     return (
       <SavedVisitorReport
@@ -310,7 +304,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
 
   return (
     <Container size='sm' py='md' data-garden-form className={forms.form}>
-      {refreshGuard}
+      {hasDraftContent && <DraftRefreshGuard />}
       <Button
         component={Link}
         to={backPath}
@@ -362,7 +356,13 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
                   Reporting an observation about <strong>{plantName}</strong>. This does not change the garden’s current plant list.
                 </Text>
                 <Group>
-                  <Button type='button' variant='subtle' size='compact-sm' disabled={locked} onClick={switchToWholeGarden}>
+                  <Button
+                    type='button'
+                    variant='subtle'
+                    size='compact-sm'
+                    disabled={locked}
+                    onClick={() => navigate(`${publicPlotPath(plotId)}/report`, { replace: true, state: location.state })}
+                  >
                     Report about the whole garden instead
                   </Button>
                 </Group>

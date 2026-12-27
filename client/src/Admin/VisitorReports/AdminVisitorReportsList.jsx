@@ -7,11 +7,6 @@ import VisitorReportsQueue from './VisitorReportsQueue';
 
 const STATUS_TABS = ['pending', 'followup', 'handled'];
 
-function parseStatusParam (searchParams) {
-  const value = searchParams.get('status');
-  return STATUS_TABS.includes(value) ? value : 'pending';
-}
-
 function visitorReportsHref (status, page) {
   const params = new URLSearchParams();
   if (status !== 'pending') params.set('status', status);
@@ -23,7 +18,8 @@ function visitorReportsHref (status, page) {
 export default function AdminVisitorReportsList () {
   useHead({ title: 'Visitor Reports' });
   const [searchParams, setSearchParams] = useSearchParams();
-  const status = parseStatusParam(searchParams);
+  const requestedStatus = searchParams.get('status');
+  const status = STATUS_TABS.includes(requestedStatus) ? requestedStatus : 'pending';
   const page = parsePageParam(searchParams);
 
   return (

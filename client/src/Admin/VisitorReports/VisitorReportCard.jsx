@@ -11,16 +11,10 @@ import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-d
 import { adminVisitorReportsKey } from './visitor-report-queries';
 import classes from './VisitorReportCard.module.css';
 
-const STATUS_BADGE = {
-  followup: { color: 'blue', label: 'Needs follow-up' },
-  done: { color: 'leaf', label: 'Done' },
-  dismissed: { color: 'gray', label: 'Dismissed' },
-};
-
-const STATUS_ATTRIBUTION = {
-  followup: 'Flagged for follow-up by',
-  done: 'Marked done by',
-  dismissed: 'Dismissed by',
+const STATUS_META = {
+  followup: { color: 'blue', label: 'Needs follow-up', attribution: 'Flagged for follow-up by' },
+  done: { color: 'leaf', label: 'Done', attribution: 'Marked done by' },
+  dismissed: { color: 'gray', label: 'Dismissed', attribution: 'Dismissed by' },
 };
 
 export default function VisitorReportCard ({ report }) {
@@ -28,8 +22,7 @@ export default function VisitorReportCard ({ report }) {
   const gardenPath = publicPlotPath(report.plotId);
   const gardenName = report.plotName?.trim() || 'Pocket garden';
   const relativeObserved = formatRelativeDate(report.observedDate, todayInPacific());
-  const statusBadge = STATUS_BADGE[report.status];
-  const attributionLabel = STATUS_ATTRIBUTION[report.status];
+  const statusMeta = STATUS_META[report.status];
   const canResolve = report.status === 'pending' || report.status === 'followup';
 
   const mutation = useMutation({
@@ -41,12 +34,12 @@ export default function VisitorReportCard ({ report }) {
     },
     onError: (error, { signal }) => {
       if (!signal.aborted && (error?.status === 401 || error?.status === 403)) {
-        client.removeQueries({ queryKey: adminVisitorReportsKey, type: 'inactive' });
         client.resetQueries({ queryKey: adminVisitorReportsKey });
       }
     },
   });
 
+  const pendingStatus = mutation.isPending ? mutation.variables?.status : null;
   const setStatus = (status) => mutation.mutate({ status, signal: accountSignal(client) });
 
   return (
@@ -71,7 +64,7 @@ export default function VisitorReportCard ({ report }) {
             {report.plotUncertain && <Badge variant='light' color='yellow'>Unsure which garden</Badge>}
             {report.isSensitive && <Badge variant='light' color='orange'>Sensitive</Badge>}
             {report.plotStage === 'archived' && <Badge variant='light'>Archived</Badge>}
-            {statusBadge && <Badge variant='light' color={statusBadge.color}>{statusBadge.label}</Badge>}
+            {statusMeta && <Badge variant='light' color={statusMeta.color}>{statusMeta.label}</Badge>}
           </Group>
         </Group>
 
@@ -110,9 +103,9 @@ export default function VisitorReportCard ({ report }) {
           Reported <time dateTime={report.createdAt}>{new Date(report.createdAt).toLocaleString()}</time>
         </Text>
 
-        {attributionLabel && (
+        {statusMeta && (
           <Text size='sm' c='dimmed'>
-            {attributionLabel} {report.handledBy?.displayName || 'Staff'}
+            {statusMeta.attribution} {report.handledBy?.displayName || 'Staff'}
             {report.handledAt && (
               <> · <time dateTime={report.handledAt}>{new Date(report.handledAt).toLocaleString()}</time></>
             )}
@@ -129,8 +122,8 @@ export default function VisitorReportCard ({ report }) {
           {canResolve && (
             <Button
               size='sm'
-              loading={mutation.isPending && mutation.variables?.status === 'done'}
-              disabled={mutation.isPending && mutation.variables?.status !== 'done'}
+              loading={pendingStatus === 'done'}
+              disabled={mutation.isPending && pendingStatus !== 'done'}
               onClick={() => setStatus('done')}
             >
               Mark as done
@@ -140,8 +133,8 @@ export default function VisitorReportCard ({ report }) {
             <Button
               size='sm'
               variant='light'
-              loading={mutation.isPending && mutation.variables?.status === 'followup'}
-              disabled={mutation.isPending && mutation.variables?.status !== 'followup'}
+              loading={pendingStatus === 'followup'}
+              disabled={mutation.isPending && pendingStatus !== 'followup'}
               onClick={() => setStatus('followup')}
             >
               Needs follow-up
@@ -151,8 +144,8 @@ export default function VisitorReportCard ({ report }) {
             <Button
               size='sm'
               variant='subtle'
-              loading={mutation.isPending && mutation.variables?.status === 'dismissed'}
-              disabled={mutation.isPending && mutation.variables?.status !== 'dismissed'}
+              loading={pendingStatus === 'dismissed'}
+              disabled={mutation.isPending && pendingStatus !== 'dismissed'}
               onClick={() => setStatus('dismissed')}
             >
               Dismiss
