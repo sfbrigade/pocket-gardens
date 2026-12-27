@@ -105,7 +105,7 @@ export default function PlotDetails ({ plot, editAccess, formLink }) {
           ? <List>{plot.assignedVolunteers.map(({ id, displayName }) => <List.Item key={id}>{displayName}</List.Item>)}</List>
           : <Text c='dimmed'>No carers assigned yet.</Text>}
         <PlotCareOffer plot={plot} />
-        <PendingCareOffers plotId={plot.id} />
+        <PendingCareOffers plot={plot} />
       </section>
       <section className={classes.detailSection}>
         <Title order={2} fz='1.125rem' mb={10}>Garden information</Title>

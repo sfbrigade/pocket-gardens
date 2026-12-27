@@ -6,7 +6,7 @@ import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import { publicPlotPath } from 'src/plots';
 import { formatVisitDate, todayInPacific } from 'src/visit-date';
 
-export default function CareOfferReviewCard ({ offer, showGarden, pendingDecision, uncertain, onReview }) {
+export default function CareOfferReviewCard ({ offer, showGarden, canConfirm, pendingDecision, uncertain, onReview }) {
   const [dialog, setDialog] = useState(null);
   const busy = Boolean(pendingDecision) || uncertain;
   const gardenName = offer.plot.name || 'Pocket garden';
@@ -16,7 +16,7 @@ export default function CareOfferReviewCard ({ offer, showGarden, pendingDecisio
   const submittedDate = todayInPacific(new Date(offer.createdAt));
 
   const confirm = dialog === 'confirm';
-  const blocked = busy || (confirm && !offer.canConfirm);
+  const blocked = busy || (confirm && !canConfirm);
 
   return (
     <Paper p='sm' radius='md' bd='1px solid var(--garden-line)' bg='var(--garden-surface)'>
@@ -47,14 +47,14 @@ export default function CareOfferReviewCard ({ offer, showGarden, pendingDecisio
           </Text>
         </Stack>
 
-        {!offer.canConfirm && offer.confirmationBlockReason && (
+        {!canConfirm && offer.confirmationBlockReason && (
           <Alert color='orange' variant='light'>
             {offer.confirmationBlockReason}
           </Alert>
         )}
 
         <Group gap='xs'>
-          <Button mih='var(--garden-tap-compact)' disabled={!offer.canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
+          <Button mih='var(--garden-tap-compact)' disabled={!canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
             Confirm carer
           </Button>
           <Button variant='default' mih='var(--garden-tap-compact)' disabled={busy} loading={pendingDecision === 'decline'} onClick={() => setDialog('decline')}>

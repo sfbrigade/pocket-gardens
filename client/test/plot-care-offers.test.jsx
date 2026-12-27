@@ -45,6 +45,9 @@ function renderPlotDetails ({
   queryClient = createQueryClient({ queries: { retry: false } }),
 } = {}) {
   const userAgent = userEvent.setup();
+  if (user?.isAdmin) {
+    vi.spyOn(Api.plots, 'stage').mockResolvedValue({ data: { stage: plot.stage, allowedTransitions: [] } });
+  }
 
   const ui = (u, p) => (
     <QueryClientProvider client={queryClient}>
@@ -196,6 +199,28 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     expect(getSpy).toHaveBeenCalledTimes(2);
   });
 
+  it('discards a late submission when a different member signs in', async () => {
+    const queryClient = createQueryClient();
+    const initial = { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null };
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({ data: initial });
+    const pending = Promise.withResolvers();
+    const submit = vi.spyOn(Api.plots, 'createCareOffer').mockReturnValue(pending.promise);
+    const { user, setUser } = renderPlotDetails({ queryClient });
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send offer' }));
+    const signal = submit.mock.calls[0][2];
+    expect(signal.aborted).toBe(false);
+    act(() => setUser(OTHER_MEMBER));
+    expect(signal.aborted).toBe(true);
+    await act(async () => {
+      pending.resolve({ data: { ...initial, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } } });
+      await pending.promise;
+    });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(queryClient.getQueryData(['plot-care-offer', PLOT_ID, MEMBER.id])).toBeUndefined();
+    expect(queryClient.getQueryData(['plot-care-offer', PLOT_ID, OTHER_MEMBER.id])).toEqual(initial);
+  });
+
   it('recovers from a lost submission response by verifying current status without double-sending', async () => {
     const getSpy = vi.spyOn(Api.plots, 'getCareOffer')
       .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } })
@@ -341,18 +366,10 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
     expect(queryClient.getQueryState(plotKey).isInvalidated).toBe(true);
     first.unmount();
 
-    indexSpy.mockReset();
-    indexSpy.mockResolvedValueOnce({
-      data: [{
-        ...pendingOffer,
-        plot: { ...pendingOffer.plot, stage: 'archived' },
-        canConfirm: false,
-        confirmationBlockReason: 'Archived gardens cannot accept new carer assignments. Decline this offer instead.',
-      }],
-      headers: {},
-    });
+    // The garden can refresh before the queue has observed the archive.
+    indexSpy.mockResolvedValueOnce({ data: [pendingOffer], headers: {} });
     renderPlotDetails({ user: ADMIN, plot: { ...basePlot, stage: 'archived' } });
-    expect(await screen.findByText('Archived gardens cannot accept new carer assignments. Decline this offer instead.')).toBeTruthy();
+    await screen.findByText('maya@example.com');
     expect(screen.getByRole('button', { name: 'Confirm carer' }).disabled).toBe(true);
     expect(screen.getByRole('button', { name: 'Decline' }).disabled).toBe(false);
   });

@@ -112,24 +112,42 @@ describe('AdminCareOffersList', () => {
     expect(await screen.findByText('Maya Lin confirmed as a carer.')).toBeTruthy();
   });
 
-  it.each([409, 422])('reconciles %i conflicts and hides cached data on demotion', async status => {
-    const indexSpy = vi.spyOn(Api.adminCareOffers, 'index')
+  it.each([409, 422])('reconciles a %i response against the current queue', async status => {
+    const blocked = { ...sampleOffer, canConfirm: false, confirmationBlockReason: 'This account is no longer active.' };
+    const index = vi.spyOn(Api.adminCareOffers, 'index')
       .mockResolvedValueOnce({ data: [sampleOffer], headers: {} })
-      .mockRejectedValueOnce(new ApiError('Forbidden', { status: 403 }));
-    vi.spyOn(Api.adminCareOffers, 'review').mockRejectedValueOnce(
-      new ApiError('Decision unavailable', { status })
-    );
-    const refetchProfile = vi.fn();
-
-    const { user } = renderQueue({ refetchProfile });
+      .mockResolvedValueOnce({ data: status === 409 ? [] : [blocked], headers: {} });
+    vi.spyOn(Api.adminCareOffers, 'review').mockRejectedValueOnce(new ApiError('Decision unavailable', { status }));
+    const { user } = renderQueue();
     await user.click(await screen.findByRole('button', { name: 'Confirm carer' }));
-    const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Confirm carer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm carer' }));
 
-    expect(await screen.findByText('You no longer have access to review care offers.')).toBeTruthy();
-    expect(screen.queryByText('Maya Lin')).toBeNull();
-    expect(refetchProfile).toHaveBeenCalled();
-    expect(indexSpy).toHaveBeenCalledTimes(2);
+    await screen.findByText('Decision unavailable');
+    if (status === 409) {
+      await screen.findByText('You’re all caught up.');
+      expect(screen.queryByText('Maya Lin')).toBeNull();
+    } else {
+      await screen.findByText(blocked.confirmationBlockReason);
+      expect(screen.getByRole('button', { name: 'Confirm carer' }).disabled).toBe(true);
+      expect(screen.getByRole('button', { name: 'Decline' }).disabled).toBe(false);
+    }
+    expect(index).toHaveBeenCalledTimes(2);
+  });
+
+  it('withdraws applicant data if a review is forbidden after leaving and reopening the queue', async () => {
+    vi.spyOn(Api.adminCareOffers, 'index').mockResolvedValue({ data: [sampleOffer], headers: {} });
+    const response = Promise.withResolvers();
+    vi.spyOn(Api.adminCareOffers, 'review').mockReturnValue(response.promise);
+    const first = renderQueue();
+    await first.user.click(await screen.findByRole('button', { name: 'Decline' }));
+    await first.user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Decline offer' }));
+    first.unmount();
+    const second = renderQueue({ queryClient: first.queryClient });
+    await screen.findByText('maya@example.com');
+    response.reject(new ApiError('Forbidden', { status: 403 }));
+    await screen.findByText('You no longer have access to review care offers.');
+    expect(screen.queryByText('maya@example.com')).toBeNull();
+    expect(second.refetchProfile).toHaveBeenCalled();
   });
 
   it('supports pagination and empty page > 1 recovery', async () => {

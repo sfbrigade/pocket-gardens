@@ -13,13 +13,15 @@ import { accountSignal, isActiveAdmin } from 'src/auth-session';
 import {
   adminCareOffersOptions,
   isAuthLostError,
+  isCareOfferStage,
   isUncertainCareOfferError,
   refreshAfterCareOfferReview,
   saveOrVerifyCareOffer,
 } from 'src/care-offers';
 import CareOfferReviewCard from './CareOfferReviewCard';
 
-function ReviewList ({ accountId, plotId, page }) {
+function ReviewList ({ accountId, garden, page }) {
+  const plotId = garden?.id;
   const client = useQueryClient();
   const { refetchProfile } = useAuthContext();
   const [denied, setDenied] = useState(false);
@@ -28,7 +30,11 @@ function ReviewList ({ accountId, plotId, page }) {
     ...adminCareOffersOptions(accountId, { plotId, page, pageSize: plotId ? 10 : 25 }),
     enabled: !denied,
   });
-  const authLost = denied || isAuthLostError(query.error);
+  const mutationKey = ['care-review', accountId];
+  const attempts = useMutationState({ filters: { mutationKey } });
+  const authLost = denied || isAuthLostError(query.error) || attempts.some(attempt =>
+    isAuthLostError(attempt.error) && !attempt.variables.account.aborted
+  );
 
   useEffect(() => {
     if (!authLost) return;
@@ -39,8 +45,6 @@ function ReviewList ({ accountId, plotId, page }) {
 
   // A committed review disappears from the pending queue. Its verification
   // must still be reachable after a refetch or a switch between views.
-  const mutationKey = ['care-review', accountId];
-  const attempts = useMutationState({ filters: { mutationKey } });
   const latest = new Map();
   for (const attempt of attempts) {
     if (attempt.variables && !attempt.variables.account.aborted && (!plotId || attempt.variables.plot.id === plotId)) {
@@ -73,9 +77,7 @@ function ReviewList ({ accountId, plotId, page }) {
     },
     onError: (error, { account, plot }) => {
       if (account.aborted || error.name === 'AbortError') return;
-      if (isAuthLostError(error)) {
-        setDenied(true);
-      } else if (!isUncertainCareOfferError(error)) {
+      if (!isAuthLostError(error) && !isUncertainCareOfferError(error)) {
         setFeedback({ error: true, message: errorMessage(error, 'Unable to review this care offer. Please try again.') });
         if ([404, 409, 422].includes(error.status)) {
           return refreshAfterCareOfferReview(client, { accountId, plot, status: 'conflict', account });
@@ -123,6 +125,7 @@ function ReviewList ({ accountId, plotId, page }) {
         return (
           <CareOfferReviewCard
             key={offer.id} offer={offer} showGarden={!plotId}
+            canConfirm={offer.canConfirm && (!garden || isCareOfferStage(garden))}
             pendingDecision={attempt?.status === 'pending' ? attempt.variables.decision : null}
             uncertain={isUncertainCareOfferError(attempt?.error)}
             onReview={decide}
@@ -146,9 +149,9 @@ function ReviewList ({ accountId, plotId, page }) {
   );
 }
 
-export default function PendingCareOffers ({ plotId, page }) {
+export default function PendingCareOffers ({ plot, page }) {
   const mounted = useMounted();
   const { user, isPending } = useAuthContext();
   if (!mounted || isPending || !isActiveAdmin(user)) return null;
-  return <ReviewList key={`${user.id}:${plotId}`} accountId={user.id} plotId={plotId} page={page} />;
+  return <ReviewList key={`${user.id}:${plot?.id}`} accountId={user.id} garden={plot} page={page} />;
 }
