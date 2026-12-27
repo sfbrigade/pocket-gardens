@@ -1,6 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
 import { PersonResponseSchema } from '#models/person.js';
 
@@ -20,10 +21,9 @@ export default async function (fastify, opts) {
           [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
         },
       },
-      onRequest: fastify.requireAdmin,
+      onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     },
     async function (request, reply) {
-      reply.header('Cache-Control', 'private, no-store');
       const { skip, take, slice } = offsetPagination(request.query);
       const trimmedSearch = request.query.search?.trim();
 

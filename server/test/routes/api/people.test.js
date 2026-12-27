@@ -496,6 +496,7 @@ test('/api/people', async (t) => {
       for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { pageSize: 'abc' }]) {
         const invalid = await app.inject({ url: '/api/people', query }).headers(adminHeaders);
         assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);
+        assert.strictEqual(invalid.headers['cache-control'], 'private, no-store');
       }
     });
   });
@@ -542,6 +543,7 @@ test('/api/people', async (t) => {
     });
 
     assert.deepStrictEqual(response.statusCode, StatusCodes.UNAUTHORIZED);
+    assert.strictEqual(response.headers['cache-control'], 'private, no-store');
   });
 
   await t.test('forbids non-admin users', async (t) => {
@@ -552,5 +554,6 @@ test('/api/people', async (t) => {
     }).headers(userHeaders);
 
     assert.deepStrictEqual(response.statusCode, StatusCodes.FORBIDDEN);
+    assert.strictEqual(response.headers['cache-control'], 'private, no-store');
   });
 });

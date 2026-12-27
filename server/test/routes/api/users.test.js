@@ -52,15 +52,18 @@ test('/api/users', async (t) => {
       for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { offset: '1.5' }]) {
         const invalid = await app.inject({ url: '/api/users', query, headers: adminHeaders });
         assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);
+        assert.strictEqual(invalid.headers['cache-control'], 'private, no-store');
       }
     });
 
     await t.test('requires authentication and administrator access', async () => {
       const unauthenticated = await app.inject({ url: '/api/users' });
       assert.strictEqual(unauthenticated.statusCode, StatusCodes.UNAUTHORIZED);
+      assert.strictEqual(unauthenticated.headers['cache-control'], 'private, no-store');
 
       const forbidden = await app.inject({ url: '/api/users', headers: userHeaders });
       assert.strictEqual(forbidden.statusCode, StatusCodes.FORBIDDEN);
+      assert.strictEqual(forbidden.headers['cache-control'], 'private, no-store');
     });
   });
 
