@@ -16,10 +16,9 @@ import {
   isUncertainCareOfferError,
   memberCareOfferKey,
   memberCareOfferOptions,
-  refreshPlotDetailsForCareOffer,
   saveOrVerifyCareOffer,
 } from 'src/care-offers';
-import { canContributeToPlots, publicPlotPath } from 'src/plots';
+import { canContributeToPlots, plotDetailQueries, publicPlotPath } from 'src/plots';
 
 function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const { plotId: routeId } = useParams();
@@ -48,7 +47,9 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
     if (!data || authLost) return;
     const changed = previousAssigned.current !== undefined && previousAssigned.current !== data.isAssignedCarer;
     if (changed || (previousAssigned.current === undefined && missingCarer)) {
-      refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
+      const signal = accountSignal(client);
+      const detail = plotDetailQueries(plot.id, routeId, accountId, plot.displayId);
+      client.cancelQueries(detail).then(() => { if (!signal.aborted) client.invalidateQueries(detail); });
     }
     previousAssigned.current = data.isAssignedCarer;
   }, [data, missingCarer, authLost, client, plot.id, plot.displayId, routeId, accountId]);
@@ -80,7 +81,8 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
       } else if ([404, 409, 422].includes(error.status)) {
         client.invalidateQueries({ queryKey: key });
         client.invalidateQueries({ queryKey: ['admin-care-offers', accountId] });
-        refreshPlotDetailsForCareOffer(client, { plotId: plot.id, routeId, displayId: plot.displayId, accountId });
+        const detail = plotDetailQueries(plot.id, routeId, accountId, plot.displayId);
+        client.cancelQueries(detail).then(() => { if (!account.aborted) client.invalidateQueries(detail); });
       }
     },
   });

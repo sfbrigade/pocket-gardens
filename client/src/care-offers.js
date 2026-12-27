@@ -1,12 +1,9 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from './Api.js';
-import { accountSignal } from './auth-session.js';
 import { plotDetailQueries } from './plots.js';
 
-const CARE_OFFER_ELIGIBLE_STAGES = ['potential', 'preparing', 'active', 'paused'];
-
 export function isCareOfferStage (plot) {
-  return CARE_OFFER_ELIGIBLE_STAGES.includes(plot?.stage);
+  return ['potential', 'preparing', 'active', 'paused'].includes(plot?.stage);
 }
 
 export function isAuthLostError (error) {
@@ -53,13 +50,6 @@ export function adminCareOffersOptions (staffAccountId, { plotId, page = 1, page
       };
     },
   });
-}
-
-export async function refreshPlotDetailsForCareOffer (client, { plotId, routeId, displayId, accountId }) {
-  const signal = accountSignal(client);
-  const detail = plotDetailQueries(plotId, routeId, accountId, displayId);
-  await client.cancelQueries(detail);
-  if (!signal.aborted) client.invalidateQueries(detail);
 }
 
 export async function refreshAfterCareOfferReview (client, { accountId, plot, status, account }) {

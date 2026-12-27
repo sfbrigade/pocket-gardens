@@ -100,12 +100,13 @@ const ADMIN_CARE_OFFER_INCLUDE = {
   },
 };
 
-function notPendingMessage (status) {
-  if (status === 'withdrawn') return 'This care offer was withdrawn by the member.';
-  if (status === 'confirmed') return 'This care offer has already been confirmed.';
-  if (status === 'declined') return 'This care offer has already been declined.';
-  return 'This care offer is no longer pending.';
-}
+const notPendingMessages = {
+  withdrawn: 'This care offer was withdrawn by the member.',
+  confirmed: 'This care offer has already been confirmed.',
+  declined: 'This care offer has already been declined.',
+};
+
+const notPendingMessage = status => notPendingMessages[status] ?? 'This care offer is no longer pending.';
 
 function formatMemberCareOffer (offer) {
   if (!offer) return null;
