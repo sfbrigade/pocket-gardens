@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { accountSignal, clearAccountQueries } from '../src/auth-session.js';
 import { cacheUpdatedPlot, exploreQueryOptions, plotPhotosOptions, plotPlantQueryOptions, plotQueryOptions, plotsQueryOptions } from '../src/plots.js';
 import { maintenanceCapabilitiesOptions, maintenanceHistoryOptions, maintenanceRecordOptions, refreshMaintenance } from '../src/Maintenance/maintenance-queries.js';
+import { adminVisitorReportsOptions } from '../src/Admin/VisitorReports/visitor-report-queries.js';
 import { createQueryClient } from '../src/query-client.js';
 
 const bounds = { north: 2, west: 0, south: 0, east: 2 };
@@ -24,6 +25,7 @@ test('identity changes abort and clear garden reads and private work', async t =
     ...privateKeys.map(queryKey => ({ queryKey })),
     plotPhotosOptions('garden', 'old:true'),
     maintenanceHistoryOptions('garden', 'old:true'),
+    adminVisitorReportsOptions(),
     maintenanceCapabilitiesOptions('old:true'),
     maintenanceRecordOptions('record', 'old:true'),
   ];

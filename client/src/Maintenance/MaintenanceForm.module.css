@@ -1,10 +1,3 @@
-.choiceGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
-  gap: 8px;
-  margin-top: 8px;
-}
-
 .choiceCard {
   border-color: var(--garden-line);
   overflow-wrap: anywhere;

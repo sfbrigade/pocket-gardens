@@ -229,7 +229,7 @@ export default function PlotPlantDetail () {
           <Divider />
           <Group gap='xs'>
             <Button component={Link} to={publicPlotPath(garden.id, 'updates')} {...links} variant='light' color='leaf'>View garden history</Button>
-            <MaintenanceActions inline plot={garden} account={account} capabilities={authPending ? undefined : capabilities.data} formLink={links} />
+            <MaintenanceActions inline plot={garden} plantId={detail.plant.id} account={account} capabilities={authPending ? undefined : capabilities.data} formLink={links} />
           </Group>
         </Stack>
       )}

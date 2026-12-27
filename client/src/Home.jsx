@@ -180,9 +180,9 @@ export default function Home ({ unavailableLink = false }) {
   }
 
   const maintenanceAccess = authPending ? undefined : maintenanceCapabilities.data;
-  function plotUpdateLink (id) {
+  function plotActionLink (id, action) {
     return {
-      to: `${publicPlotPath(id)}/updates/new`,
+      to: `${publicPlotPath(id)}/${action}`,
       ...createOptions,
       onClick: plotLink(id).onClick,
     };
@@ -311,7 +311,9 @@ export default function Home ({ unavailableLink = false }) {
             )}
             <GardenMap
               key={account} ref={mapRef}
-              account={account} plotUpdateLink={maintenanceAccess?.canCreate ? plotUpdateLink : undefined}
+              account={account}
+              plotUpdateLink={maintenanceAccess?.canCreate ? id => plotActionLink(id, 'updates/new') : undefined}
+              plotReportLink={account === 'anonymous' && maintenanceAccess?.canCreate === false ? id => plotActionLink(id, 'report') : undefined}
               selectedPlot={plot} plotLink={plotLink} focusId={source === 'list' && showList ? undefined : focusId} restoreFocus={restoreFocus}
               searchPlots={showExplore && filtered ? mappable ?? null : undefined}
               cameraKey={showGardenPanel ? undefined : mapSnapshotKey}

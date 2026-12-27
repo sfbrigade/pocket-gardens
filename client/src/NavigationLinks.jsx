@@ -24,6 +24,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
                   <Anchor component={NavLink} to='/admin/people' onClick={close}>People</Anchor>
                   <Anchor component={NavLink} to='/admin/plants' onClick={close}>Plant Library</Anchor>
                   <Anchor component={NavLink} to='/admin/users' onClick={close}>Users</Anchor>
+                  <Anchor component={NavLink} to='/admin/visitor-reports' onClick={close}>Visitor reports</Anchor>
                 </>
                 )
               : (
@@ -35,6 +36,7 @@ export default function NavigationLinks ({ close, mobile = false }) {
                     <Menu.Item component={Link} to='/admin/people' onClick={close}>People</Menu.Item>
                     <Menu.Item component={Link} to='/admin/plants' onClick={close}>Plant Library</Menu.Item>
                     <Menu.Item component={Link} to='/admin/users' onClick={close}>Users</Menu.Item>
+                    <Menu.Item component={Link} to='/admin/visitor-reports' onClick={close}>Visitor reports</Menu.Item>
                   </Menu.Dropdown>
                 </Menu>
                 ))}

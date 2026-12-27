@@ -12,7 +12,19 @@
   overflow-wrap: anywhere;
 }
 
-.form :is(input:not([type='file'], [type='checkbox'], [type='hidden']), textarea) {
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.form :is(input:not([type='file'], [type='checkbox'], [type='radio'], [type='hidden']), textarea) {
   min-height: var(--garden-tap);
   font-size: 1rem;
 }

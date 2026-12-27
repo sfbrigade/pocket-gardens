@@ -1,4 +1,5 @@
 import { draftKey, newMaintenanceDraft } from '../src/Maintenance/maintenance-draft.js';
+import { newVisitorReportDraft, visitorReportDraftKey } from '../src/VisitorReports/visitor-report-draft.js';
 import { mockPhoton } from './helpers/photon.js';
 import { LngLatBounds, Map as MapLibreMap } from 'maplibre-gl';
 import { setupMapTests } from './helpers/map-harness.js';
@@ -669,5 +670,34 @@ test('map viewport interactions', async (t) => {
     assert.ok(Math.abs(readDraft().position.longitude + 122.43) < 0.0001);
     assert.match(view.container.textContent, /Location set/);
     assert.equal(create.mock.calls.length, 0);
+  });
+
+  await t.test('anonymous map previews offer Report an observation across potential, preparing, active, and paused gardens', async (t) => {
+    const garden = { id: 'anon-plot', displayId: 'PG-0099', stage: 'potential', Latitude: 37.775, Longitude: -122.42, locationConfirmed: true };
+    t.mock.method(Api.plots, 'index', async () => ({ data: [garden], headers: {} }));
+    t.mock.method(Api.maintenance, 'capabilities', async () => ({
+      data: { canCreate: false, canManage: false, canManageSensitive: false, allowAnonymous: false, activities: [], observations: ['Plants look dry'], sensitiveObservations: [], today: '2026-12-26' },
+    }));
+    const view = await mount(t, { initialEntry: '/?q=Garden', showHome: true, account: null, canCreatePlot: false });
+    const pin = await waitFor(() => maps.pinForPlot(garden.id) || assert.fail('Missing garden pin'));
+    await interact(() => pin.click());
+    const popup = view.container.querySelector('.maplibregl-popup');
+    for (const [stage, expected] of [['potential', true], ['preparing', true], ['active', true], ['paused', true], ['archived', false], [null, false]]) {
+      await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+        plots: [{ ...garden, stage }],
+      }));
+      await waitFor(() => assert.equal(popup.textContent.includes('Report an observation'), expected));
+      if (expected) {
+        assert.equal(view.button('Report an observation').getAttribute('href'), `/plots/${garden.id}/report`);
+      }
+    }
+
+    const reportKey = visitorReportDraftKey('anonymous', garden.id, null);
+    dom.window.sessionStorage.setItem(reportKey, JSON.stringify(newVisitorReportDraft('2026-12-26')));
+    t.after(() => dom.window.sessionStorage.removeItem(reportKey));
+    await interact(() => view.client.setQueriesData({ queryKey: ['plots', 'explore'] }, {
+      plots: [{ ...garden, stage: 'active' }],
+    }));
+    await waitFor(() => assert.equal(view.button('Resume observation draft').getAttribute('href'), `/plots/${garden.id}/report`));
   });
 });

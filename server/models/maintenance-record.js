@@ -3,7 +3,8 @@ import { z } from 'zod';
 
 import { assetUrl } from '#lib/assets.js';
 import { DisplayIdSchema, formatDisplayId } from '#lib/plot-display-id.js';
-import { activities, canViewSensitiveMaintenance, maintenanceDetailsWhere, observations, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
+import { activities, canViewSensitiveMaintenance, maintenanceDetailsWhere, sensitivePublicSummary, today } from '#lib/maintenance-policy.js';
+import { distinctOptions, ObservationsSchema } from '#lib/observations.js';
 import { offsetPaginationFields } from '#lib/offset-pagination.js';
 import { syncPhotos } from '#lib/photos.js';
 import { ExistingPhotoSchema, NewPhotoSchema, uniquePhotos } from '#lib/upload-policy.js';
@@ -13,14 +14,6 @@ import { derivePersonDisplayName } from '#models/person.js';
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
 const PlantQuantitySchema = z.number().int().positive().max(2147483647);
-const distinctOptions = (schema) => z.array(schema).refine(
-  (values) => new Set(values).size === values.length,
-  'Choose each option once'
-);
-const ObservationsSchema = distinctOptions(z.enum(observations)).refine(
-  (values) => !values.includes('Nothing stood out') || values.length === 1,
-  'Nothing stood out cannot be combined with other observations'
-);
 
 const PlantInputSchema = plantEntrySchema({ quantity: PlantQuantitySchema.optional() });
 

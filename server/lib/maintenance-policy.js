@@ -90,9 +90,11 @@ export async function lockVisitGarden (tx, plotId) {
   validateVisitGarden(plot);
 }
 
+export const OBSERVATION_ELIGIBLE_STAGES = ['potential', 'preparing', 'active', 'paused'];
+
 export function validateNewVisit (plot, body) {
   validateVisitGarden(plot);
-  if (!['potential', 'preparing', 'active', 'paused'].includes(plot.stage)) {
+  if (!OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage)) {
     throw new ValidationError('plotId', 'This garden is not accepting new updates.');
   }
   if (plot.stage === 'paused' && (body.activity?.length || body.plants?.length)) {
