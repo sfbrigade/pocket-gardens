@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { ChevronLeft, ChevronRight, Pencil } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { isUuid } from 'src/uuid';
+import { validate as isUuid } from 'uuid';
 
 import { GardenId } from 'components/GardenIdentity';
 import { PlantDetailPhoto } from 'components/PlantPhoto';
