@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
+import { offsetPaginationFields, paginate } from '#lib/offset-pagination.js';
 import { UserResponseSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
@@ -19,21 +19,11 @@ export default async function (fastify, opts) {
     onRequest: [privateMaintenanceResponse, fastify.requireAdmin]
   },
   async function (request, reply) {
-    const { skip, take, slice } = offsetPagination(request.query);
-    const [records, total] = await Promise.all([
-      fastify.prisma.user.findMany({
-        orderBy: [
-          { lastName: 'asc' },
-          { firstName: 'asc' },
-          { email: 'asc' },
-          { id: 'asc' },
-        ],
-        skip,
-        take,
-      }),
-      fastify.prisma.user.count(),
-    ]);
-    reply.header('X-Total-Count', String(total));
-    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatUser));
+    const records = await paginate(fastify.prisma.user, {
+      pagination: request.query,
+      includeTotal: true,
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
+    }, reply);
+    return reply.code(StatusCodes.OK).send(records.map(formatUser));
   });
 }

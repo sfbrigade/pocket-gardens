@@ -22,3 +22,13 @@ export function offsetPagination ({ offset: skip = 0, pageSize = 25 }, { maxOffs
     },
   };
 }
+
+export async function paginate (model, { pagination, includeTotal = false, ...query }, reply) {
+  const { skip, take, slice } = offsetPagination(pagination);
+  const [records, total] = await Promise.all([
+    model.findMany({ ...query, skip, take }),
+    includeTotal ? model.count({ where: query.where }) : undefined,
+  ]);
+  if (includeTotal) reply.header('X-Total-Count', String(total));
+  return slice(records, reply);
+}

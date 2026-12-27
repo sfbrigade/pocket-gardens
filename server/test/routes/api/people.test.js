@@ -493,6 +493,11 @@ test('/api/people', async (t) => {
       assert.strictEqual(filteredFirst.headers['x-total-count'], '2');
       assert.deepStrictEqual(filteredFirst.json().map(({ firstName }) => firstName), ['Bailey']);
 
+      const empty = await app.inject({ url: '/api/people', query: { search: 'NoSuchPerson' } }).headers(adminHeaders);
+      assert.strictEqual(empty.statusCode, StatusCodes.OK, empty.body);
+      assert.strictEqual(empty.headers['x-total-count'], '0');
+      assert.deepStrictEqual(empty.json(), []);
+
       for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { pageSize: 'abc' }]) {
         const invalid = await app.inject({ url: '/api/people', query }).headers(adminHeaders);
         assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);

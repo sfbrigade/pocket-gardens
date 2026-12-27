@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { offsetPagination } from '#lib/offset-pagination.js';
+import { offsetPagination, paginate } from '#lib/offset-pagination.js';
+
+test('a next offset needs only the page query when totals are omitted', async (t) => {
+  const model = { findMany: async () => [1, 2, 3], count: t.mock.fn() };
+  const headers = new Map();
+  const reply = { header: (key, value) => headers.set(key, value) };
+  const records = await paginate(model, { pagination: { offset: 2, pageSize: 2 } }, reply);
+
+  assert.deepEqual(records, [1, 2]);
+  assert.equal(headers.get('X-Next-Offset'), '4');
+  assert.equal(model.count.mock.callCount(), 0);
+});
 
 test('pagination trims the extra row and only advertises reachable next offsets', () => {
   const limits = { maxOffset: 2147483647 };

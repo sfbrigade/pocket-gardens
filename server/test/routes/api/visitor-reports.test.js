@@ -241,6 +241,10 @@ test('visitor observation reports API', async (t) => {
     assert.equal((await app.inject({ method: 'GET', url: '/api/admin/visitor-reports', headers: adminHeaders })).statusCode, StatusCodes.FORBIDDEN);
     await prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { emailVerified: true } });
 
+    const invalid = await app.inject({ url: '/api/admin/visitor-reports?pageSize=0', headers: adminHeaders });
+    assert.equal(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY);
+    assert.equal(invalid.headers['cache-control'], 'private, no-store');
+
     async function publicGardenState () {
       async function get (url) {
         const res = await app.inject({ method: 'GET', url });
@@ -284,6 +288,7 @@ test('visitor observation reports API', async (t) => {
     assert.equal(page1.statusCode, StatusCodes.OK);
     assert.equal(page1.headers['cache-control'], 'private, no-store');
     assert.equal(page1.headers['x-next-offset'], '1');
+    assert.equal(page1.headers['x-total-count'], undefined);
     assert.equal(page1.json().length, 1);
     assert.equal(page1.json()[0].id, older.id);
     assert.equal(page1.json()[0].isSensitive, true);

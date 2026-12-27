@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
+import { offsetPaginationFields, paginate } from '#lib/offset-pagination.js';
 import { PersonResponseSchema } from '#models/person.js';
 
 export default async function (fastify, opts) {
@@ -24,7 +24,6 @@ export default async function (fastify, opts) {
       onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     },
     async function (request, reply) {
-      const { skip, take, slice } = offsetPagination(request.query);
       const trimmedSearch = request.query.search?.trim();
 
       const where = trimmedSearch
@@ -39,19 +38,15 @@ export default async function (fastify, opts) {
             })),
           }
         : undefined;
-      const [records, total] = await Promise.all([
-        fastify.prisma.person.findMany({
-          where,
-          orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
-          skip,
-          take,
-        }),
-        fastify.prisma.person.count({ where }),
-      ]);
-      reply.header('X-Total-Count', String(total));
+      const records = await paginate(fastify.prisma.person, {
+        pagination: request.query,
+        includeTotal: true,
+        where,
+        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
+      }, reply);
 
       return reply.code(StatusCodes.OK).send(
-        slice(records, reply).map((data) => ({
+        records.map((data) => ({
           id: data.id,
           firstName: data.firstName,
           lastName: data.lastName,

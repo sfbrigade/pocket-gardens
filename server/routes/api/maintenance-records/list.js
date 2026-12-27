@@ -3,7 +3,7 @@ import { findPlotByPublicId } from '#models/plot.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { maintenanceDetailsWhere, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPagination } from '#lib/offset-pagination.js';
+import { paginate } from '#lib/offset-pagination.js';
 
 import {
   formatMaintenanceRecord,
@@ -30,7 +30,6 @@ export default async function (fastify, opts) {
     },
   }, async function (request, reply) {
     const { plotId, volunteerId, from, to } = request.query;
-    const { skip, take, slice } = offsetPagination(request.query);
     const plot = plotId ? await findPlotByPublicId(fastify.prisma, plotId, { select: { id: true } }) : null;
     if (plotId && !plot) return reply.code(StatusCodes.OK).send([]);
     const where = {
@@ -45,13 +44,12 @@ export default async function (fastify, opts) {
         },
       }),
     };
-    const records = await fastify.prisma.maintenanceRecord.findMany({
+    const records = await paginate(fastify.prisma.maintenanceRecord, {
+      pagination: request.query,
       where,
       select: maintenanceRecordSelect(request.user),
       orderBy: maintenanceHistoryOrder,
-      skip,
-      take,
-    });
-    return reply.code(StatusCodes.OK).send(slice(records, reply).map(record => formatMaintenanceRecord(record, request.user)));
+    }, reply);
+    return reply.code(StatusCodes.OK).send(records.map(record => formatMaintenanceRecord(record, request.user)));
   });
 }
