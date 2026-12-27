@@ -26,11 +26,13 @@ export default function VisitorReportCard ({ report }) {
   const canResolve = report.status === 'pending' || report.status === 'followup';
 
   const mutation = useMutation({
+    gcTime: 0,
     mutationFn: ({ status, signal }) => Api.adminVisitorReports.updateStatus(report.id, status, signal),
     onSuccess: (_response, { signal }) => {
-      if (!signal.aborted) {
-        return client.invalidateQueries({ queryKey: adminVisitorReportsKey });
-      }
+      if (signal.aborted) return;
+      // A tab opened during the write can still be loading its first, now stale page.
+      client.cancelQueries({ queryKey: adminVisitorReportsKey });
+      return client.invalidateQueries({ queryKey: adminVisitorReportsKey });
     },
     onError: (error, { signal }) => {
       if (!signal.aborted && (error?.status === 401 || error?.status === 403)) {

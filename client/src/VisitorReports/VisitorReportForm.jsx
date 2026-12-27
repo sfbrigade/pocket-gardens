@@ -11,12 +11,13 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import Api from 'src/Api';
+import { accountSignal } from 'src/auth-session';
 import { gardenReturnOptions } from 'src/explore';
 import { ChoiceCard } from 'src/Maintenance/MaintenanceForm';
 import { selectObservations } from 'src/Maintenance/maintenance-draft';
 import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import { plantDisplayTitle } from 'src/plants';
-import { gardenCredentials, isReservedPlotId, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
+import { clearUnavailableGarden, gardenCredentials, isReservedPlotId, plotAddress, plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
 import { formatVisitDate, todayInPacific } from 'src/visit-date';
 import {
@@ -98,7 +99,13 @@ export default function VisitorReportForm () {
   });
 
   if (!mounted || authPending || (!reserved && (garden.isPending || capabilities.isPending))) {
-    return <Container py='md'><Loader aria-label='Loading report form' /></Container>;
+    return (
+      <Container py='md'>
+        {garden.isPaused || capabilities.isPaused
+          ? <Text role='status'>Waiting for a connection…</Text>
+          : <Loader aria-label='Loading report form' />}
+      </Container>
+    );
   }
   if (reserved || garden.data === null) {
     return <Container py='md'><UnavailableGarden>This garden link is unavailable.</UnavailableGarden></Container>;
@@ -203,6 +210,10 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const mutation = useMutation({
     mutationKey,
     mutationFn: payload => Api.visitorReports.create(payload, undefined, gardenCredentials(account)),
+    onMutate: () => accountSignal(client),
+    onError: (error, _payload, signal) => {
+      if (!signal.aborted && error.status === 404) clearUnavailableGarden(client, plotId, account);
+    },
     onSuccess: (_response, { submissionId }) => {
       clearVisitorReportDraft(storageKey, submissionId);
     },

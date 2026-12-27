@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -8,6 +9,7 @@ import { setSession } from './mock-auth-client';
 import App from 'src/App';
 import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
+import { plotQueryOptions } from 'src/plots';
 import { StaticContext } from 'src/StaticContext';
 import { newVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
 import * as queryClient from 'src/query-client';
@@ -75,6 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  onlineManager.setOnline(true);
   window.sessionStorage.clear();
   vi.restoreAllMocks();
 });
@@ -209,6 +212,34 @@ it('shows Report an observation entry points on Garden Detail and Plant Detail f
   open(`/plots/${plotId}/report`);
   expect(await screen.findByText(/This garden link is unavailable/)).toBeTruthy();
   expect(screen.getByText(/Archived gardens require an account/)).toBeTruthy();
+});
+
+it('explains a paused first load and opens the form on reconnect', async () => {
+  onlineManager.setOnline(false);
+  open(`/plots/${plotId}/report`);
+  expect(await screen.findByText(/Waiting for a connection/)).toBeTruthy();
+  expect(Api.plots.get).not.toHaveBeenCalled();
+
+  await act(() => onlineManager.setOnline(true));
+  expect(await screen.findByRole('button', { name: 'Send report' })).toBeTruthy();
+});
+
+it('withdraws cached garden details for the current viewer when submission returns 404', async () => {
+  const client = queryClient.createQueryClient();
+  const byId = plotQueryOptions(plotId).queryKey;
+  const staff = plotQueryOptions(plotId, 'staff').queryKey;
+  client.setQueryData(byId, basePlot);
+  client.setQueryData(staff, basePlot);
+  Api.visitorReports.create.mockRejectedValueOnce(new ApiError('Not found', { status: 404 }));
+
+  const { user } = open('/plots/PG-0042/report');
+  await user.click(await screen.findByText('Plants look dry'));
+  await user.click(screen.getByRole('button', { name: 'Send report' }));
+
+  expect(await screen.findByText(/This garden link is unavailable/)).toBeTruthy();
+  expect(screen.queryByText('Valencia Street Garden')).toBeNull();
+  expect(client.getQueryData(byId)).toBeNull();
+  expect(client.getQueryData(staff)).toEqual(basePlot);
 });
 
 it('keeps a cleared date editable on reload and clears server validation errors on edit', async () => {

@@ -37,13 +37,11 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
   const { default: Api } = await import('../src/Api');
   vi.spyOn(Api.users, 'index').mockResolvedValue({ data: [profile], headers: {} });
   vi.spyOn(Api.plots, 'capabilities').mockResolvedValue({ data: {} });
-  vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
-  vi.spyOn(Api.plots, 'get').mockResolvedValue({
-    data: { id: '11111111-1111-4111-8111-111111111111', displayId: 'PG-0001', stage: 'active', 'Pocket Garden Name': 'Demo Garden', plants: [] },
-  });
   vi.spyOn(Api.maintenance, 'capabilities').mockResolvedValue({
     data: { canCreate: false, canManage: false, canManageSensitive: false, allowAnonymous: false, activities: [], observations: ['Plants look dry'], sensitiveObservations: [], today: '2026-12-26' },
   });
+  vi.spyOn(Api.plots, 'index').mockResolvedValue({ data: [], headers: {} });
+  vi.spyOn(Api.plots, 'get').mockResolvedValue({ data: { id: '11111111-1111-4111-8111-111111111111', displayId: 'PG-0001', stage: 'active', 'Pocket Garden Name': 'Hydration Garden', plants: [] } });
 
   window.history.replaceState({ usr: state, idx: 0 }, '', url);
   const container = document.getElementById('root');
@@ -79,9 +77,9 @@ async function loadPage (url, { signedIn = false, state = null, ssr = true } = {
 it.each([
   ['/', false, 'Map ready'],
   ['/?view=list', true, 'No gardens recorded.'],
+  ['/plots/11111111-1111-4111-8111-111111111111/report', false, 'Report an observation'],
   ['/account', true, 'My Account'],
   ['/register', false, 'Email me a registration link'],
-  ['/plots/11111111-1111-4111-8111-111111111111/report', false, 'Report an observation'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   const requests = vi.spyOn(globalThis, 'fetch');
   try {

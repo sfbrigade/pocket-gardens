@@ -112,7 +112,7 @@ test('admin schemas and formatter handle review statuses, contact, uncertain gar
     reporterContact: '415-555-0199',
     createdAt: new Date('2026-12-21T15:00:00.000Z'),
     handledAt: null,
-    plot: { displayNumber: 7, name: null, streetAddress: null, stage: null },
+    plot: { displayNumber: 7, name: null, streetAddress: null, streetCityAddress: '400 Valencia St, SF', stage: null },
     plant: null,
     handledBy: null,
   });
@@ -123,7 +123,7 @@ test('admin schemas and formatter handle review statuses, contact, uncertain gar
   assert.equal(report.reporterContact, '415-555-0199');
   assert.equal(report.plotDisplayId, 'PG-0007');
   assert.equal(report.plotName, null);
-  assert.equal(report.plotStreetAddress, null);
+  assert.equal(report.plotStreetAddress, '400 Valencia St, SF');
   assert.equal(report.plotStage, null);
   assert.equal(report.plantId, null);
   assert.equal(report.plantName, null);

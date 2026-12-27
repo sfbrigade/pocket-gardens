@@ -314,6 +314,7 @@ test('visitor observation reports API', async (t) => {
     assert.equal(h1.json().handledAt, h2.json().handledAt);
 
     const originalHandler = h1.json().handledBy.id;
+    assert.equal(h1.json().status, originalHandler === secondAdmin.id ? 'dismissed' : 'done');
     const retry = await app.inject({
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${older.id}`,
@@ -344,15 +345,16 @@ test('visitor observation reports API', async (t) => {
     assert.equal(followupList.statusCode, StatusCodes.OK);
     assert.deepEqual(followupList.json().map((row) => row.id), [newer.id]);
 
-    const dismissedNewer = await app.inject({
+    const resolution = h1.json().status === 'done' ? 'dismissed' : 'done';
+    const resolvedNewer = await app.inject({
       method: 'PATCH',
       url: `/api/admin/visitor-reports/${newer.id}`,
       headers: secondAdminHeaders,
-      payload: { status: 'dismissed' },
+      payload: { status: resolution },
     });
-    assert.equal(dismissedNewer.statusCode, StatusCodes.OK);
-    assert.equal(dismissedNewer.json().status, 'dismissed');
-    assert.equal(dismissedNewer.json().handledBy.id, secondAdmin.id);
+    assert.equal(resolvedNewer.statusCode, StatusCodes.OK);
+    assert.equal(resolvedNewer.json().status, resolution);
+    assert.equal(resolvedNewer.json().handledBy.id, secondAdmin.id);
 
     const handledList = await app.inject({
       method: 'GET',

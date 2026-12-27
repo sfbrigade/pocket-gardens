@@ -108,19 +108,23 @@ export async function gardenResponse (request, { client, queryKey, signal, pageP
     if (signal.aborted || !isUnavailableGarden(error)) throw error;
     const [source, routeId, viewer] = queryKey;
     const account = viewer.split(':')[0];
-    const cached = client.getQueryData(plotQueryOptions(routeId, account).queryKey);
-    const id = cached?.id ?? routeId;
-    const detail = plotDetailQueries(id, routeId, account, cached?.displayId);
-    if (source !== 'plot') client.cancelQueries(detail);
-    client.setQueriesData(detail, () => null);
-    for (const key of [plotPhotosKey(id), maintenanceHistoryKey(id)]) {
-      if (key[0] !== source || pageParam) {
-        client.removeQueries({ queryKey: key, predicate: query => query.queryKey[2].split(':')[0] === account });
-      }
-    }
-    updateGardenReferences(client, account, id, null);
+    clearUnavailableGarden(client, routeId, account, source, pageParam);
     return null;
   }
+}
+
+export function clearUnavailableGarden (client, routeId, account, source, pageParam) {
+  const cached = client.getQueryData(plotQueryOptions(routeId, account).queryKey);
+  const id = cached?.id ?? routeId;
+  const detail = plotDetailQueries(id, routeId, account, cached?.displayId);
+  if (source !== 'plot') client.cancelQueries(detail);
+  client.setQueriesData(detail, () => null);
+  for (const key of [plotPhotosKey(id), maintenanceHistoryKey(id)]) {
+    if (key[0] !== source || pageParam) {
+      client.removeQueries({ queryKey: key, predicate: query => query.queryKey[2].split(':')[0] === account });
+    }
+  }
+  updateGardenReferences(client, account, id, null);
 }
 
 export function plotQueryOptions (id, account = 'anonymous') {

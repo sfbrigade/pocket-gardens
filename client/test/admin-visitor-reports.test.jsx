@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
@@ -35,8 +35,8 @@ const pendingReport = {
   plotName: 'Valencia Street Garden',
   plotStreetAddress: '400 Valencia St',
   plotStage: 'active',
-  plantId: 'a1111111-1111-4111-8111-111111111111',
-  plantName: 'Lavender',
+  plantId: null,
+  plantName: null,
   createdAt: '2026-12-25T18:00:00.000Z',
   handledAt: null,
   handledBy: null,
@@ -56,8 +56,8 @@ const nullableHandledReport = {
   plotName: null,
   plotStreetAddress: null,
   plotStage: 'archived',
-  plantId: null,
-  plantName: null,
+  plantId: 'a1111111-1111-4111-8111-111111111111',
+  plantName: 'Lavender',
   createdAt: '2026-12-20T18:00:00.000Z',
   handledAt: '2026-12-21T19:00:00.000Z',
   handledBy: { id: 'admin-1', displayName: 'Dana Staff' },
@@ -117,11 +117,11 @@ it('displays pending visitor reports with contact and uncertain garden context, 
   expect(screen.getByText('Sensitive')).toBeTruthy();
   expect(screen.getByText('Sign knocked over')).toBeTruthy();
   expect(screen.getByText(/neighbor@example.com/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Lavender' }).getAttribute('href')).toBe(`/plots/${pendingReport.plotId}/plants/${pendingReport.plantId}`);
 
   await user.click(screen.getByRole('button', { name: 'Needs follow-up' }));
   expect(Api.adminVisitorReports.updateStatus).toHaveBeenCalledWith(pendingReport.id, 'followup', expect.any(AbortSignal));
   expect(await screen.findByText('No visitor reports waiting for review.')).toBeTruthy();
+  await waitFor(() => expect(client.getMutationCache().getAll()).toHaveLength(0));
 
   await user.click(screen.getByText('Follow-up'));
   expect(await screen.findByText('Needs follow-up')).toBeTruthy();
@@ -136,12 +136,31 @@ it('displays pending visitor reports with contact and uncertain garden context, 
   expect(await screen.findByText('Pocket garden')).toBeTruthy();
   expect(screen.getByText('PG-0007')).toBeTruthy();
   expect(screen.getByText('Archived')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Lavender' }).getAttribute('href')).toBe(`/plots/${nullableHandledReport.plotId}/plants/${nullableHandledReport.plantId}`);
   expect(screen.getByText('Done')).toBeTruthy();
   expect(screen.getByText('Dismissed')).toBeTruthy();
   expect(screen.getByText(/Marked done by Dana Staff/)).toBeTruthy();
   expect(screen.getByText(/Dismissed by Dana Staff/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Mark as done' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+});
+
+it('refreshes a tab opened while a report is being dismissed', async () => {
+  const update = Promise.withResolvers();
+  const stalePage = Promise.withResolvers();
+  Api.adminVisitorReports.updateStatus.mockReturnValueOnce(update.promise);
+  const user = open();
+  await user.click(await screen.findByRole('button', { name: 'Dismiss' }));
+  expect(Api.adminVisitorReports.updateStatus).toHaveBeenCalledWith(pendingReport.id, 'dismissed', expect.any(AbortSignal));
+
+  const dismissed = { ...pendingReport, status: 'dismissed', handledAt: nullableHandledReport.handledAt, handledBy: nullableHandledReport.handledBy };
+  Api.adminVisitorReports.index.mockReturnValueOnce(stalePage.promise).mockResolvedValue({ data: [dismissed], headers: {} });
+  await user.click(screen.getByText('Handled'));
+  expect(Api.adminVisitorReports.index.mock.lastCall[0].status).toBe('handled');
+  await act(() => update.resolve({ data: dismissed }));
+  await act(() => stalePage.resolve({ data: [], headers: {} }));
+  expect(await screen.findByText('Sign knocked over')).toBeTruthy();
+  expect(screen.getByText('Dismissed')).toBeTruthy();
 });
 
 it('can return from the second pending page to the first', async () => {
