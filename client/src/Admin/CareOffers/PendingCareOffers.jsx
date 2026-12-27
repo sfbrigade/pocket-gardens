@@ -33,7 +33,7 @@ function ReviewList ({ accountId, garden, page }) {
   const mutationKey = ['care-review', accountId];
   const attempts = useMutationState({ filters: { mutationKey } });
   const authLost = denied || isAuthLostError(query.error) || attempts.some(attempt =>
-    isAuthLostError(attempt.error) && !attempt.variables.account.aborted
+    isAuthLostError(attempt.error) && !attempt.variables?.account?.aborted
   );
 
   useEffect(() => {

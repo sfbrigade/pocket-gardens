@@ -230,6 +230,7 @@ test('member care offers and staff confirmation', async (t) => {
     ]);
     assert.equal(confirmRes.statusCode, 200, confirmRes.body);
     assert.ok([200, 409].includes(submitRes.statusCode), submitRes.body);
+    assert.equal(await prisma.plotAssignedVolunteer.count({ where: { plotId: plot1.id } }), 1);
     assert.equal(await prisma.careOffer.count({ where: { plotId: plot1.id, userId: regularId, status: 'pending' } }), 0);
 
     const plot2 = await prisma.plot.create({ data: { name: 'Race Garden 2', stage: 'active' } });

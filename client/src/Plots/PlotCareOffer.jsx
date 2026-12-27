@@ -74,6 +74,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
     },
     onError: (error, { account }) => {
       if (account.aborted || error.name === 'AbortError') return;
+      if (!isUncertainCareOfferError(error)) retrySubmission.current = null;
       if (isAuthLostError(error)) {
         setDenied(true);
       } else if ([404, 409, 422].includes(error.status)) {
@@ -179,7 +180,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
       )}
 
       {!data.isAssignedCarer && !isPendingOffer && (offer || canOffer) && (
-        <Text size='sm' c='dimmed' role='status'>
+        <Text size='sm' c='dimmed' role={offer ? 'status' : undefined}>
           {offer?.status === 'declined' && 'Your previous offer was not confirmed.'}
           {offer?.status === 'withdrawn' && 'You withdrew your previous offer.'}
           {offer?.status === 'confirmed' && 'Your previous offer was confirmed.'}
