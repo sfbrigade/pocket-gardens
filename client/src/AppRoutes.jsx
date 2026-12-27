@@ -7,6 +7,7 @@ import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
 import Home from './Home';
 import PlotForm from './Plots/PlotForm';
 import PlotEditForm from './Plots/PlotEditForm';
+import PlotPlantsEditForm from 'src/Plots/PlotPlantsEditForm';
 import PlotSign from './Plots/PlotSign';
 import PlotPlantDetail from 'src/Plots/PlotPlantDetail';
 import MaintenanceForm from './Maintenance/MaintenanceForm';
@@ -40,6 +41,7 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/plots/:plotId/report' element={<VisitorReportForm />} />
     <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
     <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
+    <Route path='/plots/:plotId/plants/edit' element={<PlotPlantsEditForm />} />
     <Route path='/plots/:plotId/plants/:plantId' element={<PlotPlantDetail />} />
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>

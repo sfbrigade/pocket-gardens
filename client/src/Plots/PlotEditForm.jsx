@@ -276,7 +276,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
   }[status] || 'Unable to save garden details. Try again.';
 
   return (
-    <Container size='sm' py='md' data-garden-form className={`${forms.form} ${classes.editor}`}>
+    <Container size='sm' py='md' data-garden-form className={`${forms.form} ${forms.editor}`}>
       {dirty && !mutation.isSuccess && <DraftRefreshGuard />}
       <form onSubmit={form.onSubmit(save, revealErrors)}>
         <Stack flex={1}>
@@ -317,7 +317,7 @@ function GardenDetailsFields ({ plot, routeId, storageKey, mutationKey }) {
               })}
             </Accordion>
           </Fieldset>
-          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${classes.editorActions}`}>
+          <Group mt='auto' pos='sticky' bottom={0} bg='var(--garden-ground)' className={`${forms.actions} ${forms.editorActions}`}>
             <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || unavailable || stale}>Save garden details</Button>
             {stale
               ? <Button classNames={actionButtonClasses} component={Link} to={backPath} {...backOptions} variant='subtle'>Return to garden and keep public draft</Button>

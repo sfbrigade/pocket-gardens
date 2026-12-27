@@ -1,15 +1,62 @@
-import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
+import { archivedMessage, canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { maintenanceDetailsWhere, today, privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { formatPlantPhotos, PLANT_PHOTOS_INCLUDE } from '#models/plant.js';
-import { findPlotByPublicId } from '#models/plot.js';
-import { formatPlantGarden, PlotPlantDetailSchema } from '#models/plot-plant.js';
+import { findPlotByPublicId, formatPlot, PlotDetailSchema, reloadPlotDetails } from '#models/plot.js';
+import { applyPlotPlantsChanges, formatPlantGarden, PlotPlantDetailSchema, PlotPlantsPatchSchema } from '#models/plot-plant.js';
 
 const gardenSelect = { id: true, displayNumber: true, name: true, streetAddress: true, streetCityAddress: true, stage: true };
 
 export default async function (fastify) {
+  fastify.patch('/:id/plants', {
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
+    schema: {
+      description: 'Corrects a garden’s current or planned plant inventory without changing visit history.',
+      params: z.object({ id: z.string().min(1) }),
+      body: PlotPlantsPatchSchema,
+      response: {
+        [StatusCodes.OK]: PlotDetailSchema,
+        ...fastify.authResponses,
+        [StatusCodes.NOT_FOUND]: { description: 'Not found' },
+        [StatusCodes.CONFLICT]: z.strictObject({
+          message: z.string(),
+          code: z.enum(['ARCHIVED', 'CONFLICT']),
+        }),
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
+      },
+    },
+  }, async (request, reply) => {
+    const existing = await findPlotByPublicId(fastify.prisma, request.params.id, { select: { id: true } });
+    if (!existing) return reply.code(StatusCodes.NOT_FOUND).send();
+
+    const result = await fastify.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw`
+        SELECT "id", "stage" FROM "Plot" WHERE id = ${existing.id}::uuid FOR NO KEY UPDATE
+      `;
+      if (!locked) return { status: 'not_found' };
+      if (locked.stage === 'archived') return { status: 'archived' };
+
+      const applied = await applyPlotPlantsChanges(tx, locked, request.body);
+      if (applied.conflict) return { status: 'conflict' };
+
+      return { status: 'ok', plot: await reloadPlotDetails(tx, locked.id) };
+    });
+
+    if (result.status === 'not_found') return reply.code(StatusCodes.NOT_FOUND).send();
+    if (result.status === 'archived') {
+      return reply.code(StatusCodes.CONFLICT).send({ code: 'ARCHIVED', message: archivedMessage });
+    }
+    if (result.status === 'conflict') {
+      return reply.code(StatusCodes.CONFLICT).send({
+        code: 'CONFLICT',
+        message: 'The plant inventory changed while you were editing. Reload to review the latest inventory.',
+      });
+    }
+    return reply.code(StatusCodes.OK).send(formatPlot(result.plot));
+  });
+
   fastify.get('/:id/plants/:plantId', {
     onRequest: privateMaintenanceResponse,
     schema: {

@@ -85,6 +85,16 @@ export function plotEditorOptions (id, accountId, isStaff) {
   });
 }
 
+export function plotPlantsEditorOptions (id, accountId) {
+  return queryOptions({
+    queryKey: ['plot-plants-editor', accountId, normalizePlotRouteKey(id)],
+    queryFn: ({ signal }) => Api.plots.get(id, signal, 'same-origin').then(({ data }) => data),
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+}
+
 export function plotEditAccessOptions (id, accountId) {
   return queryOptions({
     queryKey: ['plot-edit-access', normalizePlotRouteKey(id), accountId],
@@ -238,6 +248,50 @@ export async function cacheUpdatedPlot (client, plot, fields, routeId = plot.id,
     if (client.getQueryData(key) === undefined) client.setQueryData(key, { ...current, ...changes });
   }
   if (affectsMap) updateGardenReferences(client, account, plot.id, mapChanges);
+  for (const query of queries) client.invalidateQueries(query);
+}
+
+function countsAsOtherGarden (planting) {
+  return !!planting && planting.state === 'current' && planting.quantity !== 0;
+}
+
+export async function syncPlotPlantCaches (client, plot, { routeId, accountId, signal, previousPlants, createdNewPlant }) {
+  await cacheUpdatedPlot(client, plot, ['plants'], routeId, accountId, signal);
+  if (signal.aborted) return;
+
+  const before = new Map(previousPlants.map(row => [row.plantId, row]));
+  const after = new Map(plot.plants.map(row => [row.plantId, row]));
+  const thisGarden = plotPlantQueriesForPlot(plot.id, routeId, plot.displayId);
+  const queries = [thisGarden];
+  for (const [id, row] of after) {
+    const previous = before.get(id);
+    if (countsAsOtherGarden(previous) !== countsAsOtherGarden(row)) {
+      queries.push({ queryKey: ['plot-plant', id.toLowerCase()] });
+    }
+    if (previous?.state !== row.state) {
+      queries.push({ queryKey: ['admin-plants', 'detail', id] }, { queryKey: ['admin-plants', 'edit', id] });
+    }
+  }
+  if (after.size > before.size) {
+    queries.push({ queryKey: ['plots', 'explore'] }, { queryKey: ['admin-plants', 'list'] });
+  }
+  if (createdNewPlant) {
+    queries.push({ queryKey: ['plant-directory'] }, { queryKey: ['admin-plants', 'suggestions'], refetchType: 'none' });
+  }
+
+  await Promise.all(queries.map(query => client.cancelQueries(query)));
+  if (signal.aborted) return;
+
+  // The connection may drop before the detail page can refetch.
+  client.setQueriesData({
+    ...thisGarden,
+    predicate: query => query.queryKey.at(-1) === accountId && thisGarden.predicate(query),
+  }, cached => {
+    const next = after.get(cached?.planting?.plantId);
+    if (!next) return cached;
+    const { plantId, state, quantity, notes } = next;
+    return { ...cached, planting: { plantId, state, quantity, notes } };
+  });
   for (const query of queries) client.invalidateQueries(query);
 }
 

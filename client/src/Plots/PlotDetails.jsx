@@ -1,5 +1,5 @@
 import { Box, Button, Group, List, Paper, Text, Title } from '@mantine/core';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Pencil } from 'lucide-react';
 import { plantDisplayTitle } from 'src/plants';
 import { Link } from 'react-router';
 import classes from './PlotDetails.module.css';
@@ -19,18 +19,45 @@ function GardenFacts ({ facts }) {
   );
 }
 
-export function PlotPlants ({ plot, formLink }) {
+export function PlotPlants ({ plot, editAccess = {}, formLink }) {
   const plants = plot.plants ?? [];
+  const canEditPlants = Boolean(editAccess.staffAccountId) && plot.stage !== 'archived';
+  const editButton = canEditPlants && (
+    <Button
+      component={Link}
+      to={`${publicPlotPath(plot.id)}/plants/edit`}
+      {...formLink}
+      data-garden-action='plants-edit'
+      variant='light'
+      color='leaf'
+      size='compact-sm'
+      leftSection={<Pencil size={15} aria-hidden='true' />}
+    >
+      Edit plants
+    </Button>
+  );
   if (!plants.length) {
-    return <section className={classes.detailSection}><Title order={2} fz='1.125rem' mb={10}>Plants</Title><Text c='dimmed'>No planned or current plants recorded.</Text></section>;
+    return (
+      <section className={classes.detailSection}>
+        <Group justify='space-between' gap='xs' mb={10}>
+          <Title order={2} fz='1.125rem'>Plants</Title>
+          {editButton}
+        </Group>
+        <Text c='dimmed'>No planned or current plants recorded.</Text>
+      </section>
+    );
   }
   const planned = plants.filter(({ state }) => state === 'planned');
   const current = plants.filter(({ state }) => state !== 'planned');
+  const sections = [[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0);
   return (
     <div>
-      {[[current, 'Current plants'], [planned, 'Planned plants']].filter(([items]) => items.length > 0).map(([items, label]) => (
+      {sections.map(([items, label], index) => (
         <section className={classes.detailSection} key={label}>
-          <Title order={2} fz='1.125rem' mb={10}>{label}</Title>
+          <Group justify='space-between' gap='xs' mb={10}>
+            <Title order={2} fz='1.125rem'>{label}</Title>
+            {index === 0 && editButton}
+          </Group>
           <ul className={classes.plantList} role='list'>
             {items.map((plant) => (
               <li key={plant.plantId}>

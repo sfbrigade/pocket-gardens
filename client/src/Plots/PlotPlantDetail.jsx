@@ -20,7 +20,7 @@ import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-d
 import { UnavailableGarden } from './PlotLoadStatus';
 import classes from './PlotPlantDetail.module.css';
 
-function GardenPlanting ({ detail, today }) {
+function GardenPlanting ({ detail, today, editLink }) {
   const { planting, garden, lastRecordedPlantingDate } = detail;
   const planned = planting.state === 'planned';
   const note = planting.notes?.trim();
@@ -34,7 +34,14 @@ function GardenPlanting ({ detail, today }) {
     <Paper component='section' bg='var(--garden-tint)' radius='lg' p='md'>
       <Group justify='space-between' gap='xs'>
         <Title order={2} size='h3'>At this garden</Title>
-        <Badge color={planned ? 'blue' : 'leaf'} variant='light'>{planned ? 'Planned' : 'Current'}</Badge>
+        <Group gap='xs'>
+          <Badge color={planned ? 'blue' : 'leaf'} variant='light'>{planned ? 'Planned' : 'Current'}</Badge>
+          {editLink && (
+            <Button component={Link} {...editLink} variant='subtle' color='leaf' size='compact-sm' leftSection={<Pencil size={15} aria-hidden='true' />}>
+              Edit planting
+            </Button>
+          )}
+        </Group>
       </Group>
       <Stack component='dl' gap='xs' my='md'>
         <Group justify='space-between' gap={4}>
@@ -182,12 +189,21 @@ export default function PlotPlantDetail () {
   const backLink = reserved
     ? exploreBackLink(navigate, origin)
     : { to: publicPlotPath(garden?.id ?? plotId, 'plants'), ...gardenReturnOptions(navigationState) };
+  const returnOptions = gardenReturnOptions(navigationState);
+  const editPlantingLink = !isPending && isActiveAdmin(user) && garden && garden.stage !== 'archived'
+    ? {
+        to: `${publicPlotPath(plotId)}/plants/edit?plant=${encodeURIComponent(detail.planting.plantId)}`,
+        ...returnOptions,
+        state: { ...returnOptions.state, returnToPlantDetail: true },
+      }
+    : undefined;
 
   return (
     <Container size='xs' pb='xl' className={classes.page}>
       <Button component={Link} {...backLink} variant='subtle' color='leaf' px='xs' ml='-xs' mb='sm' leftSection={<ChevronLeft size={18} aria-hidden='true' />}>
         {reserved ? (origin ? 'Back to results' : 'Back to map') : 'Back to plants'}
       </Button>
+      {navigationState?.plantsEdited && <Alert color='leaf' role='status' mb='md'>Plant inventory saved.</Alert>}
       {unavailable
         ? <UnavailableGarden>This plant record is unavailable.</UnavailableGarden>
         : query.isPending && !query.isPaused && <Group justify='center'><Loader aria-label='Loading plant details' /></Group>}
@@ -207,7 +223,7 @@ export default function PlotPlantDetail () {
             <GardenId>{garden.displayId}</GardenId>
             {garden.address && <Text c='dimmed' size='sm'>{garden.address}</Text>}
           </header>
-          <GardenPlanting detail={detail} today={refreshBlocked ? undefined : detail.today} />
+          <GardenPlanting detail={detail} today={refreshBlocked ? undefined : detail.today} editLink={editPlantingLink} />
           <PlantReference plant={detail.plant} title={title} />
           <OtherGardens gardens={detail.otherGardens} linkOptions={links} />
           <Divider />

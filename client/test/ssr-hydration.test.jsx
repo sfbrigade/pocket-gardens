@@ -80,6 +80,7 @@ it.each([
   ['/plots/11111111-1111-4111-8111-111111111111/report', false, 'Report an observation'],
   ['/account', true, 'My Account'],
   ['/register', false, 'Email me a registration link'],
+  ['/plots/PG-0001/plants/edit', true, 'Correct plant inventory'],
 ])('hydrates %s (signed in: %s) and renders client content', async (url, signedIn, content) => {
   const requests = vi.spyOn(globalThis, 'fetch');
   try {
