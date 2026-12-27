@@ -1,6 +1,7 @@
 import { StatusCodes } from 'http-status-codes';
 import path from 'node:path';
 
+import { deletePhotoObject } from '#lib/photo-variants.js';
 import { validatePhotoUpload } from '#lib/photo-upload.js';
 import s3 from '#lib/s3.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -40,6 +41,6 @@ export async function replaceAsset ({ table, id, attribute, previousFile, newFil
     const previousKey = assetKey(table, id, attribute, previousFile);
     if (!previousKey) return;
     if (onRemoveTarget) onRemoveTarget(previousKey);
-    else await s3.deleteObject(previousKey);
+    else await deletePhotoObject(previousKey);
   }
 }

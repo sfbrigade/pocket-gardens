@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert';
 
+import { photoVariant } from '#lib/photo-variants.js';
+import s3 from '#lib/s3.js';
 import { syncPhotos } from '#lib/photos.js';
 
 function mockDelegate (existing = []) {
@@ -101,4 +103,15 @@ test('syncPhotos rejects unknown and duplicate retained IDs before any mutations
     assert.deepStrictEqual(delegate.ops, { created: [], updated: [], deleted: [] });
     assert.deepStrictEqual(calls, []);
   }
+});
+
+test('unsupported widths and animated GIFs keep their original, as do resize failures', async (t) => {
+  const log = { warn: t.mock.fn() };
+  const missing = t.mock.method(s3, 'objectExists', async () => false);
+  t.mock.method(s3, 'getObjectBuffer', async () => Buffer.from('broken image'));
+  assert.strictEqual(await photoVariant('a.gif', 160, log), 'a.gif');
+  assert.strictEqual(await photoVariant('a.jpg', 999, log), 'a.jpg');
+  assert.strictEqual(missing.mock.callCount(), 0);
+  assert.strictEqual(await photoVariant('a.jpg', 640, log), 'a.jpg');
+  assert.strictEqual(log.warn.mock.callCount(), 1);
 });

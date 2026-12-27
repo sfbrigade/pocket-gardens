@@ -2,6 +2,7 @@ import { Badge, Center, Flex, Group, Image, Stack, Text, Title } from '@mantine/
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { formatDistance } from 'src/map-location';
+import { photoVariantUrl } from 'src/photo-url';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 import classes from './GardenIdentity.module.css';
 
@@ -38,7 +39,20 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
       className={classes.photo}
     >
       {showPhoto
-        ? <Image src={photo} alt={alt} w='100%' h='100%' fit='cover' loading={hero ? 'eager' : 'lazy'} onError={() => setFailedPhoto(photo)} />
+        ? (
+          <Image
+            src={photoVariantUrl(photo, hero ? 640 : 160)}
+            alt={alt}
+            w='100%'
+            h='100%'
+            width={hero ? undefined : size}
+            height={hero ? undefined : size}
+            fit='cover'
+            loading={hero ? 'eager' : 'lazy'}
+            decoding='async'
+            onError={() => setFailedPhoto(photo)}
+          />
+          )
         : hero
           ? <Leaf size={30} opacity={0.7} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No reference photo recorded yet'} />
           : <Leaf size={20} aria-hidden='true' />}
