@@ -1,4 +1,3 @@
-import { v4 as uuid } from 'uuid';
 import { formErrors } from '../api-error.js';
 import { plotPermissionLabels } from '../plots.js';
 
@@ -13,7 +12,7 @@ export const plotDraftKey = (account = 'anonymous') => `pocket-gardens:plot-draf
 
 export function createPlotDraft () {
   return {
-    submissionId: uuid(),
+    submissionId: crypto.randomUUID(),
     submissionAttempt: null,
     stage: 'potential',
     position: null,

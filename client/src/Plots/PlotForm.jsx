@@ -6,7 +6,6 @@ import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
-import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
 import { accountSignal } from 'src/auth-session';
@@ -165,7 +164,7 @@ function PlotComposer ({ storageKey, user, capability, origin, backLabel, goBack
   function addPlant (plant) {
     const existing = values.plants.findIndex((entry) => plant.plantId ? entry.plantId === plant.plantId : entry.newPlant && JSON.stringify(entry.newPlant) === JSON.stringify(plant.newPlant));
     if (existing >= 0) { form.getInputNode(`plants.${existing}.quantity`)?.focus(); return; }
-    form.insertListItem('plants', { ...plant, key: uuid(), quantity: '', notes: '' });
+    form.insertListItem('plants', { ...plant, key: crypto.randomUUID(), quantity: '', notes: '' });
   }
 
   function photoQueued () {

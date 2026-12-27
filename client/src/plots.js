@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { validate as isUuid } from 'uuid';
+import { isUuid } from './uuid.js';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
 

@@ -25,7 +25,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { Minus, Plus, Trash2 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
 import { errorMessage } from 'src/api-error';
@@ -395,7 +394,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, 
       additions: [
         ...current.additions,
         {
-          key: uuid(),
+          key: crypto.randomUUID(),
           ...(plant.plantId ? { plantId: plant.plantId } : { newPlant: plant.newPlant }),
           label: plant.label,
           quantityInput: '',

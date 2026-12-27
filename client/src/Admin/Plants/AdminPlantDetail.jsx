@@ -3,7 +3,7 @@ import { Alert, Anchor, Badge, Box, Button, Container, Flex, Group, Loader, Pape
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 import { ChevronLeft, Pencil } from 'lucide-react';
-import { validate as isUuid } from 'uuid';
+import { isUuid } from 'src/uuid';
 
 import { adminPlantOptions } from './plant-queries';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
