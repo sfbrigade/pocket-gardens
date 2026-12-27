@@ -326,3 +326,21 @@ it('keeps unknown quantities blank on ArrowDown and rejects invalid pasted count
   expect(input.value).toBe('2.5');
   expect(save).not.toHaveBeenCalled();
 });
+
+it('confirms before discarding unsaved inventory changes when opening Add a garden update', async () => {
+  Api.maintenance.capabilities.mockResolvedValue({
+    data: { canCreate: true, today: '2026-12-26', observations: [], sensitiveObservations: [], activities: [] },
+  });
+  const user = open(`/plots/${plotId}/plants/edit`);
+  const input = await screen.findByLabelText('Quantity for California Poppy');
+  await user.type(input, '7');
+
+  await user.click(screen.getByRole('link', { name: /Add a garden update/ }));
+  await screen.findByText('Discard your plant inventory changes?');
+  await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+  expect(screen.getByLabelText('Quantity for California Poppy').value).toBe('7');
+
+  await user.click(screen.getByRole('link', { name: /Add a garden update/ }));
+  await user.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  await screen.findByRole('heading', { name: 'Add an update' });
+});

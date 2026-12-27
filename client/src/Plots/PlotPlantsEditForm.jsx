@@ -32,7 +32,7 @@ import { errorMessage } from 'src/api-error';
 import { useAuthContext } from 'src/AuthContext';
 import { accountSignal } from 'src/auth-session';
 import { authPath } from 'src/LoginDestination';
-import { gardenReturnOptions } from 'src/explore';
+import { gardenReturnOptions, plainLinkClick } from 'src/explore';
 import {
   canAdministerPlots,
   isReservedPlotId,
@@ -432,22 +432,24 @@ function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, 
     });
   }
 
-  function cancel () {
+  function leave (to, options) {
     if (!dirty || unavailable) {
-      navigate(backPath, backOptions);
+      navigate(to, options);
       return;
     }
     modals.openConfirmModal({
       modalId,
       title: 'Discard your plant inventory changes?',
       labels: { confirm: 'Discard changes', cancel: 'Keep editing' },
-      onConfirm: () => navigate(backPath, backOptions),
+      onConfirm: () => navigate(to, options),
     });
   }
 
   const canAddPlants = canAddPlantsForStage(plot.stage);
   const explicitAdditionState = requiresExplicitAdditionState(plot.stage);
   const canAddUpdate = ['potential', 'preparing', 'active', 'paused'].includes(plot.stage);
+  const updatePath = `${publicPlotPath(plot.id)}/updates/new`;
+  const updateOptions = gardenReturnOptions(navState);
   const saveError = formError || (mutation.isError && !stale && ({
     401: 'Sign in again to continue editing.',
     403: 'Only staff can edit a garden’s plant inventory.',
@@ -466,7 +468,17 @@ function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, 
             {canAddUpdate && (
               <Text size='sm' mt={6}>
                 Recording something that happened during a visit?{' '}
-                <Anchor component={Link} to={`${publicPlotPath(plot.id)}/updates/new`} {...gardenReturnOptions(navState)} fw={600}>
+                <Anchor
+                  component={Link}
+                  to={updatePath}
+                  {...updateOptions}
+                  fw={600}
+                  onClick={event => {
+                    if (!dirty || unavailable || !plainLinkClick(event)) return;
+                    event.preventDefault();
+                    leave(updatePath, updateOptions);
+                  }}
+                >
                   Add a garden update.
                 </Anchor>
               </Text>
@@ -539,7 +551,7 @@ function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, 
             <Button classNames={actionButtonClasses} type='submit' loading={saving} disabled={!dirty || unavailable || stale}>
               Save plant inventory
             </Button>
-            <Button classNames={actionButtonClasses} type='button' variant='subtle' disabled={saving} onClick={cancel}>
+            <Button classNames={actionButtonClasses} type='button' variant='subtle' disabled={saving} onClick={() => leave(backPath, backOptions)}>
               {unavailable ? 'Back to plants' : 'Cancel'}
             </Button>
           </Group>
