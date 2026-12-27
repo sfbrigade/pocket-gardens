@@ -5,7 +5,7 @@ export const CarerUserIdsSchema = z.array(z.uuid()).refine((ids) => new Set(ids)
   message: 'This person is already selected',
 });
 
-export async function createPlotCarers (tx, plotId, userIds = []) {
+export async function createPlotCarers (tx, plotId, userIds = [], { skipDuplicates = false } = {}) {
   if (!userIds.length) return;
   const users = await tx.user.findMany({
     where: { id: { in: userIds }, banned: false, emailVerified: true },
@@ -31,5 +31,5 @@ export async function createPlotCarers (tx, plotId, userIds = []) {
     });
     assignments.push({ plotId, personId: person.id });
   }
-  await tx.plotAssignedVolunteer.createMany({ data: assignments });
+  await tx.plotAssignedVolunteer.createMany({ data: assignments, skipDuplicates });
 }

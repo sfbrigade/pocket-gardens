@@ -130,6 +130,15 @@ const Api = {
     editAccess (id, signal) {
       return request(`/api/plots/${encodeURIComponent(id)}/edit-access`, { signal });
     },
+    getCareOffer (id, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/care-offer`, { signal });
+    },
+    createCareOffer (id, data, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/care-offers`, { method: 'POST', data, signal });
+    },
+    withdrawCareOffer (id, offerId, signal) {
+      return request(`/api/plots/${encodeURIComponent(id)}/care-offers/${encodeURIComponent(offerId)}/withdraw`, { method: 'POST', signal });
+    },
     getSubmission (id, signal) {
       return request(`/api/plots/submissions/${encodeURIComponent(id)}`, { signal }).catch((error) => {
         if (error.status === 404) {
@@ -153,6 +162,17 @@ const Api = {
         signal,
         credentials,
       });
+    },
+  },
+  adminCareOffers: {
+    index (params, signal) {
+      return request('/api/admin/care-offers', { params, signal });
+    },
+    get (id, signal) {
+      return request(`/api/admin/care-offers/${encodeURIComponent(id)}`, { signal });
+    },
+    review (id, decision, signal) {
+      return request(`/api/admin/care-offers/${encodeURIComponent(id)}`, { method: 'PATCH', data: { decision }, signal });
     },
   },
   adminPlants: {

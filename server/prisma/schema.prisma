@@ -18,6 +18,8 @@ model User {
   changedMaintenanceRecords MaintenanceRecord[] @relation("MaintenanceChangedBy")
   handledVisitorObservationReports VisitorObservationReport[] @relation("VisitorObservationHandledBy")
   plotStageChanges PlotStageChange[]
+  careOffers       CareOffer[] @relation("CareOfferUser")
+  reviewedCareOffers CareOffer[] @relation("CareOfferReviewer")
   createdPlots Plot[] @relation("PlotCreator")
   gardenCareNotes Plot[] @relation("GardenCareNoteAuthor")
   additionalPermissionNotes Plot[] @relation("PermissionAdditionalNoteAuthor")
@@ -254,6 +256,7 @@ model Plot {
   photos               PlotPhoto[]
   neighborhoods        PlotNeighborhood[]
   assignedVolunteers   PlotAssignedVolunteer[]
+  careOffers           CareOffer[]
   maintenanceRecords   MaintenanceRecord[]
   plants               PlotPlant[]
   visitorObservationReports VisitorObservationReport[]
@@ -312,6 +315,30 @@ model PlotAssignedVolunteer {
 
   @@id([plotId, personId])
   @@index([personId])
+}
+
+model CareOffer {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  submissionId String    @db.Uuid
+  plotId       String    @db.Uuid
+  userId       String    @db.Uuid
+  status       String    @default("pending")
+  reviewedById String?   @db.Uuid
+  reviewedAt   DateTime?
+  withdrawnAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  plot       Plot  @relation(fields: [plotId], references: [id], onDelete: Cascade)
+  user       User  @relation("CareOfferUser", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("CareOfferReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, submissionId])
+  @@index([plotId, userId, createdAt])
+  @@index([plotId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, status])
+  @@index([reviewedById])
 }
 
 model MaintenanceRecord {

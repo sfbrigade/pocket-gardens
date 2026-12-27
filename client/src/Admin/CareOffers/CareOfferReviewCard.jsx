@@ -1,0 +1,89 @@
+import { useState } from 'react';
+import { Alert, Anchor, Button, Group, Modal, Paper, Stack, Text } from '@mantine/core';
+import { Link } from 'react-router';
+
+import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
+import { publicPlotPath } from 'src/plots';
+import { formatVisitDate, todayInPacific } from 'src/visit-date';
+
+export default function CareOfferReviewCard ({ offer, showGarden, canConfirm, pendingDecision, uncertain, onReview }) {
+  const [dialog, setDialog] = useState(null);
+  const busy = Boolean(pendingDecision) || uncertain;
+  const gardenName = offer.plot.name || 'Pocket garden';
+  const memberPath = offer.member.linkedPersonId
+    ? `/admin/people/${encodeURIComponent(offer.member.linkedPersonId)}`
+    : `/admin/users/${encodeURIComponent(offer.member.id)}`;
+  const submittedDate = todayInPacific(new Date(offer.createdAt));
+
+  const confirm = dialog === 'confirm';
+  const blocked = busy || (confirm && !canConfirm);
+
+  return (
+    <Paper p='sm' radius='md' bd='1px solid var(--garden-line)' bg='var(--garden-surface)'>
+      <Stack gap='xs'>
+        {showGarden && (
+          <Group justify='space-between' gap='xs' wrap='wrap'>
+            <Group gap='xs' wrap='wrap'>
+              <Anchor component={Link} to={publicPlotPath(offer.plot.id)} fw={700}>
+                {gardenName}
+              </Anchor>
+              <GardenId component='span'>{offer.plot.displayId}</GardenId>
+            </Group>
+            <GardenStageBadge stage={offer.plot.stage} />
+          </Group>
+        )}
+
+        <Stack gap={2}>
+          <Group gap='xs' wrap='wrap'>
+            <Anchor component={Link} to={memberPath} fw={600}>
+              {offer.member.displayName}
+            </Anchor>
+            <Anchor href={`mailto:${offer.member.email}`} size='sm' c='dimmed'>
+              {offer.member.email}
+            </Anchor>
+          </Group>
+          <Text size='xs' c='dimmed'>
+            Offered <time dateTime={offer.createdAt}>{formatVisitDate(submittedDate)}</time>
+          </Text>
+        </Stack>
+
+        {!canConfirm && offer.confirmationBlockReason && (
+          <Alert color='orange' variant='light'>
+            {offer.confirmationBlockReason}
+          </Alert>
+        )}
+
+        <Group gap='xs'>
+          <Button mih='var(--garden-tap-compact)' disabled={!canConfirm || busy} loading={pendingDecision === 'confirm'} onClick={() => setDialog('confirm')}>
+            Confirm carer
+          </Button>
+          <Button variant='default' mih='var(--garden-tap-compact)' disabled={busy} loading={pendingDecision === 'decline'} onClick={() => setDialog('decline')}>
+            Decline
+          </Button>
+        </Group>
+      </Stack>
+      {dialog && (
+        <Modal opened onClose={() => setDialog(null)} title={confirm ? 'Confirm carer assignment?' : 'Decline care offer?'} centered>
+          <Stack>
+            <Text size='sm'>
+              {confirm
+                ? `Add ${offer.member.displayName} as a carer for ${gardenName}? Any carers already assigned to this garden will remain assigned.`
+                : `Decline ${offer.member.displayName}’s offer to help care for ${gardenName}?`}
+            </Text>
+            <Group justify='flex-end' gap='xs'>
+              <Button variant='default' onClick={() => setDialog(null)}>Cancel</Button>
+              <Button
+                color={confirm ? 'leaf' : 'red'} disabled={blocked} onClick={() => {
+                  setDialog(null);
+                  onReview(offer, dialog);
+                }}
+              >
+                {confirm ? 'Confirm carer' : 'Decline offer'}
+              </Button>
+            </Group>
+          </Stack>
+        </Modal>
+      )}
+    </Paper>
+  );
+}
