@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { test } from 'node:test';
 import Fastify from 'fastify';
 import { StatusCodes } from 'http-status-codes';
@@ -14,7 +17,7 @@ const TEMPLATE = [
   '</html>',
 ].join('');
 
-async function buildRootApp (t, { render, user = null, authSession = null, errors }) {
+async function buildRootApp (t, { render, user = null, authSession = null, errors, assetsRoot }) {
   const logger = errors ? { level: 'error', stream: { write: line => errors.push(JSON.parse(line)) } } : false;
   const app = Fastify({ logger });
   t.after(() => app.close());
@@ -25,7 +28,7 @@ async function buildRootApp (t, { render, user = null, authSession = null, error
     request.authSession = authSession;
   });
   await app.register(urlData);
-  await app.register(rootRoutes, { html: TEMPLATE, render });
+  await app.register(rootRoutes, { html: TEMPLATE, render, assetsRoot });
   return app;
 }
 
@@ -158,4 +161,26 @@ test('non-HTML Accept header returns 406 Not Acceptable', async (t) => {
   });
 
   assert.equal(response.statusCode, StatusCodes.NOT_ACCEPTABLE);
+});
+
+test('static assets set immutable caching only for hashed bundles', async (t) => {
+  const assetsRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'pg-assets-'));
+  t.after(() => fs.rm(assetsRoot, { recursive: true, force: true }));
+  await fs.writeFile(path.join(assetsRoot, 'index-Ab12_cD9.js'), 'console.log(1);');
+  await fs.writeFile(path.join(assetsRoot, 'index-Zy98-xW1.css'), 'body{}');
+  await fs.writeFile(path.join(assetsRoot, 'vite.svg'), '<svg/>');
+
+  const app = await buildRootApp(t, { assetsRoot, async render () { throw new Error('unexpected'); } });
+
+  const js = await app.inject({ url: '/assets/index-Ab12_cD9.js' });
+  assert.equal(js.statusCode, StatusCodes.OK);
+  assert.equal(js.headers['cache-control'], 'public, max-age=31536000, immutable');
+
+  const css = await app.inject({ url: '/assets/index-Zy98-xW1.css' });
+  assert.equal(css.statusCode, StatusCodes.OK);
+  assert.equal(css.headers['cache-control'], 'public, max-age=31536000, immutable');
+
+  const icon = await app.inject({ url: '/assets/vite.svg' });
+  assert.equal(icon.statusCode, StatusCodes.OK);
+  assert.equal(icon.headers['cache-control'], 'public, max-age=0');
 });

@@ -16,13 +16,21 @@ function readIndexFile () {
 }
 const HTML = readIndexFile();
 
+const HASHED_ASSET_PATTERN = /-[A-Za-z0-9_-]{8}\.[^.]+$/;
+const IMMUTABLE_ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+
 export default async function (fastify, opts = {}) {
   const htmlTemplate = opts.html ?? HTML;
 
   fastify.register(fastifyStatic, {
-    root: path.resolve(__dirname, '../../client/dist/client/assets'),
+    root: opts.assetsRoot ?? path.resolve(__dirname, '../../client/dist/client/assets'),
     prefix: '/assets/',
     index: false,
+    cacheControl: false,
+    setHeaders (res, filePath) {
+      const hashed = HASHED_ASSET_PATTERN.test(path.basename(filePath));
+      res.setHeader('Cache-Control', hashed ? IMMUTABLE_ASSET_CACHE_CONTROL : 'public, max-age=0');
+    },
   });
 
   fastify.get('/*',
