@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import '@mantine/core/styles.css';
+import 'src/mantine-styles';
 import '@fontsource-variable/public-sans';
 import '@fontsource-variable/fraunces';
 import '@fontsource/ibm-plex-mono/latin-400.css';

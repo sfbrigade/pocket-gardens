@@ -25,6 +25,7 @@ test('homepage server rendering keeps MapLibre behind the browser mount', async 
   assert.match(details.html, /Garden details/);
   assert.doesNotMatch(details.html, /Loading map|window is not defined|data-msg=/);
   const form = await render({ url: '/plots/new', urlData: () => '/plots/new' }, {}, { context: {} });
+  assert.match(form.html, /Checking garden creation access/);
   assert.match(form.head.headTags, /Create a garden/);
   assert.doesNotMatch(form.html, /window is not defined|data-msg=/);
 });

@@ -1,31 +1,37 @@
 import { Suspense, lazy } from 'react';
 import { createRoutesFromElements, Navigate, Route, useRoutes } from 'react-router';
 import { Container, Loader } from '@mantine/core';
-import { useMounted } from '@mantine/hooks';
 
 import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
 import Home from './Home';
-import PlotForm from './Plots/PlotForm';
-import PlotEditForm from './Plots/PlotEditForm';
-import PlotPlantsEditForm from 'src/Plots/PlotPlantsEditForm';
-import PlotSign from './Plots/PlotSign';
-import PlotPlantDetail from 'src/Plots/PlotPlantDetail';
-import MaintenanceForm from './Maintenance/MaintenanceForm';
-import VisitorReportForm from 'src/VisitorReports/VisitorReportForm';
 import Login from './Login';
-import EmailLink from './EmailLink';
 import Register from './Register';
-import UserForm from './Users/UserForm';
+import EmailLink from './EmailLink';
 
-const AdminRoutes = lazy(() => import('./Admin/AdminRoutes'));
-
-function AdminPage () {
-  const mounted = useMounted();
-  const loading = <Container ta='center'><Loader /></Container>;
-  // Defer lazy admin routes until mount so synchronous renderToString does not
-  // abort the Suspense boundary and force a client re-render during hydration.
-  return <Suspense fallback={loading}>{mounted ? <AdminRoutes /> : loading}</Suspense>;
+function lazyRoute (loader) {
+  let Page = lazy(async () => {
+    const [page] = await Promise.all([loader(), import('src/mantine-secondary-styles')]);
+    return page;
+  });
+  return {
+    Component: () => <Page />,
+    handle: {
+      async preload () {
+        Page = (await loader()).default;
+      },
+    },
+  };
 }
+
+const plotForm = lazyRoute(() => import('src/Plots/PlotForm'));
+const plotEditForm = lazyRoute(() => import('src/Plots/PlotEditForm'));
+const plotPlantsEditForm = lazyRoute(() => import('src/Plots/PlotPlantsEditForm'));
+const plotSign = lazyRoute(() => import('src/Plots/PlotSign'));
+const plotPlantDetail = lazyRoute(() => import('src/Plots/PlotPlantDetail'));
+const maintenanceForm = lazyRoute(() => import('src/Maintenance/MaintenanceForm'));
+const visitorReportForm = lazyRoute(() => import('src/VisitorReports/VisitorReportForm'));
+const userForm = lazyRoute(() => import('src/Users/UserForm'));
+const adminRoutes = lazyRoute(() => import('src/Admin/AdminRoutes'));
 
 function indexRedirect (to) {
   return <Route index handle={{ redirectTo: to }} element={<Navigate to={to} replace />} />;
@@ -34,15 +40,15 @@ function indexRedirect (to) {
 export const appRoutes = createRoutesFromElements(
   <>
     <Route path='/' element={<Home />} />
-    <Route path='/plots/new' element={<PlotForm />} />
+    <Route path='/plots/new' {...plotForm} />
     <Route path='/plots/:plotId' element={<Home />} />
-    <Route path='/plots/:plotId/edit' element={<PlotEditForm />} />
-    <Route path='/plots/:plotId/sign' element={<PlotSign />} />
-    <Route path='/plots/:plotId/report' element={<VisitorReportForm />} />
-    <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
-    <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
-    <Route path='/plots/:plotId/plants/edit' element={<PlotPlantsEditForm />} />
-    <Route path='/plots/:plotId/plants/:plantId' element={<PlotPlantDetail />} />
+    <Route path='/plots/:plotId/edit' {...plotEditForm} />
+    <Route path='/plots/:plotId/sign' {...plotSign} />
+    <Route path='/plots/:plotId/report' {...visitorReportForm} />
+    <Route path='/plots/:plotId/updates/new' {...maintenanceForm} />
+    <Route path='/plots/:plotId/updates/:recordId/edit' {...maintenanceForm} />
+    <Route path='/plots/:plotId/plants/edit' {...plotPlantsEditForm} />
+    <Route path='/plots/:plotId/plants/:plantId' {...plotPlantDetail} />
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>
       <Route path='/login' element={<Login />} />
@@ -51,17 +57,18 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
-        <Route index element={<UserForm />} />
+        <Route index {...userForm} />
         <Route path='*' element={null} />
       </Route>
       <Route path='/admin' element={<RequireAdmin />} handle={{ auth: 'admin' }}>
         {indexRedirect('/admin/users')}
-        <Route path='*' element={<AdminPage />} />
+        <Route path='*' {...adminRoutes} />
       </Route>
     </Route>
   </>
 );
 
 export default function AppRoutes () {
-  return useRoutes(appRoutes);
+  const routes = useRoutes(appRoutes);
+  return <Suspense fallback={<Container ta='center'><Loader /></Container>}>{routes}</Suspense>;
 }

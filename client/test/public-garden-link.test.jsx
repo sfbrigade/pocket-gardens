@@ -5,11 +5,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QRCodeSVG } from 'qrcode.react';
 import { hydrateRoot } from 'react-dom/client';
-import { renderToString } from 'react-dom/server';
-import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
+import { render as renderPage } from 'src/entry-server';
 import Api from '../src/Api';
 import { StaticContext } from '../src/StaticContext';
 
@@ -65,13 +65,15 @@ it.each([
 ])('hydrates a refreshed %s before restoring its Explore origin', async (_label, path) => {
   const originalUrl = window.location.href;
   const originalState = window.history.state;
+  const context = { context: {} };
+  const { html } = await renderPage({ url: path, urlData: () => path }, {}, context);
   const app = (router) => (
-    <StaticContext value={{ authContext: { session: null }, env: {} }}>
+    <StaticContext value={context.context}>
       <UnheadProvider head={createHead()}>{router}</UnheadProvider>
     </StaticContext>
   );
   const container = document.createElement('div');
-  container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));
+  container.innerHTML = html;
   document.body.append(container);
   window.history.replaceState({ usr: { exploreReturn: { key: 'list', path: '/?view=list', backSteps: 1 } } }, '', path);
   const onRecoverableError = vi.fn();

@@ -1,5 +1,5 @@
 import { useAuthContext } from 'src/AuthContext';
-import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -8,6 +8,7 @@ import { Link, useLocation } from 'react-router';
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import 'components/GardenMap.css';
 import classes from './GardenMap.module.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
@@ -202,10 +203,12 @@ function useViewportPlots (map, enabled, openPlot, account) {
     const next = viewportBounds(map);
     if (!next) return;
     // Cull offscreen DOM markers sooner than we discard the fetched coverage.
-    setMarkerBounds(bufferedBounds(next, 0.1));
-    if (containsBounds(bounds, next)) {
-      if ((isError || isStale) && !isFetching) refetch();
-    } else setBounds(bufferedBounds(next));
+    const covered = containsBounds(bounds, next);
+    startTransition(() => {
+      setMarkerBounds(bufferedBounds(next, 0.1));
+      if (!covered) setBounds(bufferedBounds(next));
+    });
+    if (covered && (isError || isStale) && !isFetching) refetch();
   });
   const debounceRefresh = useDebouncedCallback(() => refreshViewport(), 250);
   useEffect(() => {
@@ -305,7 +308,7 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
     map.setStyle(positron, { diff: false });
   }
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     setBasemap('loading');
     const instance = new MapLibreMap({
       container: container.current,
@@ -320,6 +323,7 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
       pitchWithRotate: false,
       maxPitch: 0,
       renderWorldCopies: false,
+      fadeDuration: 0,
     });
     instance.touchZoomRotate.disableRotation();
     instance.keyboard.disableRotation();
