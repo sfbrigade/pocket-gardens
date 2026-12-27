@@ -11,7 +11,7 @@ import Api from 'src/Api';
 import { accountSignal } from 'src/auth-session';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
-import classes from './PlotForm.module.css';
+import classes from 'src/Plots/PlotForm.module.css';
 import { useAuthContext } from 'src/AuthContext';
 import { canAdministerPlots, plotCapabilitiesOptions, plotQueryOptions, publicPlotPath } from 'src/plots';
 import { exploreLinkOptions, exploreOrigin, returnToExplore } from 'src/explore';
@@ -19,11 +19,11 @@ import { isMapPosition } from 'src/map-location';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import GardenMap from 'components/GardenMap';
 import PhotoInput from 'components/PhotoInput';
-import PlantPicker from './PlantPicker';
-import CarerPicker from './CarerPicker';
-import usePlotSuggestions from './usePlotSuggestions';
-import { changePlotPhoto, matchingPlotSubmission, preparePlotSubmission } from './plot-submission';
-import { beds, createPlotDraft, hasDraftContent, maxPlantQuantity, permissions, plotDraftErrors, plotDraftKey, plotFormErrors, soils, stages, sunLevels } from './plot-form';
+import PlantPicker from 'src/Plots/PlantPicker';
+import CarerPicker from 'src/Plots/CarerPicker';
+import usePlotSuggestions from 'src/Plots/usePlotSuggestions';
+import { changePlotPhoto, matchingPlotSubmission, preparePlotSubmission } from 'src/Plots/plot-submission';
+import { beds, createPlotDraft, hasDraftContent, maxPlantQuantity, permissions, plotDraftErrors, plotDraftKey, plotFormErrors, soils, stages, sunLevels } from 'src/Plots/plot-form';
 
 function FormSection ({ tinted = false, ...props }) {
   return (

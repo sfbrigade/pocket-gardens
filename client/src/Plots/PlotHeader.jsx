@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { hasCoordinates, plotDisplayName, publicPlotPath, publicPlotUrl } from 'src/plots';
 import { formatVisitDate } from 'src/visit-date';
 import { GardenId, GardenPhoto, GardenStageBadge } from 'components/GardenIdentity';
-import classes from './PlotHeader.module.css';
+import classes from 'src/Plots/PlotHeader.module.css';
 
 export const PlotToolbarButton = Button.withProps({
   variant: 'subtle',

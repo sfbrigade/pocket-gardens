@@ -3,7 +3,7 @@ import { Alert, Button, Combobox, Group, Loader, Modal, Stack, Text, TextInput, 
 import { useDebouncedValue, useDisclosure } from '@mantine/hooks';
 import { isNotEmpty, useForm } from '@mantine/form';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { plantDirectoryOptions } from './directory-queries';
+import { plantDirectoryOptions } from 'src/Plots/directory-queries';
 
 export default function PlantPicker ({ onSelect, disabled, saveLabel = 'garden' }) {
   const [search, setSearch] = useState('');

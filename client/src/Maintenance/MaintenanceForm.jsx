@@ -13,15 +13,15 @@ import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
 import { plotDisplayName, plotQueryOptions, publicPlotPath } from 'src/plots';
 import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
-import MaintenancePhotos from './MaintenancePhotos';
-import MaintenancePlants from './MaintenancePlants';
-import SavedMaintenanceUpdate from './SavedMaintenanceUpdate';
-import UnavailableMaintenanceUpdate from './UnavailableMaintenanceUpdate';
-import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from './maintenance-draft';
-import { maintenanceRecordOptions, refreshMaintenance, useMaintenanceCapabilities } from './maintenance-queries';
+import MaintenancePhotos from 'src/Maintenance/MaintenancePhotos';
+import MaintenancePlants from 'src/Maintenance/MaintenancePlants';
+import SavedMaintenanceUpdate from 'src/Maintenance/SavedMaintenanceUpdate';
+import UnavailableMaintenanceUpdate from 'src/Maintenance/UnavailableMaintenanceUpdate';
+import { clearMaintenanceDraft, draftKey, readMaintenanceDraft, maintenanceError, maintenancePayload, newMaintenanceDraft, selectObservations, draftFromRecord, editMaintenancePayload, hasMaintenanceChanges } from 'src/Maintenance/maintenance-draft';
+import { maintenanceRecordOptions, refreshMaintenance, useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
-import classes from './MaintenanceForm.module.css';
+import classes from 'src/Maintenance/MaintenanceForm.module.css';
 
 export function ChoiceCard ({ value, disabled }) {
   return (

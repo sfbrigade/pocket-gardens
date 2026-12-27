@@ -5,13 +5,13 @@ import { useHead } from '@unhead/react';
 import { ChevronLeft, Pencil } from 'lucide-react';
 import { isUuid } from 'src/uuid';
 
-import { adminPlantOptions } from './plant-queries';
+import { adminPlantOptions } from 'src/Admin/Plants/plant-queries';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import { publicPlotPath } from 'src/plots';
 import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
-import AdminPlantForm from './AdminPlantForm';
+import AdminPlantForm from 'src/Admin/Plants/AdminPlantForm';
 import table from 'src/Admin/AdminTable.module.css';
-import classes from './AdminPlantDetail.module.css';
+import classes from 'src/Admin/Plants/AdminPlantDetail.module.css';
 import { PlantDetailPhoto, PlantThumbnail } from 'components/PlantPhoto';
 
 function ReferenceField ({ label, value, italic = false }) {

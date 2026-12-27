@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
-import { peopleQueryOptions } from './people-queries';
+import { peopleQueryOptions } from 'src/Admin/People/people-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
 import { parsePageParam } from 'src/Admin/admin-pagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';

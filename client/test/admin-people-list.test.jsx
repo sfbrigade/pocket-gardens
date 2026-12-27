@@ -1,4 +1,4 @@
-import { createQueryClient } from '../src/query-client.js';
+import { createQueryClient } from 'src/query-client.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,8 +7,8 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
-import Api from '../src/Api';
-import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
+import Api from 'src/Api';
+import AdminPeopleRoutes from 'src/Admin/People/AdminPeopleRoutes';
 
 function renderPeople (initialEntry) {
   const queryClient = createQueryClient({ queries: { retry: false } });

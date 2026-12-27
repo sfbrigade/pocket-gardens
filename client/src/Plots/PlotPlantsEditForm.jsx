@@ -40,11 +40,11 @@ import {
   publicPlotPath,
   syncPlotPlantCaches,
 } from 'src/plots';
-import { maxPlantQuantity } from './plot-form';
+import { maxPlantQuantity } from 'src/Plots/plot-form';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
-import PlantPicker from './PlantPicker';
-import { UnavailableGarden } from './PlotLoadStatus';
+import PlantPicker from 'src/Plots/PlantPicker';
+import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
 import {
   canAddPlantsForStage,
   createInventoryState,
@@ -58,7 +58,7 @@ import {
   requiresExplicitAdditionState,
   stepQuantityInput,
   validateInventory,
-} from './plot-plants-edit';
+} from 'src/Plots/plot-plants-edit';
 import actionButtonClasses from 'src/GardenFormButton.module.css';
 import forms from 'src/GardenForms.module.css';
 
