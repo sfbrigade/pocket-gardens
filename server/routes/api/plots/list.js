@@ -2,7 +2,7 @@ import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { offsetPagination, offsetPaginationFields, paginate } from '#lib/offset-pagination.js';
+import { offsetPagination, offsetPaginationFields, setPaginationHeaders } from '#lib/offset-pagination.js';
 
 import {
   buildViewportWhere,
@@ -93,14 +93,15 @@ export default async function (fastify) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
       if (canViewPlot(request.user, exact)) return reply.code(StatusCodes.OK).send(offset ? [] : [formatPlotSummary(exact)]);
     }
-    const records = await paginate(fastify.prisma.plot, {
+    const page = await fastify.prisma.plot.paginate({
       pagination: request.query,
       where: { AND: [visiblePlotWhere(request.user), plotFilter(request.query)] },
       include: PLOT_PHOTOS_INCLUDE,
       orderBy: search || sort === 'name' ? byName : { id: 'asc' },
-    }, reply);
+    });
+    setPaginationHeaders(reply, page);
 
-    return reply.code(StatusCodes.OK).send(records.map(formatPlotSummary));
+    return reply.code(StatusCodes.OK).send(page.records.map(formatPlotSummary));
   });
 
   fastify.post('/nearby', {

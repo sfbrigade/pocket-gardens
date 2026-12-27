@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPaginationFields, paginate } from '#lib/offset-pagination.js';
+import { offsetPaginationFields, setPaginationHeaders } from '#lib/offset-pagination.js';
 import { UserResponseSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
@@ -19,11 +19,12 @@ export default async function (fastify, opts) {
     onRequest: [privateMaintenanceResponse, fastify.requireAdmin]
   },
   async function (request, reply) {
-    const records = await paginate(fastify.prisma.user, {
+    const page = await fastify.prisma.user.paginate({
       pagination: request.query,
       includeTotal: true,
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
-    }, reply);
-    return reply.code(StatusCodes.OK).send(records.map(formatUser));
+    });
+    setPaginationHeaders(reply, page);
+    return reply.code(StatusCodes.OK).send(page.records.map(formatUser));
   });
 }
