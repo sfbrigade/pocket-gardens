@@ -6,7 +6,7 @@ import { useHead } from '@unhead/react';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { peopleQueryOptions } from 'src/Admin/People/people-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { parsePageParam } from 'src/pagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';
 
 function AdminPeopleList () {

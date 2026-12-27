@@ -6,7 +6,7 @@ import { useHead } from '@unhead/react';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { usersQueryOptions } from 'src/Users/user-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { parsePageParam } from 'src/pagination';
 
 function AdminUsersList () {
   useHead({ title: 'Manage Users' });

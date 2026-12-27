@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
-import { pageParams, totalPages } from '../Admin/admin-pagination.js';
 import Api from '../Api.js';
+import { pageParams, totalPages } from '../pagination.js';
 
 export function usersQueryOptions (page) {
   return queryOptions({

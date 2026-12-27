@@ -27,7 +27,7 @@ function ReviewList ({ accountId, garden, page }) {
   const [denied, setDenied] = useState(false);
   const [feedback, setFeedback] = useState(null);
   const query = useQuery({
-    ...adminCareOffersOptions(accountId, { plotId, page, pageSize: plotId ? 10 : 25 }),
+    ...adminCareOffersOptions(accountId, { plotId, page, pageSize: plotId ? 10 : undefined }),
     enabled: !denied,
   });
   const mutationKey = ['care-review', accountId];

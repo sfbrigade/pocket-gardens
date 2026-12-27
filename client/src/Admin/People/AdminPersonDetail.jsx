@@ -7,7 +7,7 @@ import { GardenId } from 'components/GardenIdentity';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { participationOptions, personQueryOptions } from './people-queries';
 import OffsetPagination from 'src/Admin/OffsetPagination';
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { parsePageParam } from 'src/pagination';
 
 function AdminPersonDetail () {
   useHead({ title: 'Person Detail' });

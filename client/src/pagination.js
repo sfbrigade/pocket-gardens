@@ -1,8 +1,8 @@
-const DEFAULT_PAGE_SIZE = 25;
+export const DEFAULT_PAGE_SIZE = 25;
 
-export function parsePageParam (searchParams) {
+export function parsePageParam (searchParams, maxPage = Number.MAX_SAFE_INTEGER) {
   const rawPage = Number(searchParams.get('page'));
-  return Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  return Number.isSafeInteger(rawPage) && rawPage >= 1 && rawPage <= maxPage ? rawPage : 1;
 }
 
 export function pageParams (page, pageSize = DEFAULT_PAGE_SIZE) {

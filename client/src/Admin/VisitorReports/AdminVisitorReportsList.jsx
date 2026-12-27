@@ -2,7 +2,7 @@ import { Box, Container, SegmentedControl, Stack, Text, Title } from '@mantine/c
 import { useHead } from '@unhead/react';
 import { useSearchParams } from 'react-router';
 
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { parsePageParam } from 'src/pagination';
 import VisitorReportsQueue from './VisitorReportsQueue';
 
 const STATUS_TABS = [

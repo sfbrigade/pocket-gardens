@@ -2,8 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { validate as isUuid } from 'uuid';
 import Api from './Api.js';
 import { isActiveAdmin, isActiveUser } from './auth-session.js';
-
-export const EXPLORE_PAGE_SIZE = 25;
+import { pageParams } from './pagination.js';
 
 function isGardenDisplayId (value) {
   const match = /^PG-(\d{4}|[1-9]\d{4,9})$/i.exec(value);
@@ -347,8 +346,7 @@ export function exploreQueryOptions ({ query, area, page }, origin, account = 'a
       const params = {
         ...area,
         search: query || undefined,
-        offset: (page - 1) * EXPLORE_PAGE_SIZE,
-        pageSize: EXPLORE_PAGE_SIZE,
+        ...pageParams(page),
       };
       const response = origin
         ? await Api.plots.nearby({ ...params, ...origin }, signal, gardenCredentials(account))
