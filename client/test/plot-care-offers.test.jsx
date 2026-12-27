@@ -169,9 +169,67 @@ describe('PlotDetails care offers (member and per-garden staff review)', () => {
       },
     });
 
-    renderPlotDetails();
+    const { user } = renderPlotDetails();
     expect(await screen.findByText('You are a carer for this garden.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Withdraw pending offer' })).toBeTruthy();
+    vi.spyOn(Api.plots, 'withdrawCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, isAssignedCarer: true, canOffer: false, offer: { id: OFFER_ID, status: 'withdrawn' } },
+    });
+    await user.click(screen.getByRole('button', { name: 'Withdraw pending offer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Withdraw offer' }));
+    await screen.findByText('You withdrew your previous offer.');
+    expect(screen.getByText('You are a carer for this garden.')).toBeTruthy();
+  });
+
+  it('clears member status when a withdrawal is forbidden after reopening Info', async () => {
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({
+      data: { plotId: PLOT_ID, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } },
+    });
+    const response = Promise.withResolvers();
+    vi.spyOn(Api.plots, 'withdrawCareOffer').mockReturnValue(response.promise);
+    const first = renderPlotDetails();
+    await first.user.click(await screen.findByRole('button', { name: 'Withdraw offer' }));
+    await first.user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Withdraw offer' }));
+    first.unmount();
+    const second = renderPlotDetails({ queryClient: first.queryClient });
+    await screen.findByText('Your offer is awaiting staff review.');
+    response.reject(new ApiError('Forbidden', { status: 403 }));
+    await screen.findByText(/Unable to access your care status/);
+    expect(screen.queryByText('Your offer is awaiting staff review.')).toBeNull();
+    expect(second.refetchProfile).toHaveBeenCalled();
+    expect(second.queryClient.getQueryData(['plot-care-offer', PLOT_ID, MEMBER.id])).toBeUndefined();
+  });
+
+  it('keeps a decision read while the submission response was still in flight', async () => {
+    const confirmed = { plotId: PLOT_ID, isAssignedCarer: true, assignedPersonId: 'person-existing', canOffer: false, offer: { id: OFFER_ID, status: 'confirmed' } };
+    vi.spyOn(Api.plots, 'getCareOffer')
+      .mockResolvedValueOnce({ data: { plotId: PLOT_ID, isAssignedCarer: false, canOffer: true, offer: null } })
+      .mockResolvedValue({ data: confirmed });
+    const response = Promise.withResolvers();
+    vi.spyOn(Api.plots, 'createCareOffer').mockReturnValue(response.promise);
+    const { user, queryClient } = renderPlotDetails();
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send offer' }));
+    await act(() => queryClient.refetchQueries());
+    await screen.findByText('You are a carer for this garden.');
+    response.resolve({ data: { plotId: PLOT_ID, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } } });
+    await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+    expect(queryClient.getQueryData(['plot-care-offer', PLOT_ID, MEMBER.id])).toEqual(confirmed);
+  });
+
+  it('restarts the initial staff queue read when a staff member offers care', async () => {
+    vi.spyOn(Api.plots, 'getCareOffer').mockResolvedValue({ data: { plotId: PLOT_ID, canOffer: true, offer: null } });
+    vi.spyOn(Api.plots, 'createCareOffer').mockResolvedValue({ data: { plotId: PLOT_ID, canOffer: false, offer: { id: OFFER_ID, status: 'pending' } } });
+    const stale = Promise.withResolvers();
+    const index = vi.spyOn(Api.adminCareOffers, 'index')
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValue({ data: [{ id: OFFER_ID, member: { ...ADMIN, displayName: 'Alex Admin', email: 'alex@example.com' }, plot: basePlot, createdAt: '2026-12-25T18:00:00.000Z', canConfirm: true }] });
+    const { user } = renderPlotDetails({ user: ADMIN });
+    await user.click(await screen.findByRole('button', { name: 'Offer to help care' }));
+    expect(index).toHaveBeenCalledWith({ plotId: PLOT_ID, offset: 0, pageSize: 10 }, expect.any(AbortSignal));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send offer' }));
+    await screen.findByText('Your offer is awaiting staff review.');
+    stale.resolve({ data: [] });
+    await screen.findByText('alex@example.com');
   });
 
   it('closes open offer dialogs and drops private state when switching accounts', async () => {

@@ -9,7 +9,7 @@ import { createHead, UnheadProvider } from '@unhead/react/client';
 import Api from 'src/Api';
 import { ApiError } from 'src/api-error';
 import { AuthContext } from 'src/AuthContext';
-import AdminCareOffersList from 'src/Admin/CareOffers/AdminCareOffersList';
+import AdminRoutes from 'src/Admin/AdminRoutes';
 import { createQueryClient } from 'src/query-client';
 
 afterEach(() => vi.restoreAllMocks());
@@ -46,7 +46,7 @@ function renderQueue ({ initialEntry = '/admin/care-offers', refetchProfile = vi
           <AuthContext value={{ user: ADMIN, isPending: false, refetchProfile }}>
             <MemoryRouter initialEntries={[initialEntry]}>
               <Routes>
-                <Route path='/admin/care-offers' element={<AdminCareOffersList />} />
+                <Route path='/admin/*' element={<AdminRoutes />} />
               </Routes>
             </MemoryRouter>
           </AuthContext>
@@ -98,18 +98,28 @@ describe('AdminCareOffersList', () => {
         data: { ...sampleOffer, status: 'confirmed', reviewedAt: '2026-12-25T19:00:00.000Z', canConfirm: false },
       });
 
-    const { user, queryClient } = renderQueue();
+    const first = renderQueue();
+    const { user, queryClient } = first;
     await user.click(await screen.findByRole('button', { name: 'Confirm carer' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm carer' }));
 
     await screen.findByRole('button', { name: 'Check status' });
-    await act(() => queryClient.refetchQueries());
-    await waitFor(() => expect(screen.queryByText('Maya Lin')).toBeNull());
-    await user.click(screen.getByRole('button', { name: 'Check status' }));
+    vi.useFakeTimers();
+    try {
+      first.unmount();
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    } finally {
+      vi.useRealTimers();
+    }
+    const second = renderQueue({ queryClient });
+    await waitFor(() => expect(Api.adminCareOffers.index).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('Maya Lin')).toBeNull();
+    await second.user.click(await screen.findByRole('button', { name: 'Check status' }));
 
     expect(getSpy).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('Maya Lin confirmed as a carer.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check status' })).toBeNull();
   });
 
   it.each([409, 422])('reconciles a %i response against the current queue', async status => {
@@ -158,14 +168,23 @@ describe('AdminCareOffersList', () => {
     expect(screen.getByRole('link', { name: 'Go to page 1' }).getAttribute('href')).toBe('/admin/care-offers?page=1');
   });
 
-  it('does not report an empty inbox before an offline read completes', async () => {
-    onlineManager.setOnline(false);
+  it('does not show stale review actions or claim an empty inbox when the refresh is offline', async () => {
+    vi.spyOn(Api.adminCareOffers, 'index').mockResolvedValue({ data: [sampleOffer] });
+    vi.spyOn(Api.adminCareOffers, 'review').mockImplementation(async () => {
+      onlineManager.setOnline(false);
+      return { data: { ...sampleOffer, status: 'declined' } };
+    });
+    const view = renderQueue();
     try {
-      const view = renderQueue();
+      await view.user.click(await screen.findByRole('button', { name: 'Decline' }));
+      await view.user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Decline offer' }));
+      await screen.findByText('Care offer from Maya Lin was declined.');
       expect(await screen.findByText('Waiting for a connection…')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Confirm carer' })).toBeNull();
+      expect(screen.queryByText('maya@example.com')).toBeNull();
       expect(screen.queryByText('You’re all caught up.')).toBeNull();
-      view.unmount();
     } finally {
+      view.unmount();
       onlineManager.setOnline(true);
     }
   });

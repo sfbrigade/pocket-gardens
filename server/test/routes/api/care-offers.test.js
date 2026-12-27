@@ -139,7 +139,8 @@ test('member care offers and staff confirmation', async (t) => {
     assert.ok(declined.json().reviewedAt);
     assert.equal(await prisma.person.count({ where: { userId: regularId } }), 0);
 
-    const replayAfterDecline = await submit(plot.id, member, secondSubmissionId, first.json().offer.id);
+    // Supplying the latest offer rules out a no-op caused only by stale previousOfferId.
+    const replayAfterDecline = await submit(plot.id, member, secondSubmissionId, secondId);
     assert.equal(replayAfterDecline.statusCode, 200);
     assert.equal(replayAfterDecline.json().offer.status, 'declined');
     assert.equal(replayAfterDecline.json().canOffer, true);

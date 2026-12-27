@@ -41,6 +41,7 @@ export function adminCareOffersOptions (staffAccountId, { plotId, page = 1, page
   const offset = (page - 1) * pageSize;
   return queryOptions({
     queryKey: ['admin-care-offers', staffAccountId, { plotId: plotId ?? null, offset, pageSize }],
+    gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
       const response = await Api.adminCareOffers.index({ plotId, offset, pageSize }, signal);
@@ -53,13 +54,15 @@ export function adminCareOffersOptions (staffAccountId, { plotId, page = 1, page
 }
 
 export async function refreshAfterCareOfferReview (client, { accountId, plot, status, account }) {
-  const queries = [
-    { queryKey: ['admin-care-offers', accountId] },
-    { queryKey: memberCareOfferKey(plot.id, accountId) },
-  ];
+  const queries = [{ queryKey: memberCareOfferKey(plot.id, accountId) }];
   if (status === 'confirmed' || status === 'conflict') {
     queries.push(plotDetailQueries(plot.id, plot.id, accountId, plot.displayId), { queryKey: ['people'] });
   }
   await Promise.all(queries.map(query => client.cancelQueries(query)));
-  if (!account.aborted) await Promise.all(queries.map(query => client.invalidateQueries(query)));
+  if (account.aborted) return;
+  await Promise.all([
+    // Invalidation alone leaves resolved decisions actionable when refetch pauses offline.
+    client.resetQueries({ queryKey: ['admin-care-offers', accountId] }),
+    ...queries.map(query => client.invalidateQueries(query)),
+  ]);
 }

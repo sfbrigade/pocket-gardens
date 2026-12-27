@@ -43,7 +43,7 @@ test('care-offer queries are account-scoped and purged by clearAccountQueries on
   assert.equal(client.getQueryData(adminKey), undefined);
 });
 
-test('refreshAfterCareOfferReview invalidates UUID and Display ID plot caches, people, and offer queries', async () => {
+test('review resets only the reviewer’s queue and invalidates plot aliases, people, and member status', async () => {
   const client = createQueryClient();
   const uuidPlotKey = plotQueryOptions(PLOT_ID, 'admin-1').queryKey;
   const displayPlotKey = plotQueryOptions(DISPLAY_ID.toLowerCase(), 'admin-1').queryKey;
@@ -65,9 +65,10 @@ test('refreshAfterCareOfferReview invalidates UUID and Display ID plot caches, p
     status: 'confirmed',
     account: accountSignal(client),
   });
-  assert.equal(client.getQueryState(otherQueue).isInvalidated, false);
+  assert.deepEqual(client.getQueryData(otherQueue), { offers: [] });
+  assert.equal(client.getQueryData(queueKey), undefined);
 
-  for (const key of [uuidPlotKey, displayPlotKey, memberKey, queueKey, peopleKey]) {
+  for (const key of [uuidPlotKey, displayPlotKey, memberKey, peopleKey]) {
     assert.equal(client.getQueryState(key).isInvalidated, true, JSON.stringify(key));
   }
 });

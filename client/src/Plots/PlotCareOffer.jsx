@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Badge, Button, Group, Loader, Modal, Paper, Stack, Text } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { v4 as uuid } from 'uuid';
 
@@ -29,12 +29,19 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
   const previousAssigned = useRef();
 
   const key = memberCareOfferKey(plot.id, accountId);
-  const query = useQuery({ ...memberCareOfferOptions(plot.id, accountId), enabled: !denied });
-  const authLost = denied || isAuthLostError(query.error);
+  const attempt = useMutationState({ filters: { mutationKey: key } }).findLast(item => item.variables && !item.variables.account.aborted);
+  const blocked = denied || isAuthLostError(attempt?.error);
+  const query = useQuery({ ...memberCareOfferOptions(plot.id, accountId), enabled: !blocked });
+  const authLost = blocked || isAuthLostError(query.error);
   const data = query.data;
   const offer = data?.offer;
   const canOffer = data?.canOffer && isCareOfferStage(plot);
   const missingCarer = data?.isAssignedCarer && !plot.assignedVolunteers?.some(person => person.id === data.assignedPersonId);
+
+  function refreshDetail (signal) {
+    const detail = plotDetailQueries(plot.id, routeId, accountId, plot.displayId);
+    client.cancelQueries(detail).then(() => { if (!signal.aborted) client.invalidateQueries(detail); });
+  }
 
   useEffect(() => {
     if (!authLost) return;
@@ -47,14 +54,14 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
     if (!data || authLost) return;
     const changed = previousAssigned.current !== undefined && previousAssigned.current !== data.isAssignedCarer;
     if (changed || (previousAssigned.current === undefined && missingCarer)) {
-      const signal = accountSignal(client);
-      const detail = plotDetailQueries(plot.id, routeId, accountId, plot.displayId);
-      client.cancelQueries(detail).then(() => { if (!signal.aborted) client.invalidateQueries(detail); });
+      refreshDetail(accountSignal(client));
     }
     previousAssigned.current = data.isAssignedCarer;
   }, [data, missingCarer, authLost, client, plot.id, plot.displayId, routeId, accountId]);
 
-  const action = useMutation({
+  const { mutate } = useMutation({
+    mutationKey: key,
+    onMutate: () => client.getQueryState(key)?.dataUpdateCount,
     mutationFn: variables => saveOrVerifyCareOffer(
       variables,
       () => variables.offerId
@@ -62,7 +69,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         : Api.plots.createCareOffer(plot.id, variables.submission, variables.account),
       () => Api.plots.getCareOffer(plot.id, variables.account)
     ),
-    onSuccess: async (status, { account, submission }) => {
+    onSuccess: async (status, { account, submission }, updates) => {
       if (account.aborted) return;
       // A focus or reconnect read may have started before the write committed.
       await client.cancelQueries({ queryKey: key });
@@ -70,25 +77,24 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
       retrySubmission.current = submission && status.canOffer && (status.offer?.id ?? null) === submission.previousOfferId
         ? submission
         : null;
-      client.setQueryData(key, status);
-      client.invalidateQueries({ queryKey: ['admin-care-offers', accountId] });
+      // A completed read may already reflect a decision made after this write.
+      if (client.getQueryState(key)?.dataUpdateCount === updates) client.setQueryData(key, status);
+      else client.invalidateQueries({ queryKey: key });
+      client.resetQueries({ queryKey: ['admin-care-offers', accountId] });
     },
     onError: (error, { account }) => {
       if (account.aborted || error.name === 'AbortError') return;
       if (!isUncertainCareOfferError(error)) retrySubmission.current = null;
-      if (isAuthLostError(error)) {
-        setDenied(true);
-      } else if ([404, 409, 422].includes(error.status)) {
-        client.invalidateQueries({ queryKey: key });
-        client.invalidateQueries({ queryKey: ['admin-care-offers', accountId] });
-        const detail = plotDetailQueries(plot.id, routeId, accountId, plot.displayId);
-        client.cancelQueries(detail).then(() => { if (!account.aborted) client.invalidateQueries(detail); });
+      if ([404, 409, 422].includes(error.status)) {
+        client.resetQueries({ queryKey: key });
+        client.resetQueries({ queryKey: ['admin-care-offers', accountId] });
+        refreshDetail(account);
       }
     },
   });
 
-  const busy = action.isPending;
-  const uncertain = isUncertainCareOfferError(action.error);
+  const busy = attempt?.status === 'pending';
+  const uncertain = isUncertainCareOfferError(attempt?.error);
   const isPendingOffer = offer?.status === 'pending';
   const withdrawing = dialog?.type === 'withdraw';
   const currentDialog = dialog && dialog.offerId === offer?.id && (withdrawing ? isPendingOffer : canOffer);
@@ -98,14 +104,14 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
     setDialog(null);
     const account = accountSignal(client);
     if (withdrawing) {
-      action.mutate({ account, offerId: offer.id });
+      mutate({ account, offerId: offer.id });
       return;
     }
     const previousOfferId = offer?.id ?? null;
     const submission = retrySubmission.current?.previousOfferId === previousOfferId
       ? retrySubmission.current
       : { submissionId: uuid(), previousOfferId };
-    action.mutate({ submission, account });
+    mutate({ submission, account });
   }
 
   if (authLost) {
@@ -138,14 +144,14 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
 
   if (!data) return null;
 
-  const result = action.data;
+  const result = attempt?.data;
   const currentResult = result && result.offer?.id === offer?.id && result.offer?.status === offer?.status;
-  const withdrawal = action.variables?.offerId;
+  const withdrawal = attempt?.variables.offerId;
   let message;
-  if (currentResult && !data.isAssignedCarer) {
+  if (currentResult) {
     if (withdrawal && withdrawal === offer?.id && isPendingOffer) message = 'Your offer is still pending. Try withdrawing it again.';
     if (!withdrawal && isPendingOffer) message = 'Your care offer was received and is awaiting staff review.';
-    if (!withdrawal && canOffer && (offer?.id ?? null) === action.variables.submission.previousOfferId) {
+    if (!withdrawal && canOffer && (offer?.id ?? null) === attempt.variables.submission.previousOfferId) {
       message = 'Your offer was not received. Try sending it again.';
     }
   }
@@ -181,7 +187,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         </Paper>
       )}
 
-      {!data.isAssignedCarer && !isPendingOffer && (offer || canOffer) && (
+      {!isPendingOffer && (offer || canOffer) && (
         <Text size='sm' c='dimmed' role={offer ? 'status' : undefined}>
           {offer?.status === 'declined' && 'Your previous offer was not confirmed.'}
           {offer?.status === 'withdrawn' && 'You withdrew your previous offer.'}
@@ -201,18 +207,18 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
       )}
 
       {message && <Text role='status' size='sm'>{message}</Text>}
-      {action.isError && (
+      {attempt?.error && (
         <Alert color='red' role='alert'>
           {uncertain
             ? (
               <Stack gap='xs'>
                 <Text size='sm'>Unable to confirm your care status. Check before trying again.</Text>
-                <Button variant='default' onClick={() => action.mutate({ ...action.variables, verify: true })}>
+                <Button variant='default' onClick={() => mutate({ ...attempt.variables, verify: true })}>
                   Check status
                 </Button>
               </Stack>
               )
-            : errorMessage(action.error, 'Unable to update your care offer. Please try again.')}
+            : errorMessage(attempt.error, 'Unable to update your care offer. Please try again.')}
         </Alert>
       )}
 

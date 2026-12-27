@@ -54,6 +54,7 @@ function ReviewList ({ accountId, garden, page }) {
 
   const review = useMutation({
     mutationKey,
+    gcTime: Infinity,
     mutationFn: async variables => {
       const { id, decision, account } = variables;
       const { status, member } = await saveOrVerifyCareOffer(
@@ -82,6 +83,17 @@ function ReviewList ({ accountId, garden, page }) {
         if ([404, 409, 422].includes(error.status)) {
           return refreshAfterCareOfferReview(client, { accountId, plot, status: 'conflict', account });
         }
+      }
+    },
+    onSettled: (_, error, variables) => {
+      // A long outage can outlast the mutation cache's five-minute default.
+      // Keep only the unresolved attempt or access denial until the account changes.
+      const cache = client.getMutationCache();
+      for (const mutation of cache.findAll({ mutationKey })) {
+        const previous = mutation.state.variables;
+        if (previous?.id !== variables.id || previous.account !== variables.account) continue;
+        if (previous === variables && (isUncertainCareOfferError(error) || isAuthLostError(error))) continue;
+        cache.remove(mutation);
       }
     },
   });
