@@ -313,7 +313,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           <TextInput type='date' label='When did this happen?' required={!editing || !!draft.baseline.date} max={dateUnchanged ? undefined : today} disabled={locked} {...form.getInputProps('date')} />
           {!quick && !paused && (
             <Checkbox.Group label='What did you do?' {...form.getInputProps('activity')}>
-              <div className={classes.choiceGrid}>
+              <div className={forms.choiceGrid}>
                 {[...new Set([...capabilities.data.activities, ...draft.activity])].map((activity) => (
                   <ChoiceCard key={activity} value={activity} disabled={locked} />
                 ))}
@@ -323,7 +323,7 @@ function MaintenanceComposer ({ viewerKey, plotId, updatesLink, garden, capabili
           {!quick && !paused && (draft.activity.includes('Planted') || draft.plants.length > 0) && <MaintenancePlants plants={draft.plants} disabled={locked} onChange={(plants) => setFieldValue('plants', plants)} />}
           {!quick && (
             <Checkbox.Group label='What did you see?' value={draft.observations} disabled={locked} onChange={(observations) => setFieldValue('observations', (previous) => selectObservations(previous, observations))}>
-              <div className={classes.choiceGrid}>
+              <div className={forms.choiceGrid}>
                 {choices.map((observation) => <ChoiceCard key={observation} value={observation} disabled={locked} />)}
               </div>
             </Checkbox.Group>

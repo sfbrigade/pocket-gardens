@@ -79,13 +79,13 @@ function HistoryContent ({ record, onOpenPhoto, isStaff }) {
 export function MaintenanceActions ({ plot, plantId = null, account, capabilities, formLink, inline = false }) {
   const mounted = useMounted();
   const eligible = OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage);
-  const storageKey = draftKey(account, plot.id);
-  const reportKey = visitorReportDraftKey(account, plot.id, plantId);
+  const canCreate = capabilities?.canCreate;
+  const storageKey = canCreate ? draftKey(account, plot.id) : visitorReportDraftKey(account, plot.id, plantId);
+  const mutationKey = [canCreate ? 'maintenance-save' : 'visitor-report-save', storageKey];
   // A save can clear the stored draft after the composer has closed.
-  const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
-  const reportSaving = useIsMutating({ mutationKey: ['visitor-report-save', reportKey], exact: true }) > 0;
-  const resumeCreate = mounted && capabilities?.canCreate && readMaintenanceDraft(storageKey);
-  if (capabilities?.canCreate) {
+  const saving = useIsMutating({ mutationKey, exact: true }) > 0;
+  if (canCreate) {
+    const resumeCreate = mounted && readMaintenanceDraft(storageKey);
     if (!eligible && !resumeCreate?.attempt) return null;
     const updatePath = `${publicPlotPath(plot.id)}/updates`;
     return (
@@ -96,10 +96,10 @@ export function MaintenanceActions ({ plot, plantId = null, account, capabilitie
     );
   }
   if (account === 'anonymous' && capabilities && eligible) {
-    const resumeReport = mounted && readVisitorReportDraft(reportKey);
+    const resumeReport = mounted && readVisitorReportDraft(storageKey);
     const reportPath = `${publicPlotPath(plot.id)}/report${plantId ? `?plantId=${encodeURIComponent(plantId)}` : ''}`;
     return (
-      <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={reportSaving || undefined}>
+      <Group className={inline ? undefined : classes.detailActions} gap='xs' aria-busy={saving || undefined}>
         <Button component={Link} to={reportPath} {...formLink} data-garden-action='report'>
           {resumeReport ? 'Resume observation draft' : 'Report an observation'}
         </Button>

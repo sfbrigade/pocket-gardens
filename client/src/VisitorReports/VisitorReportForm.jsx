@@ -131,9 +131,7 @@ export default function VisitorReportForm () {
 
   const gardenId = garden.data.id;
   const requestedPlantId = searchParams.get('plantId')?.toLowerCase();
-  const matchedPlant = requestedPlantId
-    ? (garden.data.plants ?? []).find((plant) => plant.plantId.toLowerCase() === requestedPlantId) ?? null
-    : null;
+  const matchedPlant = requestedPlantId && garden.data.plants?.find(plant => plant.plantId.toLowerCase() === requestedPlantId);
   if (requestedPlantId != null && !matchedPlant) {
     return (
       <Container py='md'>
@@ -158,7 +156,6 @@ export default function VisitorReportForm () {
     <VisitorReportComposer
       key={storageKey}
       account={account}
-      plotId={gardenId}
       garden={garden}
       capabilities={capabilities}
       plantId={activePlantId}
@@ -169,9 +166,9 @@ export default function VisitorReportForm () {
   );
 }
 
-function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId, plantName, gardenLink, storageKey }) {
+function VisitorReportComposer ({ account, garden, capabilities, plantId, plantName, gardenLink, storageKey }) {
+  const plotId = garden.data.id;
   const today = capabilities.data.today || todayInPacific();
-  const yesterday = yesterdayFrom(today);
   const draftModalId = useId();
   const whenLabelId = useId();
   const navigate = useNavigate();
@@ -225,8 +222,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   const saving = latestSave?.status === 'pending';
   const failure = latestSave?.error;
   const status = failure?.status;
-  const conflicted = status === 409;
-  const unavailable = status === 404;
+  const blocked = status === 409 || status === 404;
   const hasDraftContent = hasVisitorReportDraftContent(draft, today);
   const error = formError || (failure && draft.attempt ? visitorReportError(failure) : '');
 
@@ -246,8 +242,8 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
   }, [draft, failure, hasDraftContent, persistDraft, saved, saving, setFieldValue, status, storageKey]);
 
   const eligible = OBSERVATION_ELIGIBLE_STAGES.includes(garden.data.stage);
-  const locked = !eligible || saving || !!draft.attempt || conflicted || unavailable;
-  const canSubmit = !saving && !conflicted && !unavailable && (!!draft.attempt || eligible);
+  const locked = !eligible || saving || !!draft.attempt || blocked;
+  const canSubmit = !saving && !blocked && (!!draft.attempt || eligible);
 
   function submit (values) {
     if (!canSubmit || client.isMutating(saveFilter)) return;
@@ -262,7 +258,6 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
     const payload = values.attempt || visitorReportPayload(values, plotId);
     persistDraft({ ...values, attempt: payload });
     setFieldValue('attempt', payload);
-    setFormError('');
     mutation.mutate(payload);
   }
 
@@ -345,7 +340,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
               <Radio
                 value='this'
                 disabled={locked}
-                label={plotAddress(garden.data) ? `${plotDisplayName(garden.data)} — ${plotAddress(garden.data)}` : plotDisplayName(garden.data)}
+                label={[plotDisplayName(garden.data), plotAddress(garden.data)].filter(Boolean).join(' — ')}
               />
               <Radio
                 value='unsure'
@@ -437,7 +432,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
               aria-labelledby={whenLabelId}
               disabled={locked}
               value={dateChoice}
-              onChange={choice => setFieldValue('observedDate', choice === 'today' ? today : choice === 'yesterday' ? yesterday : '')}
+              onChange={choice => setFieldValue('observedDate', choice === 'today' ? today : choice === 'yesterday' ? yesterdayFrom(today) : '')}
               data={[
                 { label: 'Today', value: 'today' },
                 { label: 'Yesterday', value: 'yesterday' },
@@ -470,7 +465,7 @@ function VisitorReportComposer ({ account, plotId, garden, capabilities, plantId
           {error && (
             <Alert color='red' role='alert'>
               {error}
-              {draft.attempt && !conflicted && !unavailable && (
+              {draft.attempt && !blocked && (
                 <Text size='sm'>Try again sends the same attempted report without creating a duplicate.</Text>
               )}
             </Alert>

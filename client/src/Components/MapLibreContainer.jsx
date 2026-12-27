@@ -67,18 +67,15 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, plotReportL
   const [content] = useState(() => document.createElement('div'));
   const popupElement = useRef(null);
   const detailsLink = plotLink?.(plot.id);
-  const storageKey = draftKey(account, plot.id);
-  const reportKey = visitorReportDraftKey(account, plot.id, null);
-  const saving = useIsMutating({ mutationKey: ['maintenance-save', storageKey], exact: true }) > 0;
-  const reportSaving = useIsMutating({ mutationKey: ['visitor-report-save', reportKey], exact: true }) > 0;
-  const hasDraft = plotUpdateLink && readMaintenanceDraft(storageKey);
-  const action = plot.stage === 'archived' ? null : hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
-  const updateLink = action && plotUpdateLink?.(plot.id);
-  const canReport = !updateLink && plotReportLink && OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage);
-  const reportAction = canReport ? (readVisitorReportDraft(reportKey) ? 'Resume observation draft' : 'Report an observation') : null;
-  const secondaryLink = updateLink || (canReport && plotReportLink(plot.id));
-  const secondaryAction = updateLink ? action : reportAction;
-  const secondaryBusy = updateLink ? saving : reportSaving;
+  const canReport = plotReportLink && OBSERVATION_ELIGIBLE_STAGES.includes(plot.stage);
+  const storageKey = canReport ? visitorReportDraftKey(account, plot.id) : draftKey(account, plot.id);
+  const mutationKey = [canReport ? 'visitor-report-save' : 'maintenance-save', storageKey];
+  const saving = useIsMutating({ mutationKey, exact: true }) > 0;
+  const hasDraft = canReport ? readVisitorReportDraft(storageKey) : plotUpdateLink && readMaintenanceDraft(storageKey);
+  const action = canReport
+    ? hasDraft ? 'Resume observation draft' : 'Report an observation'
+    : hasDraft ? 'Resume update draft' : updateLabels[plot.stage];
+  const secondaryLink = plot.stage !== 'archived' && action && (canReport ? plotReportLink : plotUpdateLink)?.(plot.id);
   const ready = ['confirmed', 'not_required'].includes(plot.permissionStatus);
   const notice = {
     potential: ready
@@ -135,7 +132,7 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, plotReportL
   }, [map, content, trigger, plot.Latitude, plot.Longitude, onClose]);
   useLayoutEffect(() => {
     keepVisible();
-  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, secondaryLink?.to, secondaryAction]);
+  }, [plot.id, trigger, plot.Latitude, plot.Longitude, plot.locationConfirmed, notice, secondaryLink?.to, action]);
 
   return createPortal(
     <div className={classes.previewContent}>
@@ -170,10 +167,10 @@ function GardenPreview ({ map, plot, pins, plotLink, plotUpdateLink, plotReportL
       )}
       {secondaryLink && (
         <Button
-          component={Link} {...secondaryLink} aria-busy={secondaryBusy || undefined} variant='default' size='sm' fullWidth mt='xs'
+          component={Link} {...secondaryLink} aria-busy={saving || undefined} variant='default' size='sm' fullWidth mt='xs'
           onClick={event => secondaryLink.onClick?.(event, { camera: { ...currentMapView(map), size: mapSize(map) } })}
         >
-          {secondaryAction}
+          {action}
         </Button>
       )}
     </div>, content

@@ -5,22 +5,25 @@ import { useSearchParams } from 'react-router';
 import { parsePageParam } from 'src/Admin/admin-pagination';
 import VisitorReportsQueue from './VisitorReportsQueue';
 
-const STATUS_TABS = ['pending', 'followup', 'handled'];
-
-function visitorReportsHref (status, page) {
-  const params = new URLSearchParams();
-  if (status !== 'pending') params.set('status', status);
-  if (page > 1) params.set('page', String(page));
-  const search = params.toString();
-  return search ? `?${search}` : '/admin/visitor-reports';
-}
+const STATUS_TABS = [
+  { label: 'Pending', value: 'pending' },
+  { label: 'Follow-up', value: 'followup' },
+  { label: 'Handled', value: 'handled' },
+];
 
 export default function AdminVisitorReportsList () {
   useHead({ title: 'Visitor Reports' });
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedStatus = searchParams.get('status');
-  const status = STATUS_TABS.includes(requestedStatus) ? requestedStatus : 'pending';
+  const status = STATUS_TABS.some(tab => tab.value === requestedStatus) ? requestedStatus : 'pending';
   const page = parsePageParam(searchParams);
+
+  function getHref (targetPage) {
+    const params = new URLSearchParams();
+    if (status !== 'pending') params.set('status', status);
+    if (targetPage > 1) params.set('page', targetPage);
+    return params.size ? `?${params}` : '/admin/visitor-reports';
+  }
 
   return (
     <Container size='sm' pb='xl'>
@@ -35,17 +38,9 @@ export default function AdminVisitorReportsList () {
           aria-label='Filter visitor reports'
           value={status}
           onChange={next => setSearchParams(next === 'pending' ? {} : { status: next })}
-          data={[
-            { label: 'Pending', value: 'pending' },
-            { label: 'Follow-up', value: 'followup' },
-            { label: 'Handled', value: 'handled' },
-          ]}
+          data={STATUS_TABS}
         />
-        <VisitorReportsQueue
-          status={status}
-          page={page}
-          getHref={(targetPage) => visitorReportsHref(status, targetPage)}
-        />
+        <VisitorReportsQueue status={status} page={page} getHref={getHref} />
       </Stack>
     </Container>
   );

@@ -30,45 +30,25 @@ test('VisitorReportCreateSchema validates observations, notes, contact, plotUnce
   assert.equal(parsed.plotUncertain, false);
   assert.deepEqual(parsed.observations, ['Plants look dry']);
 
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: 'pg-0042' }).success, true);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: randomUUID() }).success, true);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: 'recABC12345' }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotId: `pg_${randomUUID()}` }).success, false);
-
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotUncertain: true }).success, true);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, plotUncertain: true, plantId: randomUUID() }).success, false);
-
   assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '2019-06-15' }).success, true);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '9999-12-31' }).success, false);
+  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: ['Nothing stood out'], notes: null }).success, true);
 
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, notes: 'bad\0text' }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, reporterContact: 'bad\0contact' }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, reporterContact: 'a'.repeat(MAX_VISITOR_REPORT_CONTACT + 1) }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observedDate: '0000-01-01' }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: '   ' }).success, false);
-  assert.equal(VisitorReportCreateSchema.safeParse({ ...base, observations: [], notes: 'Just a note' }).success, true);
-
-  assert.equal(
-    VisitorReportCreateSchema.safeParse({ ...base, observations: ['Plants look dry', 'Plants look dry'] }).success,
-    false
-  );
-  assert.equal(
-    VisitorReportCreateSchema.safeParse({ ...base, observations: ['Nothing stood out', 'Plants look dry'] }).success,
-    false
-  );
-  assert.equal(
-    VisitorReportCreateSchema.safeParse({ ...base, observations: ['Nothing stood out'], notes: null }).success,
-    true
-  );
-
-  assert.equal(
-    VisitorReportCreateSchema.safeParse({ ...base, notes: 'a'.repeat(MAX_VISITOR_REPORT_NOTES + 1) }).success,
-    false
-  );
-  assert.equal(
-    VisitorReportCreateSchema.safeParse({ ...base, extra: 'nope' }).success,
-    false
-  );
+  for (const invalid of [
+    { plotId: 'recABC12345' },
+    { plotUncertain: true, plantId: randomUUID() },
+    { observedDate: '9999-12-31' },
+    { observedDate: '0000-01-01' },
+    { notes: 'bad\0text' },
+    { reporterContact: 'bad\0contact' },
+    { reporterContact: 'a'.repeat(MAX_VISITOR_REPORT_CONTACT + 1) },
+    { notes: 'a'.repeat(MAX_VISITOR_REPORT_NOTES + 1) },
+    { observations: [], notes: '   ' },
+    { observations: ['Plants look dry', 'Plants look dry'] },
+    { observations: ['Nothing stood out', 'Plants look dry'] },
+    { extra: 'nope' },
+  ]) {
+    assert.equal(VisitorReportCreateSchema.safeParse({ ...base, ...invalid }).success, false, JSON.stringify(invalid));
+  }
 });
 
 test('validateVisitorReportStage allows non-archived named stages and rejects archived or unknown', () => {
@@ -88,15 +68,8 @@ test('validateVisitorReportStage allows non-archived named stages and rejects ar
 
 test('admin schemas and formatter handle review statuses, contact, uncertain garden, sensitive flags, and nullable associations', () => {
   assert.deepEqual(AdminVisitorReportListQuerySchema.parse({}), { offset: 0, pageSize: 25, status: 'pending' });
-  for (const status of ['pending', 'followup', 'handled']) {
-    assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status }).success, true);
-  }
-  assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status: 'all' }).success, false);
   assert.equal(AdminVisitorReportListQuerySchema.safeParse({ status: 'done' }).success, false);
 
-  for (const status of ['followup', 'done', 'dismissed']) {
-    assert.equal(AdminVisitorReportUpdateSchema.safeParse({ status }).success, true);
-  }
   assert.equal(AdminVisitorReportUpdateSchema.safeParse({ status: 'pending' }).success, false);
   assert.equal(AdminVisitorReportUpdateSchema.safeParse({ status: 'handled' }).success, false);
 

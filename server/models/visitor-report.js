@@ -12,8 +12,6 @@ import { derivePersonDisplayName } from '#models/person.js';
 export const MAX_VISITOR_REPORT_NOTES = 2000;
 export const MAX_VISITOR_REPORT_CONTACT = 200;
 const ReportStatus = z.enum(['pending', 'followup', 'done', 'dismissed']);
-const ReportListStatus = z.enum(['pending', 'followup', 'handled']);
-const ReportUpdateStatus = z.enum(['followup', 'done', 'dismissed']);
 
 const DateSchema = z.iso.date({ error: 'Invalid date' });
 const safeText = (max, message) => z.string().trim().max(max)
@@ -24,7 +22,7 @@ export const VisitorReportCreateSchema = z.strictObject({
   submissionId: z.uuid(),
   plotId: z.union([z.uuid(), DisplayIdSchema]),
   plotUncertain: z.boolean().default(false),
-  plantId: z.uuid().nullable().optional(),
+  plantId: z.uuid().nullish(),
   observedDate: DateSchema
     .refine(value => value >= '0001-01-01', 'Invalid date')
     .refine(value => value <= today(), 'Choose a date no later than today'),
@@ -70,11 +68,11 @@ export const AdminVisitorReportSchema = z.strictObject({
 
 export const AdminVisitorReportListQuerySchema = z.strictObject({
   ...offsetPaginationFields({ defaultPageSize: 25 }),
-  status: ReportListStatus.default('pending'),
+  status: z.enum(['pending', 'followup', 'handled']).default('pending'),
 });
 
 export const AdminVisitorReportUpdateSchema = z.strictObject({
-  status: ReportUpdateStatus,
+  status: ReportStatus.exclude(['pending']),
 });
 
 export function validateVisitorReportStage (plot) {

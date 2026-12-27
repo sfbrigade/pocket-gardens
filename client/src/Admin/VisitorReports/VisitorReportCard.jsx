@@ -9,7 +9,7 @@ import { accountSignal } from 'src/auth-session';
 import { publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
 import { adminVisitorReportsKey } from './visitor-report-queries';
-import classes from './VisitorReportCard.module.css';
+import forms from 'src/GardenForms.module.css';
 
 const STATUS_META = {
   followup: { color: 'blue', label: 'Needs follow-up', attribution: 'Flagged for follow-up by' },
@@ -58,9 +58,6 @@ export default function VisitorReportCard ({ report }) {
             {report.plotStreetAddress && (
               <Text size='sm' c='dimmed'>{report.plotStreetAddress}</Text>
             )}
-            {report.plotUncertain && (
-              <Text size='sm' c='dimmed'>Visitor wasn’t sure which garden near this location</Text>
-            )}
           </Box>
           <Group gap='xs'>
             {report.plotUncertain && <Badge variant='light' color='yellow'>Unsure which garden</Badge>}
@@ -94,9 +91,9 @@ export default function VisitorReportCard ({ report }) {
         {!!report.observations.length && (
           <Text>Observed: {report.observations.join(', ')}</Text>
         )}
-        {report.notes && <Text className={classes.notes}>{report.notes}</Text>}
+        {report.notes && <Text className={forms.notes}>{report.notes}</Text>}
         {report.reporterContact && (
-          <Text size='sm' className={classes.notes}>
+          <Text size='sm' className={forms.notes}>
             <strong>Follow-up contact:</strong> {report.reporterContact}
           </Text>
         )}
@@ -125,7 +122,7 @@ export default function VisitorReportCard ({ report }) {
             <Button
               size='sm'
               loading={pendingStatus === 'done'}
-              disabled={mutation.isPending && pendingStatus !== 'done'}
+              disabled={mutation.isPending}
               onClick={() => setStatus('done')}
             >
               Mark as done
@@ -136,7 +133,7 @@ export default function VisitorReportCard ({ report }) {
               size='sm'
               variant='light'
               loading={pendingStatus === 'followup'}
-              disabled={mutation.isPending && pendingStatus !== 'followup'}
+              disabled={mutation.isPending}
               onClick={() => setStatus('followup')}
             >
               Needs follow-up
@@ -147,7 +144,7 @@ export default function VisitorReportCard ({ report }) {
               size='sm'
               variant='subtle'
               loading={pendingStatus === 'dismissed'}
-              disabled={mutation.isPending && pendingStatus !== 'dismissed'}
+              disabled={mutation.isPending}
               onClick={() => setStatus('dismissed')}
             >
               Dismiss
