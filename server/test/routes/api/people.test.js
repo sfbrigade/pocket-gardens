@@ -481,6 +481,7 @@ test('/api/people', async (t) => {
       }).headers(adminHeaders);
       assert.strictEqual(last.statusCode, StatusCodes.OK, last.body);
       assert.strictEqual(last.headers['x-next-offset'], undefined);
+      assert.strictEqual(last.headers['x-total-count'], '5');
       assert.deepStrictEqual(last.json().map(({ firstName }) => firstName), ['Community']);
 
       const filteredFirst = await app.inject({
@@ -489,6 +490,7 @@ test('/api/people', async (t) => {
       }).headers(adminHeaders);
       assert.strictEqual(filteredFirst.statusCode, StatusCodes.OK, filteredFirst.body);
       assert.strictEqual(filteredFirst.headers['x-next-offset'], '1');
+      assert.strictEqual(filteredFirst.headers['x-total-count'], '2');
       assert.deepStrictEqual(filteredFirst.json().map(({ firstName }) => firstName), ['Bailey']);
 
       for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { pageSize: 'abc' }]) {

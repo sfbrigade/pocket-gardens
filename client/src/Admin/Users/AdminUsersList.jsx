@@ -65,7 +65,8 @@ function AdminUsersList () {
       {results && (
         <OffsetPagination
           page={page}
-          hasMore={!isPlaceholderData && Boolean(results.hasMore)}
+          lastPage={results.lastPage}
+          disabled={isPlaceholderData}
           getHref={(targetPage) => `?page=${targetPage}`}
         />
       )}

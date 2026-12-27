@@ -15,7 +15,7 @@ export function peopleQueryOptions (page, search) {
         pageSize: PEOPLE_PAGE_SIZE,
         ...(search ? { search } : {}),
       }, signal);
-      return { people: data, hasMore: headers?.['x-next-offset'] != null };
+      return { people: data, lastPage: Math.ceil(Number(headers['x-total-count'] ?? 0) / PEOPLE_PAGE_SIZE) };
     },
   });
 }

@@ -13,7 +13,7 @@ export function usersQueryOptions (page) {
         offset: (page - 1) * USERS_PAGE_SIZE,
         pageSize: USERS_PAGE_SIZE,
       }, signal);
-      return { users: data, hasMore: headers?.['x-next-offset'] != null };
+      return { users: data, lastPage: Math.ceil(Number(headers['x-total-count'] ?? 0) / USERS_PAGE_SIZE) };
     },
   });
 }

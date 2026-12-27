@@ -9,7 +9,7 @@ export default async function (fastify, opts) {
     '/',
     {
       schema: {
-        description: 'Returns a paginated list of People. Use X-Next-Offset for the next page.',
+        description: 'Returns a page of People. X-Total-Count gives the number of matching people. X-Next-Offset is present when another page is available.',
         querystring: z.object({
           ...offsetPaginationFields({ defaultPageSize: 25 }),
           search: z.string().optional(),
@@ -27,9 +27,8 @@ export default async function (fastify, opts) {
       const { skip, take, slice } = offsetPagination(request.query);
       const trimmedSearch = request.query.search?.trim();
 
-      const records = await fastify.prisma.person.findMany({
-        ...(trimmedSearch && {
-          where: {
+      const where = trimmedSearch
+        ? {
             AND: trimmedSearch.split(/\s+/).map((term) => ({
               OR: [
                 { firstName: { contains: term, mode: 'insensitive' } },
@@ -38,12 +37,18 @@ export default async function (fastify, opts) {
                 { phone: { contains: term } },
               ],
             })),
-          },
+          }
+        : undefined;
+      const [records, total] = await Promise.all([
+        fastify.prisma.person.findMany({
+          where,
+          orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
+          skip,
+          take,
         }),
-        orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
-        skip,
-        take,
-      });
+        fastify.prisma.person.count({ where }),
+      ]);
+      reply.header('X-Total-Count', String(total));
 
       return reply.code(StatusCodes.OK).send(
         slice(records, reply).map((data) => ({

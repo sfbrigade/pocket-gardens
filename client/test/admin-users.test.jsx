@@ -75,23 +75,24 @@ it('caches plain users and keeps a confirmed role when the background refresh fa
 it('keeps users rows while paging, disables stale controls and retries a failed page', async () => {
   const next = Promise.withResolvers();
   const index = vi.spyOn(Api.users, 'index')
-    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { 'x-next-offset': '25' } })
+    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { 'x-total-count': '75' } })
     .mockReturnValueOnce(next.promise)
-    .mockResolvedValueOnce({ data: [] });
+    .mockResolvedValueOnce({ data: [], headers: { 'x-total-count': '25' } });
   const view = renderAdmin('/admin/users');
-  await view.user.click(await screen.findByRole('link', { name: 'Next' }));
+  await view.user.click(await screen.findByRole('link', { name: 'Last page' }));
   await screen.findByText('Loading page…');
   expect(screen.getByRole('cell', { name: member.firstName })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Next' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
+  expect(screen.queryByRole('link', { name: 'First page' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'First page' }).disabled).toBe(true);
   await act(async () => next.reject(new Error('Offline')));
   await screen.findByText('Unable to load users.');
   expect(screen.queryByRole('cell', { name: member.firstName })).toBeNull();
   await view.user.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('No users found.');
-  expect(view.path).toBe('/admin/users?page=2');
+  expect(view.path).toBe('/admin/users?page=3');
+  expect(screen.getByRole('link', { name: 'Back to page 1' }).getAttribute('href')).toBe('/admin/users?page=1');
   expect(index).toHaveBeenNthCalledWith(1, { offset: 0, pageSize: 25 }, expect.any(AbortSignal));
-  expect(index).toHaveBeenNthCalledWith(2, { offset: 25, pageSize: 25 }, expect.any(AbortSignal));
+  expect(index).toHaveBeenNthCalledWith(2, { offset: 50, pageSize: 25 }, expect.any(AbortSignal));
 });
 
 it('ignores a late role change after a different session loads the same member', async () => {

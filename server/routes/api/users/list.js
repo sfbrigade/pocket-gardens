@@ -7,7 +7,7 @@ import { UserResponseSchema, formatUser } from '#models/user.js';
 export default async function (fastify, opts) {
   fastify.get('/', {
     schema: {
-      description: 'Returns a paginated list of Users. Use X-Next-Offset for the next page.',
+      description: 'Returns a page of Users. X-Total-Count gives the total number of users. X-Next-Offset is present when another page is available.',
       querystring: z.object(offsetPaginationFields({ defaultPageSize: 25 })),
       response: {
         [StatusCodes.OK]: z.array(UserResponseSchema),
@@ -20,16 +20,20 @@ export default async function (fastify, opts) {
   async function (request, reply) {
     reply.header('Cache-Control', 'private, no-store');
     const { skip, take, slice } = offsetPagination(request.query);
-    const records = await fastify.prisma.user.findMany({
-      orderBy: [
-        { lastName: 'asc' },
-        { firstName: 'asc' },
-        { email: 'asc' },
-        { id: 'asc' },
-      ],
-      skip,
-      take,
-    });
+    const [records, total] = await Promise.all([
+      fastify.prisma.user.findMany({
+        orderBy: [
+          { lastName: 'asc' },
+          { firstName: 'asc' },
+          { email: 'asc' },
+          { id: 'asc' },
+        ],
+        skip,
+        take,
+      }),
+      fastify.prisma.user.count(),
+    ]);
+    reply.header('X-Total-Count', String(total));
     return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatUser));
   });
 }

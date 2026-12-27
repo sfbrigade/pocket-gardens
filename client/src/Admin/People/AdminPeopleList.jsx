@@ -96,7 +96,8 @@ function AdminPeopleList () {
       {results && (
         <OffsetPagination
           page={page}
-          hasMore={!isPlaceholderData && Boolean(results.hasMore)}
+          lastPage={results.lastPage}
+          disabled={isPlaceholderData}
           getHref={(targetPage) => `?${new URLSearchParams({ ...(search ? { search } : {}), page: targetPage })}`}
         />
       )}

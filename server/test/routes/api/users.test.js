@@ -40,11 +40,13 @@ test('/api/users', async (t) => {
       const first = await app.inject({ url: '/api/users', query: { offset: '0', pageSize: '2' }, headers: adminHeaders });
       assert.strictEqual(first.statusCode, StatusCodes.OK, first.body);
       assert.strictEqual(first.headers['x-next-offset'], '2');
+      assert.strictEqual(first.headers['x-total-count'], '4');
       assert.deepStrictEqual(first.json().map(({ firstName }) => firstName), ['Admin', 'Another']);
 
       const second = await app.inject({ url: '/api/users', query: { offset: '2', pageSize: '2' }, headers: adminHeaders });
       assert.strictEqual(second.statusCode, StatusCodes.OK, second.body);
       assert.strictEqual(second.headers['x-next-offset'], undefined);
+      assert.strictEqual(second.headers['x-total-count'], '4');
       assert.deepStrictEqual(second.json().map(({ firstName }) => firstName), ['Deactivated', 'Regular']);
 
       for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { offset: '1.5' }]) {
