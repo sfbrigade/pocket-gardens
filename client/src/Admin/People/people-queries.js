@@ -2,14 +2,20 @@ import { queryOptions } from '@tanstack/react-query';
 import Api from '../../Api.js';
 import { keepPageWhen } from '../admin-pagination.js';
 
+const PEOPLE_PAGE_SIZE = 25;
+
 export function peopleQueryOptions (page, search) {
   return queryOptions({
     queryKey: ['people', page, search],
     placeholderData: keepPageWhen(([, , term]) => term === search),
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await Api.people.index(page, search, signal);
-      return { people: response.data, lastPage: Api.calculateLastPage(response, page) };
+      const { data, headers } = await Api.people.index({
+        offset: (page - 1) * PEOPLE_PAGE_SIZE,
+        pageSize: PEOPLE_PAGE_SIZE,
+        ...(search ? { search } : {}),
+      }, signal);
+      return { people: data, hasMore: headers?.['x-next-offset'] != null };
     },
   });
 }

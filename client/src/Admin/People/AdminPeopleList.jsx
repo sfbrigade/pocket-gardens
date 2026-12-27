@@ -5,7 +5,7 @@ import { useHead } from '@unhead/react';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { peopleQueryOptions } from './people-queries';
-import Pagination from 'components/Pagination';
+import OffsetPagination from 'src/Admin/OffsetPagination';
 import { parsePageParam } from 'src/Admin/admin-pagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';
 
@@ -93,7 +93,13 @@ function AdminPeopleList () {
           </Table>
         </Table.ScrollContainer>
       )}
-      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} otherParams={{ search }} />}
+      {results && (
+        <OffsetPagination
+          page={page}
+          hasMore={!isPlaceholderData && Boolean(results.hasMore)}
+          getHref={(targetPage) => `?${new URLSearchParams({ ...(search ? { search } : {}), page: targetPage })}`}
+        />
+      )}
     </Container>
   );
 }

@@ -10,6 +10,58 @@ test('/api/users', async (t) => {
   t.beforeEach(async () => { userHeaders = await authenticate(app, 'regular.user@test.com'); });
   const { prisma } = app;
 
+  await t.test('GET /', async (t) => {
+    await t.test('lists users in deterministic name/email order for administrators without private auth fields', async () => {
+      const adminHeaders = await authenticate(app, 'admin.user@test.com');
+      const response = await app.inject({ url: '/api/users', headers: adminHeaders });
+      assert.strictEqual(response.statusCode, StatusCodes.OK, response.body);
+      assert.strictEqual(response.headers['cache-control'], 'private, no-store');
+      assert.strictEqual(response.headers['x-next-offset'], undefined);
+
+      const users = response.json();
+      assert.deepStrictEqual(
+        users.map(({ firstName, lastName, email, isAdmin, banned }) => ({ firstName, lastName, email, isAdmin, banned })),
+        [
+          { firstName: 'Admin', lastName: 'User', email: 'admin.user@test.com', isAdmin: true, banned: false },
+          { firstName: 'Another', lastName: 'User', email: 'another.user@test.com', isAdmin: false, banned: false },
+          { firstName: 'Deactivated', lastName: 'User', email: 'deactivated.user@test.com', isAdmin: false, banned: true },
+          { firstName: 'Regular', lastName: 'User', email: 'regular.user@test.com', isAdmin: false, banned: false },
+        ]
+      );
+      for (const user of users) {
+        assert.strictEqual(Object.hasOwn(user, 'role'), false);
+        assert.strictEqual(Object.hasOwn(user, 'banReason'), false);
+      }
+    });
+
+    await t.test('paginates with offset, pageSize, and X-Next-Offset and rejects invalid parameters', async () => {
+      const adminHeaders = await authenticate(app, 'admin.user@test.com');
+
+      const first = await app.inject({ url: '/api/users', query: { offset: '0', pageSize: '2' }, headers: adminHeaders });
+      assert.strictEqual(first.statusCode, StatusCodes.OK, first.body);
+      assert.strictEqual(first.headers['x-next-offset'], '2');
+      assert.deepStrictEqual(first.json().map(({ firstName }) => firstName), ['Admin', 'Another']);
+
+      const second = await app.inject({ url: '/api/users', query: { offset: '2', pageSize: '2' }, headers: adminHeaders });
+      assert.strictEqual(second.statusCode, StatusCodes.OK, second.body);
+      assert.strictEqual(second.headers['x-next-offset'], undefined);
+      assert.deepStrictEqual(second.json().map(({ firstName }) => firstName), ['Deactivated', 'Regular']);
+
+      for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { offset: '1.5' }]) {
+        const invalid = await app.inject({ url: '/api/users', query, headers: adminHeaders });
+        assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);
+      }
+    });
+
+    await t.test('requires authentication and administrator access', async () => {
+      const unauthenticated = await app.inject({ url: '/api/users' });
+      assert.strictEqual(unauthenticated.statusCode, StatusCodes.UNAUTHORIZED);
+
+      const forbidden = await app.inject({ url: '/api/users', headers: userHeaders });
+      assert.strictEqual(forbidden.statusCode, StatusCodes.FORBIDDEN);
+    });
+  });
+
   await t.test('PATCH /:id', async (t) => {
     await t.test('updates attributes in user record', async (t) => {
       const response = await app.inject().patch('/api/users/dab5dff3-360d-4dbb-98dd-1990dfb5c4c5').payload({

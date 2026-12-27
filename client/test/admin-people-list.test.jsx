@@ -53,7 +53,7 @@ const bob = { id: 'bob', firstName: 'Bob', lastName: 'Smith', assignedPlots: [] 
 it('restores the submitted search and results on browser Back and Forward', async () => {
   const initialPath = '/admin/people?page=2';
   const peopleBySearch = { '': [alice, bob], Alice: [alice], Bob: [bob] };
-  const index = vi.spyOn(Api.people, 'index').mockImplementation(async (_page, search) => ({
+  const index = vi.spyOn(Api.people, 'index').mockImplementation(async ({ search = '' } = {}) => ({
     data: peopleBySearch[search],
   }));
   const view = renderPeople(initialPath);
@@ -97,29 +97,29 @@ it('restores the submitted search and results on browser Back and Forward', asyn
 it('keeps a draft on pagination clicks and restores the submitted search on Back and Forward', async () => {
   vi.spyOn(Api.people, 'index').mockResolvedValue({
     data: [alice],
-    headers: { link: '</api/people?page=3>; rel="last"' },
+    headers: { 'x-next-offset': '50' },
   });
   const view = renderPeople('/admin/people?search=Smith&page=2');
   const search = screen.getByRole('textbox', { name: 'Search people' });
-  await screen.findByRole('link', { name: '2', current: 'page' });
+  await screen.findByText('Page 2');
 
   await view.user.clear(search);
   await view.user.type(search, 'Unsubmitted');
-  const page3 = screen.getByRole('link', { name: '3' });
+  const nextPage = screen.getByRole('link', { name: 'Next' });
   expect(screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer')).toBeTruthy();
-  expect(page3.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
-  await view.user.click(page3);
-  await screen.findByRole('link', { name: '3', current: 'page' });
+  expect(nextPage.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
+  await view.user.click(nextPage);
+  await screen.findByText('Page 3');
   expect(view.path).toBe('/admin/people?search=Smith&page=3');
   expect(search.value).toBe('Unsubmitted');
 
   await view.navigate(-1);
-  await screen.findByRole('link', { name: '2', current: 'page' });
+  await screen.findByText('Page 2');
   expect(search.value).toBe('Smith');
 
   await view.user.type(search, ' draft');
   await view.navigate(1);
-  await screen.findByRole('link', { name: '3', current: 'page' });
+  await screen.findByText('Page 3');
   expect(search.value).toBe('Smith');
 
   await view.user.type(search, ' draft');
@@ -156,10 +156,10 @@ it('returns to the original People search and page after paging through particip
   await screen.findByRole('cell', { name: 'Recent visit' });
   expect(view.path).toBe('/admin/people/alice?page=1');
   await view.user.click(screen.getByRole('link', { name: 'Back to People' }));
-  await screen.findByRole('link', { name: '3', current: 'page' });
+  await screen.findByText('Page 3');
   expect(view.path).toBe(listPath);
   expect(screen.getByRole('textbox', { name: 'Search people' }).value).toBe(term);
-  expect(index).toHaveBeenCalledWith(3, term, expect.any(AbortSignal));
+  expect(index).toHaveBeenCalledWith({ offset: 50, pageSize: 25, search: term }, expect.any(AbortSignal));
 });
 
 it('preserves list context in the return link when the person fails to load', async () => {

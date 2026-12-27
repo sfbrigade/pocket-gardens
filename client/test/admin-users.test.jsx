@@ -74,22 +74,24 @@ it('caches plain users and keeps a confirmed role when the background refresh fa
 
 it('keeps users rows while paging, disables stale controls and retries a failed page', async () => {
   const next = Promise.withResolvers();
-  vi.spyOn(Api.users, 'index')
-    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { link: '</api/list?page=3>; rel="last"' } })
+  const index = vi.spyOn(Api.users, 'index')
+    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { 'x-next-offset': '25' } })
     .mockReturnValueOnce(next.promise)
     .mockResolvedValueOnce({ data: [] });
   const view = renderAdmin('/admin/users');
-  await view.user.click(await screen.findByRole('link', { name: '2' }));
+  await view.user.click(await screen.findByRole('link', { name: 'Next' }));
   await screen.findByText('Loading page…');
   expect(screen.getByRole('cell', { name: member.firstName })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: '3' })).toBeNull();
-  expect(screen.getByRole('button', { name: '3' }).disabled).toBe(true);
+  expect(screen.queryByRole('link', { name: 'Next' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Next' }).disabled).toBe(true);
   await act(async () => next.reject(new Error('Offline')));
   await screen.findByText('Unable to load users.');
   expect(screen.queryByRole('cell', { name: member.firstName })).toBeNull();
   await view.user.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('No users found.');
   expect(view.path).toBe('/admin/users?page=2');
+  expect(index).toHaveBeenNthCalledWith(1, { offset: 0, pageSize: 25 }, expect.any(AbortSignal));
+  expect(index).toHaveBeenNthCalledWith(2, { offset: 25, pageSize: 25 }, expect.any(AbortSignal));
 });
 
 it('ignores a late role change after a different session loads the same member', async () => {

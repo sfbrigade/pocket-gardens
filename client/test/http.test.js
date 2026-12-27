@@ -7,15 +7,14 @@ import { request } from '../src/http.js';
 test('bodyless actions and paginated reads send only the required options', async t => {
   const { signal } = new AbortController();
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([], {
-    headers: { Link: '</api/people?page=3>; rel="last"', 'X-Next-Offset': '25' },
+    headers: { 'X-Next-Offset': '25' },
   }));
   await request('/api/people/a%2Fb', { method: 'PATCH', signal });
   await request('/api/people/a%2Fb', { method: 'DELETE', signal });
   await Api.users.get('a/b', signal);
-  const result = await Api.people.index(2, 'A & B', signal);
+  const result = await Api.people.index({ offset: 25, pageSize: 25, search: 'A & B' }, signal);
   await Api.plots.index({ offset: 0, north: 0, search: null }, signal);
   await Api.plots.photos('a/b', signal);
-  assert.equal(Api.calculateLastPage(result, 2), 3);
   assert.equal(result.headers['x-next-offset'], '25');
   assert.deepEqual(fetch.mock.calls.map(({ arguments: [url, options] }) => {
     assert.equal(options.signal, signal);
@@ -27,7 +26,7 @@ test('bodyless actions and paginated reads send only the required options', asyn
     ['PATCH', '/api/people/a%2Fb'],
     ['DELETE', '/api/people/a%2Fb'],
     ['GET', '/api/users/a%2Fb'],
-    ['GET', '/api/people?page=2&search=A+%26+B'],
+    ['GET', '/api/people?offset=25&pageSize=25&search=A+%26+B'],
     ['GET', '/api/plots?north=0&offset=0&pageSize=100'],
     ['GET', '/api/plots/a%2Fb/photos'],
   ]);

@@ -1,14 +1,19 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import Api from '../Api.js';
 
+const USERS_PAGE_SIZE = 25;
+
 export function usersQueryOptions (page) {
   return queryOptions({
     queryKey: ['users', page],
     retry: false,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      const response = await Api.users.index(page, signal);
-      return { users: response.data, lastPage: Api.calculateLastPage(response, page) };
+      const { data, headers } = await Api.users.index({
+        offset: (page - 1) * USERS_PAGE_SIZE,
+        pageSize: USERS_PAGE_SIZE,
+      }, signal);
+      return { users: data, hasMore: headers?.['x-next-offset'] != null };
     },
   });
 }
