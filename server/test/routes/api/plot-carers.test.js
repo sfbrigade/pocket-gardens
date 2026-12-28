@@ -16,23 +16,33 @@ test('registered carer selection and plot assignments', async (t) => {
     const headers = await authenticate(app, 'admin.user@test.com');
     const response = await app.inject({ url: '/api/plots/carers?pageSize=1', headers });
     assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
     assert.equal(response.json().length, 1);
     assert.equal(response.headers['x-next-offset'], '1');
+    assert.equal(response.headers['x-total-count'], undefined);
     const next = await app.inject({ url: '/api/plots/carers?pageSize=1&offset=1', headers });
     assert.notEqual(next.json()[0].id, response.json()[0].id);
     for (const search of ['regular user', 'REGULAR.USER@TEST.COM']) {
       const found = await app.inject({ url: `/api/plots/carers?search=${encodeURIComponent(search)}`, headers });
       assert.deepEqual(found.json(), [{ id: regularId, displayName: 'Regular User', email: 'regular.user@test.com' }]);
+      assert.equal(found.headers['x-next-offset'], undefined);
     }
     const unavailable = await app.inject({ url: '/api/plots/carers?search=Deactivated', headers });
     assert.deepEqual(unavailable.json(), []);
   });
 
   await t.test('only active administrators can search carers', async () => {
-    assert.equal((await app.inject({ url: '/api/plots/carers' })).statusCode, 401);
+    const anonymous = await app.inject({ url: '/api/plots/carers' });
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(anonymous.headers['cache-control'], 'private, no-store');
     const member = await authenticate(app, 'regular.user@test.com');
-    assert.equal((await app.inject({ url: '/api/plots/carers', headers: member })).statusCode, 403);
+    const forbidden = await app.inject({ url: '/api/plots/carers', headers: member });
+    assert.equal(forbidden.statusCode, 403);
+    assert.equal(forbidden.headers['cache-control'], 'private, no-store');
     const admin = await authenticate(app, 'admin.user@test.com');
+    const invalid = await app.inject({ url: '/api/plots/carers?pageSize=0', headers: admin });
+    assert.equal(invalid.statusCode, 422);
+    assert.equal(invalid.headers['cache-control'], 'private, no-store');
     await prisma.user.update({ where: { email: 'admin.user@test.com' }, data: { banned: true } });
     assert.equal((await app.inject({ url: '/api/plots/carers', headers: admin })).statusCode, 403);
   });

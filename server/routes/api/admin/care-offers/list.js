@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPagination } from '#lib/offset-pagination.js';
+import { setPaginationHeaders } from '#lib/offset-pagination.js';
 import {
   AdminCareOfferListQuerySchema,
   AdminCareOfferSchema,
@@ -22,12 +22,8 @@ export default async function (fastify) {
       },
     },
   }, async (request, reply) => {
-    const { skip, take, slice } = offsetPagination(request.query);
-    const records = await findPendingCareOffers(fastify.prisma, {
-      plotId: request.query.plotId,
-      skip,
-      take,
-    });
-    return reply.code(StatusCodes.OK).send(slice(records, reply));
+    const page = await findPendingCareOffers(fastify.prisma, request.query);
+    setPaginationHeaders(reply, page);
+    return reply.code(StatusCodes.OK).send(page.records);
   });
 }
