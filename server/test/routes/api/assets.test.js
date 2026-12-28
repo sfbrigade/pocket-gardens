@@ -134,12 +134,15 @@ test('/api/assets', async (t) => {
     const url = attached.json().imageUrl;
     const download = await downloadPhoto(url);
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), photo);
+    const previewRequest = await downloadPhoto(`${url}?w=160`);
+    assert.deepEqual(Buffer.from(await previewRequest.arrayBuffer()), photo);
     for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url.replace(id, id.toUpperCase()), url + 'x']) {
       assert.equal((await app.inject(path)).statusCode, 404);
     }
     assert.equal((await patch(null)).statusCode, 200);
     assert.equal(await s3.objectExists(`users/${id}/image/${filename}`), false);
     await expectHiddenPhoto(url);
+    await expectHiddenPhoto(`${url}?w=160`);
   });
 
   await t.test('rechecks access to originals and previews after removal or archive', async () => {

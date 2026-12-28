@@ -1,9 +1,13 @@
 import sharp from 'sharp';
 import s3 from '#lib/s3.js';
 
-export const photoTables = new Set(['plot_photos', 'plant_photos', 'maintenance_record_photos']);
+const previewTables = new Set(['plot_photos', 'plant_photos', 'maintenance_record_photos']);
 const widths = [160, 640];
 const pending = new Map();
+
+function supportsPreview (key) {
+  return previewTables.has(key.split('/', 1)[0]);
+}
 
 function variantKey (key, width) {
   return `_variants/${width}/${key}.webp`;
@@ -11,7 +15,7 @@ function variantKey (key, width) {
 
 export async function deletePhotoObject (key) {
   await s3.deleteObject(key);
-  if (!photoTables.has(key.split('/')[0])) return;
+  if (!supportsPreview(key)) return;
   const variants = widths.map(width => variantKey(key, width));
   // Keep a resize already in progress from recreating a deleted photo.
   await Promise.allSettled(variants.map(path => pending.get(path)));
@@ -31,7 +35,7 @@ async function resize (key, target, width) {
 }
 
 export function photoVariant (key, width, log) {
-  if (!widths.includes(width) || /\.gif$/i.test(key)) return key;
+  if (!widths.includes(width) || !supportsPreview(key) || /\.gif$/i.test(key)) return key;
   const target = variantKey(key, width);
   if (!pending.has(target)) {
     const task = resize(key, target, width)

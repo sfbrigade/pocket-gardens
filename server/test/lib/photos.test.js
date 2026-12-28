@@ -109,9 +109,13 @@ test('unsupported widths and animated GIFs keep their original, as do resize fai
   const log = { warn: t.mock.fn() };
   const missing = t.mock.method(s3, 'objectExists', async () => false);
   t.mock.method(s3, 'getObjectBuffer', async () => Buffer.from('broken image'));
-  assert.strictEqual(await photoVariant('a.gif', 160, log), 'a.gif');
-  assert.strictEqual(await photoVariant('a.jpg', 999, log), 'a.jpg');
+  const jpg = 'plot_photos/1/file/a.jpg';
+  const gif = 'plot_photos/1/file/a.gif';
+  const avatar = 'users/1/image/a.jpg';
+  assert.strictEqual(await photoVariant(avatar, 160, log), avatar);
+  assert.strictEqual(await photoVariant(gif, 160, log), gif);
+  assert.strictEqual(await photoVariant(jpg, 999, log), jpg);
   assert.strictEqual(missing.mock.callCount(), 0);
-  assert.strictEqual(await photoVariant('a.jpg', 640, log), 'a.jpg');
+  assert.strictEqual(await photoVariant(jpg, 640, log), jpg);
   assert.strictEqual(log.warn.mock.callCount(), 1);
 });

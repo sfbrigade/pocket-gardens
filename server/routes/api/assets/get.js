@@ -3,7 +3,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { assetKey } from '#lib/assets.js';
 import { maintenanceDetailsWhere } from '#lib/maintenance-policy.js';
-import { photoTables, photoVariant } from '#lib/photo-variants.js';
+import { photoVariant } from '#lib/photo-variants.js';
 import s3 from '#lib/s3.js';
 
 // Expire cached redirects before their 15-minute storage signatures.
@@ -26,8 +26,7 @@ export default async function (fastify, opts) {
       if (table === '_uploads' || table === '_variants') return reply.code(StatusCodes.NOT_FOUND).send();
 
       // Storage cleanup can fail after a save. Only sign photos still attached to a live record.
-      const supportsPreview = photoTables.has(table);
-      const checkPhoto = table === 'users' || supportsPreview;
+      const checkPhoto = table === 'users' || table === 'plot_photos' || table === 'plant_photos' || table === 'maintenance_record_photos';
       if (parts.includes('..') || parts.includes('.') || assetPath.includes('\\')) return reply.code(StatusCodes.NOT_FOUND).send();
       if (checkPhoto) {
         const field = table === 'users' ? 'image' : 'file';
@@ -53,7 +52,7 @@ export default async function (fastify, opts) {
         if (owner?.id !== id) return reply.code(StatusCodes.NOT_FOUND).send();
       }
       // An attached photo can be removed or restricted before its signed URL expires.
-      const key = supportsPreview ? await photoVariant(assetPath, Number(request.query.w), request.log) : assetPath;
+      const key = checkPhoto ? await photoVariant(assetPath, Number(request.query.w), request.log) : assetPath;
       const url = await s3.getSignedAssetUrl(key, 900, { cacheControl: checkPhoto ? PRIVATE_CACHE : undefined });
       if (!checkPhoto) reply.header('Cache-Control', PUBLIC_CACHE);
       return reply.redirect(url);
