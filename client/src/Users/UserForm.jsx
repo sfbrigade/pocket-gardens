@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Alert, Button, Container, Fieldset, Group, Loader, Stack, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Container, Fieldset, Group, Stack, TextInput, Title } from '@mantine/core';
 import { hasLength, useForm } from '@mantine/form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
@@ -9,6 +9,7 @@ import Api from 'src/Api';
 import { formErrors } from 'src/api-error';
 import { accountSignal } from 'src/auth-session';
 import { useAuthContext } from 'src/AuthContext';
+import PageLoader from 'components/PageLoader';
 import PhotoInput from 'components/PhotoInput';
 import { userQueryOptions } from './user-queries';
 import UserRoleForm from './UserRoleForm';
@@ -27,7 +28,7 @@ function UserForm () {
 function OtherUserForm ({ userId, pageTitle }) {
   const query = useQuery(userQueryOptions(userId));
 
-  if (query.isPending) return <Container><Loader aria-label='Loading account' /></Container>;
+  if (query.isPending) return <PageLoader label='Loading account' />;
   if (query.isError && !query.data) return <Container><Alert color='red' title='Unable to load account'><Button variant='subtle' onClick={() => query.refetch()}>Try again</Button></Alert></Container>;
   return <UserEditor user={query.data} pageTitle={pageTitle} />;
 }

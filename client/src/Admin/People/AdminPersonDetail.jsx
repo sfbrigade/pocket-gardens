@@ -3,6 +3,7 @@ import { Anchor, Button, Container, Group, Loader, Table, Text, Title } from '@m
 import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import PageLoader from 'components/PageLoader';
 import { GardenId } from 'components/GardenIdentity';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { participationOptions, personQueryOptions } from './people-queries';
@@ -28,7 +29,7 @@ function AdminPersonDetail () {
   const person = personQuery.data;
 
   if (personQuery.isLoading) {
-    return <Container><Loader /></Container>;
+    return <PageLoader label='Loading person' />;
   }
 
   if (!person || personQuery.isError) {
@@ -103,7 +104,7 @@ function AdminPersonDetail () {
 
       <Title order={2} mt='lg' mb='sm'>Participation History</Title>
 
-      {history.isLoading && <Loader />}
+      {history.isLoading && <Group justify='center'><Loader aria-label='Loading participation history' /></Group>}
       <AdminQueryStatus query={history} message='Unable to load participation history.' />
 
       {maintenanceRecords && (

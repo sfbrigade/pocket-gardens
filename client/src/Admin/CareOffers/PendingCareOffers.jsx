@@ -130,7 +130,7 @@ function ReviewList ({ accountId, garden, page }) {
         </Alert>
       ))}
       <AdminQueryStatus query={query} message='Unable to load care offers.' />
-      {query.isLoading && <Loader aria-label='Loading care offers' />}
+      {query.isLoading && <Group justify='center'><Loader aria-label='Loading care offers' /></Group>}
       {offers.map(offer => {
         const attempt = latest.get(offer.id);
         return (

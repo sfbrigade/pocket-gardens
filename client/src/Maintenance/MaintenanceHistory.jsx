@@ -125,7 +125,7 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
         </Button>
       ))}
       <Text size='sm' c='dimmed' className={classes.historyCaption}>History includes visits and garden stage changes. Garden care summaries and the current plant list are managed separately.</Text>
-      {query.isPending && <Loader aria-label='Loading updates' />}
+      {query.isPending && <Center><Loader aria-label='Loading updates' /></Center>}
       {(query.isLoadingError || query.isRefetchError) && (
         <Alert color='red' role='alert'>
           {query.isRefetchError ? 'Unable to refresh updates.' : 'Unable to load updates.'}

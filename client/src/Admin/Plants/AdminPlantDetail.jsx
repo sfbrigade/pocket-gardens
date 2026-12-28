@@ -71,7 +71,7 @@ function AdminPlantDetail ({ edit = false }) {
       </Box>
     );
   } else if (query.isPending) {
-    body = <Group mt='md'><Loader aria-label='Loading plant' /></Group>;
+    body = <Group justify='center' mt='md'><Loader aria-label='Loading plant' /></Group>;
   } else if (plant) {
     const photos = plant.photos ?? [];
     const gardens = plant.gardens ?? [];

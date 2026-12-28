@@ -1,9 +1,10 @@
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { Alert, Anchor, Button, Container, Fieldset, Group, Loader, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Anchor, Button, Container, Fieldset, Group, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { isEmail, useForm } from '@mantine/form';
 import { matchQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
+import PageLoader from 'components/PageLoader';
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
 import { formErrors } from 'src/api-error';
 import { accountSignal } from 'src/auth-session';
@@ -20,13 +21,7 @@ function AdminPersonEditForm () {
 
   const query = useQuery(personQueryOptions(id));
 
-  if (query.isLoading) {
-    return (
-      <Container>
-        <Loader aria-label='Loading person' />
-      </Container>
-    );
-  }
+  if (query.isLoading) return <PageLoader label='Loading person' />;
 
   if (!query.data) {
     return (

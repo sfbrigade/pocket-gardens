@@ -1,4 +1,4 @@
-import { Alert, Button, Loader } from '@mantine/core';
+import { Alert, Button, Center, Loader } from '@mantine/core';
 
 import { Link, useLocation } from 'react-router';
 import { authPath } from 'src/LoginDestination';
@@ -19,7 +19,7 @@ export function UnavailableGarden ({ children }) {
 
 export default function PlotLoadStatus ({ query, unavailable }) {
   if (unavailable) return <UnavailableGarden>This garden link is unavailable.</UnavailableGarden>;
-  if (query.isPending) return <Loader aria-label='Loading garden details' />;
+  if (query.isPending) return <Center><Loader aria-label='Loading garden details' /></Center>;
   if (query.isError) {
     return (
       <Alert color='red' role='alert' title='Unable to load garden'>

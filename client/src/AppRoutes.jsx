@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { createRoutesFromElements, Navigate, Route, useRoutes } from 'react-router';
-import { Container, Loader } from '@mantine/core';
 
+import PageLoader from 'components/PageLoader';
 import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
 import Home from './Home';
 import Login from './Login';
@@ -67,5 +67,5 @@ export const appRoutes = createRoutesFromElements(
 
 export default function AppRoutes () {
   const routes = useRoutes(appRoutes);
-  return <Suspense fallback={<Container ta='center'><Loader /></Container>}>{routes}</Suspense>;
+  return <Suspense fallback={<PageLoader label='Loading page' />}>{routes}</Suspense>;
 }
