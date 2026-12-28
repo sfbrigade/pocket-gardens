@@ -8,27 +8,16 @@ import Login from './Login';
 import Register from './Register';
 import EmailLink from './EmailLink';
 
-function lazyRoute (loader) {
+function lazyRoute (path, loader) {
   let Page = lazy(loader);
-  return {
-    Component: () => <Page />,
-    handle: {
-      async preload () {
-        Page = (await loader()).default;
-      },
-    },
-  };
+  async function preload () {
+    Page = (await loader()).default;
+  }
+  const props = path === '' ? { index: true } : { path };
+  return <Route {...props} Component={() => <Page />} handle={{ preload }} />;
 }
 
-const plotForm = lazyRoute(() => import('src/Plots/PlotForm'));
-const plotEditForm = lazyRoute(() => import('src/Plots/PlotEditForm'));
-const plotPlantsEditForm = lazyRoute(() => import('src/Plots/PlotPlantsEditForm'));
-const plotSign = lazyRoute(() => import('src/Plots/PlotSign'));
-const plotPlantDetail = lazyRoute(() => import('src/Plots/PlotPlantDetail'));
-const maintenanceForm = lazyRoute(() => import('src/Maintenance/MaintenanceForm'));
-const visitorReportForm = lazyRoute(() => import('src/VisitorReports/VisitorReportForm'));
-const userForm = lazyRoute(() => import('src/Users/UserForm'));
-const adminRoutes = lazyRoute(() => import('src/Admin/AdminRoutes'));
+const loadMaintenanceForm = () => import('src/Maintenance/MaintenanceForm');
 
 function indexRedirect (to) {
   return <Route index handle={{ redirectTo: to }} element={<Navigate to={to} replace />} />;
@@ -37,15 +26,15 @@ function indexRedirect (to) {
 export const appRoutes = createRoutesFromElements(
   <>
     <Route path='/' element={<Home />} />
-    <Route path='/plots/new' {...plotForm} />
+    {lazyRoute('/plots/new', () => import('src/Plots/PlotForm'))}
     <Route path='/plots/:plotId' element={<Home />} />
-    <Route path='/plots/:plotId/edit' {...plotEditForm} />
-    <Route path='/plots/:plotId/sign' {...plotSign} />
-    <Route path='/plots/:plotId/report' {...visitorReportForm} />
-    <Route path='/plots/:plotId/updates/new' {...maintenanceForm} />
-    <Route path='/plots/:plotId/updates/:recordId/edit' {...maintenanceForm} />
-    <Route path='/plots/:plotId/plants/edit' {...plotPlantsEditForm} />
-    <Route path='/plots/:plotId/plants/:plantId' {...plotPlantDetail} />
+    {lazyRoute('/plots/:plotId/edit', () => import('src/Plots/PlotEditForm'))}
+    {lazyRoute('/plots/:plotId/sign', () => import('src/Plots/PlotSign'))}
+    {lazyRoute('/plots/:plotId/report', () => import('src/VisitorReports/VisitorReportForm'))}
+    {lazyRoute('/plots/:plotId/updates/new', loadMaintenanceForm)}
+    {lazyRoute('/plots/:plotId/updates/:recordId/edit', loadMaintenanceForm)}
+    {lazyRoute('/plots/:plotId/plants/edit', () => import('src/Plots/PlotPlantsEditForm'))}
+    {lazyRoute('/plots/:plotId/plants/:plantId', () => import('src/Plots/PlotPlantDetail'))}
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>
       <Route path='/login' element={<Login />} />
@@ -54,12 +43,12 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
-        <Route index {...userForm} />
+        {lazyRoute('', () => import('src/Users/UserForm'))}
         <Route path='*' element={null} />
       </Route>
       <Route path='/admin' element={<RequireAdmin />} handle={{ auth: 'admin' }}>
         {indexRedirect('/admin/users')}
-        <Route path='*' {...adminRoutes} />
+        {lazyRoute('*', () => import('src/Admin/AdminRoutes'))}
       </Route>
     </Route>
   </>
