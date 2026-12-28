@@ -9,10 +9,7 @@ import Register from './Register';
 import EmailLink from './EmailLink';
 
 function lazyRoute (loader) {
-  let Page = lazy(async () => {
-    const [page] = await Promise.all([loader(), import('src/mantine-secondary-styles')]);
-    return page;
-  });
+  let Page = lazy(loader);
   return {
     Component: () => <Page />,
     handle: {
