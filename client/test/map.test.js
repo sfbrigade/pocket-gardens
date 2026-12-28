@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 import { createServer } from 'vite';
+import { basemapStyleUrl } from '../src/map-view.js';
 
 test('homepage server rendering keeps MapLibre behind the browser mount', async (t) => {
   const vite = await createServer({
@@ -17,6 +19,11 @@ test('homepage server rendering keeps MapLibre behind the browser mount', async 
   assert.match(homepage.html, /role="status">Loading map\.\.\./);
   assert.doesNotMatch(homepage.html, /data-msg=|window is not defined|maplibregl-map/);
   assert.match(homepage.head.headTags, /<title>Pocket Gardens<\/title>/);
+  const preload = JSDOM.fragment(homepage.head.headTags).querySelector('link[rel="preload"][as="fetch"][crossorigin="anonymous"]');
+  assert.equal(preload?.href, basemapStyleUrl);
+
+  const list = await render({ ...request, url: '/?view=list' }, {}, { context: {} });
+  assert.ok(!list.head.headTags.includes(basemapStyleUrl));
 
   const { head } = await render({ url: '/login', urlData: () => '/login' }, {}, { context: {} });
   assert.match(head.headTags, /<title>Log in - Pocket Gardens<\/title>/);

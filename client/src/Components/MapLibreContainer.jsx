@@ -13,7 +13,7 @@ import classes from './GardenMap.module.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition } from '../map-location';
-import { currentMapView, isMapView } from '../map-view';
+import { basemapStyleUrl, currentMapView, isMapView } from 'src/map-view';
 import { readExploreSnapshot, readGardenReturn } from '../explore';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
 import { OBSERVATION_ELIGIBLE_STAGES, readVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
@@ -23,7 +23,6 @@ import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZo
 
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
-const positron = 'https://tiles.openfreemap.org/styles/positron';
 const updateLabels = {
   active: 'Add an update',
   preparing: 'Add an update',
@@ -305,14 +304,14 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
 
   function retry () {
     setBasemap('loading');
-    map.setStyle(positron, { diff: false });
+    map.setStyle(basemapStyleUrl, { diff: false });
   }
 
   useEffect(() => {
     setBasemap('loading');
     const instance = new MapLibreMap({
       container: container.current,
-      style: positron,
+      style: basemapStyleUrl,
       ...defaultCamera,
       minZoom: defaultCamera.zoom,
       maxZoom,

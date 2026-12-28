@@ -1,7 +1,9 @@
 import { Component, lazy, Suspense, useId, useState } from 'react';
 import { useDisclosure, useMounted } from '@mantine/hooks';
+import { useHead } from '@unhead/react';
 import classes from './GardenMap.module.css';
 
+import { basemapStyleUrl } from 'src/map-view';
 import { plotStageLabel, plotStageLabels } from '../plots';
 
 const MapLibreContainer = lazy(() => import('components/MapLibreContainer'));
@@ -20,6 +22,9 @@ class MapErrorBoundary extends Component {
 }
 
 export default function GardenMap ({ ref, ...props }) {
+  useHead({
+    link: [{ rel: 'preload', as: 'fetch', href: basemapStyleUrl, crossorigin: 'anonymous' }],
+  });
   const mounted = useMounted();
   const [controls, setControls] = useState(null);
   const [legendOpen, { toggle: toggleLegend }] = useDisclosure();
