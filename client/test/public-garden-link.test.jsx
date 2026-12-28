@@ -13,8 +13,9 @@ import { render as renderPage } from 'src/entry-server';
 import Api from '../src/Api';
 import { StaticContext } from '../src/StaticContext';
 
-vi.mock('../src/Api', () => ({
+vi.mock('../src/Api', async (importOriginal) => ({
   default: {
+    assets: (await importOriginal()).default.assets,
     plots: { get: vi.fn(), stage: vi.fn(), history: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { capabilities: vi.fn() },
   },

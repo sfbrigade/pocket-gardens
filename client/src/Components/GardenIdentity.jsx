@@ -2,7 +2,7 @@ import { Badge, Center, Flex, Group, Image, Stack, Text, Title } from '@mantine/
 import { Leaf } from 'lucide-react';
 import { useState } from 'react';
 import { formatDistance } from 'src/map-location';
-import { photoVariantUrl } from 'src/photo-url';
+import Api from 'src/Api';
 import { plotAddress, plotDisplayName, plotStageLabel } from '../plots';
 import classes from './GardenIdentity.module.css';
 
@@ -41,7 +41,7 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
       {showPhoto
         ? (
           <Image
-            src={photoVariantUrl(photo, hero ? 640 : 160)}
+            src={Api.assets.variantUrl(photo, hero ? 640 : 160)}
             alt={alt}
             w='100%'
             h='100%'
