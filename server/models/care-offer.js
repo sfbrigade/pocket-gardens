@@ -256,25 +256,24 @@ export async function withdrawCareOffer (prisma, publicPlotId, offerId, user) {
   });
 }
 
-export async function findPendingCareOffers (prisma, { plotId, skip, take }) {
+export async function findPendingCareOffers (prisma, { plotId, ...pagination }) {
   let resolvedPlotId;
   if (plotId) {
     const plot = await findPlotByPublicId(prisma, plotId, { select: { id: true } });
-    if (!plot) return [];
+    if (!plot) return { records: [] };
     resolvedPlotId = plot.id;
   }
 
-  const offers = await prisma.careOffer.findMany({
+  const page = await prisma.careOffer.paginate({
+    pagination,
     where: {
       status: 'pending',
       ...(resolvedPlotId && { plotId: resolvedPlotId }),
     },
     include: ADMIN_CARE_OFFER_INCLUDE,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    skip,
-    take,
   });
-  return offers.map(formatAdminCareOffer);
+  return { ...page, records: page.records.map(formatAdminCareOffer) };
 }
 
 export async function findAdminCareOfferById (prisma, offerId) {

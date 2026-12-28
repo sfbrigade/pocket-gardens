@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from '../../Api.js';
+import { pageParams } from '../../pagination.js';
 
-const VISITOR_REPORTS_PAGE_SIZE = 25;
 export const adminVisitorReportsKey = ['admin-visitor-reports'];
 
 export function adminVisitorReportsOptions ({ status = 'pending', page = 1 } = {}) {
@@ -13,8 +13,7 @@ export function adminVisitorReportsOptions ({ status = 'pending', page = 1 } = {
       try {
         const { data, headers } = await Api.adminVisitorReports.index({
           status,
-          offset: (page - 1) * VISITOR_REPORTS_PAGE_SIZE,
-          pageSize: VISITOR_REPORTS_PAGE_SIZE,
+          ...pageParams(page),
         }, signal);
         return { reports: data, hasMore: headers?.['x-next-offset'] != null };
       } catch (error) {

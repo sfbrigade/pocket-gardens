@@ -2,33 +2,6 @@ import { authClient } from './auth-client.js';
 import { ApiError } from './api-error.js';
 import { request, upload } from './http.js';
 
-function parseLinkHeader (response) {
-  const link = response.headers?.link;
-  if (link) {
-    const linkRe = /<([^>]+)>; rel="([^"]+)"/g;
-    const urls = {};
-    let m;
-    while ((m = linkRe.exec(link)) !== null) {
-      const url = m[1];
-      urls[m[2]] = url;
-    }
-    return urls;
-  }
-  return null;
-}
-
-function calculateLastPage (response, page) {
-  const linkHeader = parseLinkHeader(response);
-  let newLastPage = page;
-  if (linkHeader?.last) {
-    const match = linkHeader.last.match(/page=(\d+)/);
-    if (match) newLastPage = parseInt(match[1], 10);
-  } else if (linkHeader?.next) {
-    newLastPage = page + 1;
-  }
-  return newLastPage;
-}
-
 async function authResult (request) {
   try {
     const result = await request;
@@ -43,7 +16,6 @@ async function authResult (request) {
 }
 
 const Api = {
-  calculateLastPage,
   assets: {
     create (data, signal) {
       return request('/api/assets', { method: 'POST', data, signal });
@@ -89,8 +61,8 @@ const Api = {
     create (data, signal) {
       return request('/api/people', { method: 'POST', data, signal });
     },
-    index (page = 1, search, signal) {
-      return request('/api/people', { params: { page, search }, signal });
+    index (params, signal) {
+      return request('/api/people', { params, signal });
     },
     get (id, signal) {
       return request(`/api/people/${encodeURIComponent(id)}`, { signal });
@@ -212,8 +184,8 @@ const Api = {
     },
   },
   users: {
-    index (page = 1, signal) {
-      return request('/api/users', { params: { page }, signal });
+    index (params, signal) {
+      return request('/api/users', { params, signal });
     },
     get (id, signal) {
       return request(`/api/users/${encodeURIComponent(id)}`, { signal });

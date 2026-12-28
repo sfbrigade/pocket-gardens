@@ -118,6 +118,8 @@ test('/api/maintenance-records', async (t) => {
   await t.test('GET / paginates and filters by plot, volunteer, and inclusive dates', async () => {
     const page1 = await app.inject({ url: '/api/maintenance-records?pageSize=1' });
     assert.strictEqual(page1.statusCode, StatusCodes.OK);
+    assert.strictEqual(page1.headers['cache-control'], 'private, no-store');
+    assert.strictEqual(page1.headers['x-total-count'], undefined);
     assert.strictEqual(JSON.parse(page1.payload).length, 1);
     assert.strictEqual(page1.headers['x-next-offset'], '1');
 

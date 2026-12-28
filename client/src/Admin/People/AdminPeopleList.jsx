@@ -4,9 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useHead } from '@unhead/react';
 
 import AdminQueryStatus from 'src/Admin/AdminQueryStatus';
-import { peopleQueryOptions } from './people-queries';
-import Pagination from 'components/Pagination';
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { peopleQueryOptions } from 'src/Admin/People/people-queries';
+import OffsetPagination from 'src/Admin/OffsetPagination';
+import { parsePageParam } from 'src/pagination';
 import { useSearchDraft } from 'src/Admin/useSearchDraft';
 
 function AdminPeopleList () {
@@ -93,7 +93,14 @@ function AdminPeopleList () {
           </Table>
         </Table.ScrollContainer>
       )}
-      {results && <Pagination disabled={isPlaceholderData} page={page} lastPage={results.lastPage} otherParams={{ search }} />}
+      {results && (
+        <OffsetPagination
+          page={page}
+          lastPage={results.lastPage}
+          disabled={isPlaceholderData}
+          getHref={(targetPage) => `?${new URLSearchParams({ ...(search ? { search } : {}), page: targetPage })}`}
+        />
+      )}
     </Container>
   );
 }

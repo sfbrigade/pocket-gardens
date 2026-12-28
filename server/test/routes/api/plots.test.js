@@ -262,6 +262,8 @@ test('/api/plots', async (t) => {
     assert.deepEqual((await list({ search: modern.airtableId })).json(), []);
 
     const first = await list({ search: sharedName, sort: 'name', pageSize: 25 });
+    assert.equal(first.headers['cache-control'], 'private, no-store');
+    assert.equal(first.headers['x-total-count'], undefined);
     const sortedIds = [legacyRow, ...otherRows].map(({ id }) => id).sort();
     assert.equal(first.headers['x-next-offset'], '25');
     assert.deepEqual(first.json().map(({ id }) => id), sortedIds.slice(0, 25));

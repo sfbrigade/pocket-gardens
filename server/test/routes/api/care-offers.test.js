@@ -70,6 +70,9 @@ test('member care offers and staff confirmation', async (t) => {
     const queue = await app.inject({ url: `/api/admin/care-offers?plotId=${plot.id}`, headers: staff });
     assert.equal(queue.statusCode, 200);
     assert.equal(queue.headers['cache-control'], 'private, no-store');
+    const invalid = await app.inject({ url: '/api/admin/care-offers?offset=-1', headers: staff });
+    assert.equal(invalid.statusCode, 422);
+    assert.equal(invalid.headers['cache-control'], 'private, no-store');
   });
 
   await t.test('supports submission, idempotent duplicates, withdrawal, Display ID lookup, and retry protection', async () => {
@@ -318,8 +321,6 @@ test('member care offers and staff confirmation', async (t) => {
     assert.equal(verified.json().status, 'declined');
     assert.equal(verified.json().plot.displayId, formatDisplayId(archivedPlot.displayNumber));
 
-    assert.deepEqual((await app.inject({ url: '/api/admin/care-offers?plotId=PG-999999', headers: staff })).json(), []);
-
     const qPlot1 = await prisma.plot.create({ data: { name: 'Queue 1', stage: 'active' } });
     const qPlot2 = await prisma.plot.create({ data: { name: 'Queue 2', stage: 'paused' } });
     const q1 = await submit(qPlot1.id);
@@ -327,12 +328,18 @@ test('member care offers and staff confirmation', async (t) => {
     assert.equal(q1.statusCode, 201);
     assert.equal(q2.statusCode, 201);
 
+    const missing = await app.inject({ url: '/api/admin/care-offers?plotId=PG-999999', headers: staff });
+    assert.equal(missing.statusCode, 200);
+    assert.deepEqual(missing.json(), []);
+    assert.equal(missing.headers['x-next-offset'], undefined);
+
     await prisma.careOffer.update({ where: { id: q1.json().offer.id }, data: { createdAt: new Date('2020-01-01') } });
     await prisma.careOffer.update({ where: { id: q2.json().offer.id }, data: { createdAt: new Date('2020-01-02') } });
     const page1 = await app.inject({ url: '/api/admin/care-offers?pageSize=1&offset=0', headers: staff });
     assert.equal(page1.statusCode, 200);
     assert.equal(page1.json().length, 1);
     assert.equal(page1.headers['x-next-offset'], '1');
+    assert.equal(page1.headers['x-total-count'], undefined);
     const page2 = await app.inject({ url: '/api/admin/care-offers?pageSize=1&offset=1', headers: staff });
     assert.equal(page2.statusCode, 200);
     assert.equal(page2.headers['x-next-offset'], undefined);

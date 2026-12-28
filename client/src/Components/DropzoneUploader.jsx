@@ -1,7 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useListState } from '@mantine/hooks';
 import { useDropzone } from 'react-dropzone-esm';
-import { v4 as uuid } from 'uuid';
 
 import uploadPhoto from 'src/upload-photo';
 
@@ -57,7 +56,7 @@ function DropzoneUploader ({ className, children, disabled, id, maxFiles, multip
     }
     setRejectedFiles([]);
     const next = files.map((file) => {
-      const id = uuid();
+      const id = crypto.randomUUID();
       const preview = URL.createObjectURL(file);
       previews.current.set(id, preview);
       return { id, file: Object.assign(file, { preview }), status: 'uploading', filename: null };

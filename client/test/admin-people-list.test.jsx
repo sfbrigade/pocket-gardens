@@ -1,4 +1,4 @@
-import { createQueryClient } from '../src/query-client.js';
+import { createQueryClient } from 'src/query-client.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,8 +7,8 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
-import Api from '../src/Api';
-import AdminPeopleRoutes from '../src/Admin/People/AdminPeopleRoutes';
+import Api from 'src/Api';
+import AdminPeopleRoutes from 'src/Admin/People/AdminPeopleRoutes';
 
 function renderPeople (initialEntry) {
   const queryClient = createQueryClient({ queries: { retry: false } });
@@ -53,8 +53,9 @@ const bob = { id: 'bob', firstName: 'Bob', lastName: 'Smith', assignedPlots: [] 
 it('restores the submitted search and results on browser Back and Forward', async () => {
   const initialPath = '/admin/people?page=2';
   const peopleBySearch = { '': [alice, bob], Alice: [alice], Bob: [bob] };
-  const index = vi.spyOn(Api.people, 'index').mockImplementation(async (_page, search) => ({
+  const index = vi.spyOn(Api.people, 'index').mockImplementation(async ({ search = '' } = {}) => ({
     data: peopleBySearch[search],
+    headers: { 'x-total-count': search ? '1' : '27' },
   }));
   const view = renderPeople(initialPath);
   const search = screen.getByRole('textbox', { name: 'Search people' });
@@ -95,9 +96,9 @@ it('restores the submitted search and results on browser Back and Forward', asyn
 });
 
 it('keeps a draft on pagination clicks and restores the submitted search on Back and Forward', async () => {
-  vi.spyOn(Api.people, 'index').mockResolvedValue({
+  const index = vi.spyOn(Api.people, 'index').mockResolvedValue({
     data: [alice],
-    headers: { link: '</api/people?page=3>; rel="last"' },
+    headers: { 'x-total-count': '76' },
   });
   const view = renderPeople('/admin/people?search=Smith&page=2');
   const search = screen.getByRole('textbox', { name: 'Search people' });
@@ -105,12 +106,13 @@ it('keeps a draft on pagination clicks and restores the submitted search on Back
 
   await view.user.clear(search);
   await view.user.type(search, 'Unsubmitted');
-  const page3 = screen.getByRole('link', { name: '3' });
+  const lastPage = screen.getByRole('link', { name: '4' });
   expect(screen.getByRole('table').closest('.mantine-TableScrollContainer-scrollContainer')).toBeTruthy();
-  expect(page3.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
-  await view.user.click(page3);
-  await screen.findByRole('link', { name: '3', current: 'page' });
-  expect(view.path).toBe('/admin/people?search=Smith&page=3');
+  expect(lastPage.closest('.mantine-TableScrollContainer-scrollContainer')).toBeNull();
+  await view.user.click(lastPage);
+  await screen.findByRole('link', { name: '4', current: 'page' });
+  expect(view.path).toBe('/admin/people?search=Smith&page=4');
+  expect(index).toHaveBeenLastCalledWith({ offset: 75, pageSize: 25, search: 'Smith' }, expect.any(AbortSignal));
   expect(search.value).toBe('Unsubmitted');
 
   await view.navigate(-1);
@@ -119,7 +121,7 @@ it('keeps a draft on pagination clicks and restores the submitted search on Back
 
   await view.user.type(search, ' draft');
   await view.navigate(1);
-  await screen.findByRole('link', { name: '3', current: 'page' });
+  await screen.findByRole('link', { name: '4', current: 'page' });
   expect(search.value).toBe('Smith');
 
   await view.user.type(search, ' draft');
@@ -130,7 +132,7 @@ it('keeps a draft on pagination clicks and restores the submitted search on Back
 it('returns to the original People search and page after paging through participation history', async () => {
   const term = 'Smith & Jones';
   const listPath = '/admin/people?page=3&search=Smith%20%26%20Jones';
-  const index = vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [alice] });
+  const index = vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [alice], headers: { 'x-total-count': '51' } });
   vi.spyOn(Api.people, 'get').mockResolvedValue({ data: alice });
   const history = vi.spyOn(Api.maintenance, 'index').mockImplementation(async ({ offset }) => ({
     data: [{ id: String(offset), activity: [], notes: offset === 0 ? 'Recent visit' : 'Older visit' }],
@@ -159,11 +161,11 @@ it('returns to the original People search and page after paging through particip
   await screen.findByRole('link', { name: '3', current: 'page' });
   expect(view.path).toBe(listPath);
   expect(screen.getByRole('textbox', { name: 'Search people' }).value).toBe(term);
-  expect(index).toHaveBeenCalledWith(3, term, expect.any(AbortSignal));
+  expect(index).toHaveBeenCalledWith({ offset: 50, pageSize: 25, search: term }, expect.any(AbortSignal));
 });
 
 it('preserves list context in the return link when the person fails to load', async () => {
-  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [alice] });
+  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [alice], headers: { 'x-total-count': '51' } });
   vi.spyOn(Api.people, 'get').mockRejectedValue(new Error('Person unavailable'));
   vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
   const listPath = '/admin/people?search=Smith&page=3';
@@ -188,7 +190,7 @@ it('saves a phone-only Person and preserves the filtered People link', async () 
     account: null,
     assignedPlots: [],
   };
-  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [] });
+  vi.spyOn(Api.people, 'index').mockResolvedValue({ data: [], headers: { 'x-total-count': '0' } });
   vi.spyOn(Api.people, 'get').mockResolvedValue({ data: person });
   vi.spyOn(Api.maintenance, 'index').mockResolvedValue({ data: [], headers: {} });
 

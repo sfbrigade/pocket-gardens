@@ -1,6 +1,8 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
+import { offsetPaginationFields, setPaginationHeaders } from '#lib/offset-pagination.js';
 import { PersonResponseSchema } from '#models/person.js';
 
 export default async function (fastify, opts) {
@@ -8,53 +10,52 @@ export default async function (fastify, opts) {
     '/',
     {
       schema: {
-        description: 'Returns a paginated list of People.',
+        description: 'Returns a page of People. X-Total-Count gives the number of matching people. X-Next-Offset is present when another page is available.',
         querystring: z.object({
-          page: z.coerce.number().optional(),
-          perPage: z.coerce.number().optional(),
+          ...offsetPaginationFields({ defaultPageSize: 25 }),
           search: z.string().optional(),
         }),
         response: {
           [StatusCodes.OK]: z.array(PersonResponseSchema),
           ...fastify.authResponses,
+          [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
         },
       },
-      onRequest: fastify.requireAdmin,
+      onRequest: [privateMaintenanceResponse, fastify.requireAdmin],
     },
     async function (request, reply) {
-      const { page = '1', perPage = '25', search } = request.query;
+      const trimmedSearch = request.query.search?.trim();
 
-      const options = {
-        page,
-        perPage,
+      const where = trimmedSearch
+        ? {
+            AND: trimmedSearch.split(/\s+/).map((term) => ({
+              OR: [
+                { firstName: { contains: term, mode: 'insensitive' } },
+                { lastName: { contains: term, mode: 'insensitive' } },
+                { email: { contains: term, mode: 'insensitive' } },
+                { phone: { contains: term } },
+              ],
+            })),
+          }
+        : undefined;
+      const page = await fastify.prisma.person.paginate({
+        pagination: request.query,
+        includeTotal: true,
+        where,
         orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
-      };
+      });
+      setPaginationHeaders(reply, page);
 
-      const trimmedSearch = search?.trim();
-      if (trimmedSearch) {
-        options.where = {
-          AND: trimmedSearch.split(/\s+/).map((term) => ({
-            OR: [
-              { firstName: { contains: term, mode: 'insensitive' } },
-              { lastName: { contains: term, mode: 'insensitive' } },
-              { email: { contains: term, mode: 'insensitive' } },
-              { phone: { contains: term } },
-            ],
-          })),
-        };
-      }
-
-      const { records, total } = await fastify.prisma.person.paginate(options);
-      return reply
-        .setPaginationHeaders(page, perPage, total)
-        .send(records.map((data) => ({
+      return reply.code(StatusCodes.OK).send(
+        page.records.map((data) => ({
           id: data.id,
           firstName: data.firstName,
           lastName: data.lastName,
           email: data.email,
           phone: data.phone,
           hasAccount: Boolean(data.userId),
-        })));
+        }))
+      );
     }
   );
 }
