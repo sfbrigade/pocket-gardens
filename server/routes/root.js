@@ -26,9 +26,11 @@ export default async function (fastify, opts = {}) {
     root: opts.assetsRoot ?? path.resolve(__dirname, '../../client/dist/client/assets'),
     prefix: '/assets/',
     index: false,
+    preCompressed: true,
     cacheControl: false,
     setHeaders (res, filePath) {
-      const hashed = HASHED_ASSET_PATTERN.test(path.basename(filePath));
+      const hashed = HASHED_ASSET_PATTERN.test(path.basename(filePath).replace(/\.(br|gz)$/, ''));
+      res.setHeader('Vary', 'Accept-Encoding');
       res.setHeader('Cache-Control', hashed ? IMMUTABLE_ASSET_CACHE_CONTROL : 'public, max-age=0');
     },
   });

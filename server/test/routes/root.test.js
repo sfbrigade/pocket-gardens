@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import Fastify from 'fastify';
 import { StatusCodes } from 'http-status-codes';
 
@@ -163,21 +164,39 @@ test('non-HTML Accept header returns 406 Not Acceptable', async (t) => {
   assert.equal(response.statusCode, StatusCodes.NOT_ACCEPTABLE);
 });
 
-test('static assets set immutable caching only for hashed bundles', async (t) => {
+test('static assets negotiate compression and keep immutable caching limited to hashed bundles', async (t) => {
   const assetsRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'pg-assets-'));
   t.after(() => fs.rm(assetsRoot, { recursive: true, force: true }));
-  await fs.writeFile(path.join(assetsRoot, 'index-Ab12_cD9.js'), 'console.log(1);');
+  const script = Buffer.from('console.log(1);'.repeat(100));
+  const bundle = path.join(assetsRoot, 'index-Ab12_cD9.js');
+  const br = brotliCompressSync(script);
+  const gzip = gzipSync(script);
+  await fs.writeFile(bundle, script);
+  await fs.writeFile(`${bundle}.br`, br);
+  await fs.writeFile(`${bundle}.gz`, gzip);
   await fs.writeFile(path.join(assetsRoot, 'index-Zy98-xW1.css'), 'body{}');
   await fs.writeFile(path.join(assetsRoot, 'vite.svg'), '<svg/>');
 
   const app = await buildRootApp(t, { assetsRoot, async render () { throw new Error('unexpected'); } });
 
-  const js = await app.inject({ url: '/assets/index-Ab12_cD9.js' });
-  assert.equal(js.statusCode, StatusCodes.OK);
-  assert.equal(js.headers['cache-control'], 'public, max-age=31536000, immutable');
+  for (const [accept, encoding, bytes] of [
+    ['gzip, br', 'br', br],
+    ['gzip', 'gzip', gzip],
+    ['identity', undefined, script],
+  ]) {
+    const js = await app.inject({ url: '/assets/index-Ab12_cD9.js', headers: { 'accept-encoding': accept } });
+    assert.equal(js.statusCode, StatusCodes.OK);
+    assert.equal(js.headers['content-encoding'], encoding);
+    assert.match(js.headers['content-type'], /javascript/);
+    assert.equal(js.headers.vary, 'Accept-Encoding');
+    assert.equal(js.headers['cache-control'], 'public, max-age=31536000, immutable');
+    assert.deepEqual(js.rawPayload, bytes);
+  }
 
-  const css = await app.inject({ url: '/assets/index-Zy98-xW1.css' });
+  const css = await app.inject({ url: '/assets/index-Zy98-xW1.css', headers: { 'accept-encoding': 'gzip, br' } });
   assert.equal(css.statusCode, StatusCodes.OK);
+  assert.equal(css.headers['content-encoding'], undefined);
+  assert.equal(css.body, 'body{}');
   assert.equal(css.headers['cache-control'], 'public, max-age=31536000, immutable');
 
   const icon = await app.inject({ url: '/assets/vite.svg' });
