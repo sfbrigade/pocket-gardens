@@ -4,13 +4,7 @@ import classes from './GardenMap.module.css';
 
 import { plotStageLabel, plotStageLabels } from '../plots';
 
-const MapLibreContainer = lazy(async () => {
-  // Leave room for hydration and the first paint before loading the WebGL bundle.
-  if (window.requestIdleCallback) {
-    await new Promise(resolve => window.requestIdleCallback(resolve, { timeout: 250 }));
-  }
-  return import('components/MapLibreContainer');
-});
+const MapLibreContainer = lazy(() => import('components/MapLibreContainer'));
 const loadingMap = <div role='status'>Loading map...</div>;
 
 class MapErrorBoundary extends Component {
