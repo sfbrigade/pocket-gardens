@@ -445,6 +445,8 @@ test('/api/people', async (t) => {
       }).headers(adminHeaders);
 
       assert.deepStrictEqual(response.statusCode, StatusCodes.OK);
+      assert.strictEqual(response.headers['cache-control'], 'private, no-store');
+      assert.strictEqual(response.headers['x-next-offset'], undefined);
 
       const data = JSON.parse(response.payload);
       assert.deepStrictEqual(data.length, 5);
@@ -454,6 +456,53 @@ test('/api/people', async (t) => {
       assert.deepStrictEqual(data[3].firstName, 'Bailey');
       assert.deepStrictEqual(data[4].firstName, 'Community');
       assert.deepStrictEqual(data[4].lastName, 'Volunteer');
+    });
+
+    await t.test('paginates with offset, pageSize, and X-Next-Offset and rejects invalid parameters', async () => {
+      const first = await app.inject({
+        url: '/api/people',
+        query: { offset: '0', pageSize: '2' },
+      }).headers(adminHeaders);
+      assert.strictEqual(first.statusCode, StatusCodes.OK, first.body);
+      assert.strictEqual(first.headers['x-next-offset'], '2');
+      assert.deepStrictEqual(first.json().map(({ firstName }) => firstName), ['Alex', 'Bob']);
+
+      const middle = await app.inject({
+        url: '/api/people',
+        query: { offset: '2', pageSize: '2' },
+      }).headers(adminHeaders);
+      assert.strictEqual(middle.statusCode, StatusCodes.OK, middle.body);
+      assert.strictEqual(middle.headers['x-next-offset'], '4');
+      assert.deepStrictEqual(middle.json().map(({ firstName }) => firstName), ['Alice', 'Bailey']);
+
+      const last = await app.inject({
+        url: '/api/people',
+        query: { offset: '4', pageSize: '2' },
+      }).headers(adminHeaders);
+      assert.strictEqual(last.statusCode, StatusCodes.OK, last.body);
+      assert.strictEqual(last.headers['x-next-offset'], undefined);
+      assert.strictEqual(last.headers['x-total-count'], '5');
+      assert.deepStrictEqual(last.json().map(({ firstName }) => firstName), ['Community']);
+
+      const filteredFirst = await app.inject({
+        url: '/api/people',
+        query: { search: 'Volunteer', offset: '0', pageSize: '1' },
+      }).headers(adminHeaders);
+      assert.strictEqual(filteredFirst.statusCode, StatusCodes.OK, filteredFirst.body);
+      assert.strictEqual(filteredFirst.headers['x-next-offset'], '1');
+      assert.strictEqual(filteredFirst.headers['x-total-count'], '2');
+      assert.deepStrictEqual(filteredFirst.json().map(({ firstName }) => firstName), ['Bailey']);
+
+      const empty = await app.inject({ url: '/api/people', query: { search: 'NoSuchPerson' } }).headers(adminHeaders);
+      assert.strictEqual(empty.statusCode, StatusCodes.OK, empty.body);
+      assert.strictEqual(empty.headers['x-total-count'], '0');
+      assert.deepStrictEqual(empty.json(), []);
+
+      for (const query of [{ offset: '-1' }, { pageSize: '0' }, { pageSize: '101' }, { pageSize: 'abc' }]) {
+        const invalid = await app.inject({ url: '/api/people', query }).headers(adminHeaders);
+        assert.strictEqual(invalid.statusCode, StatusCodes.UNPROCESSABLE_ENTITY, invalid.body);
+        assert.strictEqual(invalid.headers['cache-control'], 'private, no-store');
+      }
     });
   });
 
@@ -499,6 +548,7 @@ test('/api/people', async (t) => {
     });
 
     assert.deepStrictEqual(response.statusCode, StatusCodes.UNAUTHORIZED);
+    assert.strictEqual(response.headers['cache-control'], 'private, no-store');
   });
 
   await t.test('forbids non-admin users', async (t) => {
@@ -509,5 +559,6 @@ test('/api/people', async (t) => {
     }).headers(userHeaders);
 
     assert.deepStrictEqual(response.statusCode, StatusCodes.FORBIDDEN);
+    assert.strictEqual(response.headers['cache-control'], 'private, no-store');
   });
 });

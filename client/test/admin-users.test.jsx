@@ -1,4 +1,4 @@
-import { createQueryClient } from '../src/query-client.js';
+import { createQueryClient } from 'src/query-client.js';
 import { expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,10 +8,10 @@ import { ModalsProvider } from '@mantine/modals';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
-import Api from '../src/Api';
-import { AuthContext } from '../src/AuthContext';
-import { clearAccountQueries } from '../src/auth-session';
-import AdminUsersRoutes from '../src/Admin/Users/AdminUsersRoutes';
+import Api from 'src/Api';
+import { AuthContext } from 'src/AuthContext';
+import { clearAccountQueries } from 'src/auth-session';
+import AdminUsersRoutes from 'src/Admin/Users/AdminUsersRoutes';
 
 const admin = { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', email: 'ada@example.test', isAdmin: true, emailVerified: true };
 const member = { id: 'member-2', firstName: 'Ben', lastName: 'Gardener', email: 'ben@example.test', isAdmin: false, emailVerified: true };
@@ -74,22 +74,25 @@ it('caches plain users and keeps a confirmed role when the background refresh fa
 
 it('keeps users rows while paging, disables stale controls and retries a failed page', async () => {
   const next = Promise.withResolvers();
-  vi.spyOn(Api.users, 'index')
-    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { link: '</api/list?page=3>; rel="last"' } })
+  const index = vi.spyOn(Api.users, 'index')
+    .mockResolvedValueOnce({ data: [{ ...member, updatedAt: '2026-01-01' }], headers: { 'x-total-count': '75' } })
     .mockReturnValueOnce(next.promise)
-    .mockResolvedValueOnce({ data: [] });
+    .mockResolvedValueOnce({ data: [], headers: { 'x-total-count': '25' } });
   const view = renderAdmin('/admin/users');
-  await view.user.click(await screen.findByRole('link', { name: '2' }));
+  await view.user.click(await screen.findByRole('link', { name: 'Last page' }));
   await screen.findByText('Loading page…');
   expect(screen.getByRole('cell', { name: member.firstName })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: '3' })).toBeNull();
-  expect(screen.getByRole('button', { name: '3' }).disabled).toBe(true);
+  expect(screen.queryByRole('link', { name: 'First page' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'First page' }).disabled).toBe(true);
   await act(async () => next.reject(new Error('Offline')));
   await screen.findByText('Unable to load users.');
   expect(screen.queryByRole('cell', { name: member.firstName })).toBeNull();
   await view.user.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('No users found.');
-  expect(view.path).toBe('/admin/users?page=2');
+  expect(view.path).toBe('/admin/users?page=3');
+  expect(screen.getByRole('link', { name: 'Back to page 1' }).getAttribute('href')).toBe('/admin/users?page=1');
+  expect(index).toHaveBeenNthCalledWith(1, { offset: 0, pageSize: 25 }, expect.any(AbortSignal));
+  expect(index).toHaveBeenNthCalledWith(2, { offset: 50, pageSize: 25 }, expect.any(AbortSignal));
 });
 
 it('ignores a late role change after a different session loads the same member', async () => {

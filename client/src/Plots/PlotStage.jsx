@@ -2,11 +2,10 @@ import { useRef, useState } from 'react';
 import { Alert, Button, Group, Modal, Stack, Text, Textarea, Title } from '@mantine/core';
 import { queryOptions, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { v4 as uuid } from 'uuid';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
 import { cacheUpdatedPlot, maintenanceHistoryKey, plotDetailQueries, plotDisplayName, plotStageLabel } from 'src/plots';
-import classes from './PlotDetails.module.css';
+import classes from 'src/Plots/PlotDetails.module.css';
 
 function stageVerificationOptions (accountId, plotId) {
   return queryOptions({
@@ -172,7 +171,7 @@ export default function PlotStage ({ plot, accountId }) {
     discardSettled(client, moveKey);
     discardSettled(client, checkKey);
     payload.current = { expectedStage: dialog.from, stage: dialog.to, ...fields };
-    move.mutate({ attemptId: uuid(), routeId, account: accountSignal(client), expectedStage: dialog.from, stage: dialog.to });
+    move.mutate({ attemptId: crypto.randomUUID(), routeId, account: accountSignal(client), expectedStage: dialog.from, stage: dialog.to });
     setDialog(null);
   }
 

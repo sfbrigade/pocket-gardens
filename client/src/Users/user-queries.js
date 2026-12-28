@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import Api from '../Api.js';
+import { pageParams, totalPages } from '../pagination.js';
 
 export function usersQueryOptions (page) {
   return queryOptions({
@@ -7,8 +8,8 @@ export function usersQueryOptions (page) {
     retry: false,
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      const response = await Api.users.index(page, signal);
-      return { users: response.data, lastPage: Api.calculateLastPage(response, page) };
+      const { data, headers } = await Api.users.index(pageParams(page), signal);
+      return { users: data, lastPage: totalPages(headers) };
     },
   });
 }

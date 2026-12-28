@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from './Api.js';
+import { pageParams } from './pagination.js';
 import { plotDetailQueries } from './plots.js';
 
 export function isCareOfferStage (plot) {
@@ -37,14 +38,14 @@ export function memberCareOfferOptions (plotId, accountId) {
   });
 }
 
-export function adminCareOffersOptions (staffAccountId, { plotId, page = 1, pageSize = 25 } = {}) {
-  const offset = (page - 1) * pageSize;
+export function adminCareOffersOptions (staffAccountId, { plotId, page = 1, pageSize } = {}) {
+  const pagination = pageParams(page, pageSize);
   return queryOptions({
-    queryKey: ['admin-care-offers', staffAccountId, { plotId: plotId ?? null, offset, pageSize }],
+    queryKey: ['admin-care-offers', staffAccountId, { plotId: plotId ?? null, ...pagination }],
     gcTime: 0,
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await Api.adminCareOffers.index({ plotId, offset, pageSize }, signal);
+      const response = await Api.adminCareOffers.index({ plotId, ...pagination }, signal);
       return {
         offers: response.data,
         hasMore: response.headers?.['x-next-offset'] != null,

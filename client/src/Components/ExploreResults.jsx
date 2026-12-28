@@ -3,7 +3,7 @@ import { ActionIcon, Alert, Box, Button, Group, SegmentedControl, Stack, Text, T
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import { Link } from 'react-router';
 import { MAX_EXPLORE_PAGE, MAX_SEARCH_LENGTH, plainLinkClick, readExploreSnapshot, saveExploreSnapshot } from '../explore';
-import { EXPLORE_PAGE_SIZE } from '../plots';
+import { pageParams } from 'src/pagination';
 import { useExploreLocation } from 'src/ExploreLocation';
 import GardenIdentity from './GardenIdentity';
 import formButton from 'src/GardenFormButton.module.css';
@@ -116,7 +116,7 @@ export function ExploreCreateLink (props) {
 export function ExploreResultStatus ({ nearest, search, area, page, results, unmapped, onPage }) {
   const plots = results.data?.plots;
   const count = plots?.length ?? 0;
-  const start = (page - 1) * EXPLORE_PAGE_SIZE + 1;
+  const start = pageParams(page).offset + 1;
   const canGoBack = page > 1;
   const canGoNext = !results.isError && Boolean(results.data?.hasNext) && page < MAX_EXPLORE_PAGE;
   let message;

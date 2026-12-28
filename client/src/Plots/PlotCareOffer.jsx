@@ -3,7 +3,6 @@ import { Alert, Badge, Button, Group, Loader, Modal, Paper, Stack, Text } from '
 import { useMounted } from '@mantine/hooks';
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { v4 as uuid } from 'uuid';
 
 import Api from 'src/Api';
 import { errorMessage } from 'src/api-error';
@@ -143,7 +142,7 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
       mutate({ account, offerId: offer.id });
       return;
     }
-    const submission = retrySubmission ?? { submissionId: uuid(), previousOfferId: offer?.id ?? null };
+    const submission = retrySubmission ?? { submissionId: crypto.randomUUID(), previousOfferId: offer?.id ?? null };
     mutate({ submission, account });
   }
 

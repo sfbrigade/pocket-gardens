@@ -2,7 +2,7 @@ import { canViewPlot, visiblePlotWhere } from '#lib/plot-lifecycle.js';
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
-import { offsetPagination, offsetPaginationFields } from '#lib/offset-pagination.js';
+import { offsetPagination, offsetPaginationFields, setPaginationHeaders } from '#lib/offset-pagination.js';
 
 import {
   buildViewportWhere,
@@ -88,21 +88,20 @@ export default async function (fastify) {
       },
     },
   }, async function (request, reply) {
-    const { search, sort } = request.query;
-    const { skip, take, slice } = offsetPagination(request.query);
+    const { search, sort, offset } = request.query;
     if (search) {
       const exact = await findPlotByPublicId(fastify.prisma, search, { include: PLOT_PHOTOS_INCLUDE, allowSearchFormat: true });
-      if (canViewPlot(request.user, exact)) return reply.code(StatusCodes.OK).send(skip ? [] : [formatPlotSummary(exact)]);
+      if (canViewPlot(request.user, exact)) return reply.code(StatusCodes.OK).send(offset ? [] : [formatPlotSummary(exact)]);
     }
-    const records = await fastify.prisma.plot.findMany({
+    const page = await fastify.prisma.plot.paginate({
+      pagination: request.query,
       where: { AND: [visiblePlotWhere(request.user), plotFilter(request.query)] },
       include: PLOT_PHOTOS_INCLUDE,
       orderBy: search || sort === 'name' ? byName : { id: 'asc' },
-      skip,
-      take,
     });
+    setPaginationHeaders(reply, page);
 
-    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatPlotSummary));
+    return reply.code(StatusCodes.OK).send(page.records.map(formatPlotSummary));
   });
 
   fastify.post('/nearby', {

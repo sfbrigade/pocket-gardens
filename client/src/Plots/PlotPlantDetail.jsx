@@ -17,8 +17,8 @@ import { useMaintenanceCapabilities } from 'src/Maintenance/maintenance-queries'
 import { cleanPlantValue, plantDisplayTitle } from 'src/plants';
 import { isReservedPlotId, plotPlantQueryOptions, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate, todayInPacific } from 'src/visit-date';
-import { UnavailableGarden } from './PlotLoadStatus';
-import classes from './PlotPlantDetail.module.css';
+import { UnavailableGarden } from 'src/Plots/PlotLoadStatus';
+import classes from 'src/Plots/PlotPlantDetail.module.css';
 
 function GardenPlanting ({ detail, today, editLink }) {
   const { planting, garden, lastRecordedPlantingDate } = detail;

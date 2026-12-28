@@ -1,8 +1,7 @@
 import { cleanPlantValue } from '../../plants.js';
 import { formErrors } from '../../api-error.js';
-import { parsePageParam } from '../admin-pagination.js';
+import { parsePageParam } from '../../pagination.js';
 
-export const PLANT_LIBRARY_PAGE_SIZE = 25;
 export const MAX_PLANT_SEARCH_LENGTH = 200;
 
 export function normalizePlantSearch (value) {

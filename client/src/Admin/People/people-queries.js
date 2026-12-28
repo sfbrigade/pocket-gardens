@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from '../../Api.js';
-import { keepPageWhen } from '../admin-pagination.js';
+import { keepPageWhen, pageParams, totalPages } from '../../pagination.js';
 
 export function peopleQueryOptions (page, search) {
   return queryOptions({
@@ -8,8 +8,11 @@ export function peopleQueryOptions (page, search) {
     placeholderData: keepPageWhen(([, , term]) => term === search),
     retry: false,
     queryFn: async ({ signal }) => {
-      const response = await Api.people.index(page, search, signal);
-      return { people: response.data, lastPage: Api.calculateLastPage(response, page) };
+      const { data, headers } = await Api.people.index({
+        ...pageParams(page),
+        ...(search ? { search } : {}),
+      }, signal);
+      return { people: data, lastPage: totalPages(headers) };
     },
   });
 }
@@ -23,13 +26,12 @@ export function personQueryOptions (id) {
 }
 
 export function participationOptions (id, page) {
-  const pageSize = 25;
   return queryOptions({
     queryKey: ['maintenanceRecords', id, page],
     placeholderData: keepPageWhen(([, personId]) => personId === id),
     retry: false,
     queryFn: async ({ signal }) => {
-      const { data, headers } = await Api.maintenance.index({ volunteerId: id, offset: (page - 1) * pageSize, pageSize }, signal);
+      const { data, headers } = await Api.maintenance.index({ volunteerId: id, ...pageParams(page) }, signal);
       return { records: data, hasMore: headers?.['x-next-offset'] != null };
     },
   });

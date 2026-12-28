@@ -2,7 +2,7 @@ import { Container, Text, Title } from '@mantine/core';
 import { useHead } from '@unhead/react';
 import { useSearchParams } from 'react-router';
 
-import { parsePageParam } from 'src/Admin/admin-pagination';
+import { parsePageParam } from 'src/pagination';
 import PendingCareOffers from './PendingCareOffers';
 
 export default function AdminCareOffersList () {

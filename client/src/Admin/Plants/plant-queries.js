@@ -1,7 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import Api from '../../Api.js';
-import { keepPageWhen } from '../admin-pagination.js';
-import { PLANT_LIBRARY_PAGE_SIZE } from './admin-plants.js';
+import { keepPageWhen, pageParams } from '../../pagination.js';
 
 export function plantLibraryOptions (search, page) {
   return queryOptions({
@@ -10,8 +9,7 @@ export function plantLibraryOptions (search, page) {
     retry: false,
     queryFn: async ({ signal }) => {
       const { data, headers } = await Api.adminPlants.index({
-        offset: (page - 1) * PLANT_LIBRARY_PAGE_SIZE,
-        pageSize: PLANT_LIBRARY_PAGE_SIZE,
+        ...pageParams(page),
         ...(search ? { search } : {}),
       }, signal);
       return { plants: data, hasMore: headers?.['x-next-offset'] != null };

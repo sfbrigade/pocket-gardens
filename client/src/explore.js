@@ -1,7 +1,7 @@
-import { EXPLORE_PAGE_SIZE } from './plots.js';
+import { DEFAULT_PAGE_SIZE, parsePageParam } from './pagination.js';
 
 export const MAX_SEARCH_LENGTH = 200;
-export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / EXPLORE_PAGE_SIZE) + 1;
+export const MAX_EXPLORE_PAGE = Math.floor(2147483647 / DEFAULT_PAGE_SIZE) + 1;
 
 function exploreArea (value) {
   const parts = value?.split(',');
@@ -19,12 +19,11 @@ export function exploreParams (search) {
   // Truncation can split a surrogate pair and prevent URL encoding.
   const query = text.slice(0, MAX_SEARCH_LENGTH).replace(/[\uD800-\uDBFF]$/u, '').trimEnd();
   const view = params.get('view') === 'list' ? 'list' : 'map';
-  const page = Number(params.get('page'));
   return {
     query,
     view,
     area: query ? undefined : exploreArea(params.get('area')),
-    page: Number.isSafeInteger(page) && page >= 1 && page <= MAX_EXPLORE_PAGE ? page : 1,
+    page: parsePageParam(params, MAX_EXPLORE_PAGE),
   };
 }
 

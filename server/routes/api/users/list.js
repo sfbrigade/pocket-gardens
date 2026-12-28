@@ -1,35 +1,30 @@
 import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
+import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
+import { offsetPaginationFields, setPaginationHeaders } from '#lib/offset-pagination.js';
 import { UserResponseSchema, formatUser } from '#models/user.js';
 
 export default async function (fastify, opts) {
   fastify.get('/', {
     schema: {
-      description: 'Returns a paginated list of Users.',
-      querystring: z.object({
-        page: z.coerce.number().optional(),
-        perPage: z.coerce.number().optional(),
-      }),
+      description: 'Returns a page of Users. X-Total-Count gives the total number of users. X-Next-Offset is present when another page is available.',
+      querystring: z.object(offsetPaginationFields({ defaultPageSize: 25 })),
       response: {
         [StatusCodes.OK]: z.array(UserResponseSchema),
         ...fastify.authResponses,
+        [StatusCodes.UNPROCESSABLE_ENTITY]: fastify.ValidationErrorSchema,
       }
     },
-    onRequest: fastify.requireAdmin
+    onRequest: [privateMaintenanceResponse, fastify.requireAdmin]
   },
   async function (request, reply) {
-    const { page = '1', perPage = '25' } = request.query;
-    const options = {
-      page,
-      perPage,
-      orderBy: [
-        { lastName: 'asc' },
-        { firstName: 'asc' },
-        { email: 'asc' }
-      ]
-    };
-    const { records, total } = await fastify.prisma.user.paginate(options);
-    return reply.setPaginationHeaders(page, perPage, total).send(records.map(formatUser));
+    const page = await fastify.prisma.user.paginate({
+      pagination: request.query,
+      includeTotal: true,
+      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }, { email: 'asc' }, { id: 'asc' }],
+    });
+    setPaginationHeaders(reply, page);
+    return reply.code(StatusCodes.OK).send(page.records.map(formatUser));
   });
 }

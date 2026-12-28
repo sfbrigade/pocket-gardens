@@ -2,7 +2,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 
 import { privateMaintenanceResponse } from '#lib/maintenance-policy.js';
-import { offsetPagination } from '#lib/offset-pagination.js';
+import { setPaginationHeaders } from '#lib/offset-pagination.js';
 import {
   AdminVisitorReportListQuerySchema,
   AdminVisitorReportSchema,
@@ -24,17 +24,16 @@ export default async function (fastify) {
     },
   }, async (request, reply) => {
     const { status } = request.query;
-    const { skip, take, slice } = offsetPagination(request.query);
-    const records = await fastify.prisma.visitorObservationReport.findMany({
+    const page = await fastify.prisma.visitorObservationReport.paginate({
+      pagination: request.query,
       where: status === 'handled' ? { status: { in: ['done', 'dismissed'] } } : { status },
       select: visitorReportSelect,
       orderBy: status === 'handled'
         ? [{ handledAt: 'desc' }, { id: 'asc' }]
         : [{ createdAt: 'asc' }, { id: 'asc' }],
-      skip,
-      take,
     });
+    setPaginationHeaders(reply, page);
 
-    return reply.code(StatusCodes.OK).send(slice(records, reply).map(formatAdminVisitorReport));
+    return reply.code(StatusCodes.OK).send(page.records.map(formatAdminVisitorReport));
   });
 }
