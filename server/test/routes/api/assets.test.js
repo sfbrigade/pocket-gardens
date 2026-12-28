@@ -108,6 +108,22 @@ test('/api/assets', async (t) => {
     assert.equal((await create(valid, other)).statusCode, 200, 'another account has its own allowance');
   });
 
+  async function downloadPhoto (url, headers) {
+    const redirect = await app.inject({ url, headers });
+    assert.equal(redirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
+    assert.equal(redirect.headers['cache-control'], 'private, no-store');
+    const download = await fetch(redirect.headers.location);
+    assert.equal(download.status, StatusCodes.OK);
+    assert.equal(download.headers.get('cache-control'), 'private, no-store');
+    return download;
+  }
+
+  async function expectHiddenPhoto (url) {
+    const response = await app.inject(url);
+    assert.equal(response.statusCode, StatusCodes.NOT_FOUND);
+    assert.equal(response.headers['cache-control'], 'private, no-store');
+  }
+
   await t.test('only signs an image currently attached to its user', async () => {
     const id = 'dab5dff3-360d-4dbb-98dd-1990dfb5c4c5';
     const filename = `${crypto.randomUUID()}.jpg`;
@@ -116,23 +132,17 @@ test('/api/assets', async (t) => {
     const attached = await patch(filename);
     assert.equal(attached.statusCode, 200);
     const url = attached.json().imageUrl;
-    const response = await app.inject(url);
-    assert.equal(response.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.equal(response.headers['cache-control'], 'private, no-store');
-    const download = await fetch(response.headers.location);
-    assert.equal(download.headers.get('cache-control'), 'private, no-store');
+    const download = await downloadPhoto(url);
     assert.deepEqual(Buffer.from(await download.arrayBuffer()), photo);
     for (const path of [url + '/extra', url.replace('/image/', '/other/'), url.replace(id, 'invalid'), url.replace(id, id.toUpperCase()), url + 'x']) {
       assert.equal((await app.inject(path)).statusCode, 404);
     }
     assert.equal((await patch(null)).statusCode, 200);
     assert.equal(await s3.objectExists(`users/${id}/image/${filename}`), false);
-    const removed = await app.inject(url);
-    assert.equal(removed.statusCode, 404);
-    assert.equal(removed.headers['cache-control'], 'private, no-store');
+    await expectHiddenPhoto(url);
   });
 
-  await t.test('serves resized cached public garden photos while keeping archived, sensitive, and variant prefixes private', async () => {
+  await t.test('rechecks access to originals and previews after removal or archive', async () => {
     const admin = await authenticate(app, 'admin.user@test.com');
     const plotFile = `${crypto.randomUUID()}.jpg`;
     const sensitiveFile = `${crypto.randomUUID()}.jpg`;
@@ -149,18 +159,11 @@ test('/api/assets', async (t) => {
     const photoUrl = plot.Photos[0];
     const assetPath = photoUrl.replace('/api/assets/', '');
 
-    const origRedirect = await app.inject(photoUrl);
-    assert.equal(origRedirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.equal(origRedirect.headers['cache-control'], 'public, max-age=845');
-    const origDownload = await fetch(origRedirect.headers.location);
-    assert.equal(origDownload.headers.get('cache-control'), 'public, max-age=845');
+    const origDownload = await downloadPhoto(photoUrl);
+    assert.deepEqual(Buffer.from(await origDownload.arrayBuffer()), photo);
 
-    const thumbRedirect = await app.inject(`${photoUrl}?w=160`);
-    assert.equal(thumbRedirect.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.equal(thumbRedirect.headers['cache-control'], 'public, max-age=845');
-    const thumbDownload = await fetch(thumbRedirect.headers.location);
+    const thumbDownload = await downloadPhoto(`${photoUrl}?w=160`);
     assert.equal(thumbDownload.headers.get('content-type'), 'image/webp');
-    assert.equal(thumbDownload.headers.get('cache-control'), 'public, max-age=845');
     const thumbBytes = Buffer.from(await thumbDownload.arrayBuffer());
     const meta = await sharp(thumbBytes).metadata();
     assert.equal(meta.format, 'webp');
@@ -170,9 +173,7 @@ test('/api/assets', async (t) => {
     const variantKey = `_variants/160/${assetPath}.webp`;
     assert.equal(await s3.objectExists(variantKey), true);
 
-    const directVariant = await app.inject(`/api/assets/${variantKey}`);
-    assert.equal(directVariant.statusCode, StatusCodes.NOT_FOUND);
-    assert.equal(directVariant.headers['cache-control'], 'private, no-store');
+    await expectHiddenPhoto(`/api/assets/${variantKey}`);
 
     const sensitiveVisit = await app.inject({
       method: 'POST',
@@ -181,24 +182,21 @@ test('/api/assets', async (t) => {
       payload: { plotId: plot.id, date: '2026-09-03', observations: ['Vandalism'], submissionId: crypto.randomUUID(), photos: [{ upload: sensitiveFile }] },
     });
     assert.equal(sensitiveVisit.statusCode, StatusCodes.CREATED, sensitiveVisit.body);
-    const sensitivePhoto = sensitiveVisit.json().photos[0].url;
-    const deniedSensitive = await app.inject(`${sensitivePhoto}?w=160`);
-    assert.equal(deniedSensitive.statusCode, StatusCodes.NOT_FOUND);
-    assert.equal(deniedSensitive.headers['cache-control'], 'private, no-store');
-    const allowedSensitive = await app.inject({ url: `${sensitivePhoto}?w=160`, headers: admin });
-    assert.equal(allowedSensitive.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.equal(allowedSensitive.headers['cache-control'], 'private, no-store');
-    const sensitiveDownload = await fetch(allowedSensitive.headers.location);
-    assert.equal(sensitiveDownload.headers.get('cache-control'), 'private, no-store');
+    const sensitivePreview = `${sensitiveVisit.json().photos[0].url}?w=160`;
+    await expectHiddenPhoto(sensitivePreview);
+    await downloadPhoto(sensitivePreview, admin);
 
     const archivedFile = `${crypto.randomUUID()}.jpg`;
     await upload([['640x480.jpg', archivedFile]]);
     const replaced = await app.inject({ method: 'PATCH', url: `/api/plots/${plot.id}`, headers: admin, payload: { Photos: [archivedFile] } });
     assert.equal(replaced.statusCode, StatusCodes.OK);
     assert.equal(await s3.objectExists(variantKey), false);
+    await expectHiddenPhoto(photoUrl);
+    await expectHiddenPhoto(`${photoUrl}?w=160`);
+
     const archivedPhotoUrl = replaced.json().Photos[0];
-    const beforeArchive = await app.inject(`${archivedPhotoUrl}?w=160`);
-    assert.equal(beforeArchive.headers['cache-control'], 'public, max-age=845');
+    const archivedPreview = `${archivedPhotoUrl}?w=160`;
+    await downloadPhoto(archivedPreview);
     const archived = await app.inject({
       method: 'PATCH',
       url: `/api/plots/${plot.id}`,
@@ -206,13 +204,8 @@ test('/api/assets', async (t) => {
       payload: { expectedStage: 'active', stage: 'archived' },
     });
     assert.equal(archived.statusCode, StatusCodes.OK);
-    const anonArchived = await app.inject(`${archivedPhotoUrl}?w=160`);
-    assert.equal(anonArchived.statusCode, StatusCodes.NOT_FOUND);
-    assert.equal(anonArchived.headers['cache-control'], 'private, no-store');
-    const signedInArchived = await app.inject({ url: `${archivedPhotoUrl}?w=160`, headers: userHeaders });
-    assert.equal(signedInArchived.statusCode, StatusCodes.MOVED_TEMPORARILY);
-    assert.equal(signedInArchived.headers['cache-control'], 'private, no-store');
-    const archivedDownload = await fetch(signedInArchived.headers.location);
-    assert.equal(archivedDownload.headers.get('cache-control'), 'private, no-store');
+    await expectHiddenPhoto(archivedPhotoUrl);
+    await expectHiddenPhoto(archivedPreview);
+    await downloadPhoto(archivedPreview, userHeaders);
   });
 });

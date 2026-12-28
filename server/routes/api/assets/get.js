@@ -3,7 +3,7 @@ import { StatusCodes } from 'http-status-codes';
 import { z } from 'zod';
 import { assetKey } from '#lib/assets.js';
 import { maintenanceDetailsWhere } from '#lib/maintenance-policy.js';
-import { photoVariant } from '#lib/photo-variants.js';
+import { photoTables, photoVariant } from '#lib/photo-variants.js';
 import s3 from '#lib/s3.js';
 
 // Expire cached redirects before their 15-minute storage signatures.
@@ -14,7 +14,7 @@ export default async function (fastify, opts) {
   fastify.get('/*',
     {
       schema: {
-        description: 'Redirects to a signed storage URL. Garden, plant and visit photos support WebP previews at widths of 160, 640 or 1200 pixels. Other widths return the original.',
+        description: 'Redirects to a signed storage URL. Garden, plant and visit photos support WebP previews at widths of 160 or 640 pixels. Other widths return the original.',
         querystring: z.object({ w: z.string().optional() }),
       }
     },
@@ -26,8 +26,8 @@ export default async function (fastify, opts) {
       if (table === '_uploads' || table === '_variants') return reply.code(StatusCodes.NOT_FOUND).send();
 
       // Storage cleanup can fail after a save. Only sign photos still attached to a live record.
-      const checkPhoto = table === 'users' || table === 'plot_photos' || table === 'plant_photos' || table === 'maintenance_record_photos';
-      let cacheable = !checkPhoto;
+      const supportsPreview = photoTables.has(table);
+      const checkPhoto = table === 'users' || supportsPreview;
       if (parts.includes('..') || parts.includes('.') || assetPath.includes('\\')) return reply.code(StatusCodes.NOT_FOUND).send();
       if (checkPhoto) {
         const field = table === 'users' ? 'image' : 'file';
@@ -40,9 +40,8 @@ export default async function (fastify, opts) {
         } else if (table === 'plot_photos') {
           owner = await fastify.prisma.plotPhoto.findFirst({
             where: { id, file, plot: visiblePlotWhere(request.user) },
-            select: { id: true, plot: { select: { stage: true } } },
+            select: { id: true },
           });
-          cacheable = owner && owner.plot.stage !== 'archived';
         } else if (table === 'plant_photos') {
           owner = await fastify.prisma.plantPhoto.findUnique({ where: { id, file }, select: { id: true } });
         } else {
@@ -53,12 +52,10 @@ export default async function (fastify, opts) {
         }
         if (owner?.id !== id) return reply.code(StatusCodes.NOT_FOUND).send();
       }
-      const key = checkPhoto && table !== 'users'
-        ? await photoVariant(assetPath, Number(request.query.w), request.log)
-        : assetPath;
-      const cacheControl = cacheable ? PUBLIC_CACHE : PRIVATE_CACHE;
-      const url = await s3.getSignedAssetUrl(key, 900, { cacheControl });
-      reply.header('Cache-Control', cacheControl);
+      // An attached photo can be removed or restricted before its signed URL expires.
+      const key = supportsPreview ? await photoVariant(assetPath, Number(request.query.w), request.log) : assetPath;
+      const url = await s3.getSignedAssetUrl(key, 900, { cacheControl: checkPhoto ? PRIVATE_CACHE : undefined });
+      if (!checkPhoto) reply.header('Cache-Control', PUBLIC_CACHE);
       return reply.redirect(url);
     });
 }

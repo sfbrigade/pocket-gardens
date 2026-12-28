@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { ActionIcon, Box, Button, Center, Group, Image, Modal, Stack, Text } from '@mantine/core';
 import { getHotkeyHandler } from '@mantine/hooks';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { photoVariantUrl } from 'src/photo-url';
 import { formatVisitDate } from 'src/visit-date';
 import classes from './GardenPhotoGallery.module.css';
 
@@ -30,15 +29,12 @@ function GalleryImage ({ photo }) {
     );
   }
 
-  // A reference photo's redirect can be cached even when the image request failed.
-  const baseUrl = photoVariantUrl(photo.url, 1200);
-  const src = attempt ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}retry=${attempt}` : baseUrl;
+  const src = attempt ? `${photo.url}${photo.url.includes('?') ? '&' : '?'}retry=${attempt}` : photo.url;
   return (
     <Image
       src={src}
       alt={photo.kind === 'reference' ? gardenPhotoCaption(photo) : `Visit photo ${photo.number}`}
       fit='contain'
-      decoding='async'
       w='100%'
       h='100%'
       onError={() => setFailed(true)}

@@ -1,7 +1,8 @@
 import sharp from 'sharp';
 import s3 from '#lib/s3.js';
 
-const widths = [160, 640, 1200];
+export const photoTables = new Set(['plot_photos', 'plant_photos', 'maintenance_record_photos']);
+const widths = [160, 640];
 const pending = new Map();
 
 function variantKey (key, width) {
@@ -10,7 +11,7 @@ function variantKey (key, width) {
 
 export async function deletePhotoObject (key) {
   await s3.deleteObject(key);
-  if (!/^(plot|plant|maintenance_record)_photos\//.test(key)) return;
+  if (!photoTables.has(key.split('/')[0])) return;
   const variants = widths.map(width => variantKey(key, width));
   // Keep a resize already in progress from recreating a deleted photo.
   await Promise.allSettled(variants.map(path => pending.get(path)));
@@ -25,7 +26,6 @@ async function resize (key, target, width) {
     .resize({ width, withoutEnlargement: true })
     .webp({ quality: 80 })
     .toBuffer();
-  // A garden can be archived later. Only the authorized signed response may opt into caching.
   await s3.putObject(target, image, 'image/webp', 'private, no-store');
   return target;
 }
