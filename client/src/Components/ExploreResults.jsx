@@ -127,9 +127,9 @@ export function ExploreResultStatus ({ nearest, search, area, page, results, unm
     <Group px={14} py={8} c='dimmed' justify='space-between' gap='xs'>
       {results.isError
         ? (
-          <Alert color='red' role='alert'>
-            Unable to load gardens. <Button variant='subtle' size='compact-sm' disabled={results.isFetching} onClick={() => results.refetch()}>Try again</Button>
-          </Alert>
+            <Alert color='red' role='alert'>
+              Unable to load gardens. <Button variant='subtle' size='compact-sm' disabled={results.isFetching} onClick={() => results.refetch()}>Try again</Button>
+            </Alert>
           )
         : <Text size='sm' role='status'>{message}{nearest && count > 0 && ' · Nearest first'}{unmapped > 0 && ` · ${unmapped} without a map pin`}</Text>}
       {onPage && (

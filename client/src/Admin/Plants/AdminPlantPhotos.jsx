@@ -39,10 +39,10 @@ export default function AdminPlantPhotos ({ form, disabled }) {
                       <Text size='sm' fw={600}>{index === 0 ? 'Library thumbnail' : `Photo ${number}`}</Text>
                       {entry?.status === 'error'
                         ? (
-                          <>
-                            <Text role='alert' size='sm' c='red'>Upload failed. Retry or remove this photo before saving.</Text>
-                            <Button type='button' size='compact-sm' variant='light' disabled={disabled} onClick={() => onRetry(entry)}>Retry upload</Button>
-                          </>
+                            <>
+                              <Text role='alert' size='sm' c='red'>Upload failed. Retry or remove this photo before saving.</Text>
+                              <Button type='button' size='compact-sm' variant='light' disabled={disabled} onClick={() => onRetry(entry)}>Retry upload</Button>
+                            </>
                           )
                         : entry && <Text size='sm' role='status'>{photo.upload ? 'Ready to save' : 'Uploading…'}</Text>}
                     </Stack>

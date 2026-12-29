@@ -1,8 +1,9 @@
-import neostandard from 'neostandard';
+import { globalIgnores } from 'eslint/config';
+import { neostandard, resolveIgnoresFromGitignore } from 'neostandard';
 
-export default neostandard({
-  ignores: [
-    'dist/*',
-  ],
-  semi: true
-});
+export default [
+  globalIgnores(resolveIgnoresFromGitignore()),
+  ...neostandard({
+    semi: true
+  }),
+];

@@ -17,39 +17,39 @@ export default function NavigationLinks ({ close, mobile = false }) {
       <PocketGardensLinks onClick={close} />
       {user
         ? (
-          <>
-            {isActiveAdmin(user) && (mobile
-              ? (
-                <>
-                  <Anchor component={NavLink} to='/admin/care-offers' onClick={close}>Care Offers</Anchor>
-                  <Anchor component={NavLink} to='/admin/people' onClick={close}>People</Anchor>
-                  <Anchor component={NavLink} to='/admin/plants' onClick={close}>Plant Library</Anchor>
-                  <Anchor component={NavLink} to='/admin/users' onClick={close}>Users</Anchor>
-                  <Anchor component={NavLink} to='/admin/visitor-reports' onClick={close}>Visitor reports</Anchor>
-                </>
-                )
-              : (
-                <Menu trigger='hover' transitionProps={{ exitDuration: 0 }} withinPortal>
-                  <Menu.Target>
-                    <Anchor component={NavLink} to='/admin' onClick={close}>Admin</Anchor>
-                  </Menu.Target>
-                  <Menu.Dropdown>
-                    <Menu.Item component={Link} to='/admin/care-offers' onClick={close}>Care Offers</Menu.Item>
-                    <Menu.Item component={Link} to='/admin/people' onClick={close}>People</Menu.Item>
-                    <Menu.Item component={Link} to='/admin/plants' onClick={close}>Plant Library</Menu.Item>
-                    <Menu.Item component={Link} to='/admin/users' onClick={close}>Users</Menu.Item>
-                    <Menu.Item component={Link} to='/admin/visitor-reports' onClick={close}>Visitor reports</Menu.Item>
-                  </Menu.Dropdown>
-                </Menu>
-                ))}
-            <Group gap='xs' wrap='nowrap'>
-              <Text component='span' display='block' truncate maw='12rem'>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></Text>
-              {user.imageUrl && <Avatar src={user.imageUrl} />}
-            </Group>
-            <Anchor component='button' type='button' disabled={signOut.isPending} onClick={() => signOut.mutate(undefined, { onSuccess: close })}>
-              {signOut.isPending ? 'Logging out…' : 'Log out'}
-            </Anchor>
-          </>
+            <>
+              {isActiveAdmin(user) && (mobile
+                ? (
+                    <>
+                      <Anchor component={NavLink} to='/admin/care-offers' onClick={close}>Care Offers</Anchor>
+                      <Anchor component={NavLink} to='/admin/people' onClick={close}>People</Anchor>
+                      <Anchor component={NavLink} to='/admin/plants' onClick={close}>Plant Library</Anchor>
+                      <Anchor component={NavLink} to='/admin/users' onClick={close}>Users</Anchor>
+                      <Anchor component={NavLink} to='/admin/visitor-reports' onClick={close}>Visitor reports</Anchor>
+                    </>
+                  )
+                : (
+                    <Menu trigger='hover' transitionProps={{ exitDuration: 0 }} withinPortal>
+                      <Menu.Target>
+                        <Anchor component={NavLink} to='/admin' onClick={close}>Admin</Anchor>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item component={Link} to='/admin/care-offers' onClick={close}>Care Offers</Menu.Item>
+                        <Menu.Item component={Link} to='/admin/people' onClick={close}>People</Menu.Item>
+                        <Menu.Item component={Link} to='/admin/plants' onClick={close}>Plant Library</Menu.Item>
+                        <Menu.Item component={Link} to='/admin/users' onClick={close}>Users</Menu.Item>
+                        <Menu.Item component={Link} to='/admin/visitor-reports' onClick={close}>Visitor reports</Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  ))}
+              <Group gap='xs' wrap='nowrap'>
+                <Text component='span' display='block' truncate maw='12rem'>Hello, <Anchor component={NavLink} to='/account' onClick={close}>{user.firstName}!</Anchor></Text>
+                {user.imageUrl && <Avatar src={user.imageUrl} />}
+              </Group>
+              <Anchor component='button' type='button' disabled={signOut.isPending} onClick={() => signOut.mutate(undefined, { onSuccess: close })}>
+                {signOut.isPending ? 'Logging out…' : 'Log out'}
+              </Anchor>
+            </>
           )
         : <Anchor component={NavLink} to='/login' onClick={close}>Log in</Anchor>}
       {signOut.error && (

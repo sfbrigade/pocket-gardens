@@ -26,19 +26,19 @@ export default function VisitorReportsQueue ({ status = 'pending', page = 1, get
       {reports?.length === 0 && (
         page > 1 && getHref
           ? (
-            <Group gap='xs'>
-              <Text>No visitor reports on this page.</Text>
-              <Anchor component={Link} to={getHref(1)} fw={600} underline='always'>Go to page 1</Anchor>
-            </Group>
+              <Group gap='xs'>
+                <Text>No visitor reports on this page.</Text>
+                <Anchor component={Link} to={getHref(1)} fw={600} underline='always'>Go to page 1</Anchor>
+              </Group>
             )
           : (
-            <Text c='dimmed'>
-              {status === 'pending'
-                ? 'No visitor reports waiting for review.'
-                : status === 'followup'
-                  ? 'No visitor reports marked for follow-up.'
-                  : 'No handled visitor reports yet.'}
-            </Text>
+              <Text c='dimmed'>
+                {status === 'pending'
+                  ? 'No visitor reports waiting for review.'
+                  : status === 'followup'
+                    ? 'No visitor reports marked for follow-up.'
+                    : 'No handled visitor reports yet.'}
+              </Text>
             )
       )}
       {reports?.length > 0 && (

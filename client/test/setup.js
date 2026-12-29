@@ -14,6 +14,11 @@ window.matchMedia = vi.fn(query => ({
 }));
 window.scrollTo = vi.fn();
 window.Element.prototype.scrollIntoView = vi.fn();
+// jsdom lacks the CSS Font Loading API that Mantine 9 TextareaAutosize listens to.
+Object.defineProperty(document, 'fonts', {
+  configurable: true,
+  value: { addEventListener: vi.fn(), removeEventListener: vi.fn() },
+});
 vi.stubGlobal('ResizeObserver', class {
   observe () {}
   unobserve () {}
