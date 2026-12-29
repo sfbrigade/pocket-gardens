@@ -4,6 +4,7 @@ import { neostandard, resolveIgnoresFromGitignore } from 'neostandard';
 export default [
   globalIgnores(resolveIgnoresFromGitignore()),
   ...neostandard({
-    semi: true
+    semi: true,
+    ts: true
   }),
 ];

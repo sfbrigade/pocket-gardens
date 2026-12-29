@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "prisma migrate deploy && npm run prisma:generate && NODE_ENV=${NODE_ENV:-development} fastify start --options -w -l info -P app.js",
+    "email:dev": "email dev",
     "lint": "eslint --fix",
     "lint:check": "eslint",
     "prisma:generate": "prisma generate && tsc",
@@ -21,6 +22,7 @@
     "plots:migrate-photos:dry": "node bin/migrate-plot-photos.js --dry-run",
     "start": "prisma migrate deploy && fastify start --options -l info app.js",
     "test": "NODE_ENV=test node test/run.js",
+    "tsc": "tsc",
     "tsc:watch": "tsc --watch --preserveWatchOutput",
     "maintenance:cleanup-photos": "node bin/cleanup-maintenance-photos.js"
   },
@@ -40,8 +42,6 @@
     "accepts": "^1.3.9",
     "auth": "1.7.32",
     "better-auth": "1.7.32",
-    "ejs": "^3.1.5",
-    "email-templates": "^13.0.1",
     "fastify": "^5.12.10",
     "fastify-cli": "^8.0.4",
     "fastify-plugin": "^6.0.1",
@@ -51,16 +51,19 @@
     "nodemailer": "^11.4.1",
     "pm2": "^7.1.4",
     "prisma": "^7.10.1",
+    "react-email": "^6.11.23",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@react-email/ui": "^6.11.23",
     "@sfcivictech/prisma-fixtures": "^1.0.0",
     "@testcontainers/postgresql": "^12.2.4",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10.17.0",
     "neostandard": "^0.14.2",
     "nodemailer-mock": "^2.4.0",
     "testcontainers": "^12.2.4",
-    "typescript": "^7.1.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
     "yaml": "^2.9.1"
   },
   "imports": {

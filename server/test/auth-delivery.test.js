@@ -39,9 +39,15 @@ test('Better Auth email delivery policy', async (t) => {
       await delivery;
     }
     assert.equal(mail.getSentMail().length, 1);
-    const link = new URL(mail.getSentMail()[0].text.match(/http[^\s]+/)[0]);
+    const [sent] = mail.getSentMail();
+    assert.equal(sent.to, email);
+    assert.match(sent.subject, /sign-in link$/i);
+    assert.match(sent.html, /Hello Regular,/);
+    assert.match(sent.text, /Hello Regular,/);
+    const link = new URL(sent.text.match(/http[^\s]+/)[0]);
     assert.equal(link.origin, new URL(process.env.BASE_URL).origin);
     assert.equal(link.pathname, '/auth/magic-link');
+    assert.ok(sent.html.includes(link.href.replace(/&/g, '&amp;')) || sent.html.includes(link.href));
     const token = link.searchParams.get('token');
     assert.ok(token);
     const redeemed = await app.inject(`/api/auth/magic-link/verify?token=${encodeURIComponent(token)}`);

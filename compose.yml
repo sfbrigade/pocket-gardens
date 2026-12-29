@@ -1,13 +1,13 @@
 services:
   db:
-    image: postgres:18.3
+    image: postgres:18.7
     environment:
       - POSTGRES_HOST_AUTH_METHOD=trust
       - PGDATA=/var/lib/postgresql/data/pgdata
     ports:
       - 5432:5432
     volumes:
-      - ./data/postgres:/var/lib/postgresql/data
+      - ./data/postgres/18:/var/lib/postgresql/data
     networks:
       - pocket-gardens
   mail:

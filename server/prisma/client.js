@@ -1,7 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 
 import { offsetPagination } from '#lib/offset-pagination.js';
-import { Prisma, PrismaClient } from './generated/prisma/client.js';
+import { Prisma, PrismaClient } from '../dist/prisma/generated/prisma/client.js';
 
 export { Prisma, PrismaPg, PrismaClient };
 
