@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import { createAuthClient } from 'better-auth/react';
 
@@ -111,4 +111,22 @@ it('redirects an already signed-in user directly to the destination saved in his
   await loadPage(url, { signedIn: true, state: loginState });
   await waitFor(() => expect(document.title).toBe('My Account - Runtime title'));
   expect(replace.mock.calls.map(([, , url]) => url)).toEqual([url, '/account']);
+});
+
+it('keeps navigation working and recovers after a lazy route fails to load', async () => {
+  vi.doMock('src/Plots/PlotSign', () => { throw new Error('Chunk load failed'); });
+  await loadPage('/plots/11111111-1111-4111-8111-111111111111');
+  const signLink = await screen.findByRole('link', { name: 'Print sign' });
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    fireEvent.click(signLink);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Unable to load this page');
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Runtime title' }));
+    expect(await screen.findByText('Map ready')).toBeTruthy();
+    expect(screen.queryByText('Unable to load this page')).toBeNull();
+  } finally {
+    errors.mockRestore();
+  }
 });

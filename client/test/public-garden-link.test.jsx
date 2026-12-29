@@ -5,16 +5,17 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { QRCodeSVG } from 'qrcode.react';
 import { hydrateRoot } from 'react-dom/client';
-import { renderToString } from 'react-dom/server';
-import { BrowserRouter, MemoryRouter, StaticRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { createHead, UnheadProvider } from '@unhead/react/client';
 
 import App from '../src/App';
+import { render as renderPage } from 'src/entry-server';
 import Api from '../src/Api';
 import { StaticContext } from '../src/StaticContext';
 
-vi.mock('../src/Api', () => ({
+vi.mock('../src/Api', async (importOriginal) => ({
   default: {
+    assets: (await importOriginal()).default.assets,
     plots: { get: vi.fn(), stage: vi.fn(), history: vi.fn(), editAccess: vi.fn(), photos: vi.fn(), capabilities: vi.fn(), index: vi.fn() },
     maintenance: { capabilities: vi.fn() },
   },
@@ -65,13 +66,15 @@ it.each([
 ])('hydrates a refreshed %s before restoring its Explore origin', async (_label, path) => {
   const originalUrl = window.location.href;
   const originalState = window.history.state;
+  const context = { context: {} };
+  const { html } = await renderPage({ url: path, urlData: () => path }, {}, context);
   const app = (router) => (
-    <StaticContext value={{ authContext: { session: null }, env: {} }}>
+    <StaticContext value={context.context}>
       <UnheadProvider head={createHead()}>{router}</UnheadProvider>
     </StaticContext>
   );
   const container = document.createElement('div');
-  container.innerHTML = renderToString(app(<StaticRouter location={path}><App /></StaticRouter>));
+  container.innerHTML = html;
   document.body.append(container);
   window.history.replaceState({ usr: { exploreReturn: { key: 'list', path: '/?view=list', backSteps: 1 } } }, '', path);
   const onRecoverableError = vi.fn();
@@ -225,10 +228,12 @@ it('shows an unavailable sign without a print action or a QR code', async () => 
 const photoVisit = { id: 'visit', date: null, credit: 'Community contributor', photos: [{ id: 'one', url: '/visit.jpg' }] };
 
 it('opens all garden photos from the hero and navigates without loading History', async () => {
-  Api.plots.get.mockResolvedValue({ data: { ...plot, Photos: ['/cover.jpg', '/second.jpg'] } });
+  const original = '/api/assets/plot_photos/11111111-1111-4111-8111-111111111111/file/cover.jpg';
+  Api.plots.get.mockResolvedValue({ data: { ...plot, Photos: [original, '/second.jpg'] } });
   Api.plots.photos.mockResolvedValue({ data: { visits: [photoVisit] } });
   const user = openGarden();
   const hero = await screen.findByRole('button', { name: 'View photos (3)' });
+  expect(within(hero).getByRole('img').getAttribute('src')).toBe(`${original}?w=640`);
   expect(Api.plots.photos.mock.calls[0][0]).toBe(plot.id);
   expect(screen.queryByText('More reference photos')).toBeNull();
   await user.click(hero);
@@ -236,7 +241,7 @@ it('opens all garden photos from the hero and navigates without loading History'
   const image = () => dialog.getByRole('img').getAttribute('src');
   const close = dialog.getByRole('button', { name: 'Close photo gallery' });
   const next = dialog.getByRole('button', { name: 'Next photo' });
-  expect(image()).toBe('/cover.jpg');
+  expect(image()).toBe(original);
   expect(dialog.getByText('1 of 3')).toBeTruthy();
   expect(dialog.getByRole('button', { name: 'Previous photo' }).getAttribute('aria-disabled')).toBe('true');
   await user.click(next);
@@ -247,7 +252,7 @@ it('opens all garden photos from the hero and navigates without loading History'
   await user.click(dialog.getByRole('button', { name: 'Try again' }));
   expect(image()).toBe('/second.jpg?retry=1');
   await user.keyboard('{ArrowLeft}');
-  expect(image()).toBe('/cover.jpg');
+  expect(image()).toBe(original);
   await user.click(next);
   await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
   expect(image()).toBe('/second.jpg');

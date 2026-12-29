@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Accordion, Alert, Button, Container, Fieldset, Group, List, Loader, Paper, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Accordion, Alert, Button, Container, Fieldset, Group, List, Paper, Select, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import Api from 'src/Api';
 import { accountSignal } from 'src/auth-session';
 import { useAuthContext } from 'src/AuthContext';
+import PageLoader from 'components/PageLoader';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { authPath } from 'src/LoginDestination';
@@ -106,7 +107,7 @@ export default function PlotEditForm () {
   });
 
   if (!mounted || isPending || (canEdit && garden.isPending && !garden.isPaused)) {
-    return <Container py='md'><Loader aria-label='Loading garden editor' /></Container>;
+    return <PageLoader label='Loading garden editor' />;
   }
   if (profileError && !user) {
     return <Container py='md'><Alert color='red'>Unable to check garden editing access. <Button onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
@@ -145,7 +146,7 @@ function GardenDetailsDraft ({ plot, routeId, storageKey }) {
   const latestSave = saves.at(-1);
   const [priorSaveId] = useState(() => latestSave?.status === 'pending' ? latestSave.id : null);
   const priorSave = saves.find(({ id }) => id === priorSaveId);
-  if (priorSave?.status === 'pending') return <Container py='md'><Loader aria-label='Finishing garden save' /></Container>;
+  if (priorSave?.status === 'pending') return <PageLoader label='Finishing garden save' />;
 
   // A reopened editor may have read the garden before its previous save completed.
   const savedFields = priorSave?.status === 'success' ? priorSave.changes : {};

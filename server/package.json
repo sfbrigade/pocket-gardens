@@ -52,6 +52,7 @@
     "pm2": "^7.1.4",
     "prisma": "^7.10.1",
     "react-email": "^6.11.23",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

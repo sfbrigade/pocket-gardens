@@ -9,7 +9,6 @@ import {
   Container,
   Fieldset,
   Group,
-  Loader,
   Paper,
   Radio,
   SegmentedControl,
@@ -41,6 +40,7 @@ import {
   syncPlotPlantCaches,
 } from 'src/plots';
 import { maxPlantQuantity } from 'src/Plots/plot-form';
+import PageLoader from 'components/PageLoader';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId, GardenStageBadge } from 'components/GardenIdentity';
 import PlantPicker from 'src/Plots/PlantPicker';
@@ -219,7 +219,7 @@ export default function PlotPlantsEditForm () {
 
   if (reserved) return <Container py='md'><UnavailableGarden>Garden not found.</UnavailableGarden></Container>;
   if (!mounted || isPending || (isStaff && garden.isPending && !garden.isPaused)) {
-    return <Container py='md'><Loader aria-label='Loading plant inventory editor' /></Container>;
+    return <PageLoader label='Loading plant inventory editor' />;
   }
   if (profileError && !user) {
     return (

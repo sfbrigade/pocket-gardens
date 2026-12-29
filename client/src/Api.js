@@ -21,6 +21,10 @@ const Api = {
       return request('/api/assets', { method: 'POST', data, signal });
     },
     upload,
+    variantUrl (url, width) {
+      if (!url?.startsWith('/api/assets/')) return url;
+      return `${url}${url.includes('?') ? '&' : '?'}w=${width}`;
+    },
   },
   auth: {
     logout () {

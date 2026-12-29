@@ -29,7 +29,6 @@ function GalleryImage ({ photo }) {
     );
   }
 
-  // A reference photo's redirect can be cached even when the image request failed.
   const src = attempt ? `${photo.url}${photo.url.includes('?') ? '&' : '?'}retry=${attempt}` : photo.url;
   return (
     <Image

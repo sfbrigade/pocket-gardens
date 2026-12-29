@@ -69,6 +69,15 @@ test('non-JSON failures retain status, malformed successes reject, cancellation 
   await assert.rejects(pending, caught => caught === reason);
 });
 
+test('asset previews preserve existing query parameters and leave other photo URLs alone', () => {
+  const photo = '/api/assets/plot_photos/1/file/a.jpg';
+  assert.equal(Api.assets.variantUrl(photo, 160), `${photo}?w=160`);
+  assert.equal(Api.assets.variantUrl(`${photo}?foo=1`, 640), `${photo}?foo=1&w=640`);
+  assert.equal(Api.assets.variantUrl('/cover.jpg', 160), '/cover.jpg');
+  assert.equal(Api.assets.variantUrl('blob:http://localhost/abc', 160), 'blob:http://localhost/abc');
+  assert.equal(Api.assets.variantUrl(null, 160), null);
+});
+
 test('storage uploads use only signed headers and never redirect to login', async t => {
   const url = 'https://storage.example/photo?signature=signed';
   const file = new Blob(['image']);

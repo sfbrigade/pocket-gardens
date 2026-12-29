@@ -1,3 +1,5 @@
+export const basemapStyleUrl = 'https://tiles.openfreemap.org/styles/positron';
+
 export function isMapView (view) {
   const center = view?.center;
   return Array.isArray(center) && center.length === 2 && center.every(Number.isFinite) &&
