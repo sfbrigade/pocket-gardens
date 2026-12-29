@@ -14,7 +14,7 @@ function lazyRoute (path, loader) {
   async function preload () {
     Page = (await loader()).default;
   }
-  const props = path === '' ? { index: true } : { path };
+  const props = path ? { path } : { index: true };
   return <Route {...props} Component={() => <Page />} handle={{ preload }} />;
 }
 
@@ -44,7 +44,7 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
-        {lazyRoute('', () => import('src/Users/UserForm'))}
+        {lazyRoute(null, () => import('src/Users/UserForm'))}
         <Route path='*' element={null} />
       </Route>
       <Route path='/admin' element={<RequireAdmin />} handle={{ auth: 'admin' }}>
