@@ -67,6 +67,15 @@ function deleteObject (Key) {
   );
 }
 
+async function deleteKeys (keys) {
+  init();
+  const { Errors } = await client.send(new DeleteObjectsCommand({
+    Bucket: process.env.AWS_S3_BUCKET,
+    Delete: { Objects: keys.map(Key => ({ Key })), Quiet: true },
+  }));
+  if (Errors?.length) throw new Error(`Failed to delete ${Errors.length} storage objects`);
+}
+
 async function deleteObjects (Prefix) {
   init();
   const response = await client.send(
@@ -75,20 +84,10 @@ async function deleteObjects (Prefix) {
       Prefix,
     })
   );
-  if (response.Contents) {
-    return client.send(
-      new DeleteObjectsCommand({
-        Bucket: process.env.AWS_S3_BUCKET,
-        Delete: {
-          Objects: response.Contents.map((obj) => ({ Key: obj.Key })),
-        },
-      })
-    );
-  }
-  return Promise.resolve();
+  if (response.Contents?.length) await deleteKeys(response.Contents.map(obj => obj.Key));
 }
 
-function getSignedAssetUrl (Key, expiresIn = 60) {
+function getSignedAssetUrl (Key, expiresIn = 60, { cacheControl } = {}) {
   init();
   if (process.env.AWS_CLOUDFRONT_DOMAIN) {
     const url = `https://${process.env.AWS_CLOUDFRONT_DOMAIN}/${Key}`;
@@ -99,10 +98,7 @@ function getSignedAssetUrl (Key, expiresIn = 60) {
   }
   return getSignedS3Url(
     signerClient ?? client,
-    new GetObjectCommand({
-      Bucket: process.env.AWS_S3_BUCKET,
-      Key,
-    }),
+    new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key, ResponseCacheControl: cacheControl }),
     { expiresIn }
   );
 }
@@ -139,9 +135,13 @@ async function headObject (Key) {
   }
 }
 
-async function readObjectHeader (Key, IfMatch) {
+function readObjectHeader (Key, IfMatch) {
+  return getObjectBuffer(Key, { Range: 'bytes=0-15', IfMatch });
+}
+
+async function getObjectBuffer (Key, options) {
   init();
-  const { Body } = await client.send(new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key, Range: 'bytes=0-15', IfMatch }));
+  const { Body } = await client.send(new GetObjectCommand({ Bucket: process.env.AWS_S3_BUCKET, Key, ...options }));
   return Buffer.from(await Body.transformToByteArray());
 }
 
@@ -149,7 +149,7 @@ async function objectExists (Key) {
   return !!(await headObject(Key));
 }
 
-function putObject (Key, Body, ContentType) {
+function putObject (Key, Body, ContentType, CacheControl) {
   init();
   const params = {
     Bucket: process.env.AWS_S3_BUCKET,
@@ -159,14 +159,19 @@ function putObject (Key, Body, ContentType) {
   if (ContentType) {
     params.ContentType = ContentType;
   }
+  if (CacheControl) {
+    params.CacheControl = CacheControl;
+  }
   return client.send(new PutObjectCommand(params));
 }
 
 export default {
   copyObject,
   createBucket,
+  deleteKeys,
   deleteObject,
   deleteObjects,
+  getObjectBuffer,
   getSignedAssetUrl,
   getSignedUploadUrl,
   objectExists,

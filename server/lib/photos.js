@@ -1,9 +1,9 @@
 import { replaceAsset } from '#lib/assets.js';
-import s3 from '#lib/s3.js';
+import { deletePhotoObject } from '#lib/photo-variants.js';
 import { ValidationError } from '#lib/validation-error.js';
 
 export async function cleanupPhotoObjects (keys, log) {
-  const results = await Promise.allSettled(keys.map((key) => s3.deleteObject(key)));
+  const results = await Promise.allSettled(keys.map(deletePhotoObject));
   for (const result of results) {
     if (result.status === 'rejected') log.warn({ err: result.reason }, 'Photo storage cleanup could not complete');
   }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Center, Image, Text } from '@mantine/core';
 import { Leaf } from 'lucide-react';
+import Api from 'src/Api';
 import classes from './PlantPhoto.module.css';
 
 function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, thumbnail }) {
@@ -19,7 +20,20 @@ function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, th
       className={classes.photo}
     >
       {showImage
-        ? <Image src={src} alt={alt} w='100%' h='100%' fit='cover' loading='lazy' onError={() => setFailedSrc(src)} />
+        ? (
+          <Image
+            src={Api.assets.variantUrl(src, thumbnail ? 160 : 640)}
+            alt={alt}
+            w='100%'
+            h='100%'
+            width={width}
+            height={height}
+            fit='cover'
+            loading='lazy'
+            decoding='async'
+            onError={() => setFailedSrc(src)}
+          />
+          )
         : fallback}
     </Center>
   );

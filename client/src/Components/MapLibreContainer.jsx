@@ -1,5 +1,5 @@
 import { useAuthContext } from 'src/AuthContext';
-import { memo, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, NativeSelect } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
@@ -8,11 +8,12 @@ import { Link, useLocation } from 'react-router';
 import { Map as MapLibreMap, Marker, NavigationControl, Popup, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import 'components/GardenMap.css';
 import classes from './GardenMap.module.css';
 
 import { bufferedBounds, containsBounds, hasCoordinates, plotsQueryOptions, plotDisplayName, plotStageLabel } from '../plots';
 import { isMapPosition } from '../map-location';
-import { currentMapView, isMapView } from '../map-view';
+import { basemapStyleUrl, currentMapView, isMapView } from 'src/map-view';
 import { readExploreSnapshot, readGardenReturn } from '../explore';
 import { draftKey, readMaintenanceDraft } from 'src/Maintenance/maintenance-draft';
 import { OBSERVATION_ELIGIBLE_STAGES, readVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
@@ -22,7 +23,6 @@ import useExploreCamera, { cityBounds, defaultCamera, detailZoom, mapSize, maxZo
 
 // Vite emits the worker separately from the hashed MapLibre chunk.
 setWorkerUrl(workerUrl);
-const positron = 'https://tiles.openfreemap.org/styles/positron';
 const updateLabels = {
   active: 'Add an update',
   preparing: 'Add an update',
@@ -202,10 +202,12 @@ function useViewportPlots (map, enabled, openPlot, account) {
     const next = viewportBounds(map);
     if (!next) return;
     // Cull offscreen DOM markers sooner than we discard the fetched coverage.
-    setMarkerBounds(bufferedBounds(next, 0.1));
-    if (containsBounds(bounds, next)) {
-      if ((isError || isStale) && !isFetching) refetch();
-    } else setBounds(bufferedBounds(next));
+    const covered = containsBounds(bounds, next);
+    startTransition(() => {
+      setMarkerBounds(bufferedBounds(next, 0.1));
+      if (!covered) setBounds(bufferedBounds(next));
+    });
+    if (covered && (isError || isStale) && !isFetching) refetch();
   });
   const debounceRefresh = useDebouncedCallback(() => refreshViewport(), 250);
   useEffect(() => {
@@ -302,14 +304,14 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
 
   function retry () {
     setBasemap('loading');
-    map.setStyle(positron, { diff: false });
+    map.setStyle(basemapStyleUrl, { diff: false });
   }
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     setBasemap('loading');
     const instance = new MapLibreMap({
       container: container.current,
-      style: positron,
+      style: basemapStyleUrl,
       ...defaultCamera,
       minZoom: defaultCamera.zoom,
       maxZoom,
@@ -320,6 +322,7 @@ export default function MapLibreContainer ({ mode = 'explore', ref, disabled, on
       pitchWithRotate: false,
       maxPitch: 0,
       renderWorldCopies: false,
+      fadeDuration: 0,
     });
     instance.touchZoomRotate.disableRotation();
     instance.keyboard.disableRotation();

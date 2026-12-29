@@ -1,7 +1,8 @@
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
-import { Alert, Button, Container, Loader } from '@mantine/core';
+import { Alert, Button, Container } from '@mantine/core';
 import { useMounted } from '@mantine/hooks';
 
+import PageLoader from 'components/PageLoader';
 import { useAuthContext } from './AuthContext';
 import { isActiveAdmin } from './auth-session';
 import { loginDestination } from './LoginDestination';
@@ -9,7 +10,7 @@ import { loginDestination } from './LoginDestination';
 export function RequireAuth () {
   const location = useLocation();
   const { user, isPending, profileError, refetchProfile } = useAuthContext();
-  if (isPending) return <Container><Loader aria-label='Loading session' /></Container>;
+  if (isPending) return <PageLoader label='Loading session' />;
   if (profileError && !user) {
     return (
       <Container>

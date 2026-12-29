@@ -1,31 +1,24 @@
-import { Suspense, lazy } from 'react';
-import { createRoutesFromElements, Navigate, Route, useRoutes } from 'react-router';
-import { Container, Loader } from '@mantine/core';
-import { useMounted } from '@mantine/hooks';
+import { Component, Suspense, lazy } from 'react';
+import { createRoutesFromElements, Navigate, Route, useLocation, useRoutes } from 'react-router';
+import { Alert, Button, Container } from '@mantine/core';
 
+import PageLoader from 'components/PageLoader';
 import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
 import Home from './Home';
-import PlotForm from './Plots/PlotForm';
-import PlotEditForm from './Plots/PlotEditForm';
-import PlotPlantsEditForm from 'src/Plots/PlotPlantsEditForm';
-import PlotSign from './Plots/PlotSign';
-import PlotPlantDetail from 'src/Plots/PlotPlantDetail';
-import MaintenanceForm from './Maintenance/MaintenanceForm';
-import VisitorReportForm from 'src/VisitorReports/VisitorReportForm';
 import Login from './Login';
-import EmailLink from './EmailLink';
 import Register from './Register';
-import UserForm from './Users/UserForm';
+import EmailLink from './EmailLink';
 
-const AdminRoutes = lazy(() => import('./Admin/AdminRoutes'));
-
-function AdminPage () {
-  const mounted = useMounted();
-  const loading = <Container ta='center'><Loader /></Container>;
-  // Defer lazy admin routes until mount so synchronous renderToString does not
-  // abort the Suspense boundary and force a client re-render during hydration.
-  return <Suspense fallback={loading}>{mounted ? <AdminRoutes /> : loading}</Suspense>;
+function lazyRoute (path, loader) {
+  let Page = lazy(loader);
+  async function preload () {
+    Page = (await loader()).default;
+  }
+  const props = path ? { path } : { index: true };
+  return <Route {...props} Component={() => <Page />} handle={{ preload }} />;
 }
+
+const loadMaintenanceForm = () => import('src/Maintenance/MaintenanceForm');
 
 function indexRedirect (to) {
   return <Route index handle={{ redirectTo: to }} element={<Navigate to={to} replace />} />;
@@ -34,15 +27,15 @@ function indexRedirect (to) {
 export const appRoutes = createRoutesFromElements(
   <>
     <Route path='/' element={<Home />} />
-    <Route path='/plots/new' element={<PlotForm />} />
+    {lazyRoute('/plots/new', () => import('src/Plots/PlotForm'))}
     <Route path='/plots/:plotId' element={<Home />} />
-    <Route path='/plots/:plotId/edit' element={<PlotEditForm />} />
-    <Route path='/plots/:plotId/sign' element={<PlotSign />} />
-    <Route path='/plots/:plotId/report' element={<VisitorReportForm />} />
-    <Route path='/plots/:plotId/updates/new' element={<MaintenanceForm />} />
-    <Route path='/plots/:plotId/updates/:recordId/edit' element={<MaintenanceForm />} />
-    <Route path='/plots/:plotId/plants/edit' element={<PlotPlantsEditForm />} />
-    <Route path='/plots/:plotId/plants/:plantId' element={<PlotPlantDetail />} />
+    {lazyRoute('/plots/:plotId/edit', () => import('src/Plots/PlotEditForm'))}
+    {lazyRoute('/plots/:plotId/sign', () => import('src/Plots/PlotSign'))}
+    {lazyRoute('/plots/:plotId/report', () => import('src/VisitorReports/VisitorReportForm'))}
+    {lazyRoute('/plots/:plotId/updates/new', loadMaintenanceForm)}
+    {lazyRoute('/plots/:plotId/updates/:recordId/edit', loadMaintenanceForm)}
+    {lazyRoute('/plots/:plotId/plants/edit', () => import('src/Plots/PlotPlantsEditForm'))}
+    {lazyRoute('/plots/:plotId/plants/:plantId', () => import('src/Plots/PlotPlantDetail'))}
     <Route path='/plots/*' element={<Home unavailableLink />} />
     <Route element={<RequireGuest />}>
       <Route path='/login' element={<Login />} />
@@ -51,17 +44,45 @@ export const appRoutes = createRoutesFromElements(
     <Route path='/auth/magic-link' element={<EmailLink />} />
     <Route element={<RequireAuth />} handle={{ auth: 'user' }}>
       <Route path='/account'>
-        <Route index element={<UserForm />} />
+        {lazyRoute(null, () => import('src/Users/UserForm'))}
         <Route path='*' element={null} />
       </Route>
       <Route path='/admin' element={<RequireAdmin />} handle={{ auth: 'admin' }}>
         {indexRedirect('/admin/users')}
-        <Route path='*' element={<AdminPage />} />
+        {lazyRoute('*', () => import('src/Admin/AdminRoutes'))}
       </Route>
     </Route>
   </>
 );
 
+class RouteErrorBoundary extends Component {
+  state = { failed: false, resetKey: this.props.resetKey };
+
+  static getDerivedStateFromError () { return { failed: true }; }
+
+  static getDerivedStateFromProps ({ resetKey }, state) {
+    return resetKey !== state.resetKey ? { failed: false, resetKey } : null;
+  }
+
+  render () {
+    return this.state.failed
+      ? (
+        <Container py='md'>
+          <Alert color='red' role='alert' title='Unable to load this page'>
+            <Button variant='subtle' onClick={() => window.location.reload()}>Reload page</Button>
+          </Alert>
+        </Container>
+        )
+      : this.props.children;
+  }
+}
+
 export default function AppRoutes () {
-  return useRoutes(appRoutes);
+  const { pathname } = useLocation();
+  const routes = useRoutes(appRoutes);
+  return (
+    <RouteErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<PageLoader label='Loading page' />}>{routes}</Suspense>
+    </RouteErrorBoundary>
+  );
 }

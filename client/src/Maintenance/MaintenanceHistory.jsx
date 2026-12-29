@@ -6,6 +6,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { useAuthContext } from 'src/AuthContext';
 import { isActiveAdmin } from 'src/auth-session';
 import { visitPhotos } from 'src/Plots/garden-photos';
+import Api from 'src/Api';
 import { plotStageLabel, publicPlotPath } from 'src/plots';
 import { formatRelativeDate, formatVisitDate } from 'src/visit-date';
 import { OBSERVATION_ELIGIBLE_STAGES, readVisitorReportDraft, visitorReportDraftKey } from 'src/VisitorReports/visitor-report-draft';
@@ -28,7 +29,7 @@ function HistoryPhoto ({ photo, onOpenPhoto }) {
   return (
     <UnstyledButton display='block' w='100%' aria-label={`View visit photo ${number}, ${formatVisitDate(date)}`} aria-haspopup='dialog' onClick={() => onOpenPhoto(photo)}>
       <AspectRatio component='span' display='block' ratio={4 / 3}>
-        <Image src={url} alt={`Visit photo ${number}`} loading='lazy' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
+        <Image src={Api.assets.variantUrl(url, 640)} alt={`Visit photo ${number}`} loading='lazy' decoding='async' radius='md' bg='var(--garden-tint)' onError={() => setFailedUrl(url)} />
       </AspectRatio>
     </UnstyledButton>
   );
@@ -124,7 +125,7 @@ export default function MaintenanceHistory ({ plot, query, viewerKey, capabiliti
         </Button>
       ))}
       <Text size='sm' c='dimmed' className={classes.historyCaption}>History includes visits and garden stage changes. Garden care summaries and the current plant list are managed separately.</Text>
-      {query.isPending && <Loader aria-label='Loading updates' />}
+      {query.isPending && <Center><Loader aria-label='Loading updates' /></Center>}
       {(query.isLoadingError || query.isRefetchError) && (
         <Alert color='red' role='alert'>
           {query.isRefetchError ? 'Unable to refresh updates.' : 'Unable to load updates.'}

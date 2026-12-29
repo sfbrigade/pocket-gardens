@@ -1,4 +1,5 @@
 import { assetKey } from '#lib/assets.js';
+import { deletePhotoObject } from '#lib/photo-variants.js';
 import { attachPhoto } from '#lib/photos.js';
 import { uploadFilenamePattern } from '#lib/upload-policy.js';
 import { ValidationError } from '#lib/validation-error.js';
@@ -49,7 +50,7 @@ export async function cleanupMaintenancePhotos (prisma, log, { recordId, limit =
     });
     for (const row of rows) {
       try {
-        if (row.file) await s3.deleteObject(assetKey('maintenance_record_photos', row.id, 'file', row.file));
+        if (row.file) await deletePhotoObject(assetKey('maintenance_record_photos', row.id, 'file', row.file));
         // API uploads use a unique UUID filename. Finish cleanup of its known
         // staging copy as well if an earlier post-save cleanup was interrupted.
         if (uploadFilenamePattern.test(row.file || '')) await s3.deleteObject(`_uploads/${row.file}`);

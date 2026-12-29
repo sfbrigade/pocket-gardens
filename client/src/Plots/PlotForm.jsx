@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Loader, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title, useMantineTheme } from '@mantine/core';
+import { Alert, Anchor, Box, Button, Container, Fieldset, Group, Modal, NumberInput, Paper, Select, SimpleGrid, Stack, Text, Textarea, TextInput, Title, useMantineTheme } from '@mantine/core';
 import { useDisclosure, useMediaQuery, useMounted, useSessionStorage } from '@mantine/hooks';
 import { useForm } from '@mantine/form';
 import { modals } from '@mantine/modals';
@@ -18,6 +18,7 @@ import { exploreLinkOptions, exploreOrigin, returnToExplore } from 'src/explore'
 import { isMapPosition } from 'src/map-location';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import GardenMap from 'components/GardenMap';
+import PageLoader from 'components/PageLoader';
 import PhotoInput from 'components/PhotoInput';
 import PlantPicker from 'src/Plots/PlantPicker';
 import CarerPicker from 'src/Plots/CarerPicker';
@@ -51,7 +52,7 @@ export default function PlotForm () {
   const profileUnavailable = !user && !!profileError && !authPending;
   const capability = useQuery({ ...plotCapabilitiesOptions(), enabled: mounted && !authPending && !profileUnavailable });
   if (profileUnavailable) return <Container py='xl'><Alert color='red' title='Unable to load your account'><Button variant='subtle' onClick={() => refetchProfile()}>Try again</Button></Alert></Container>;
-  if (authPending || capability.isPending) return <Container py='xl'><Loader aria-label='Checking garden creation access' /></Container>;
+  if (authPending || capability.isPending) return <PageLoader label='Checking garden creation access' />;
   if (!capability.data) return <Container py='xl'><Alert color='red' title='Unable to check access'><Button variant='subtle' onClick={() => capability.refetch()}>Try again</Button></Alert></Container>;
   if (!capability.data.canCreatePlot || (!user && !capability.data.allowAnonymous)) return <Container py='xl'><Alert title='A verified account is needed'>Please sign in with a verified account to create a garden.</Alert><Group mt='md'><Button onClick={() => navigate('/login', { state: { from: '/plots/new' } })}>Sign in</Button><Button variant='subtle' onClick={goBack}>{backLabel}</Button></Group></Container>;
   const storageKey = plotDraftKey(user?.id);

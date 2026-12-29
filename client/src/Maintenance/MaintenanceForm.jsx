@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Alert, Button, Checkbox, Container, Group, Loader, Paper, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Container, Group, Paper, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -8,6 +8,7 @@ import { useHead } from '@unhead/react';
 import { Link, useNavigate, useParams, useLocation, useSearchParams } from 'react-router';
 import { accountSignal } from 'src/auth-session';
 import Api from 'src/Api';
+import PageLoader from 'components/PageLoader';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import { gardenReturnOptions } from 'src/explore';
@@ -44,7 +45,7 @@ export default function MaintenanceForm () {
     ...maintenanceRecordOptions(recordId, viewerKey),
     enabled: !!recordId && !authPending && !!capabilities.data?.canManage,
   });
-  if (authPending || capabilities.isPending || garden.isPending) return <Container><Loader aria-label='Loading update form' /></Container>;
+  if (authPending || capabilities.isPending || garden.isPending) return <PageLoader label='Loading update form' />;
   if (garden.data === null) return <Container py='md'><UnavailableGarden>This garden link is unavailable.</UnavailableGarden></Container>;
   if (!garden.data) return <Container><Alert color='red'>Unable to load this garden. <Button onClick={() => garden.refetch()}>Try again</Button></Alert></Container>;
   if (!capabilities.data) return <Container><Alert color='red'>Unable to check update access. <Button onClick={() => capabilities.refetch()}>Try again</Button></Alert></Container>;
@@ -53,7 +54,7 @@ export default function MaintenanceForm () {
   const updatesLink = { to: publicPlotPath(gardenId, 'updates'), ...gardenReturnOptions(state) };
   const allowed = recordId ? capabilities.data.canManage && !record.data?.publicSummary : capabilities.data.canCreate;
   if (!allowed) return <Container><Alert>{recordId ? 'Only administrators can edit updates.' : 'Sign in with a verified account to add an update.'}</Alert><Button component={Link} {...updatesLink}>Back to garden</Button></Container>;
-  if (recordId && record.isPending) return <Container><Loader aria-label='Loading saved update' /></Container>;
+  if (recordId && record.isPending) return <PageLoader label='Loading saved update' />;
 
   const draftAccount = recordId ? viewerKey : account;
   const storageKey = draftKey(draftAccount, gardenId, recordId);

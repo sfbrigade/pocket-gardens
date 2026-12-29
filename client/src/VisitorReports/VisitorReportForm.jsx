@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Alert, Button, Checkbox, Container, Group, Loader, Paper, Radio, SegmentedControl, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
+import { Alert, Button, Checkbox, Container, Group, Paper, Radio, SegmentedControl, Stack, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useMounted } from '@mantine/hooks';
 import { modals } from '@mantine/modals';
@@ -8,6 +8,7 @@ import { useHead } from '@unhead/react';
 import { ChevronLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import PageLoader from 'components/PageLoader';
 import DraftRefreshGuard from 'components/DraftRefreshGuard';
 import { GardenId } from 'components/GardenIdentity';
 import Api from 'src/Api';
@@ -99,13 +100,8 @@ export default function VisitorReportForm () {
   });
 
   if (!mounted || authPending || (!reserved && (garden.isPending || capabilities.isPending))) {
-    return (
-      <Container py='md'>
-        {garden.isPaused || capabilities.isPaused
-          ? <Text role='status'>Waiting for a connection…</Text>
-          : <Loader aria-label='Loading report form' />}
-      </Container>
-    );
+    if (garden.isPaused || capabilities.isPaused) return <Container py='md'><Text role='status'>Waiting for a connection…</Text></Container>;
+    return <PageLoader label='Loading report form' />;
   }
   if (reserved || garden.data === null) {
     return <Container py='md'><UnavailableGarden>This garden link is unavailable.</UnavailableGarden></Container>;
