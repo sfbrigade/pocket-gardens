@@ -1,5 +1,6 @@
-import { Suspense, lazy } from 'react';
-import { createRoutesFromElements, Navigate, Route, useRoutes } from 'react-router';
+import { Component, Suspense, lazy } from 'react';
+import { createRoutesFromElements, Navigate, Route, useLocation, useRoutes } from 'react-router';
+import { Alert, Button, Container } from '@mantine/core';
 
 import PageLoader from 'components/PageLoader';
 import { RequireAdmin, RequireAuth, RequireGuest } from './RouteGuards';
@@ -54,7 +55,34 @@ export const appRoutes = createRoutesFromElements(
   </>
 );
 
+class RouteErrorBoundary extends Component {
+  state = { failed: false, resetKey: this.props.resetKey };
+
+  static getDerivedStateFromError () { return { failed: true }; }
+
+  static getDerivedStateFromProps ({ resetKey }, state) {
+    return resetKey !== state.resetKey ? { failed: false, resetKey } : null;
+  }
+
+  render () {
+    return this.state.failed
+      ? (
+        <Container py='md'>
+          <Alert color='red' role='alert' title='Unable to load this page'>
+            <Button variant='subtle' onClick={() => window.location.reload()}>Reload page</Button>
+          </Alert>
+        </Container>
+        )
+      : this.props.children;
+  }
+}
+
 export default function AppRoutes () {
+  const { pathname } = useLocation();
   const routes = useRoutes(appRoutes);
-  return <Suspense fallback={<PageLoader label='Loading page' />}>{routes}</Suspense>;
+  return (
+    <RouteErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<PageLoader label='Loading page' />}>{routes}</Suspense>
+    </RouteErrorBoundary>
+  );
 }

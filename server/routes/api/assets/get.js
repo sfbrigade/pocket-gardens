@@ -51,8 +51,8 @@ export default async function (fastify, opts) {
         }
         if (owner?.id !== id) return reply.code(StatusCodes.NOT_FOUND).send();
       }
-      // An attached photo can be removed or restricted before its signed URL expires.
       const key = checkPhoto ? await photoVariant(assetPath, Number(request.query.w), request.log) : assetPath;
+      // An attached photo can be removed or restricted before its signed URL expires.
       const url = await s3.getSignedAssetUrl(key, 900, { cacheControl: checkPhoto ? PRIVATE_CACHE : undefined });
       if (!checkPhoto) reply.header('Cache-Control', PUBLIC_CACHE);
       return reply.redirect(url);
