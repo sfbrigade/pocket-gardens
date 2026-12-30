@@ -21,18 +21,18 @@ function FallbackPhoto ({ src, alt, width, height, fallback, fallbackPadding, th
     >
       {showImage
         ? (
-          <Image
-            src={Api.assets.variantUrl(src, thumbnail ? 160 : 640)}
-            alt={alt}
-            w='100%'
-            h='100%'
-            width={width}
-            height={height}
-            fit='cover'
-            loading='lazy'
-            decoding='async'
-            onError={() => setFailedSrc(src)}
-          />
+            <Image
+              src={Api.assets.variantUrl(src, thumbnail ? 160 : 640)}
+              alt={alt}
+              w='100%'
+              h='100%'
+              width={width}
+              height={height}
+              fit='cover'
+              loading='lazy'
+              decoding='async'
+              onError={() => setFailedSrc(src)}
+            />
           )
         : fallback}
     </Center>

@@ -147,10 +147,10 @@ function ReviewList ({ accountId, garden, page }) {
         <>
           {!offers.length && !unresolved.length && (page > 1
             ? (
-              <Group gap='xs'>
-                <Text>No pending care offers on this page.</Text>
-                <Anchor component={Link} to='?page=1'>Go to page 1</Anchor>
-              </Group>
+                <Group gap='xs'>
+                  <Text>No pending care offers on this page.</Text>
+                  <Anchor component={Link} to='?page=1'>Go to page 1</Anchor>
+                </Group>
               )
             : <Text>You’re all caught up.</Text>)}
           <OffsetPagination page={page} hasMore={query.data.hasMore} getHref={target => `?page=${target}`} />

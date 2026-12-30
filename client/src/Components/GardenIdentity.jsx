@@ -40,18 +40,18 @@ export function GardenPhoto ({ photo, hero = false, compact = false, alt = '' })
     >
       {showPhoto
         ? (
-          <Image
-            src={Api.assets.variantUrl(photo, hero ? 640 : 160)}
-            alt={alt}
-            w='100%'
-            h='100%'
-            width={hero ? undefined : size}
-            height={hero ? undefined : size}
-            fit='cover'
-            loading={hero ? 'eager' : 'lazy'}
-            decoding='async'
-            onError={() => setFailedPhoto(photo)}
-          />
+            <Image
+              src={Api.assets.variantUrl(photo, hero ? 640 : 160)}
+              alt={alt}
+              w='100%'
+              h='100%'
+              width={hero ? undefined : size}
+              height={hero ? undefined : size}
+              fit='cover'
+              loading={hero ? 'eager' : 'lazy'}
+              decoding='async'
+              onError={() => setFailedPhoto(photo)}
+            />
           )
         : hero
           ? <Leaf size={30} opacity={0.7} role='img' aria-label={photo ? 'Garden photo unavailable' : 'No reference photo recorded yet'} />

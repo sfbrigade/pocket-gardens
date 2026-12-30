@@ -27,10 +27,10 @@ export default async function (fastify, opts = {}) {
     index: false,
     preCompressed: true,
     cacheControl: false,
-    setHeaders (res, filePath) {
+    setHeaders (reply, filePath) {
       const hashed = HASHED_ASSET_PATTERN.test(path.basename(filePath).replace(/\.(br|gz)$/, ''));
-      res.setHeader('Vary', 'Accept-Encoding');
-      res.setHeader('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=0');
+      reply.header('Vary', 'Accept-Encoding');
+      reply.header('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=0');
     },
   });
 

@@ -21,6 +21,7 @@ services:
     ports:
       - 3000:3000 # fastify
       - 3333:3333 # vite
+      - 4444:4444 # react email preview
       - 5555:5555 # prisma studio
     depends_on:
       - db
@@ -29,6 +30,7 @@ services:
     volumes:
       - .:/opt/node/app
       - /opt/node/app/node_modules
+      - /opt/node/app/server/dist
       - /opt/node/app/server/node_modules
       - /opt/node/app/server/prisma/generated
       - /opt/node/app/client/node_modules

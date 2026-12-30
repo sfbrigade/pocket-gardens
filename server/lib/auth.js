@@ -173,9 +173,9 @@ export function createAuth (prisma, { baseURL = process.env.BASE_URL, secret = p
         const warn = () => ctx.context.logger.warn('Authentication email delivery failed.');
         if (process.env.SMTP_ENABLED !== 'true') return warn();
         const delivery = mailer.send({
-          message: { to: user?.email ?? email },
-          template: 'magic-link',
-          locals: { firstName, url: appLink(token, ctx.body.callbackURL) },
+          to: user?.email ?? email,
+          template: 'MagicLink',
+          props: { firstName, url: appLink(token, ctx.body.callbackURL) },
         }).catch(warn);
         // Waiting on SMTP in public requests would reveal which addresses have accounts.
         if (!ctx.request) await delivery;

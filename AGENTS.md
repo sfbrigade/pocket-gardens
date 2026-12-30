@@ -5,6 +5,7 @@ Use [GLOSSARY.md](./GLOSSARY.md) for domain terms and [docs/adr/](./docs/adr/) f
 ## Context
 - **Rollout proportionality**: Currently pre-launch (zero to low dev-only users). Prefer direct one-step schema/code cleanups over speculative multi-release compatibility shims unless explicitly requested.
 - **Field use**: Primarily used on phones outdoors with spotty cellular connections; design for low bandwidth and offline/PWA resilience.
+- **Runtime**: Node 26 (`Dockerfile` / CI) and PostgreSQL 18.7 (`compose.yml`).
 - **Designs & mockups**: Implement UI designs using this repo's React, Mantine, Better Auth, and Fastify/Prisma stack rather than copying raw HTML/CSS or mock auth/storage scaffolding.
 
 ## Commands
@@ -15,7 +16,7 @@ Run lint and focused tests first before full suites, builds, or browser/Docker c
 - Client full suite / build: `npm test -w client` / `npm run build -w client`
 - Server single test: `NODE_ENV=test node --test server/test/<path>.test.js` (integration tests require Docker)
 - Server full suite: `npm test -w server` (requires Docker/Testcontainers; takes several minutes)
-- Prisma client & server typecheck: `npm run prisma:generate -w server` after editing `server/prisma/schema.prisma` (prefix `DATABASE_URL=test` in worktrees without `server/.env`)
+- Prisma client & server TypeScript build: `npm run prisma:generate -w server` after editing `server/prisma/schema.prisma` or `server/emails/*.tsx` (compiles Prisma client and React Email templates into `server/dist/`; prefix `DATABASE_URL=test` in worktrees without `server/.env`)
 
 ## Non-Obvious Conventions
 - **Client imports**: Use Vite aliases (`src/...`, `components/...`) consistently in `.jsx` files (including `.module.css` imports) instead of parent-relative `../../` paths, but keep relative paths in pure `.js` modules imported by `node --test` (Node ESM does not resolve Vite aliases).
@@ -28,6 +29,6 @@ Run lint and focused tests first before full suites, builds, or browser/Docker c
 - **Tests** — Write lean tests that actually fail when real behavior breaks—avoid testing built-in framework/browser APIs (`Intl`, Zod, Mantine), "removed feature is still absent" checks, or permanent test suites for one-time migrations (verify migration SQL directly during implementation instead).
 
 ## Boundaries (Don't Touch / Ask First)
-- Do not edit already-applied migrations in `server/prisma/migrations/` or generated output in `server/prisma/generated/` and `client/dist/`.
+- Do not edit already-applied migrations in `server/prisma/migrations/` or generated output in `server/prisma/generated/`, `server/dist/`, and `client/dist/`.
 - Never touch real/production databases, secrets, or deploy configurations without explicit approval.
 - Stay strictly within task/branch scope: only modify touched lines (no drive-by refactors or unsolicited cleanup of untouched legacy styling in edited files).

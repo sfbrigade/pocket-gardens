@@ -46,6 +46,11 @@ export async function setupPlotTests (t) {
   const descriptors = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   dom.window.matchMedia = (media) => ({ matches: false, media, addEventListener () {}, removeEventListener () {} });
+  // jsdom lacks the CSS Font Loading API that Mantine 9 TextareaAutosize listens to.
+  Object.defineProperty(dom.window.document, 'fonts', {
+    configurable: true,
+    value: { addEventListener () {}, removeEventListener () {} },
+  });
   t.after(() => {
     dom.window.close();
     for (const [key, descriptor] of Object.entries(descriptors)) {

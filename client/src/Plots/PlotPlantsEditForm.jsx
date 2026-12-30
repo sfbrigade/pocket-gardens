@@ -141,20 +141,20 @@ function InventoryRow ({ row, baseline, focused, disabled, requireState, errors,
         </Group>
         {adding && requireState
           ? (
-            <Radio.Group
-              label={`Status for ${row.label}`} required value={row.state}
-              error={errors[`${prefix}.state`]} onChange={value => onChange('state', value)}
-            >
-              <Group gap='md'>
-                {PLANT_STATE_OPTIONS.map(option => <Radio key={option.value} {...option} disabled={disabled} />)}
-              </Group>
-            </Radio.Group>
+              <Radio.Group
+                label={`Status for ${row.label}`} required value={row.state}
+                error={errors[`${prefix}.state`]} onChange={value => onChange('state', value)}
+              >
+                <Group gap='md'>
+                  {PLANT_STATE_OPTIONS.map(option => <Radio key={option.value} {...option} disabled={disabled} />)}
+                </Group>
+              </Radio.Group>
             )
           : (
-            <SegmentedControl
-              aria-label={`Status for ${row.label}`} data={PLANT_STATE_OPTIONS}
-              value={row.state} disabled={disabled} onChange={value => onChange('state', value)}
-            />
+              <SegmentedControl
+                aria-label={`Status for ${row.label}`} data={PLANT_STATE_OPTIONS}
+                value={row.state} disabled={disabled} onChange={value => onChange('state', value)}
+              />
             )}
         <QuantityControls
           label={row.label}
@@ -255,12 +255,12 @@ export default function PlotPlantsEditForm () {
           {status === 404
             ? <UnavailableGarden>Garden not found.</UnavailableGarden>
             : (
-              <Alert color='red' role='alert'>
-                {{
-                  401: 'Sign in again to edit plant inventory.',
-                  403: 'Only staff can edit a garden’s plant inventory.',
-                }[status] || 'Unable to load garden plant inventory.'}
-              </Alert>
+                <Alert color='red' role='alert'>
+                  {{
+                    401: 'Sign in again to edit plant inventory.',
+                    403: 'Only staff can edit a garden’s plant inventory.',
+                  }[status] || 'Unable to load garden plant inventory.'}
+                </Alert>
               )}
           <Group>
             {!denied && (
@@ -528,18 +528,18 @@ function PlotPlantsFields ({ plot, routeId, accountId, reloading, reloadFailed, 
                   <Title order={2} fz='1rem'>Add a plant from the Plant Library</Title>
                   {canAddPlants
                     ? (
-                      <>
-                        <Text size='sm' c='dimmed'>
-                          Search the Plant Library to add a missing plant, or add a new library entry if it isn’t listed yet.
-                        </Text>
-                        <PlantPicker onSelect={handleAddPlant} disabled={saving || unavailable} saveLabel='plant inventory' />
-                        {pickerNotice && <Text size='sm' role='status'>{pickerNotice}</Text>}
-                      </>
+                        <>
+                          <Text size='sm' c='dimmed'>
+                            Search the Plant Library to add a missing plant, or add a new library entry if it isn’t listed yet.
+                          </Text>
+                          <PlantPicker onSelect={handleAddPlant} disabled={saving || unavailable} saveLabel='plant inventory' />
+                          {pickerNotice && <Text size='sm' role='status'>{pickerNotice}</Text>}
+                        </>
                       )
                     : (
-                      <Text size='sm' c='dimmed'>
-                        Move this garden to Preparing on the Info tab before adding plants.
-                      </Text>
+                        <Text size='sm' c='dimmed'>
+                          Move this garden to Preparing on the Info tab before adding plants.
+                        </Text>
                       )}
                 </Stack>
               </Paper>

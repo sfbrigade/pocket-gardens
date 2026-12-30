@@ -201,12 +201,12 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
         <Alert color='red' role='alert'>
           {uncertain
             ? (
-              <Stack gap='xs'>
-                <Text size='sm'>Unable to confirm your care status. Check before trying again.</Text>
-                <Button variant='default' onClick={() => mutate({ ...attempt.variables, verify: true })}>
-                  Check status
-                </Button>
-              </Stack>
+                <Stack gap='xs'>
+                  <Text size='sm'>Unable to confirm your care status. Check before trying again.</Text>
+                  <Button variant='default' onClick={() => mutate({ ...attempt.variables, verify: true })}>
+                    Check status
+                  </Button>
+                </Stack>
               )
             : errorMessage(attempt.error, 'Unable to update your care offer. Please try again.')}
         </Alert>
@@ -218,10 +218,10 @@ function MemberCareOffer ({ plot, accountId, refetchProfile }) {
             {withdrawing
               ? <Text size='sm'>Your offer will be removed from the team’s pending requests. You can offer again later if this garden is accepting carers.</Text>
               : (
-                <>
-                  <Text size='sm'>Carers help look after this garden over time. The Pocket Gardens team will review your offer before adding you as a carer.</Text>
-                  <Text size='sm' c='dimmed'>If confirmed, your name will appear in this garden’s list of carers.</Text>
-                </>
+                  <>
+                    <Text size='sm'>Carers help look after this garden over time. The Pocket Gardens team will review your offer before adding you as a carer.</Text>
+                    <Text size='sm' c='dimmed'>If confirmed, your name will appear in this garden’s list of carers.</Text>
+                  </>
                 )}
             <Group justify='flex-end' gap='xs'>
               <Button variant='default' onClick={() => setDialog(null)}>{withdrawing ? 'Keep offer' : 'Cancel'}</Button>

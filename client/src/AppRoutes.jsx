@@ -67,11 +67,11 @@ class RouteErrorBoundary extends Component {
   render () {
     return this.state.failed
       ? (
-        <Container py='md'>
-          <Alert color='red' role='alert' title='Unable to load this page'>
-            <Button variant='subtle' onClick={() => window.location.reload()}>Reload page</Button>
-          </Alert>
-        </Container>
+          <Container py='md'>
+            <Alert color='red' role='alert' title='Unable to load this page'>
+              <Button variant='subtle' onClick={() => window.location.reload()}>Reload page</Button>
+            </Alert>
+          </Container>
         )
       : this.props.children;
   }

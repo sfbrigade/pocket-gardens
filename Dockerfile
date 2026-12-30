@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:24.14.1-trixie-slim AS base
+FROM node:26.15.1-trixie-slim AS base
 
 ENV APP_HOME=/opt/node/app
 ENV PATH="$APP_HOME/node_modules/.bin:$PATH"
@@ -28,6 +28,7 @@ COPY server/package.json server/
 RUN --mount=type=cache,target=/root/.npm npm ci
 
 COPY client/ client/
+COPY server/emails/ server/emails/
 COPY server/prisma/ server/prisma/
 COPY server/prisma.config.js server/config.js server/tsconfig.json server/
 
@@ -47,6 +48,6 @@ RUN --mount=type=cache,target=/root/.npm \
 COPY app.json Procfile ./
 COPY --from=builder $APP_HOME/client/dist ./client/dist
 COPY --exclude=tsconfig.json server/ ./server/
-COPY --from=builder $APP_HOME/server/prisma/generated ./server/prisma/generated
+COPY --from=builder $APP_HOME/server/dist ./server/dist
 
 CMD ["./node_modules/.bin/pm2-runtime", "npm", "--", "start", "-w", "server"]

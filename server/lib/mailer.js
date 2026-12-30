@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import Email from 'email-templates';
 import nodemailer from 'nodemailer';
+import * as React from 'react';
+import { render, toPlainText } from 'react-email';
 
 if (process.env.AWS_SES_REGION) {
   process.env.SMTP_HOST = `email-smtp.${process.env.AWS_SES_REGION}.amazonaws.com`;
@@ -41,41 +41,33 @@ const options = {
   },
 };
 
-let mailer;
+let transporter;
 
 export function configureMailer (lib) {
-  const transport = lib.createTransport(options);
-
-  mailer = new Email({
-    message: {
-      from: process.env.SMTP_FROM_EMAIL_ADDRESS,
-    },
-    send: true,
-    preview: false,
-    transport,
-    views: {
-      root: fileURLToPath(new URL('../emails/', import.meta.url)),
-      options: {
-        extension: 'ejs',
-      },
-    },
-    juice: false,
-  });
+  transporter = lib.createTransport(options);
 }
 
 configureMailer(nodemailer);
 
-async function send (options) {
+async function send ({ from, to, template, props }) {
   if (process.env.SMTP_ENABLED !== 'true') {
     return;
   }
-  options.locals ||= {};
-  options.locals._layout = {
-    BASE_URL: process.env.BASE_URL,
-    LOGO_URL: '',
-    TITLE: process.env.VITE_SITE_TITLE,
+  const { default: Component } = await import(`../dist/emails/${template}.js`);
+  const templateProps = {
+    ...props,
+    siteTitle: process.env.VITE_SITE_TITLE || 'Pocket Gardens',
+    siteUrl: process.env.BASE_URL,
   };
-  return mailer.send(options);
+  const subject = Component.getSubject(templateProps);
+  const html = await render(React.createElement(Component, templateProps));
+  return transporter.sendMail({
+    from: from ?? process.env.SMTP_FROM_EMAIL_ADDRESS,
+    to,
+    subject,
+    html,
+    text: toPlainText(html),
+  });
 }
 
 export default { send };

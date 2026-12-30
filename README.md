@@ -65,7 +65,7 @@ For a closer look at the tables, fields, and relationships, see the [Prisma Sche
 
 ### Authentication Setup
 
-Authentication uses Better Auth `1.7.25` under `/api/auth`, with the official React
+Authentication uses Better Auth `1.7.32` under `/api/auth`, with the official React
 client, passwordless magic links, and cookie sessions. Registration is open and
 existing users sign in without registering again.
 

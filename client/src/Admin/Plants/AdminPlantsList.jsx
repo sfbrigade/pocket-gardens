@@ -113,10 +113,10 @@ function AdminPlantsList () {
                     <Table.Td colSpan={4}>
                       {page > 1
                         ? (
-                          <Group gap='xs'>
-                            <Text>No plants on this page.</Text>
-                            <Anchor component={Link} to={plantLibraryHref(search, 1)} fw={600} underline='always'>Go to page 1</Anchor>
-                          </Group>
+                            <Group gap='xs'>
+                              <Text>No plants on this page.</Text>
+                              <Anchor component={Link} to={plantLibraryHref(search, 1)} fw={600} underline='always'>Go to page 1</Anchor>
+                            </Group>
                           )
                         : search
                           ? 'No plants match your search.'

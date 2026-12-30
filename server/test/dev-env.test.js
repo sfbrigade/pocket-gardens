@@ -27,6 +27,6 @@ test('client configuration preserves env-file quoting and multiline values witho
   await writeFile(path.join(root, 'server/.env'), contents);
   await setupDevEnv(root);
   const clientContents = await readFile(path.join(root, 'client/.env'), 'utf8');
-  assert.deepEqual(parseEnv(clientContents), Object.fromEntries(Object.entries(parseEnv(contents)).filter(([key]) => key.startsWith('VITE_'))));
+  assert.deepEqual({ ...parseEnv(clientContents) }, Object.fromEntries(Object.entries(parseEnv(contents)).filter(([key]) => key.startsWith('VITE_'))));
   assert.doesNotMatch(clientContents, /BETTER_AUTH_SECRET|SMTP_PASS|private password|VITE_NOT_PUBLIC/);
 });

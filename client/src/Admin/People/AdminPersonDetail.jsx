@@ -61,13 +61,13 @@ function AdminPersonDetail () {
       <Title order={2} mt='lg' mb='sm'>Account</Title>
       {person.account
         ? (
-          <Group>
-            <Text>Linked account: {person.account.email}</Text>
-            <Anchor component={Link} to={`/admin/users/${person.account.id}`}>View Account</Anchor>
-          </Group>
+            <Group>
+              <Text>Linked account: {person.account.email}</Text>
+              <Anchor component={Link} to={`/admin/users/${person.account.id}`}>View Account</Anchor>
+            </Group>
           )
         : (
-          <Text>No linked account.</Text>
+            <Text>No linked account.</Text>
           )}
 
       <Title order={2} mt='lg' mb='sm'>Assigned Plots</Title>

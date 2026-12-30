@@ -117,20 +117,20 @@ function AdminPlantDetail ({ edit = false }) {
           </Group>
           {photos.length === 0
             ? (
-              <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
-                <Text size='sm' c='dimmed'>No photos recorded.</Text>
-              </Paper>
+                <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
+                  <Text size='sm' c='dimmed'>No photos recorded.</Text>
+                </Paper>
               )
             : (
-              <Group gap='md'>
-                {photos.map((photo, index) => (
-                  <PlantDetailPhoto
-                    key={photo.id}
-                    src={photo.url}
-                    alt={`${title} photo ${index + 1}`}
-                  />
-                ))}
-              </Group>
+                <Group gap='md'>
+                  {photos.map((photo, index) => (
+                    <PlantDetailPhoto
+                      key={photo.id}
+                      src={photo.url}
+                      alt={`${title} photo ${index + 1}`}
+                    />
+                  ))}
+                </Group>
               )}
         </Box>
 
@@ -143,52 +143,52 @@ function AdminPlantDetail ({ edit = false }) {
           </Group>
           {gardens.length === 0
             ? (
-              <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
-                <Text size='sm' c='dimmed'>No garden links recorded.</Text>
-              </Paper>
+                <Paper p='md' radius='md' bg='var(--garden-tint)' bd='1px dashed var(--mantine-color-default-border)'>
+                  <Text size='sm' c='dimmed'>No garden links recorded.</Text>
+                </Paper>
               )
             : (
-              <Paper withBorder radius='lg' className={table.card}>
-                <Table.ScrollContainer minWidth={560}>
-                  <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
-                    <Table.Thead bg='var(--garden-tint)' c='dimmed' className={table.noWrap}>
-                      <Table.Tr>
-                        <Table.Th>Garden</Table.Th>
-                        <Table.Th>Address</Table.Th>
-                        <Table.Th>Garden stage</Table.Th>
-                        <Table.Th>Planting status</Table.Th>
-                      </Table.Tr>
-                    </Table.Thead>
-                    <Table.Tbody>
-                      {gardens.map((garden) => {
-                        const gardenName = cleanPlantValue(garden.name) || 'Pocket garden';
-                        const address = cleanPlantValue(garden.streetAddress);
-                        return (
-                          <Table.Tr key={garden.plotId}>
-                            <Table.Td>
-                              <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
-                                {gardenName}
-                              </Anchor>
-                              <GardenId component='div'>{garden.displayId}</GardenId>
-                            </Table.Td>
-                            <Table.Td>
-                              {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
-                            </Table.Td>
-                            <Table.Td>
-                              <GardenStageBadge stage={garden.stage} />
-                            </Table.Td>
-                            <Table.Td>
-                              <Badge radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
-                                {garden.state === 'planned' ? 'Planned' : 'Current'}
-                              </Badge>
-                            </Table.Td>
-                          </Table.Tr>
-                        );
-                      })}
-                    </Table.Tbody>
-                  </Table>
-                </Table.ScrollContainer>
-              </Paper>
+                <Paper withBorder radius='lg' className={table.card}>
+                  <Table.ScrollContainer minWidth={560}>
+                    <Table highlightOnHover verticalSpacing='sm' horizontalSpacing='md'>
+                      <Table.Thead bg='var(--garden-tint)' c='dimmed' className={table.noWrap}>
+                        <Table.Tr>
+                          <Table.Th>Garden</Table.Th>
+                          <Table.Th>Address</Table.Th>
+                          <Table.Th>Garden stage</Table.Th>
+                          <Table.Th>Planting status</Table.Th>
+                        </Table.Tr>
+                      </Table.Thead>
+                      <Table.Tbody>
+                        {gardens.map((garden) => {
+                          const gardenName = cleanPlantValue(garden.name) || 'Pocket garden';
+                          const address = cleanPlantValue(garden.streetAddress);
+                          return (
+                            <Table.Tr key={garden.plotId}>
+                              <Table.Td>
+                                <Anchor component={Link} to={publicPlotPath(garden.plotId, 'plants')} fw={600} underline='always'>
+                                  {gardenName}
+                                </Anchor>
+                                <GardenId component='div'>{garden.displayId}</GardenId>
+                              </Table.Td>
+                              <Table.Td>
+                                {address || <Text component='span' size='sm' c='dimmed' fs='italic'>Not recorded</Text>}
+                              </Table.Td>
+                              <Table.Td>
+                                <GardenStageBadge stage={garden.stage} />
+                              </Table.Td>
+                              <Table.Td>
+                                <Badge radius='xl' variant='light' color={garden.state === 'planned' ? 'blue' : 'leaf'}>
+                                  {garden.state === 'planned' ? 'Planned' : 'Current'}
+                                </Badge>
+                              </Table.Td>
+                            </Table.Tr>
+                          );
+                        })}
+                      </Table.Tbody>
+                    </Table>
+                  </Table.ScrollContainer>
+                </Paper>
               )}
         </Box>
       </>

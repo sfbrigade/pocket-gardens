@@ -98,12 +98,12 @@ export default function PlotHeader ({ plot, photoCount, onOpenPhotos }) {
       </Box>
       {photoCount > 0
         ? (
-          <UnstyledButton display='block' pos='relative' w='100%' aria-label={label} aria-haspopup='dialog' onClick={onOpenPhotos} className={classes.hero}>
-            {hero}
-            <Group component='span' gap={6} pos='absolute' right={14} bottom={12} px={10} py={7} bdrs='md' bg='var(--garden-surface)' c='var(--garden-ink)' bd='1px solid var(--garden-line)' fz='sm' fw={600}>
-              <Camera size={16} aria-hidden='true' />{label}
-            </Group>
-          </UnstyledButton>
+            <UnstyledButton display='block' pos='relative' w='100%' aria-label={label} aria-haspopup='dialog' onClick={onOpenPhotos} className={classes.hero}>
+              {hero}
+              <Group component='span' gap={6} pos='absolute' right={14} bottom={12} px={10} py={7} bdrs='md' bg='var(--garden-surface)' c='var(--garden-ink)' bd='1px solid var(--garden-line)' fz='sm' fw={600}>
+                <Camera size={16} aria-hidden='true' />{label}
+              </Group>
+            </UnstyledButton>
           )
         : hero}
     </>

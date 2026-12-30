@@ -199,10 +199,10 @@ export default function PlotStage ({ plot, accountId }) {
         info.isFetching
           ? <Text role='status'>Loading garden actions…</Text>
           : (
-            <Alert color='yellow'>
-              Unable to confirm the current garden stage.
-              <Button variant='subtle' onClick={refreshGarden}>Refresh garden</Button>
-            </Alert>
+              <Alert color='yellow'>
+                Unable to confirm the current garden stage.
+                <Button variant='subtle' onClick={refreshGarden}>Refresh garden</Button>
+              </Alert>
             )
       )}
       {dialog && current && dialog.from === plot.stage && (
