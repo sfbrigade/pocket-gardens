@@ -40,6 +40,7 @@ test('Better Auth email delivery policy', async (t) => {
     }
     assert.equal(mail.getSentMail().length, 1);
     const [sent] = mail.getSentMail();
+    assert.equal(sent.from, process.env.SMTP_FROM_EMAIL_ADDRESS);
     assert.equal(sent.to, email);
     assert.match(sent.subject, /sign-in link$/i);
     assert.match(sent.html, /Hello Regular,/);

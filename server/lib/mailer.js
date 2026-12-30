@@ -54,18 +54,15 @@ async function send ({ from, to, template, props }) {
     return;
   }
   const { default: Component } = await import(`../dist/emails/${template}.js`);
-  const siteTitle = process.env.VITE_SITE_TITLE ?? '';
   const templateProps = {
     ...props,
-    siteTitle: siteTitle || 'Pocket Gardens',
+    siteTitle: process.env.VITE_SITE_TITLE || 'Pocket Gardens',
     siteUrl: process.env.BASE_URL,
   };
   const subject = Component.getSubject(templateProps);
   const html = await render(React.createElement(Component, templateProps));
-  const fromAddress = process.env.SMTP_FROM_EMAIL_ADDRESS;
-  const defaultFrom = siteTitle && fromAddress ? `"${siteTitle}" <${fromAddress}>` : fromAddress;
   return transporter.sendMail({
-    from: from ?? defaultFrom,
+    from: from ?? process.env.SMTP_FROM_EMAIL_ADDRESS,
     to,
     subject,
     html,

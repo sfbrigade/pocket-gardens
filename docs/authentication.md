@@ -1,6 +1,6 @@
 # Authentication
 
-Pocket Gardens uses stock [Better Auth](https://better-auth.com/) `1.7.25` under
+Pocket Gardens uses stock [Better Auth](https://better-auth.com/) `1.7.32` under
 `/api/auth`, with the Magic Link and Admin plugins. See the
 [README](../README.md#authentication-setup) for environment configuration.
 
